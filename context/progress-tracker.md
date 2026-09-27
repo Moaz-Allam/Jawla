@@ -11,7 +11,8 @@ in `project-overview.md` §6).*
 - **Launch:** October 7, 2026 (11 days from bootstrap; the brief's timeline assumes 14).
 - **2026-09-27:** Owner ran the Sentry and PostHog wizards in the repo (npm, JS config files, root `app/`). Claude fixed the duplicated `next.config.js`, made Sentry PII-safe with DSN from env, merged Sentry into `instrumentation-client.ts` and `app/global-error.tsx`, fixed `.gitignore` (node_modules, `.env.example`), installed `posthog-js` 1.434.15. Build not yet verified: TypeScript/tsconfig come with position 00.
 - **2026-09-27:** Added pinned `next` 16.3.6, `react`/`react-dom` 19.3.0, `typescript` 6.0.3, `@types/*` (npm) + dev/build/start scripts; Next auto-created `tsconfig.json`. Verified in dev: `/sentry-example-page` browser + API errors reach Sentry through the `/monitoring` tunnel (all 200); PostHog pageview + replay sent. Sentry MCP connector only sees an empty org `jawla-0q` (stray; delete it and reconnect the connector to `jawla-i1` so Claude can read issues).
-- **Next:** owner says "go create" → create GitHub repo, first commit, staging DB → build position 00.
+- **2026-09-27:** Owner connected GitHub ↔ Vercel ↔ Sentry ↔ PostHog ↔ Supabase and pulled env locally. First commit `8f999a6` pushed to `Moaz-Allam/Jawla` `main` (on top of GitHub's LICENSE commit; repo is **MIT-licensed**, owner to confirm that's intended). Vercel production build **Ready**, Sentry source maps uploaded. Functions currently in `iad1`, must move to `fra1`.
+- **Next:** build position 00 (spec 0001) on a branch → PR.
 
 ## Blockers
 

@@ -18,7 +18,7 @@ the owner ratifies it. Current state and open questions: `context/progress-track
 | Data | Supabase (Postgres, Auth, RLS, Storage): @supabase/supabase-js 2.117.2, @supabase/ssr 0.12.7, supabase CLI 2.118.0 (devDep) |
 | Validation / UI | zod 4.6.5, tailwindcss 4.3.3 + @tailwindcss/postcss 4.3.3, Inter (Latin) + Cairo (Arabic) via next/font, server-only 0.0.1 |
 | i18n | next-intl 4.14.7. English (default, unprefixed) + Arabic RTL (`/ar`). Strings only in `messages/*.json`; logical Tailwind classes only (`ms-`/`me-`/`ps-`/`pe-`/`text-start`), never `ml-`/`mr-`/`text-left` |
-| Hosting / CI | Vercel (staging + PR previews) + Supabase cloud; GitHub + GitHub Actions. None created yet: create only when the owner says so |
+| Hosting / CI | Vercel project `jawla` (connected to GitHub; functions must run in `fra1`, set at position 00) + Supabase cloud; GitHub Actions CI added at position 00 |
 | Tests | vitest 5.0.2, pgTAP (`supabase test db`), @playwright/test 1.63.0 |
 | Quality | eslint 10.11.0, eslint-config-next 16.3.6, typescript-eslint 8.70.1, prettier 3.9.9, husky 9.1.7, lint-staged 17.6.0 |
 | Services | Paymob (EGP, sandbox; live pending company registration), Resend (email + Supabase Auth SMTP), Sentry (EU), PostHog (US cloud: posthog-js 1.434.15, posthog-node 5.54.1; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor. Other SDK versions pinned at the position that adds them |
@@ -111,7 +111,7 @@ them here. `codegraph` failed to connect at bootstrap.
 
 ## Git
 
-- Remote: GitHub (not created yet). Current branch `master`.
+- Remote: GitHub `Moaz-Allam/Jawla` (private), default branch `main`. Vercel deploys `main` to production and every PR to a preview.
 - One position = one branch and one PR. Conventional Commits.
 - Commit or push only when the owner asks. Never force-push shared branches.
 - Never commit `.env*` (except `.env.example`).
