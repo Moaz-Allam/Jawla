@@ -1,0 +1,127 @@
+# Progress tracker
+
+*Read at session start, update at session end. The decision log outranks general rules (precedence #2
+in `project-overview.md` §6).*
+
+## Current state
+
+- **2026-09-26:** Bootstrap complete for docs: `AGENTS.md`, `CLAUDE.md`, `context/` (overview,
+  architecture, code-standards, build-plan, progress-tracker, ui-tokens/rules/registry), spec 0001,
+  brief imported to `docs/brief/`. No application code, no commits, no git remote.
+- **Launch:** October 7, 2026 (11 days from bootstrap; the brief's timeline assumes 14).
+- **2026-09-27:** Owner ran the Sentry and PostHog wizards in the repo (npm, JS config files, root `app/`). Claude fixed the duplicated `next.config.js`, made Sentry PII-safe with DSN from env, merged Sentry into `instrumentation-client.ts` and `app/global-error.tsx`, fixed `.gitignore` (node_modules, `.env.example`), installed `posthog-js` 1.434.15. Build not yet verified: TypeScript/tsconfig come with position 00.
+- **2026-09-27:** Added pinned `next` 16.3.6, `react`/`react-dom` 19.3.0, `typescript` 6.0.3, `@types/*` (npm) + dev/build/start scripts; Next auto-created `tsconfig.json`. Verified in dev: `/sentry-example-page` browser + API errors reach Sentry through the `/monitoring` tunnel (all 200); PostHog pageview + replay sent. Sentry MCP connector only sees an empty org `jawla-0q` (stray; delete it and reconnect the connector to `jawla-i1` so Claude can read issues).
+- **Next:** owner says "go create" → create GitHub repo, first commit, staging DB → build position 00.
+
+## Blockers
+
+- **Top risk:** company registration in progress → Paymob live keys may not arrive before October 7.
+  Q5 (approved fallback) must be settled before position 05. The adapter + fake provider lets 01–04
+  proceed.
+- Owner setup checklist S2–S4 blocks position 00's staging and CI criteria.
+
+## Decision log
+
+Newest first. **Owner** = decided by the owner (chat or brief). **Default** = chosen by Claude, in force
+until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults).
+
+| Date | Decision | By | Where |
+|---|---|---|---|
+| 2026-09-26 | Payment gateway target: **Paymob** (EGP). Stripe rejected: not available to Egypt-registered businesses. Company registration in progress → sandbox now, live keys pending | Owner | architecture single doors |
+| 2026-09-26 | Email: **Resend** (transactional + Supabase Auth SMTP) | Owner | architecture single doors |
+| 2026-09-27 | Spec 0001 **Accepted**; 14-position build order confirmed | Owner | spec 0001, build-plan |
+| 2026-09-27 | Staging DB: option **B**, free `jawla-staging` in org "Moaz" after pausing idle `quraan` (may auto-pause when idle) | Owner | S3 |
+| 2026-09-27 | GitHub: **Moaz-Allam/jawla**, private | Owner | S4 |
+| 2026-09-27 | **npm** with exact pins (`.npmrc` `save-exact=true`), replacing pnpm: wizards and Vercel already on npm | Owner | spec 0001 |
+| 2026-09-27 | Removed `flags` + `@flags-sdk/posthog` (not in brief) | Owner | package.json |
+| 2026-09-27 | Move wizard-created root `app/` + JS configs to `src/` + TypeScript during position 00 | Owner | spec 0001 |
+| 2026-09-27 | Arabic font: **Cairo** (Inter stays for Latin) | Owner | ui-tokens |
+| 2026-09-27 | Sentry: PII-safe `dataCollection` shared by client/server/edge (`sentry.shared.js`); session replay **on error only** (PostHog does general replay; avoids two recorders on phones) | Default | code |
+| 2026-09-27 | **PostHog on US cloud** (owner kept existing US project; supersedes EU default). Uses: analytics events, masked session replay, **server logs via OpenTelemetry** (not in brief; owner-approved). Basic wiring moves to position 00 | Owner | spec 0001 |
+| 2026-09-26 | Extras: Sentry (new EU org), PostHog + masked session replay, Cloudflare Turnstile + rate limit on start-checkout, uptime alerts | Owner | build-plan |
+| 2026-09-26 | Accounts: Vercel **Pro team** (Hobby is non-commercial per Vercel terms; Pro $20/mo) + new Supabase **Pro org** (Free pauses after 1 week idle, has no backups, org "Moaz" at its 2-project cap; plans can't mix in one org; Pro $25/mo incl. one Micro). Prod in `eu-central-1`, Vercel functions `fra1` | Default, pending owner action | Owner setup checklist |
+| 2026-09-26 | **Bilingual: English (default) + Arabic RTL** from day one, via next-intl; logical CSS only. Goes beyond brief §40 ("only if trivial"); owner accepts the cost | Owner | spec 0001, ui-rules |
+| 2026-09-26 | Placeholder brand: "Jawla" (en) / "جولة" (ar), in `src/config/brand.ts` | Owner (ar form: Default) | spec 0001 |
+| 2026-09-26 | Hosting: Vercel (staging + PR previews) + Supabase cloud | Owner | spec 0001 |
+| 2026-09-26 | Git: GitHub remote, GitHub Actions CI | Owner | spec 0001 |
+| 2026-09-26 | Build order proposed from brief §41/§42, sliced into 14 tracer-bullet positions (00–13) | Default | build-plan |
+| 2026-09-26 | Rules 5–7 added from brief (separate state records, no auto payouts + configurable commission, audit log) | Owner (brief) | project-overview §4 |
+| 2026-09-26 | Design layer created now, not later: brief supplies palette/type/buttons and puts tokens in days 1–2. **Supersedes** Q&A answer "design layer later" | Owner (brief) | ui-tokens/rules/registry |
+| 2026-09-26 | Actors = tourist (no account), agency (portal), admin. **Supersedes** Q&A actors (traveler accounts, operators) | Owner (brief) | project-overview §2 |
+| 2026-09-26 | Payments: EGP only, provider behind adapter with approved fallback; provider TBD. **Supersedes** Q&A choice of Stripe | Owner (brief) | project-overview §4 rule 4 |
+| 2026-09-26 | Maps/geocoding dropped: not in brief; pickup is text (area, instructions, time). **Supersedes** Q&A integration choice | Owner (brief) | project-overview |
+| 2026-09-26 | Product brief imported as `docs/brief/pilot-features.md`; precedence #4 | Owner | project-overview §6 |
+| 2026-09-26 | Pin TypeScript 6.0.3, not 7.x: `typescript-eslint` 8.70.1 requires `typescript <6.1.0` | Default | spec 0001 |
+| 2026-09-26 | ~~Package manager pnpm 10.15.0~~ superseded 2026-09-27 by npm; Node 24 LTS | Default | spec 0001 |
+| 2026-09-26 | Test stack: pgTAP (`supabase test db`), Vitest, Playwright | Default | spec 0001 |
+| 2026-09-26 | Money as integer piasters; departure rules computed in DB against `timestamptz` | Default | code-standards |
+| 2026-09-26 | Spec statuses use the `/architect` vocabulary (Proposed / In Progress / Accepted / Superseded / Assumed) | Default | AGENTS.md |
+| 2026-09-26 | Build order is strict: one position at a time, stop-and-ask on rules/open questions | Owner | build-plan |
+| 2026-09-26 | Tracer-bullet unit = full-stack capability slice (migration → RLS → data → logic → action → UI) | Owner | build-plan |
+| 2026-09-26 | Rules 1–4: never oversell; nothing sold is invented; private data via RLS; one door per risky system | Owner | project-overview §4 |
+| 2026-09-26 | Stack: Next.js + Supabase (Postgres/Auth/RLS/Storage) + Tailwind + Vitest | Owner | spec 0001 |
+
+## Open questions
+
+Check before designing anything that touches one. Resolve → move to the decision log. Ordered by what
+they block soonest.
+
+| # | Question | Blocks |
+|---|---|---|
+| Q20 | Bilingual **content**: must admins enter Arabic versions of trip/agency content (title, description, itinerary, inclusions, pickup), or is only the UI chrome bilingual in the pilot? Doubles admin data entry if yes | 02 (schema) |
+| Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
+| Q2 | Approve/amend the candidate rules in project-overview §4 (verified payment callback only, booking access token, no client secrets, escaped content) | 04, 05, 10 |
+| Q11 | Media: Supabase Storage + Next.js image optimization, or a media CDN (Cloudinary etc.)? Video hosting? | 02 |
+| Q15 | Child pricing: brief collects adult/child but prices "× number of travelers". Same price for children? | 04 |
+| Q16 | Departure timezone: always `Africa/Cairo`? | 03 |
+| Q5 | **Payment fallback if Paymob live keys aren't approved by launch** (company registration in progress): e.g. admin-confirmed manual payment (InstaPay/bank transfer) with the booking held as `PAYMENT_PENDING`? Needs owner + legal sign-off; interacts with rule 1 (how long seats stay held) | 05 |
+| Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | Paymob live approval |
+| Q23 | Rate-limit store for start-checkout and booking access: Upstash Redis (Vercel Marketplace) or a Postgres table? | 04 |
+| Q13 | Payment confirmed after the 10-min hold expired (tourist slow at gateway): auto-confirm if seats still free, else refund? | 05 |
+| Q7 | Tourist booking access: magic link, booking ref + email/phone, or both? | 10 |
+| Q14 | Refund execution: manual in provider dashboard, or via provider API? | 10 |
+| Q17 | Admin cancels a whole departure: auto-cancel its bookings as `ADMIN_CANCELLED`/`AGENCY_CANCELLED` with full refund? | 03/10 |
+| Q18 | Launch date: October 7, 2026 confirmed? 11 days vs the brief's 14-day plan, now plus bilingual UI; P2 already cut. What goes next if it slips? | Planning |
+
+## Owner setup checklist
+
+Accounts, billing, terms, and secrets are the owner's to handle; Claude never creates accounts, accepts
+terms, adds payment methods, or reads/pastes secret keys. Secrets go straight into Vercel env
+(`vercel env add` / dashboard), GitHub (`gh secret set`), and local `.env.local`, never into chat.
+Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site key) may be shared in chat.
+
+| # | Action (owner) | Then Claude | Blocks |
+|---|---|---|---|
+| S1 | Apply to Paymob (sandbox now, live when company registration completes) | Integrate sandbox at 05 | 05 live |
+| S2 | Create Vercel **Pro** team "Jawla" (paid, not trial: paid Pro includes one free first-year domain), spend alert ~$50, `vercel login` | Link project, set `fra1`, previews | 00 (AC-15) |
+| S3 | ✅ partly: org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`) exist, linked locally, Vercel integration added env. Confirm org is on **Pro**. Create Supabase **Pro** org "Jawla"; prod = existing "Jawla" project; staging = option B (free `jawla-staging` in org "Moaz" after pausing `quraan`); `npx supabase login` | Link projects, migrations, env wiring | 00 (AC-15) |
+| S4 | Confirm GitHub repo name + private + personal/org | Create repo via `gh`, branch protection requiring CI | 00 (AC-13) |
+| S5 | Domain (placeholder OK): free via paid Vercel Pro, or `.com` via Cloudflare Registrar | DNS for Vercel + Resend (SPF/DKIM/DMARC) | 05 email, launch |
+| S6 | Create Resend account, verify domain, add API key to Vercel env | Email door + Supabase Auth SMTP | 05 |
+| S7 | WhatsApp Business number | Support links (position 12) | 12 |
+| S8 | ✅ Sentry EU org `jawla-i1` / project `jawla`; Vercel integration added DSN + auth token. **Revoke the wizard token printed in chat** (Sentry → Settings → Auth Tokens) | ✅ `@sentry/nextjs` wired 2026-09-27 (PII-safe, DSN from env, error-only replay) | — |
+| S9 | ✅ PostHog project (US cloud); Vercel integration added `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`/`HOST` (plus unused Nuxt/Vite/`PUBLIC_` copies you may delete) | Client init exists (wizard); proxy, masked replay, OTel logs at position 00 | 00 |
+| S10 | Create Cloudflare account, Turnstile widget, add secret to Vercel env | Bot check on start-checkout | 04 |
+| S11 | Create Better Stack or UptimeRobot monitor → your phone | Health endpoint | G1 |
+| S12 | After launch: Google Search Console, verify domain via DNS, submit sitemap | Sitemap route | Post-launch |
+
+Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
+
+## Bootstrap checklist (approach §9)
+
+| Step | Status |
+|---|---|
+| 1 AGENTS.md + CLAUDE.md | ✅ 2026-09-26 |
+| 2 project-overview with rules + document map | ✅ 2026-09-26 |
+| 3 architecture / code-standards / build-plan / progress-tracker | ✅ 2026-09-26 |
+| 4 docs/specs + spec 0001 | ✅ 2026-09-26 (Proposed) |
+| 5 Tracer-bullet unit in build-plan "How to work" | ✅ 2026-09-26 |
+| 6 Pin tooling: linter, formatter, pre-commit, CI | ☐ position 00 |
+| 7 Skills inventory | ✅ initial, in AGENTS.md |
+| 8 MCP servers gated | ✅ initial, in AGENTS.md |
+| 9 Starter hooks + `.env` deny rules | ☐ position 00 |
+| 10 Custom review/security subagents | ☐ before G1 |
+| 11 Model/effort posture | ✅ in AGENTS.md |
+| 12 Check libraries for official skills (Supabase, Next.js, payment provider) | ☐ position 00 |
+| 13 Independent-review checkpoint | ✅ planned as gates G1, G2 |
+| 14 Design system (tokens/rules/registry) | ✅ docs from brief; code tokens at 00; build-ui skill ☐ before 02 |

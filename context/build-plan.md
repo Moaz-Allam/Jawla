@@ -1,0 +1,87 @@
+# Build plan
+
+*v2, 2026-09-26. Build order derived from the brief's priority order (§41) and timeline (§42), sliced
+into tracer bullets. Order **confirmed by the owner 2026-09-27**. Each
+position gets its own spec before it is built.*
+
+## How to work
+
+**Strict build order.** Work the Build order table top to bottom, one unchecked position at a time.
+Never start the next position before the current one meets its acceptance criteria. Never batch
+several positions before testing.
+
+**The tracer-bullet unit here is a full-stack capability slice:** one user capability, end to end,
+through every layer it needs:
+
+1. Migration (`supabase/migrations/`)
+2. RLS policies, plus DB functions/constraints/triggers for anything rule-bearing (rules 1, 3, 5, 7)
+3. Data layer (typed queries against generated DB types)
+4. Business logic (pure, unit-testable)
+5. Server action or route handler (Zod-validated input; never trusts client price/availability)
+6. UI built from `ui-tokens.md` / `ui-rules.md`, in **English and Arabic (RTL)**, checked at
+   360 / 390 / 430px first, then desktop
+
+Each layer has tests. Risky paths are tests-first (see `code-standards.md`). A slice that doesn't need
+a layer says so in its spec, not silently.
+
+**Each position adds its own write path.** Its RLS insert/update/delete policies and grants live in
+that position's migration. No position inherits write access a slice didn't earn.
+
+**Too big for one slice?** Split into lettered positions (`04a`, `04b`, ...), each complete and tested.
+
+**Deadline pressure:** if October 7 is at risk, cut P2 then P1 work, never P0 reliability (brief §41).
+
+### Cadence per position
+
+1. Read the position's spec. None exists → write one first (`/architect`), from the brief sections listed.
+2. Read only the context docs that position needs.
+3. Implement as one slice, tests-first on the risky paths.
+4. Add the position's own write path / policy grants.
+5. Run the gate checks if the position ends at a gate.
+6. Update `progress-tracker.md`: done, decisions made, blockers hit.
+7. Blocked by a rule that never bends or an open question → stop and ask.
+
+A row is checked only when its spec's acceptance criteria are met, not when the code compiles.
+
+## Build order
+
+| # | Position (one capability, end to end) | Brief | Pri | Spec | Status |
+|---|---|---|---|---|---|
+| 00 | Scaffold: tooling, local Supabase, CI, lint-enforced doors, design tokens + brand config, en/ar RTL routing, PostHog analytics/replay/logs basics, placeholder page, Vercel staging | §26–29, §42 d1–2 | P0 | [0001](../docs/specs/0001-project-scaffold.md) | ☐ Spec Accepted; ready to build |
+| 01 | Staff auth: admin + agency login, roles, role-gated admin and portal shells; audit-log table + trigger pattern | §23, §24, §35, §36 | P0 | — | ☐ |
+| 02 | Trips: admin creates agency (minimal) + trip with media, publishes → public trip details page `/trips/[slug]` with SEO basics | §6, §24, §33, §34 | P0 | — | ☐ |
+| 03 | Departures + live inventory: admin creates departures, sets allocation → trip page shows dates and live seats | §10, §24 | P0 | — | ☐ |
+| 04 | Checkout hold: departure + travelers → Turnstile + rate limit → atomic 10-min hold → traveler details → booking `CHECKOUT_HOLD`; expiry releases seats | §12–15; tests 1–3 | P0 | — | ☐ |
+| 05 | Payment + confirmation: provider adapter (or approved fallback) → `PAID` → `CONFIRMED`; failure releases hold; confirmation page + email | §16, §17, §21; test 4 | P0 | — | ☐ |
+| 06 | Discovery: home page, trip listing, search (destination/name), filters (destination, price, duration) | §4, §5 | P0/P1 | — | ☐ |
+| 07 | Agency portal: dashboard, own trips, inventory increase / decrease-with-floor, own bookings | §11, §23; tests 5–6 | P1 | — | ☐ |
+| 08 | Agency profile page + admin verification records; "Verified Provider" badge | §7, §8 | P1 | — | ☐ |
+| 09 | Comparison: select up to 3; desktop table, mobile swipe cards | §9, §32; test 10 | P1 | — | ☐ |
+| 10 | Booking access + cancellation/refund (customer, agency, admin); refund status | §15, §19; tests 7–9 | P1 | — | ☐ |
+| 11 | Admin operations: booking search/filter, payments view, settlement records + manual "settled", internal notes | §18, §24, §39 | P1 | — | ☐ |
+| 12 | Support WhatsApp buttons (prefilled); audit that every brief §38 event fires (each position adds its own events) | §22, §38 | P1 | — | ☐ |
+| 13 | Launch: all 10 brief test scenarios on real devices, production deploy, freeze | §42–44 | — | — | ☐ |
+
+P2 (reviews, advanced SEO, extra filters, animations, cosmetics) is not scheduled; brief §41.
+
+## Gates
+
+| Gate | After | Checks |
+|---|---|---|
+| G0 | 00 | All spec 0001 acceptance criteria pass on a clean clone; CI green; staging URL serves the placeholder |
+| G1 | 05 | P0 booking journey works end to end on a 390px phone in English and Arabic; brief tests 1–4 pass (automated); Sentry capturing staging errors; uptime alert live; **independent security review** (fresh reviewer, not the building session) of auth, RLS, holds, payment callback |
+| G2 | 12 | Brief tests 5–10 pass; second independent review covering agency portal, cancellation/refund, booking access |
+| G3 | 13 | Brief §44 launch criteria met with a real trip, real departure, real EGP payment |
+
+## Parallel tracks (non-code)
+
+Run alongside the build; each blocks only the positions listed.
+
+| Track | Owner | Blocks |
+|---|---|---|
+| Payment provider contract + legal structure for EGP | Owner | 05 (fallback path lets the build proceed) |
+| Recruit agencies; collect trip content, real photos/videos, departures | Owner/team | 13 (real data at launch) |
+| Final brand name + logo | Owner | Nothing (placeholder is config) |
+| Arabic UI copy review by a native speaker | Owner | 13 (launch quality) |
+| Agency verification requirements (legal research) | Owner | 08 field list (fields are configurable) |
+| WhatsApp Business number | Owner | 12 |

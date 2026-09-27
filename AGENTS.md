@@ -1,0 +1,117 @@
+# AGENTS.md
+
+Pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
+pay in EGP, instant confirmation. Launch **October 7, 2026**. Priority: working transactions > perfect
+design > advanced features. Product brief: `docs/brief/pilot-features.md`.
+
+## Status
+
+Bootstrap docs + early wiring (2026-09-27): Next 16.3.6 / React 19.3.0 / TS 6.0.3 installed via npm, Sentry and PostHog wired and verified sending from dev; no product code. Next: position 00 (spec 0001), after
+the owner ratifies it. Current state and open questions: `context/progress-tracker.md`.
+
+## Stack (pinned exactly; installed at position 00, spec 0001)
+
+| | |
+|---|---|
+| Runtime / PM | Node 24 LTS, npm 11 with exact pins (`.npmrc` `save-exact=true`; never `^`/`~`) |
+| App | next 16.3.6 (App Router), react 19.3.0, react-dom 19.3.0, TypeScript 6.0.3 (not 7: typescript-eslint caps `<6.1.0`) |
+| Data | Supabase (Postgres, Auth, RLS, Storage): @supabase/supabase-js 2.117.2, @supabase/ssr 0.12.7, supabase CLI 2.118.0 (devDep) |
+| Validation / UI | zod 4.6.5, tailwindcss 4.3.3 + @tailwindcss/postcss 4.3.3, Inter (Latin) + Cairo (Arabic) via next/font, server-only 0.0.1 |
+| i18n | next-intl 4.14.7. English (default, unprefixed) + Arabic RTL (`/ar`). Strings only in `messages/*.json`; logical Tailwind classes only (`ms-`/`me-`/`ps-`/`pe-`/`text-start`), never `ml-`/`mr-`/`text-left` |
+| Hosting / CI | Vercel (staging + PR previews) + Supabase cloud; GitHub + GitHub Actions. None created yet: create only when the owner says so |
+| Tests | vitest 5.0.2, pgTAP (`supabase test db`), @playwright/test 1.63.0 |
+| Quality | eslint 10.11.0, eslint-config-next 16.3.6, typescript-eslint 8.70.1, prettier 3.9.9, husky 9.1.7, lint-staged 17.6.0 |
+| Services | Paymob (EGP, sandbox; live pending company registration), Resend (email + Supabase Auth SMTP), Sentry (EU), PostHog (US cloud: posthog-js 1.434.15, posthog-node 5.54.1; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor. Other SDK versions pinned at the position that adds them |
+| Undecided | Payment fallback (Q5), rate-limit store (Q23). See open questions |
+
+Never add a dependency without pinning its exact version and recording it here.
+
+## Commands
+
+Interim (position 00 adds typecheck/lint/test/db scripts):
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Next dev server on :3000 (Turbopack). Also `.claude/launch.json` → `jawla-dev` |
+| `npm run build` | Production build (uploads Sentry source maps when `SENTRY_AUTH_TOKEN` is set) |
+| `npm run start` | Serve the production build |
+
+Do not invent commands that don't exist.
+
+## Where to read what
+
+Read order: this file → `context/project-overview.md` → `context/progress-tracker.md` → the current
+position's spec → only the context doc the task needs. **Do not read every doc.** Full document map and
+precedence order: `context/project-overview.md` §6. Visual work: `context/ui-tokens.md`,
+`ui-rules.md`, and check `ui-registry.md` before creating any component.
+
+## Rules that never bend
+
+Canonical text and reasons: `context/project-overview.md` §4 (it wins if this summary differs).
+
+1. **Never oversell.** `available = allocated − confirmed − active_holds`; hold/confirm/allocation change are atomic DB operations; allocation ≥ confirmed + active holds.
+2. **Nothing sold is invented.** Server computes price/total/availability from DB and snapshots them; no artificial urgency; no hidden mandatory costs; comparison is factual, never "best".
+3. **Private data stays private via RLS + private storage.** Agency contacts and verification documents never public; agencies see only their own data; minimal tourist PII to agencies.
+4. **One door per risky system.** Payments → `src/lib/payments/` (adapter); service-role key → `src/lib/supabase/admin.ts`; email → `src/lib/email/`. Lint-enforced.
+5. **Booking, payment, refund, settlement are separate records with the brief's state sets only.**
+6. **No automatic payouts; commission is config**, never a literal `0`.
+7. **Consequential operations are audit-logged** (who, when, old, new) in the same transaction.
+
+**Scope rule:** anything not in the brief → ask before building (brief §40).
+
+## How we build (from `docs/engineering-approach.md`)
+
+- **Tracer bullets, strict order.** One position from `context/build-plan.md` at a time: migration →
+  RLS → data layer → logic → server action → UI, each layer tested, before the next position starts.
+- **Spec first.** No spec for the position → write one (`/architect`) before code. Specs:
+  `docs/specs/NNNN-kebab-title.md`, statuses Proposed / In Progress / Accepted / Superseded / Assumed.
+- **Tests-first on risky paths** (RLS, inventory functions, pricing, state transitions, payment
+  callbacks, audit triggers): list in `context/code-standards.md`.
+- **Each position adds its own write path.** Never inherit grants a slice didn't earn.
+- **Schema changes only via `supabase/migrations/`.** Never ad-hoc SQL against a shared database.
+- **Stop and ask** on rule conflicts, missing decisions, unsourced values (project-overview §5).
+- **End of session:** update `progress-tracker.md`; fold new permanent decisions into the right doc.
+  Delete or fix any line here the moment it stops being true.
+
+## Model / effort posture
+
+- Strong model, high effort: schema, RLS, inventory/concurrency, payments, auth, security review.
+- Default effort: UI slices built from tokens/rules, CRUD following an existing pattern.
+- Fast model: copy tweaks, renames, formatting, doc updates.
+- Reviews at gates G1/G2 run in a fresh context that did not write the code (`/check review`).
+
+## Skills (user-level, `~/.claude/skills/`; reviewed only for file conventions so far)
+
+| Skill | Use here | Project override |
+|---|---|---|
+| `/architect` | Write a position's spec | Spec format matches. Read the brief sections listed in build-plan for the position |
+| `/develop` | Build a position from its spec | Follow build-plan cadence; there is no `docs/scope/` (see `/scope`) |
+| `/check` | `verify` against a spec's ACs; `review` = independent reviewer for gates | Writes `docs/reviews/` |
+| `/test` | Write tests for a change | Must honor tests-first list in code-standards |
+| `/debug` | Root-cause a failure | — |
+| `/sync` | Post-change doc re-sync (approach §8) | — |
+| `/document` | PR text, changelog | — |
+| `/audit` | **Don't run in bootstrap mode**: AGENTS.md already exists | — |
+| `/scope` | **Do not use until Q1 is resolved.** It writes `docs/scope/`, overlapping `context/build-plan.md` (authoritative) | — |
+| caveman (plugin) | Terse chat output | Never applied to code, commits, or docs |
+
+Declined: none yet. Record declines with the reason.
+
+## MCP servers (account-level connectors, not project config)
+
+| Server | Use here | Gate |
+|---|---|---|
+| Supabase | Docs search, advisors, logs, reading project state. Use only the Jawla org's projects; org "Moaz" projects (quraan, careery) belong to other work | Write tools (`create_project`, `apply_migration`, `execute_sql`, `deploy_edge_function`, branches, anything with cost) **only when the owner asks in chat**. Schema changes go through migration files, never `execute_sql` |
+| Vercel | Hosting: deploy status, build/runtime logs | Project creation, deploys, env changes, domains, purchases only when the owner asks |
+| PostHog | Analytics events (brief §38), session replay, server logs; US-cloud project | Writes only when the owner asks |
+| Sentry | Error monitoring, EU org `jawla-i1`, project `jawla` (existing orgs `careery-ww`, `moaz-gu` belong to other projects; don't use them) | Writes only when the owner asks |
+
+Other connected servers (Shopify, Tally, Typeform, Drive, docs) are unrelated to this project; don't use
+them here. `codegraph` failed to connect at bootstrap.
+
+## Git
+
+- Remote: GitHub (not created yet). Current branch `master`.
+- One position = one branch and one PR. Conventional Commits.
+- Commit or push only when the owner asks. Never force-push shared branches.
+- Never commit `.env*` (except `.env.example`).
