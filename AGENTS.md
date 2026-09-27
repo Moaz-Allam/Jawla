@@ -6,8 +6,8 @@ design > advanced features. Product brief: `docs/brief/pilot-features.md`.
 
 ## Status
 
-Bootstrap docs + early wiring (2026-09-27): Next 16.3.6 / React 19.3.0 / TS 6.0.3 installed via npm, Sentry and PostHog wired and verified sending from dev; no product code. Next: position 00 (spec 0001), after
-the owner ratifies it. Current state and open questions: `context/progress-tracker.md`.
+Position 00 (scaffold) built on branch `pos/00-scaffold` (2026-09-27): tooling, local Supabase + pgTAP, Supabase clients, payment seam, rule-4 lint, tokens, EN/AR RTL routing, Sentry + PostHog + server logs, CI. No product features yet. Next: gate G0 (CI green on the PR) → merge → spec for position 01 (staff
+auth). Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
 
@@ -16,27 +16,36 @@ the owner ratifies it. Current state and open questions: `context/progress-track
 | Runtime / PM | Node 24 LTS, npm 11 with exact pins (`.npmrc` `save-exact=true`; never `^`/`~`) |
 | App | next 16.3.6 (App Router), react 19.3.0, react-dom 19.3.0, TypeScript 6.0.3 (not 7: typescript-eslint caps `<6.1.0`) |
 | Data | Supabase (Postgres, Auth, RLS, Storage): @supabase/supabase-js 2.117.2, @supabase/ssr 0.12.7, supabase CLI 2.118.0 (devDep) |
-| Validation / UI | zod 4.6.5, tailwindcss 4.3.3 + @tailwindcss/postcss 4.3.3, Inter (Latin) + Cairo (Arabic) via next/font, server-only 0.0.1 |
+| Validation / UI | zod 4.6.5, tailwindcss 4.3.3 + @tailwindcss/postcss 4.3.3 (tokens in `src/app/globals.css` `@theme`), Inter (Latin) + Cairo (Arabic) via next/font, server-only 0.0.1 |
 | i18n | next-intl 4.14.7. English (default, unprefixed) + Arabic RTL (`/ar`). Strings only in `messages/*.json`; logical Tailwind classes only (`ms-`/`me-`/`ps-`/`pe-`/`text-start`), never `ml-`/`mr-`/`text-left` |
-| Hosting / CI | Vercel project `jawla` (connected to GitHub; functions must run in `fra1`, set at position 00) + Supabase cloud; GitHub Actions CI added at position 00 |
+| Hosting / CI | Vercel project `jawla` on **Hobby** (connected to GitHub; functions pinned to `fra1` in `vercel.json`) + Supabase project "Jawla" (`ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**; both free by owner decision 2026-09-27, revisit before launch. GitHub Actions CI. Preview env must point at a staging DB before any migration ships |
 | Tests | vitest 5.0.2, pgTAP (`supabase test db`), @playwright/test 1.63.0 |
-| Quality | eslint 10.11.0, eslint-config-next 16.3.6, typescript-eslint 8.70.1, prettier 3.9.9, husky 9.1.7, lint-staged 17.6.0 |
-| Services | Paymob (EGP, sandbox; live pending company registration), Resend (email + Supabase Auth SMTP), Sentry (EU), PostHog (US cloud: posthog-js 1.434.15, posthog-node 5.54.1; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor. Other SDK versions pinned at the position that adds them |
+| Quality | eslint **9.39.5** (not 10: eslint-config-next 16.3.6's bundled eslint-plugin-react breaks on 10), eslint-config-next 16.3.6 (brings typescript-eslint), prettier 3.9.9, husky 9.1.7 + lint-staged 17.6.0 (pre-commit) |
+| Services | Paymob (EGP, sandbox; live pending company registration), Resend (email + Supabase Auth SMTP), Sentry (EU; @sentry/nextjs 11.0.0), PostHog (US cloud: posthog-js 1.434.15; posthog-node 5.54.1 planned for position 05, not installed; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor. Other SDK versions pinned at the position that adds them |
 | Undecided | Payment fallback (Q5), rate-limit store (Q23). See open questions |
 
 Never add a dependency without pinning its exact version and recording it here.
 
 ## Commands
 
-Interim (position 00 adds typecheck/lint/test/db scripts):
-
 | Command | Does |
 |---|---|
-| `npm run dev` | Next dev server on :3000 (Turbopack). Also `.claude/launch.json` → `jawla-dev` |
-| `npm run build` | Production build (uploads Sentry source maps when `SENTRY_AUTH_TOKEN` is set) |
-| `npm run start` | Serve the production build |
+| `npm run dev` | Dev server on :3000. Needs local env first (`db:start`, `db:env`) |
+| `npm run build` / `npm run start` | Production build (uploads Sentry source maps if `SENTRY_AUTH_TOKEN` set) / serve it |
+| `npm run typecheck` | `tsc --noEmit` (strict) |
+| `npm run lint` | ESLint, incl. rule-4 single-door rules |
+| `npm run lint:rtl` | Fails on physical-direction Tailwind classes (`ml-`, `text-left`...) in `src/` |
+| `npm run format` / `format:check` | Prettier (markdown excluded) |
+| `npm test` | Vitest unit tests |
+| `npm run test:e2e` | Playwright smoke at 390px, EN + AR (builds must exist: run `build` first) |
+| `npm run db:start` / `db:stop` | Local Supabase in Docker, ports **553xx** (careery's stack keeps 543xx) |
+| `npm run db:env` | Writes LOCAL Supabase URL/keys to `.env.development.local` (dev never hits prod) |
+| `npm run db:reset` | Re-apply `supabase/migrations/` to the local DB |
+| `npm run test:db` | pgTAP tests in `supabase/tests/database/` |
+| `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local DB |
 
-Do not invent commands that don't exist.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, lint:rtl, format:check, test, build, test:db,
+and test:e2e on every PR and on `main`. Do not invent commands that don't exist.
 
 ## Where to read what
 
@@ -72,6 +81,20 @@ Canonical text and reasons: `context/project-overview.md` §4 (it wins if this s
 - **Stop and ask** on rule conflicts, missing decisions, unsourced values (project-overview §5).
 - **End of session:** update `progress-tracker.md`; fold new permanent decisions into the right doc.
   Delete or fix any line here the moment it stops being true.
+
+## Claude Code tooling (`.claude/`)
+
+- `settings.json` **denies** Read/Edit/Write on secret env files (`.env`, `.env.local`, `.env.*.local`,
+  `.env.sentry-build-plugin`...); `.env.example` stays readable. Asks before `git push`, `vercel env`,
+  remote `supabase db push`, `gh repo`.
+- `hooks/guard-bash.mjs` (PreToolUse, Bash/PowerShell) blocks shell reads of env files, force push,
+  broad recursive deletes, DROP/TRUNCATE, linked-DB reset, direct prod deploys. It scans the whole
+  command, so a commit message that *mentions* a blocked phrase is blocked too: write the message to a
+  file and use `git commit -F <file>`.
+- `hooks/format-on-write.mjs` (PostToolUse, Edit/Write) runs Prettier on edited code files.
+- `agents/slice-reviewer.md`: fresh-context check of a position against its spec ACs and rules 1–7.
+  `agents/security-reviewer.md`: adversarial review (RLS, overselling, payments, PII). Both read-only, Opus.
+- `launch.json`: `jawla-dev` preview config.
 
 ## Model / effort posture
 
