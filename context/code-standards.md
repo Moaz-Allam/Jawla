@@ -60,8 +60,36 @@ Everything else: tests land with the code, in the same change.
 
 ## Naming and layout
 
-_TBD at position 00 (spec 0001 proposes the directory layout)._
+Set at position 00 (2026-09-27):
+
+| Path | Holds |
+|---|---|
+| `src/app/[locale]/` | Routes (EN unprefixed, AR under `/ar`); `src/app/global-error.tsx` is the only route file outside it |
+| `src/lib/<area>/` | Domain modules (data access, logic) per area, e.g. `src/lib/bookings/` |
+| `src/lib/payments/`, `src/lib/email/`, `src/lib/supabase/admin.ts` | Single doors (rule 4); import doors only via their `index.ts` |
+| `src/lib/observability/` | `logger.ts` (server), `analytics.ts` (client), `pii.ts` |
+| `src/config/` | `brand.ts`, `platform.ts` (commission, hold TTL, cancellation window) |
+| `src/i18n/`, `messages/` | Locale routing and all user-facing strings |
+| `supabase/migrations/`, `supabase/tests/database/` | Schema and pgTAP tests |
+| `e2e/` | Playwright journeys (390px first) |
+| `scripts/` | Repo checks and dev helpers |
+
+- Unit tests sit next to the code as `*.test.ts`.
+- Import app code through the `@/` alias (`@/lib/...`), not long relative paths.
 
 ## Server / client boundary
 
-_TBD at position 00._ Modules holding secrets import `server-only`.
+- Modules that read secrets or bypass RLS import `server-only`: `src/lib/supabase/server.ts`,
+  `admin.ts`, `src/lib/payments/index.ts`, `src/lib/observability/logger.ts`.
+- Client components never import those modules. Data loads in server components; writes go through
+  server actions or route handlers.
+- `src/proxy.ts` (Next 16's middleware) only routes locales and refreshes the Supabase session; no
+  business logic there.
+
+## Error handling
+
+- Expected failures (seats no longer available, hold expired, invalid input) are return values:
+  `{ ok: true, data } | { ok: false, code }`, where `code` maps to a message in `messages/*.json`.
+- Unexpected errors throw; Sentry captures them (`onRequestError`, `global-error.tsx`). Log context
+  with `logger.error` using IDs and booking references, never PII.
+- Never show raw error text to users (brief §37).

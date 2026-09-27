@@ -36,7 +36,8 @@ a token.*
 
 - Latin: **Inter**; fallback `system-ui, Arial, sans-serif`.
 - Arabic: **Cairo** (owner, 2026-09-27); fallback `system-ui, sans-serif`. Inter has no Arabic glyphs,
-  so Cairo applies under `lang="ar"` with the same size scale. Latin text inside Arabic pages stays Inter.
+  so Cairo applies under `lang="ar"` with the same size scale. Latin text inside Arabic pages stays Inter,
+  and Arabic text on English pages (e.g. the language switch) falls back to Cairo.
 
 | Token | Mobile | Desktop |
 |---|---|---|
@@ -51,7 +52,21 @@ Mobile first. Test at **360, 390, 430px**, then tablet and desktop (brief §31).
 
 ## Spacing, radius, shadow, motion
 
-_TBD at position 00._ Not specified by the brief; set once when tokens are implemented, recorded here.
+Set at position 00 in `src/app/globals.css` (`@theme`):
+
+| Token | Value | Tailwind utility |
+|---|---|---|
+| Spacing | Tailwind default 4px scale | `p-4`, `gap-6`, ... |
+| `--radius-control` | 8px | `rounded-control` (buttons, inputs) |
+| `--radius-card` | 12px | `rounded-card` |
+| `--shadow-card` | two soft 6%-ink layers | `shadow-card` |
+| Transition | 150ms, `cubic-bezier(0.2, 0, 0, 1)` | default `transition-*` |
+| `h1` | 32px mobile / 44px desktop | `text-h1 md:text-h1-lg` |
+| `h2` | 26px mobile / 30px desktop | `text-h2 md:text-h2-lg` |
+| `body` / `small` | 16px / 14px | `text-body` / `text-small` |
+
+**Color utilities:** `primary`, `secondary`, `accent`, `sand`, `bg`, `surface`, `ink` (= token `text`),
+`ink-muted` (= `text-muted`), `success`, `danger` → e.g. `bg-primary`, `text-ink-muted`.
 Motion stays minimal (brief §28: no excessive animation).
 
 ## Brand

@@ -223,6 +223,25 @@ e2e/                     Playwright tests
 **Neutral**:
 - Payment and email SDK versions are pinned later.
 
+## Implementation notes (2026-09-27)
+
+Deviations from the plan above, found while building; each is reflected in `AGENTS.md`:
+- **ESLint 9.39.5, not 10.11.0**: eslint-config-next 16.3.6 bundles an eslint-plugin-react that calls
+  `context.getFilename`, removed in ESLint 10. typescript-eslint comes transitively via eslint-config-next.
+- **Supabase keys**: the new key system is used (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+  `SUPABASE_SECRET_KEY`); AC-6's lint rule blocks both `SUPABASE_SECRET_KEY` and the legacy
+  `SUPABASE_SERVICE_ROLE_KEY` outside `admin.ts`.
+- **Session refresh** lives in `src/proxy.ts` (Next 16's replacement for `middleware.ts`), composed
+  with next-intl's locale routing; `getClaims()` validates/refreshes.
+- **Local Supabase ports 553xx** so jawla runs alongside the owner's other local stack (543xx).
+- **Local env**: `npm run db:env` writes the local stack's values to `.env.development.local`, so
+  `next dev` never points at production.
+- **AC-9 (payments)**: `PaymentProvider` + HMAC-signed fake provider; the fake is refused when
+  `VERCEL_ENV=production`.
+- **AC-19**: `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` (wizard's name) replaces the planned
+  `NEXT_PUBLIC_POSTHOG_KEY`; the host is fixed to US cloud in the `/ingest` rewrites.
+- Sentry example page and API route removed after verifying the Sentry setup.
+
 ## Follow-up
 
 - [x] Owner ratified this spec, 2026-09-27

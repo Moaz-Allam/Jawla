@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens: the only source of raw values (context/ui-tokens.md). Components use these
+ * utilities (bg-primary, text-ink, rounded-card, text-h1 ...) and never raw hex or px.
+ */
+@theme {
+  /* Color (brief §27) */
+  --color-primary: #163b5c;
+  --color-secondary: #2b8c87;
+  --color-accent: #e7a33e;
+  --color-sand: #e7d8be;
+  --color-bg: #faf9f6;
+  --color-surface: #ffffff;
+  --color-ink: #20262d;
+  --color-ink-muted: #68727d;
+  --color-success: #2f7a58;
+  --color-danger: #b84c4c;
+
+  /* Typography (brief §29). Arabic swaps the family below; sizes are shared. */
+  --font-sans: var(--font-inter), var(--font-cairo), system-ui, Arial, sans-serif;
+  --text-h1: 2rem;
+  --text-h1--line-height: 1.2;
+  --text-h1-lg: 2.75rem;
+  --text-h1-lg--line-height: 1.15;
+  --text-h2: 1.625rem;
+  --text-h2--line-height: 1.25;
+  --text-h2-lg: 1.875rem;
+  --text-h2-lg--line-height: 1.25;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5;
+
+  /* Shape and depth: restrained (brief §28: no heavy decoration) */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --shadow-card: 0 1px 2px rgb(32 38 45 / 0.06), 0 2px 8px rgb(32 38 45 / 0.06);
+
+  /* Motion: short and minimal */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 150ms;
+}
+
+html[lang="ar"] {
+  --font-sans: var(--font-cairo), var(--font-inter), system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+}

@@ -13,13 +13,16 @@ try {
 }
 
 // Secret files: .env, .env.local, .env.*.local, .env.sentry-build-plugin, etc. (.env.example is fine)
-const secretEnvFile = /\.env(?!\.example\b)(\.[\w-]+)*\b/;
+// Must look like a path (start, space, quote, slash, =) so `process.env.X` in code isn't matched.
+const secretEnvFile = /(^|[\s'"/\\=])\.env(?!\.example\b)(\.[\w-]+)*(?=$|[\s'";|&)>])/;
 const readVerb =
   /\b(cat|head|tail|less|more|type|grep|rg|sed|awk|findstr|strings|xxd|od|base64|source|Get-Content|gc|Select-String|sls|Import-Csv|code|notepad)\b|(^|[;&|]\s*)\.\s/i;
 
 const rules = [
   {
-    test: (c) => secretEnvFile.test(c) && readVerb.test(c),
+    // Same command segment: `cat .env.local` or `awk ... .env`, not `test -f .env.local && npm test | tail`.
+    test: (c) =>
+      c.split(/\|\||&&|[;|\n]/).some((seg) => secretEnvFile.test(seg) && readVerb.test(seg)),
     why: "Reading secret env files is blocked. Ask the owner for the variable NAME you need; values stay out of the session.",
   },
   {

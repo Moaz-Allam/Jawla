@@ -25,26 +25,23 @@ Sentry.init({
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
 
+// PostHog (spec 0001, AC-19). Without a token (local, tests, CI) it stays off instead of erroring.
 const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
-const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
 
-if (!projectToken) {
-  if (process.env.NODE_ENV === "development") {
-    throw new Error(
-      "NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN is configured",
-    );
-  }
-} else if (!host) {
-  if (process.env.NODE_ENV === "development") {
-    throw new Error(
-      "NEXT_PUBLIC_POSTHOG_HOST variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once NEXT_PUBLIC_POSTHOG_HOST is configured",
-    );
-  }
-} else {
+if (projectToken) {
   posthog.init(projectToken, {
-    api_host: host,
+    // First-party proxy (next.config.ts rewrites) so ad blockers don't drop events.
+    api_host: "/ingest",
+    ui_host: "https://us.posthog.com",
     defaults: "2026-01-30",
     capture_exceptions: true,
-    debug: process.env.NODE_ENV === "development",
+    // Tourists are anonymous; profiles only for identified staff (cheaper, less personal data).
+    person_profiles: "identified_only",
+    session_recording: {
+      maskAllInputs: true,
+      // Wrap any element that displays PII (e.g. traveler names) with data-ph-mask.
+      maskTextSelector: "[data-ph-mask]",
+    },
+    debug: process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_POSTHOG_DEBUG === "1",
   });
 }

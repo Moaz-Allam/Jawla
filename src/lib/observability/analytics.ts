@@ -1,0 +1,26 @@
+"use client";
+
+import posthog from "posthog-js";
+import { scrubPii } from "./pii";
+
+// Typed product events (brief §38). Each build position adds the events it owns; position 12 audits them.
+export type AnalyticsEvent =
+  | "homepage_viewed"
+  | "trip_viewed"
+  | "agency_viewed"
+  | "compare_started"
+  | "compare_viewed"
+  | "checkout_started"
+  | "checkout_abandoned"
+  | "payment_attempted"
+  | "payment_succeeded"
+  | "booking_confirmed"
+  | "cancellation_requested";
+
+type Properties = Record<string, string | number | boolean | null | undefined>;
+
+/** Capture an event without PII (rule 3). No-op when PostHog isn't configured. */
+export function track(event: AnalyticsEvent, properties: Properties = {}) {
+  if (!posthog.__loaded) return;
+  posthog.capture(event, scrubPii(properties));
+}

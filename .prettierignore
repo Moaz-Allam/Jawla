@@ -8,3 +8,6 @@ supabase/.temp/
 
 # Docs are hand-formatted prose and tables; Prettier would churn them.
 *.md
+
+# generated
+src/lib/supabase/database.types.ts
