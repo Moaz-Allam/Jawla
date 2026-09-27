@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
-import { sentryDataCollection, sentryDsn, sentryEnvironment } from "./sentry.shared";
+import { sentryDataCollection, sentryDsn, sentryEnvironment } from "../sentry.shared";
 
 // This file configures the initialization of Sentry on the client.
 // The added config here will be used whenever a users loads a page in their browser.
