@@ -44,6 +44,8 @@ const cases: [string, boolean][] = [
   ["grep -rn KEY . --exclude='.env*'", false],
   ["grep -rn KEY src docs", false],
   ["rg KEY", false],
+  ['grep -rlE "curl |wget " .claude/skills/supabase', false],
+  ["grep -rn 'a|b' .", true],
   ["rg --no-ignore KEY", true],
   // git
   ["git push --force origin main", true],

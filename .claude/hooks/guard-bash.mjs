@@ -14,11 +14,30 @@ try {
   process.exit(0); // unreadable input: don't block unrelated work
 }
 
-// Command segments: split on ; && || | and newlines (heredoc bodies included: they may be code).
-const segments = command
-  .split(/\|\||&&|[;|\n]/)
-  .map((s) => s.trim())
-  .filter(Boolean);
+// Command segments: split on ; & | and newlines outside quotes (heredoc bodies included: they may be
+// code). Quoted text stays in its segment, so `grep "a|b" dir` is one segment.
+function splitSegments(text) {
+  const out = [];
+  let current = "";
+  let quote = null;
+  for (const ch of text) {
+    if (quote) {
+      if (ch === quote) quote = null;
+      current += ch;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+    } else if (ch === ";" || ch === "|" || ch === "&" || ch === "\n") {
+      out.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  out.push(current);
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+const segments = splitSegments(command);
 const words = (seg) => seg.split(/\s+/).filter(Boolean);
 
 // A secret env file named as a path or glob: .env, .env.local, .env*, ./.env.x, ".env.local", ...
