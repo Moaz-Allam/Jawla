@@ -1,0 +1,10 @@
+.next/
+out/
+coverage/
+node_modules/
+package-lock.json
+next-env.d.ts
+supabase/.temp/
+
+# Docs are hand-formatted prose and tables; Prettier would churn them.
+*.md

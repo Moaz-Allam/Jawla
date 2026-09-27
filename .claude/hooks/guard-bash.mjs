@@ -27,11 +27,15 @@ const rules = [
     why: "Force-adding env files to git is blocked.",
   },
   {
-    test: (c) => /\brm\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)\b[^;&|]*\s(\/|~|\*|\.|\.\.|[A-Za-z]:[\\/]?)(\s|$)/.test(c),
+    test: (c) =>
+      /\brm\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)\b[^;&|]*\s(\/|~|\*|\.|\.\.|[A-Za-z]:[\\/]?)(\s|$)/.test(
+        c,
+      ),
     why: "Recursive force delete of a root, home, wildcard, or current directory is blocked.",
   },
   {
-    test: (c) => /\bRemove-Item\b[^;&|]*-Recurse[^;&|]*\s(\/|~|\*|\.|\.\.|[A-Za-z]:[\\/]?)(\s|$)/i.test(c),
+    test: (c) =>
+      /\bRemove-Item\b[^;&|]*-Recurse[^;&|]*\s(\/|~|\*|\.|\.\.|[A-Za-z]:[\\/]?)(\s|$)/i.test(c),
     why: "Recursive delete of a root, home, wildcard, or current directory is blocked.",
   },
   {
@@ -39,7 +43,8 @@ const rules = [
     why: "Force push is blocked (AGENTS.md → Git).",
   },
   {
-    test: (c) => /\bgit\s+reset\s+--hard\s+origin\//.test(c) || /\bgit\s+clean\s+-[a-z]*f[a-z]*d/.test(c),
+    test: (c) =>
+      /\bgit\s+reset\s+--hard\s+origin\//.test(c) || /\bgit\s+clean\s+-[a-z]*f[a-z]*d/.test(c),
     why: "Discarding work with reset --hard origin/ or clean -fd is blocked; ask the owner.",
   },
   {
