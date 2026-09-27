@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "@/i18n/routing";
-import { updateSession } from "@/lib/supabase/proxy";
+import { refreshSession } from "@/lib/supabase/proxy";
 
 const handleI18nRouting = createIntlMiddleware(routing);
 
@@ -12,13 +12,19 @@ const supabaseConfigured = Boolean(
 );
 
 export async function proxy(request: NextRequest) {
-  // Locale routing decides the response (rewrite/redirect); Supabase refreshes auth cookies on it.
+  // 1. Refresh the session first so the refreshed cookies are on the request...
+  const refreshed = supabaseConfigured ? await refreshSession(request) : [];
+  // 2. ...then route locales: next-intl copies the (now updated) request headers downstream.
   const response = handleI18nRouting(request);
-  return supabaseConfigured ? updateSession(request, response) : response;
+  // 3. Send the refreshed cookies to the browser too.
+  for (const { name, value, options } of refreshed) {
+    response.cookies.set(name, value, options);
+  }
+  return response;
 }
 
 export const config = {
-  // Skip API routes, Next internals, Vercel internals, the analytics/error tunnels
-  // (/monitoring = Sentry, /ingest = PostHog), and files with an extension.
-  matcher: ["/((?!api|_next|_vercel|monitoring|ingest|.*\\..*).*)"],
+  // Skip API routes, Next/Vercel internals, the analytics/error tunnels (/monitoring = Sentry,
+  // /ingest = PostHog) as whole path segments, and files with an extension.
+  matcher: ["/((?!(?:api|_next|_vercel|monitoring|ingest)(?:/|$)|.*\\..*).*)"],
 };

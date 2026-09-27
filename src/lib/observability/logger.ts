@@ -2,9 +2,10 @@ import "server-only";
 import { SeverityNumber } from "@opentelemetry/api-logs";
 import { after } from "next/server";
 import { getLogProvider } from "./otel";
-import { scrubPii } from "./pii";
+import { redactText, scrubPii } from "./pii";
 
-// The only way server code logs (context/code-standards.md). Attributes are scrubbed of PII (rule 3).
+// The only way server code logs (context/code-standards.md). Message and attributes are scrubbed of
+// PII (rule 3).
 
 type Attributes = Record<string, string | number | boolean | null | undefined>;
 type Level = "debug" | "info" | "warn" | "error";
@@ -16,26 +17,37 @@ const severity: Record<Level, SeverityNumber> = {
   error: SeverityNumber.ERROR,
 };
 
+let flushScheduled = false;
+
 function emit(level: Level, message: string, attributes: Attributes = {}) {
+  const body = redactText(message);
   const clean = scrubPii(attributes);
   const provider = getLogProvider();
 
   if (!provider) {
-    if (process.env.NODE_ENV !== "production") console[level](message, clean);
+    // No exporter (token unset, edge runtime): keep warnings and errors visible in platform logs.
+    if (process.env.NODE_ENV !== "production" || level === "warn" || level === "error") {
+      console[level](body, clean);
+    }
     return;
   }
 
   provider.getLogger("jawla-web").emit({
     severityNumber: severity[level],
     severityText: level.toUpperCase(),
-    body: message,
+    body,
     attributes: clean,
   });
 
+  if (flushScheduled) return;
   try {
-    // Flush once the response is sent; outside a request scope `after` throws and the
-    // batch processor's timer flushes instead.
-    after(() => provider.forceFlush());
+    // One flush after the response is sent, however many lines the request logged. Outside a
+    // request scope `after` throws and the batch processor's timer flushes instead.
+    after(async () => {
+      flushScheduled = false;
+      await provider.forceFlush();
+    });
+    flushScheduled = true;
   } catch {
     // not in a request scope
   }

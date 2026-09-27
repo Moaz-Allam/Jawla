@@ -9,6 +9,13 @@ describe("findPhysicalClasses (AC-18)", () => {
     ).toEqual(["ml-4", "pr-2", "text-left", "left-0", "rounded-l-md", "border-r", "-mr-1"]);
   });
 
+  it("flags Tailwind v4 CSS-variable shorthand", () => {
+    expect(findPhysicalClasses('className="ml-(--gutter) left-(--x) ms-(--gutter)"')).toEqual([
+      "ml-(--gutter)",
+      "left-(--x)",
+    ]);
+  });
+
   it("allows logical utilities and unrelated words", () => {
     expect(
       findPhysicalClasses(

@@ -16,7 +16,7 @@ export default function HomePage({ params }: Props) {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-4 py-12">
-      <p className="text-small font-semibold tracking-wide text-secondary">{brand.name[locale]}</p>
+      <p className="text-body font-semibold text-primary ltr:tracking-wide">{brand.name[locale]}</p>
       <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("tagline")}</h1>
       <p className="text-body text-ink-muted">{t("comingSoon")}</p>
       <div>

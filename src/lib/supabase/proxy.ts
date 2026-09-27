@@ -1,15 +1,20 @@
-import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import type { NextRequest } from "next/server";
 import type { Database } from "./database.types";
 import { supabasePublishableKey, supabaseUrl } from "./env";
 
-// Refreshes the Supabase auth session on each request and writes updated cookies to the response.
-// `response` lets a caller (e.g. the i18n proxy) supply its own response to carry the cookies.
-export async function updateSession(
-  request: NextRequest,
-  response: NextResponse = NextResponse.next({ request }),
-): Promise<NextResponse> {
-  const supabaseResponse = response;
+export type CookieToSet = { name: string; value: string; options: CookieOptions };
+
+/**
+ * Validates the Supabase session and refreshes it if expired.
+ *
+ * Refreshed cookies are written onto `request.cookies` (so any response built from this request
+ * afterwards forwards them to server components in the same request) and returned so the caller
+ * can also set them on its response for the browser. Call this BEFORE building the response:
+ * a response built earlier holds a stale copy of the request headers.
+ */
+export async function refreshSession(request: NextRequest): Promise<CookieToSet[]> {
+  const refreshed: CookieToSet[] = [];
 
   const supabase = createServerClient<Database>(supabaseUrl(), supabasePublishableKey(), {
     cookies: {
@@ -17,11 +22,9 @@ export async function updateSession(
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
-        for (const { name, value, options } of cookiesToSet) {
-          supabaseResponse.cookies.set(name, value, options);
+        for (const cookie of cookiesToSet) {
+          request.cookies.set(cookie.name, cookie.value);
+          refreshed.push(cookie);
         }
       },
     },
@@ -31,5 +34,5 @@ export async function updateSession(
   // expired sessions. Code in between can cause users to be randomly logged out.
   await supabase.auth.getClaims();
 
-  return supabaseResponse;
+  return refreshed;
 }

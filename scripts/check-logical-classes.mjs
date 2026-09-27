@@ -6,8 +6,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Tailwind spacing/position values: numbers/fractions, px, auto, full, or [arbitrary].
-const VALUE = String.raw`(?:\d[\w./]*|px|auto|full|\[[^\]\s]+\])`;
+// Tailwind spacing/position values: numbers/fractions, px, auto, full, [arbitrary], (--css-var).
+const VALUE = String.raw`(?:\d[\w./]*|px|auto|full|\[[^\]\s]+\]|\([^)\s]+\))`;
 const PHYSICAL = new RegExp(
   String.raw`(?<![\w-])-?(?:` +
     String.raw`(?:ml|mr|pl|pr|left|right|scroll-m[lr]|scroll-p[lr])-${VALUE}` +

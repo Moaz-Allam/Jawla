@@ -12,7 +12,7 @@ function blocked(command: string): boolean {
 }
 
 const cases: [string, boolean][] = [
-  // secret env files
+  // secret env files: any command that names one
   ["cat .env.local", true],
   ["head -5 .env", true],
   ["Get-Content .env.sentry-build-plugin", true],
@@ -22,12 +22,29 @@ const cases: [string, boolean][] = [
   ["cat .env.local | grep KEY", true],
   ["grep KEY < .env.local", true],
   ["awk '{print}' .env", true],
+  ["cat .env*", true],
+  ["node -e \"console.log(require('fs').readFileSync('.env.local','utf8'))\"", true],
+  ["cp .env.local /tmp/x && cat /tmp/x", true],
+  ["dd if=.env.local", true],
+  ["[IO.File]::ReadAllText('.env.local')", true],
+  ["git diff .env.local", true],
   ["git add -f .env.local", true],
+  ["python - <<'EOF'\nprint(open('.env.local').read())\nEOF", true],
+  // allowed: names only, never contents
   ["cat .env.example", false],
   ["vercel env pull .env.local", false],
   ["test -f .env.development.local && npm test 2>&1 | tail -3", false],
+  ["ls -a", false],
+  ["git check-ignore -v .env .env.local", false],
   ["sed -i 's/x/process.env.PAYMENT_PROVIDER/' src/lib/payments/index.ts", false],
   ["grep -rn process.env.NEXT_PUBLIC src", false],
+  // recursive search over the repo root
+  ["grep -rn KEY .", true],
+  ["grep -r SECRET", true],
+  ["grep -rn KEY . --exclude='.env*'", false],
+  ["grep -rn KEY src docs", false],
+  ["rg KEY", false],
+  ["rg --no-ignore KEY", true],
   // git
   ["git push --force origin main", true],
   ["git push -f", true],
@@ -37,9 +54,14 @@ const cases: [string, boolean][] = [
   // deletes
   ["rm -rf /", true],
   ["rm -rf .", true],
+  ["rm -rf ./", true],
+  ["rm -rf /*", true],
+  ["rm -r -f /", true],
+  ["rm --recursive --force ~", true],
   ["Remove-Item -Recurse -Force .", true],
   ["rm -rf node_modules", false],
   ["rm -rf .next", false],
+  ["rm -f build.log", false],
   // database and deploys
   ["psql -c 'DROP SCHEMA public cascade'", true],
   ["npx supabase db reset --linked", true],

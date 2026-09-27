@@ -21,6 +21,17 @@ test("language switch opens the Arabic home right-to-left", async ({ page }) => 
   );
 });
 
+test("unknown paths show the localized not-found page", async ({ page }) => {
+  const en = await page.goto("/no-such-page");
+  expect(en?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("We couldn't find that page.");
+
+  const ar = await page.goto("/ar/no-such-page");
+  expect(ar?.status()).toBe(404);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("لم نعثر على هذه الصفحة.");
+});
+
 test("no horizontal scroll at 390px in either locale", async ({ page }) => {
   for (const path of ["/", "/ar"]) {
     await page.goto(path);

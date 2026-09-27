@@ -48,8 +48,10 @@ Everything else: tests land with the code, in the same change.
 - Server code logs only through `src/lib/observability/logger.ts` (OpenTelemetry → PostHog Logs).
 - Analytics events only through typed helpers in `src/lib/observability/analytics.ts`.
 - **Never send tourist PII** (name, email, phone, nationality) or secrets to logs, events, or replay.
-  Use booking reference / internal IDs instead. Session replay masks all inputs; wrap any element
-  that displays PII with PostHog's no-capture marker.
+  Use booking reference / internal IDs, and trip ids/slugs (keys containing `name`, `email`,
+  `phone`, `contact`... are dropped by `scrubPii`). Session replay masks all inputs; any element that
+  displays PII gets `data-ph-mask` (masks replay text) and class `ph-no-capture` (excluded from
+  autocapture). URL query params `token`, `email`, `phone`, `code` are stripped before sending.
 
 ## Validation and errors
 

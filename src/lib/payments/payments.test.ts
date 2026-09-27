@@ -3,13 +3,14 @@ import { createFakeProvider, signFakeCallback } from "./fake";
 import { resolvePaymentProviderName } from "./index";
 
 describe("resolvePaymentProviderName", () => {
-  it("defaults to the fake provider outside production", () => {
+  it("defaults to the fake provider locally and in CI", () => {
     expect(resolvePaymentProviderName({})).toBe("fake");
-    expect(resolvePaymentProviderName({ VERCEL_ENV: "preview" })).toBe("fake");
+    expect(resolvePaymentProviderName({ VERCEL_ENV: "development" })).toBe("fake");
   });
 
-  it("refuses the fake provider in production", () => {
+  it("refuses the fake provider on any deployment", () => {
     expect(() => resolvePaymentProviderName({ VERCEL_ENV: "production" })).toThrow(/not allowed/);
+    expect(() => resolvePaymentProviderName({ VERCEL_ENV: "preview" })).toThrow(/not allowed/);
   });
 });
 
@@ -21,14 +22,15 @@ describe("fake provider callbacks", () => {
     amountPiasters: 600000,
   });
 
-  it("accepts a correctly signed callback", async () => {
-    const provider = createFakeProvider();
-    const result = await provider.verifyCallback({
-      headers: { "x-fake-signature": signFakeCallback(body) },
+  const verify = (b: unknown, signature?: string) =>
+    createFakeProvider().verifyCallback({
+      headers: signature ? { "x-fake-signature": signature } : {},
       query: {},
-      body,
+      body: b,
     });
-    expect(result).toEqual({
+
+  it("accepts a correctly signed callback", async () => {
+    expect(await verify(body, signFakeCallback(body))).toEqual({
       providerPaymentId: "fake_1",
       bookingReference: "BK-00231",
       status: "PAID",
@@ -36,15 +38,23 @@ describe("fake provider callbacks", () => {
     });
   });
 
-  it("rejects a missing or forged signature", async () => {
-    const provider = createFakeProvider();
-    expect(await provider.verifyCallback({ headers: {}, query: {}, body })).toBeNull();
-    expect(
-      await provider.verifyCallback({
-        headers: { "x-fake-signature": signFakeCallback(body.replace("PAID", "FAILED")) },
-        query: {},
-        body,
-      }),
-    ).toBeNull();
+  it("rejects a missing, forged, or wrong-length signature", async () => {
+    expect(await verify(body)).toBeNull();
+    expect(await verify(body, signFakeCallback(body.replace("PAID", "FAILED")))).toBeNull();
+    expect(await verify(body, "abc")).toBeNull();
+  });
+
+  it("rejects a non-string body", async () => {
+    expect(await verify(JSON.parse(body), signFakeCallback(body))).toBeNull();
+  });
+
+  it("rejects a signed body with an unknown status, a fractional amount, or invalid JSON", async () => {
+    for (const bad of [
+      body.replace('"PAID"', '"REFUNDED"'),
+      body.replace("600000", "6000.5"),
+      "not json",
+    ]) {
+      expect(await verify(bad, signFakeCallback(bad))).toBeNull();
+    }
   });
 });

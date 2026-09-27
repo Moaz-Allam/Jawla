@@ -10,9 +10,11 @@ export function resolvePaymentProviderName(env: {
   VERCEL_ENV?: string;
 }): string {
   const name = env.PAYMENT_PROVIDER ?? "fake";
-  if (name === "fake" && env.VERCEL_ENV === "production") {
+  // The fake's signing secret is public, so any deployed environment could be sent forged "PAID"
+  // callbacks. Local machines and CI only; previews use the provider's sandbox.
+  if (name === "fake" && (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview")) {
     throw new Error(
-      "The fake payment provider is not allowed in production. Set PAYMENT_PROVIDER.",
+      `The fake payment provider is not allowed on ${env.VERCEL_ENV} deployments. Set PAYMENT_PROVIDER.`,
     );
   }
   return name;

@@ -6,8 +6,8 @@ design > advanced features. Product brief: `docs/brief/pilot-features.md`.
 
 ## Status
 
-Position 00 (scaffold) built on branch `pos/00-scaffold` (2026-09-27): tooling, local Supabase + pgTAP, Supabase clients, payment seam, rule-4 lint, tokens, EN/AR RTL routing, Sentry + PostHog + server logs, CI. No product features yet. Next: position 00 (spec 0001), after
-the owner ratifies it. Current state and open questions: `context/progress-tracker.md`.
+Position 00 (scaffold) built on branch `pos/00-scaffold` (2026-09-27): tooling, local Supabase + pgTAP, Supabase clients, payment seam, rule-4 lint, tokens, EN/AR RTL routing, Sentry + PostHog + server logs, CI. No product features yet. Next: gate G0 (CI green on the PR) → merge → spec for position 01 (staff
+auth). Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
 
@@ -21,7 +21,7 @@ the owner ratifies it. Current state and open questions: `context/progress-track
 | Hosting / CI | Vercel project `jawla` (connected to GitHub; functions must run in `fra1`, set at position 00) + Supabase cloud; GitHub Actions CI added at position 00 |
 | Tests | vitest 5.0.2, pgTAP (`supabase test db`), @playwright/test 1.63.0 |
 | Quality | eslint **9.39.5** (not 10: eslint-config-next 16.3.6's bundled eslint-plugin-react breaks on 10), eslint-config-next 16.3.6 (brings typescript-eslint), prettier 3.9.9, husky 9.1.7 + lint-staged 17.6.0 (pre-commit) |
-| Services | Paymob (EGP, sandbox; live pending company registration), Resend (email + Supabase Auth SMTP), Sentry (EU), PostHog (US cloud: posthog-js 1.434.15, posthog-node 5.54.1; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor. Other SDK versions pinned at the position that adds them |
+| Services | Paymob (EGP, sandbox; live pending company registration), Resend (email + Supabase Auth SMTP), Sentry (EU; @sentry/nextjs 11.0.0), PostHog (US cloud: posthog-js 1.434.15; posthog-node 5.54.1 planned for position 05, not installed; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor. Other SDK versions pinned at the position that adds them |
 | Undecided | Payment fallback (Q5), rate-limit store (Q23). See open questions |
 
 Never add a dependency without pinning its exact version and recording it here.

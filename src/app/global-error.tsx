@@ -1,10 +1,14 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
-import NextError from "next/error";
-import { useEffect } from "react";
 import posthog from "posthog-js";
+import { useEffect } from "react";
+import ar from "../../messages/ar.json";
+import en from "../../messages/en.json";
+import "./globals.css";
 
+// Last-resort error page: replaces the root layout, so it can't use next-intl's provider. It reads
+// the same message files directly and picks the locale from the URL.
 export default function GlobalError({
   error,
   reset,
@@ -14,27 +18,32 @@ export default function GlobalError({
 }>) {
   useEffect(() => {
     Sentry.captureException(error);
-
-    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
-      posthog.captureException(error);
-    }
+    if (posthog.__loaded) posthog.captureException(error);
   }, [error]);
 
-  const retryError = () => {
-    if (process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN && process.env.NEXT_PUBLIC_POSTHOG_HOST) {
-      posthog.capture("error_recovery_attempted");
-    }
+  const isArabic = typeof window !== "undefined" && /^\/ar(\/|$)/.test(window.location.pathname);
+  const t = (isArabic ? ar : en).errors;
 
+  const retry = () => {
+    if (posthog.__loaded) posthog.capture("error_recovery_attempted");
     reset();
   };
 
   return (
-    <html lang="en">
-      <body>
-        <NextError statusCode={0} />
-        <button type="button" onClick={retryError}>
-          Try again
-        </button>
+    <html lang={isArabic ? "ar" : "en"} dir={isArabic ? "rtl" : "ltr"}>
+      <body className="min-h-dvh font-sans text-body antialiased">
+        <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-4 py-12">
+          <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t.somethingWentWrong}</h1>
+          <div>
+            <button
+              type="button"
+              onClick={retry}
+              className="inline-flex min-h-11 items-center rounded-control bg-primary px-5 text-body font-semibold text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {t.tryAgain}
+            </button>
+          </div>
+        </main>
       </body>
     </html>
   );

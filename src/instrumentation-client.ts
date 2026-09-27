@@ -1,6 +1,15 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
 import { sentryDataCollection, sentryDsn, sentryEnvironment } from "../sentry.shared";
+import { stripSensitiveParams } from "./lib/observability/pii";
+
+const URL_PROPERTIES = [
+  "$current_url",
+  "$referrer",
+  "$initial_current_url",
+  "$initial_referrer",
+  "$pathname",
+];
 
 // This file configures the initialization of Sentry on the client.
 // The added config here will be used whenever a users loads a page in their browser.
@@ -41,6 +50,15 @@ if (projectToken) {
       maskAllInputs: true,
       // Wrap any element that displays PII (e.g. traveler names) with data-ph-mask.
       maskTextSelector: "[data-ph-mask]",
+    },
+    // Booking-access links may carry tokens or contact details in the URL (rule 3).
+    before_send: (event) => {
+      if (!event?.properties) return event;
+      for (const key of URL_PROPERTIES) {
+        const value = event.properties[key];
+        if (typeof value === "string") event.properties[key] = stripSensitiveParams(value);
+      }
+      return event;
     },
     debug: process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_POSTHOG_DEBUG === "1",
   });

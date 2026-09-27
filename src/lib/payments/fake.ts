@@ -1,10 +1,18 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
 import type { PaymentProvider, PaymentStatus } from "./types";
 
 // Deterministic provider for tests and local dev. Callbacks are HMAC-signed like a real provider's,
-// so callback-handling code is exercised the same way. Never allowed in production (see index.ts).
+// so callback-handling code is exercised the same way. Refused on any deployment (see index.ts).
 
 export const FAKE_CALLBACK_SECRET = "fake-provider-test-secret";
+
+const callbackBody = z.object({
+  providerPaymentId: z.string().min(1),
+  bookingReference: z.string().min(1),
+  status: z.enum(["PENDING", "PAID", "FAILED"]),
+  amountPiasters: z.number().int().positive(),
+});
 
 export function signFakeCallback(payload: string): string {
   return createHmac("sha256", FAKE_CALLBACK_SECRET).update(payload).digest("hex");
@@ -32,12 +40,16 @@ export function createFakeProvider(): PaymentProvider {
       const given = Buffer.from(signature);
       if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
 
-      const event = JSON.parse(body) as {
-        providerPaymentId: string;
-        bookingReference: string;
-        status: "PENDING" | "PAID" | "FAILED";
-        amountPiasters: number;
-      };
+      let json: unknown;
+      try {
+        json = JSON.parse(body);
+      } catch {
+        return null;
+      }
+      const parsed = callbackBody.safeParse(json);
+      if (!parsed.success) return null;
+      const event = parsed.data;
+
       payments.set(event.providerPaymentId, { status: event.status });
       return {
         providerPaymentId: event.providerPaymentId,

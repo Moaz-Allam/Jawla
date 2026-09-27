@@ -3,5 +3,12 @@
     "tagline": "اكتشف واحجز تجارب موثوقة في جميع أنحاء مصر.",
     "comingSoon": "نستعد للإطلاق. الرحلات متاحة قريبًا.",
     "switchLanguage": "English"
+  },
+  "errors": {
+    "notFoundTitle": "لم نعثر على هذه الصفحة.",
+    "notFoundBody": "ربما يكون الرابط قديمًا أو مكتوبًا بشكل خاطئ.",
+    "backHome": "العودة إلى الرئيسية",
+    "somethingWentWrong": "حدث خطأ ما.",
+    "tryAgain": "حاول مرة أخرى"
   }
 }

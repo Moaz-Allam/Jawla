@@ -241,6 +241,24 @@ Deviations from the plan above, found while building; each is reflected in `AGEN
 - **AC-19**: `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` (wizard's name) replaces the planned
   `NEXT_PUBLIC_POSTHOG_KEY`; the host is fixed to US cloud in the `/ingest` rewrites.
 - Sentry example page and API route removed after verifying the Sentry setup.
+- **AC-12**: Claude Code deny rules list env file names explicitly (root and `**/`) rather than a
+  `.env.*` wildcard, because a wildcard would also deny `.env.example`; the guard hook blocks any
+  shell command that names a secret env file, including globs.
+- **Payments**: the fake provider is refused on preview as well as production deployments (its
+  signing secret is public); previews will use the Paymob sandbox.
+
+**Fresh-context review (2026-09-27, slice-reviewer):** no critical findings; 4 major findings fixed
+before merge, each with a test that fails on the old behavior:
+1. `proxy.ts` refreshed the session after next-intl had copied the request headers, so server
+   components saw stale cookies (random logouts). Now refresh → route → copy cookies.
+2. Rule-4 lint missed bracket/template/destructured key access, relative and dynamic imports.
+3. PII scrubbing missed camelCase keys (`customerName`, `phoneNumber`).
+4. AC-21 now tests the logger and analytics helpers, not only the scrub function.
+
+Minor findings fixed in the same pass: callback body validated with Zod, wrong-length signatures,
+guard-hook bypasses (globs, other read verbs, recursive grep, `rm` flag variants), matview check in
+pgTAP, CSS-variable classes in the RTL check, localized 404 and bilingual global error, PostHog URL
+param scrubbing, logger message redaction and single flush, safe `db:types`.
 
 ## Follow-up
 

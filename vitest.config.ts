@@ -18,5 +18,7 @@ export default defineConfig({
       ".claude/hooks/*.test.ts",
       "*.test.ts",
     ],
+    // next-intl's ESM imports `next/server` without an extension; let Vite resolve it.
+    server: { deps: { inline: ["next-intl"] } },
   },
 });
