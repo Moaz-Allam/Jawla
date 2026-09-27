@@ -48,8 +48,8 @@ A row is checked only when its spec's acceptance criteria are met, not when the 
 | # | Position (one capability, end to end) | Brief | Pri | Spec | Status |
 |---|---|---|---|---|---|
 | 00 | Scaffold: tooling, local Supabase, CI, lint-enforced doors, design tokens + brand config, en/ar RTL routing, PostHog analytics/replay/logs basics, placeholder page, Vercel previews | §26–29, §42 d1–2 | P0 | [0001](../docs/specs/0001-project-scaffold.md) | ✅ 2026-09-27 ([PR #1](https://github.com/Moaz-Allam/Jawla/pull/1), G0 passed) |
-| 01 | Staff auth: admin + agency login, roles, role-gated admin and portal shells; audit-log table + trigger pattern | §23, §24, §35, §36 | P0 | — | ☐ |
-| 02 | Trips: admin creates agency (minimal) + trip with media, publishes → public trip details page `/trips/[slug]` with SEO basics | §6, §24, §33, §34 | P0 | — | ☐ |
+| 01 | Staff auth: admin + agency login (temporary passwords), roles, role-gated admin and portal shells, minimal agencies (create/rename/disable), audit-log table + trigger pattern | §23, §24, §25, §35, §36 | P0 | [0002](../docs/specs/0002-staff-auth-roles-audit.md) | ☐ Spec Accepted; ready to build |
+| 02 | Trips: admin extends the agency record (from 01) and creates a trip with media, publishes → public trip details page `/trips/[slug]` with SEO basics | §6, §24, §33, §34 | P0 | — | ☐ |
 | 03 | Departures + live inventory: admin creates departures, sets allocation → trip page shows dates and live seats | §10, §24 | P0 | — | ☐ |
 | 04 | Checkout hold: departure + travelers → Turnstile + rate limit → atomic 10-min hold → traveler details → booking `CHECKOUT_HOLD`; expiry releases seats | §12–15; tests 1–3 | P0 | — | ☐ |
 | 05 | Payment + confirmation: provider adapter (or approved fallback) → `PAID` → `CONFIRMED`; failure releases hold; confirmation page + email | §16, §17, §21; test 4 | P0 | — | ☐ |
@@ -70,7 +70,7 @@ P2 (reviews, advanced SEO, extra filters, animations, cosmetics) is not schedule
 |---|---|---|
 | G0 | 00 | All spec 0001 acceptance criteria pass on a clean clone; CI green; staging URL serves the placeholder |
 | G1 | 05 | P0 booking journey works end to end on a 390px phone in English and Arabic; brief tests 1–4 pass (automated); Sentry capturing staging errors; uptime alert live; **independent security review** (fresh reviewer, not the building session) of auth, RLS, holds, payment callback |
-| G2 | 12 | Brief tests 5–10 pass; second independent review covering agency portal, cancellation/refund, booking access |
+| G2 | 12 | Brief tests 5–10 pass; second independent review covering agency portal, cancellation/refund, booking access; **admins must sign in with authenticator-app two-step login** (spec 0002 follow-up) |
 | G3 | 13 | Brief §44 launch criteria met with a real trip, real departure, real EGP payment. **Before real data enters:** wipe the production DB of all pre-launch test data and re-apply migrations cleanly; load real agencies/trips/departures; create `jawla-staging` and point the Vercel Preview env's Supabase vars at it (previews must never touch real bookings); recheck the free-plan limits (Vercel Hobby terms, Supabase 7-day pause, no backups) |
 
 ## Parallel tracks (non-code)

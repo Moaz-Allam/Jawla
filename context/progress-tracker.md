@@ -24,7 +24,7 @@ in `project-overview.md` §6).*
   still 403 on the personal scope (CLI works).
 - **2026-09-27:** PR #1 squash-merged to `main` (`c2431a5`); **gate G0 passed** (CI green on a clean
   runner). Position 00 done.
-- **Next:** review/install library skills → spec for position 01 (staff auth).
+- **Next:** build position 01 from spec 0002 on branch `pos/01-staff-auth`.
 
 ## Blockers
 
@@ -50,6 +50,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 | 2026-09-27 | Local Supabase on ports 553xx; `npm run db:env` writes local values to `.env.development.local` | Default | AGENTS.md |
 | 2026-09-27 | Spec 0001 **Accepted**; 14-position build order confirmed | Owner | spec 0001, build-plan |
 | 2026-09-27 | **Free plans for now: Vercel Hobby + Supabase Free.** Supersedes the Pro recommendation. Known limits, revisit before launch: Vercel Hobby terms are non-commercial; Supabase Free pauses a project after 7 days of low activity and has no backups | Owner | S2, S3 |
+| 2026-09-27 | **Spec 0002 Accepted** (staff auth): roles in a `staff_members` table read by private DB helpers; one login per agency; temporary passwords now, email invites + self-service reset at position 05; browser-side sign in; role/agency/email/slug fixed after creation; generic `audit_log` written by triggers (resets audited as `staff.password_issued`); admin UI English, portal EN + AR; admin MFA required before G2 | Owner | spec 0002 |
 | 2026-09-27 | **No staging DB until launch.** Pre-launch, previews and production share the Jawla DB (all data is test data). At gate G3: wipe prod, load real data, create `jawla-staging` (2nd free project in the Jawla org), point Vercel Preview env at it. Mandatory once real bookings exist | Owner | build-plan G3 |
 | 2026-09-27 | ~~Staging DB: free `jawla-staging` as the second free project in the Jawla org~~ deferred to launch (row above) | Default | S3 |
 | 2026-09-27 | ~~Staging DB: option **B**, free `jawla-staging` in org "Moaz" after pausing idle `quraan`~~ superseded same day (placement above) | Owner | S3 |
