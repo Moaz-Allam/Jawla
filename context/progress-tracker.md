@@ -18,14 +18,22 @@ in `project-overview.md` §6).*
   payment seam + fake provider, rule-4 lint rules with tests, tokens in `@theme`, Inter + Cairo,
   EN/AR RTL routing via next-intl, PostHog proxy + masked replay + OTel server logs, PII scrubbing,
   husky/lint-staged, CI workflow, Playwright smoke at 390px, `vercel.json` → `fra1`.
-- **Next:** gate G0 (clean-clone checks + CI green) → merge PR → position 01 (staff auth) spec.
+- **2026-09-27:** PR [#1](https://github.com/Moaz-Allam/Jawla/pull/1) open. Fresh-context review: 0 critical,
+  4 major fixed with tests. GitHub CI green on a clean runner (checks, pgTAP, e2e); Vercel preview
+  deployed. Supabase + Vercel CLIs linked; Supabase connector sees the Jawla org; Vercel connector
+  still 403 on the personal scope (CLI works).
+- **Next:** merge PR #1 (gate G0) → create `jawla-staging` and point Vercel Preview env at it →
+  review/install library skills → spec for position 01 (staff auth).
 
 ## Blockers
 
 - **Top risk:** company registration in progress → Paymob live keys may not arrive before October 7.
   Q5 (approved fallback) must be settled before position 05. The adapter + fake provider lets 01–04
   proceed.
-- Owner setup checklist S2–S4 blocks position 00's staging and CI criteria.
+- `jawla-staging` must exist and back the Vercel Preview env before position 01's first migration
+  (otherwise previews write to the production DB).
+- Free plans (owner decision): before launch, recheck Vercel Hobby's non-commercial terms and
+  Supabase Free's 7-day pause / no backups against real bookings.
 
 ## Decision log
 
@@ -40,7 +48,9 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 | 2026-09-27 | Error handling: expected failures are `{ ok: false, code }` results mapped to messages; unexpected errors throw to Sentry | Default | code-standards |
 | 2026-09-27 | Local Supabase on ports 553xx; `npm run db:env` writes local values to `.env.development.local` | Default | AGENTS.md |
 | 2026-09-27 | Spec 0001 **Accepted**; 14-position build order confirmed | Owner | spec 0001, build-plan |
-| 2026-09-27 | Staging DB: option **B**, free `jawla-staging` in org "Moaz" after pausing idle `quraan` (may auto-pause when idle) | Owner | S3 |
+| 2026-09-27 | **Free plans for now: Vercel Hobby + Supabase Free.** Supersedes the Pro recommendation. Known limits, revisit before launch: Vercel Hobby terms are non-commercial; Supabase Free pauses a project after 7 days of low activity and has no backups | Owner | S2, S3 |
+| 2026-09-27 | Staging DB: free `jawla-staging` as the **second free project in the Jawla org** (the free plan allows 2 per org), so `quraan` stays untouched. Supersedes option B's placement | Default | S3 |
+| 2026-09-27 | ~~Staging DB: option **B**, free `jawla-staging` in org "Moaz" after pausing idle `quraan`~~ superseded same day (placement above) | Owner | S3 |
 | 2026-09-27 | GitHub: **Moaz-Allam/jawla**, private | Owner | S4 |
 | 2026-09-27 | **npm** with exact pins (`.npmrc` `save-exact=true`), replacing pnpm: wizards and Vercel already on npm | Owner | spec 0001 |
 | 2026-09-27 | Removed `flags` + `@flags-sdk/posthog` (not in brief) | Owner | package.json |
@@ -103,8 +113,8 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | # | Action (owner) | Then Claude | Blocks |
 |---|---|---|---|
 | S1 | Apply to Paymob (sandbox now, live when company registration completes) | Integrate sandbox at 05 | 05 live |
-| S2 | Create Vercel **Pro** team "Jawla" (paid, not trial: paid Pro includes one free first-year domain), spend alert ~$50, `vercel login` | Link project, set `fra1`, previews | 00 (AC-15) |
-| S3 | ✅ partly: org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`) exist, linked locally, Vercel integration added env. Confirm org is on **Pro**. Create Supabase **Pro** org "Jawla"; prod = existing "Jawla" project; staging = option B (free `jawla-staging` in org "Moaz" after pausing `quraan`); `npx supabase login` | Link projects, migrations, env wiring | 00 (AC-15) |
+| S2 | ✅ Vercel project `jawla` on **Hobby** (owner: free for now), GitHub connected, CLI linked. Reconnect the Vercel connector to the personal scope `moaz-allam-4163s-projects` (currently 403) | ✅ previews deploy; `fra1` pinned | — |
+| S3 | ✅ Org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**, CLI logged in + linked, connector sees it. ☐ Create `jawla-staging` (Frankfurt) in the Jawla org, or tell Claude to | Point Vercel **Preview** Supabase env at staging (today Preview shares Production's keys, so PR previews would hit the prod DB) | **01** (first migration) |
 | S4 | Confirm GitHub repo name + private + personal/org | Create repo via `gh`, branch protection requiring CI | 00 (AC-13) |
 | S5 | Domain (placeholder OK): free via paid Vercel Pro, or `.com` via Cloudflare Registrar | DNS for Vercel + Resend (SPF/DKIM/DMARC) | 05 email, launch |
 | S6 | Create Resend account, verify domain, add API key to Vercel env | Email door + Supabase Auth SMTP | 05 |
