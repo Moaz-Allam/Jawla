@@ -77,4 +77,38 @@ commission rate at time of booking.
 - **Payment adapter + fallback**: TBD at 05.
 - **Tourist booking access**: TBD at 10 (Q7).
 - **Media pipeline** (responsive images, lazy load, video thumbnails, no mobile autoplay): TBD at 02 (Q11).
-- **Audit logging** (rule 7): pattern set at 01, applied by every later position.
+- **Audit logging** (rule 7): pattern set at 01, applied by every later position (see below).
+
+## Staff auth and roles (position 01, spec 0002)
+
+- **Who is staff:** `public.staff_members` (one row per login: `role` admin|agency, `agency_id`, access
+  state, `must_change_password`). Tourists never log in. Public sign up is off; logins are created
+  only by admins (admin API) or `npm run admin:create`.
+- **Authorization lives in the database.** Private schema helpers, `security definer` with an empty
+  `search_path`, callable by `authenticated` only: `private.current_staff()` (the caller's row, only
+  while the user and their agency are active), `is_admin()`, `my_agency_id()`, `my_user_id()`. Every
+  policy is `to authenticated` and wraps helpers in `(select ...)`. Later positions write policies
+  like `using ((select private.is_admin()) or agency_id = (select private.my_agency_id()))`.
+  Never read `user_metadata` or JWT claims for authorization.
+- **Disabling is immediate:** the helpers stop returning a disabled user/agency on the next query,
+  and `syncAccessBans` (`src/lib/auth/access-sync.ts`) then bans the auth user (`876000h`) so sign
+  in and refresh fail. The ban always mirrors effective access = user active AND (admin OR agency
+  active); re running a disable/enable only re syncs.
+- **Guard triggers** hold invariants against direct API calls: fixed columns (role, agency, email,
+  slug), one login per agency, only display name and phone for non admins, no self disable, at
+  least one active admin (advisory lock `hashtextextended('public.staff_members:last_admin', 0)`),
+  no enabling a user of a disabled agency, only the service role clears `must_change_password`.
+  Expected refusals raise SQLSTATE `P0001` with the code as the message; `src/lib/db/errors.ts` maps
+  them.
+- **Audit pattern (reuse it):** `private.audit_row_change('<entity>', '<col>,<col>' [, '<id col>'])`
+  as an `after insert or update or delete ... for each row` trigger. One entry per change, same
+  transaction; only listed columns are copied (never PII); actor = `auth.uid()` + their staff role,
+  or `system` with no user (secret key scripts). `audit_log` is select only for admins; update,
+  delete, and truncate raise for everyone.
+- **Secret key use** (rule 4, via `src/lib/supabase/admin.ts`): creating/deleting auth users,
+  setting passwords, bans, clearing the password mark. Admin writes otherwise use the admin's own
+  session so the audit names them. Plain Node scripts (`db:seed`, `admin:create`, `test:e2e`) are
+  documented lint exceptions.
+- **Routes:** `src/app/[locale]/(staff)/` (login, staff router, access disabled, account/password,
+  portal, admin). Admin is English only: `proxy.ts` redirects `/ar/admin/*` → `/admin/*` and never
+  auto detects Arabic there. Staff pages are `noindex` and never session recorded.

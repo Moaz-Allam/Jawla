@@ -73,7 +73,8 @@ Set at position 00 (2026-09-27):
 | `src/config/` | `brand.ts`, `platform.ts` (commission, hold TTL, cancellation window) |
 | `src/i18n/`, `messages/` | Locale routing and all user-facing strings |
 | `supabase/migrations/`, `supabase/tests/database/` | Schema and pgTAP tests |
-| `e2e/` | Playwright journeys (390px first) |
+| `e2e/` | Playwright journeys (390px first); run only via `npm run test:e2e` (local Supabase, seeded per run) |
+| `src/components/ui/`, `src/components/<area>/` | Shared UI primitives; area components (staff, admin). Register in `ui-registry.md` |
 | `scripts/` | Repo checks and dev helpers |
 
 - Unit tests sit next to the code as `*.test.ts`.
@@ -87,6 +88,23 @@ Set at position 00 (2026-09-27):
   server actions or route handlers.
 - `src/proxy.ts` (Next 16's middleware) only routes locales and refreshes the Supabase session; no
   business logic there.
+
+## Staff auth guards (position 01)
+
+- Every staff server action starts with `requireStaff()` or `requireAdmin()` (`src/lib/auth/session.ts`)
+  and returns its `{ ok: false, code }` unchanged; nothing (not even a secret key call) runs first.
+  Only the password change passes `allowMustChangePassword`.
+- Every staff page calls `guardStaffPage` / `requireStaffPage` itself; layouts are frames, not gates.
+- Writes use the user's own session (RLS + guards apply, audit names them); the secret key only
+  where Supabase requires it (see architecture.md, Staff auth).
+- Database refusals: `dbErrorCode(error)` → known code or throw. New guard codes go in
+  `src/lib/db/errors.ts` and `messages/*.json` together.
+- Client forms submit through `useFormAction` (`src/components/ui/use-form-action.ts`), not
+  `<form action>`: React 19 clears uncontrolled fields after an action even when it returns an error.
+- Staff PII and secrets on screen (email, phone, temporary password): wrap in `data-ph-mask` +
+  `ph-no-capture`. Temporary passwords are returned once and never stored or logged.
+- Admin UI strings live in `messages/en.json` under `admin` only (the admin area is English only,
+  spec 0002); every other staff string is in both files.
 
 ## Error handling
 

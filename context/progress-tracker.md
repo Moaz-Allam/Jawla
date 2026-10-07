@@ -33,9 +33,25 @@ in `project-overview.md` §6).*
   typecheck/lint/unit (89)/pgTAP pass. `npm audit fix`: prod deps 0 vulnerabilities (sharp 0.35.5,
   source-map-js 1.2.2); dev-only `braces` ≤3.0.3 via eslint-config-next has no upstream fix.
   Re-planned: launch Oct 21, paid plans at G3, Q20 = English-only content.
-- **Next:** build position 01 from spec 0002 on branch `pos/01-staff-auth`.
+- **2026-10-07:** Position 01 built on `pos/01-staff-auth` (spec 0002, all 13 build tasks): migration
+  `staff_auth` (agencies, staff_members, audit_log, private RLS helpers, guard triggers, generic
+  audit trigger), sign in (EN/AR), role router, access disabled, forced/voluntary password change,
+  admin agencies/staff/audit pages, agency portal shell with own profile, `db:seed`, `admin:create`,
+  e2e wrapper. Local: pgTAP 94/94, unit 141/141, e2e 10/10, typecheck/lint/lint:rtl clean, Supabase
+  advisors clean (one expected unused index). Verified in the browser: create agency → login → forced
+  change → Arabic portal; disable → banned (`user_banned`) with one audit entry.
+- **Next:** open the PR for 01 → CI green → fresh-context review (`slice-reviewer`, and
+  `security-reviewer` for RLS/guards/secret key) → owner cloud steps below → merge → spec for 02.
 
 ## Blockers
+
+- **Owner steps for position 01 (cloud project, before merge or right after):** (1) Supabase
+  dashboard → Auth: turn **off** "Allow new users to sign up", set minimum password length **12**;
+  (2) apply the `staff_auth` migration to the cloud project (`npx supabase db push`, asks first;
+  previews share this DB, so admin pages fail there until it runs); (3) Claude then probes sign up
+  with the publishable key and records `signup_disabled` here (AC-3); (4) run
+  `npm run admin:create -- --env <file with cloud URL + secret key> --email <you> --name <you> --production`
+  and sign in with the printed temporary password (AC-15).
 
 - **Top risk:** company registration in progress → Paymob live keys may not arrive before October 21.
   Q5 (approved fallback) must be settled before position 05. The adapter + fake provider lets 01–04
@@ -55,6 +71,8 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-07 | Position 01 build choices: forms submit via `useFormAction` (React 19 clears fields after `<form action>` even on errors); `/admin` routed by a next-intl instance with locale detection off (no /ar bounce); last admin lock proven with dblink in its own pgTAP file; Node scripts import TS via Node 24 type stripping; e2e runs with analytics/Sentry off | Default | code-standards, architecture |
+| 2026-10-07 | Local `[auth.email] enable_signup` stays **true**: the CLI maps it to the email provider, and false blocks email sign in. Sign up is off through `[auth] enable_signup = false` | Default | config.toml |
 | 2026-10-07 | **Launch moved to October 21, 2026** (Q18). P1 cut order if at risk: 09 Comparison, then 08 Verified badge (deferred post-launch) | Owner | AGENTS.md, project-overview, build-plan |
 | 2026-10-07 | **Paid plans at G3** (Supabase Pro + Vercel Pro), not before; free during the build | Owner | blockers, G3 |
 | 2026-10-07 | **Q20: trip/agency content English only** in the pilot; only UI chrome is bilingual. `agencies.name_ar` (spec 0002) stays optional | Owner (`name_ar` reading: Default) | project-overview, architecture |

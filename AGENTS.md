@@ -7,7 +7,9 @@ Product brief: `docs/brief/pilot-features.md`.
 
 ## Status
 
-Position 00 (scaffold) merged to `main` 2026-09-27, gate G0 passed: tooling, local Supabase + pgTAP, Supabase clients, payment seam, rule-4 lint, tokens, EN/AR RTL routing, Sentry + PostHog + server logs, CI. No product features yet. Now: position 01 (staff auth, spec 0002) on `pos/01-staff-auth`.
+Position 00 (scaffold) merged to `main` 2026-09-27, gate G0 passed. Position 01 (staff auth, roles,
+agencies, audit log; spec 0002) built on `pos/01-staff-auth` 2026-10-07; PR, review, and owner cloud
+steps pending. Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth.
 Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
@@ -38,7 +40,9 @@ Never add a dependency without pinning its exact version and recording it here.
 | `npm run lint:rtl` | Fails on physical-direction Tailwind classes (`ml-`, `text-left`...) in `src/` |
 | `npm run format` / `format:check` | Prettier (markdown excluded) |
 | `npm test` | Vitest unit tests |
-| `npm run test:e2e` | Playwright smoke at 390px, EN + AR (builds must exist: run `build` first) |
+| `npm run test:e2e` | Starts local Supabase if needed, builds with LOCAL values, seeds random per run passwords, runs Playwright at 390px (EN + AR). `-- --skip-build` reuses the last build (only if it was made by this command) |
+| `npm run db:seed` | LOCAL only: admin `admin@jawla.local`, "Demo Agency" + its login; prints new passwords (or uses `SEED_ADMIN_PASSWORD` / `SEED_AGENCY_PASSWORD`) |
+| `npm run admin:create -- --env <file> --email <e> --name <n> [--production]` | Owner: creates an admin (first one on a project). Prints the target host; needs `--production` for a cloud project; prints the temporary password once |
 | `npm run db:start` / `db:stop` | Local Supabase in Docker, ports **553xx** (careery's stack keeps 543xx) |
 | `npm run db:env` | Writes LOCAL Supabase URL/keys to `.env.development.local` (dev never hits prod) |
 | `npm run db:reset` | Re-apply `supabase/migrations/` to the local DB |
