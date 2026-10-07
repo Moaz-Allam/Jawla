@@ -71,6 +71,13 @@ export default defineConfig([
     files: ["eslint.config.mjs", "scripts/local-supabase-env.mjs"],
     rules: { "no-restricted-syntax": "off" },
   },
+  // Documented exceptions (spec 0002): plain Node scripts can't load the server-only door, so they
+  // create their own secret key client. db:seed and the e2e wrapper refuse non local URLs;
+  // admin:create prints the target host and requires --production for a cloud project.
+  {
+    files: ["scripts/db-seed.mjs", "scripts/admin-create.mjs", "scripts/e2e.mjs"],
+    rules: { "no-restricted-syntax": "off", "no-restricted-imports": "off" },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

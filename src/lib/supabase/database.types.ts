@@ -5,7 +5,52 @@ export type Database = {
   
   "public": {
           Tables: {
-            [_ in never]: never
+            "agencies": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"id": string,"name": string,"name_ar": string | null,"slug": string,"updated_at": string
+                  }
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"id"?: string,"name": string,"name_ar"?: string | null,"slug": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"id"?: string,"name"?: string,"name_ar"?: string | null,"slug"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"audit_log": {
+                  Row: {
+                    "action": string,"actor_role": string,"actor_user_id": string | null,"entity_id": string,"entity_type": string,"id": number,"new_value": Json | null,"occurred_at": string,"old_value": Json | null
+                  }
+                  Insert: {
+                    "action": string,"actor_role": string,"actor_user_id"?: string | null,"entity_id": string,"entity_type": string,"id"?: never,"new_value"?: Json | null,"occurred_at"?: string,"old_value"?: Json | null
+                  }
+                  Update: {
+                    "action"?: string,"actor_role"?: string,"actor_user_id"?: string | null,"entity_id"?: string,"entity_type"?: string,"id"?: never,"new_value"?: Json | null,"occurred_at"?: string,"old_value"?: Json | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"staff_members": {
+                  Row: {
+                    "agency_id": string | null,"created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"display_name": string,"email": string,"must_change_password": boolean,"password_issued_at": string | null,"phone": string | null,"role": string,"updated_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "agency_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"display_name": string,"email": string,"must_change_password"?: boolean,"password_issued_at"?: string | null,"phone"?: string | null,"role": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"display_name"?: string,"email"?: string,"must_change_password"?: boolean,"password_issued_at"?: string | null,"phone"?: string | null,"role"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_members_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: true
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Views: {
             [_ in never]: never
