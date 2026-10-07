@@ -58,11 +58,38 @@ async function ensureStaff(admin, row) {
   if (error) throw error;
 }
 
-export async function seed({ adminPassword, agencyPassword } = {}) {
+function localAdminClient() {
   const local = readLocalSupabase();
-  const admin = createClient(local.url, local.secretKey, {
+  return createClient(local.url, local.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+/**
+ * A fresh agency with an active login that needs no password change. For e2e journeys, which each
+ * create their own agency so they can run in parallel and change data freely.
+ */
+export async function seedAgencyWithLogin({ slug, name, email, displayName, password }) {
+  const admin = localAdminClient();
+  const { data: agency, error } = await admin
+    .from("agencies")
+    .insert({ slug, name })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const userId = await ensureAuthUser(admin, email, password);
+  await ensureStaff(admin, {
+    user_id: userId,
+    role: "agency",
+    agency_id: agency.id,
+    email,
+    display_name: displayName,
+  });
+  return { agencyId: agency.id, userId };
+}
+
+export async function seed({ adminPassword, agencyPassword } = {}) {
+  const admin = localAdminClient();
 
   const passwords = {
     admin: adminPassword ?? generateTemporaryPassword(),

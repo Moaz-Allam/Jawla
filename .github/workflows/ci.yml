@@ -46,9 +46,9 @@ jobs:
       - run: npm run test:db
 
   e2e:
-    name: E2E smoke (390px, EN + AR)
+    name: E2E journeys (390px, EN + AR, local Supabase)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,7 +57,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run build
+      # Starts local Supabase, builds with its values, seeds random per run passwords, runs Playwright.
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -48,7 +48,7 @@
     "db:types": "node scripts/gen-db-types.mjs",
     "lint:rtl": "node scripts/check-logical-classes.mjs",
     "prepare": "husky",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/e2e.mjs",
     "db:env": "node scripts/local-supabase-env.mjs",
     "db:seed": "node scripts/db-seed.mjs",
     "admin:create": "node scripts/admin-create.mjs"
