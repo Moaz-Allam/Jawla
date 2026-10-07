@@ -29,7 +29,9 @@ that position's migration. No position inherits write access a slice didn't earn
 
 **Too big for one slice?** Split into lettered positions (`04a`, `04b`, ...), each complete and tested.
 
-**Deadline pressure:** if October 7 is at risk, cut P2 then P1 work, never P0 reliability (brief §41).
+**Deadline pressure:** launch is **October 21, 2026** (moved from October 7 on 2026-10-07). If it is
+at risk, cut P2, then P1, never P0 reliability (brief §41). Owner's P1 cut order: **09 Comparison**
+first, then **08 Verified badge** (both deferred to after launch, not dropped).
 
 ### Cadence per position
 

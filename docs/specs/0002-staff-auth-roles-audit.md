@@ -19,7 +19,7 @@ Forces:
 - **Rule 7 (audit in the same transaction).** Access changes are exactly the kind of change the pilot must be able to reconstruct later ("who disabled this agency, and when?"). A log written by page code can be skipped by a bug; a log written by the database cannot.
 - **No email yet.** Supabase's built in email only delivers to members of your Supabase organization, so any invite or reset email to an agency fails until Resend is connected (position 05).
 - **Supabase specifics** (from the vendored `supabase` skill): authorization must never read `user_metadata` (users can edit it); disabling a user does not end existing access tokens; `SECURITY DEFINER` functions in `public` are callable by anyone; admins and agency users share the same database role (`authenticated`), so column privileges alone cannot tell them apart.
-- **Timeline.** Launch is October 7, 2026; this slice must stay thin enough to leave room for inventory and payments.
+- **Timeline.** Launch is October 21, 2026 (moved from October 7); this slice must stay thin enough to leave room for inventory and payments.
 
 ## Requirements
 
@@ -253,5 +253,5 @@ Tracer bullet: the first thread runs from the migration through sign in to a rol
 - [ ] Before gate G2: required authenticator app two step login for admins (add to `context/build-plan.md`)
 - [ ] Owner: in the cloud project, turn off public sign ups and set minimum password length 12, verify with a publishable key sign up attempt, then run `npm run admin:create` against production
 - [ ] Position 10 (tourist booking access): if it uses Supabase Auth magic links, revisit AC-3 (sign up off)
-- [ ] Open question Q20 (bilingual content) decides whether `name_ar` becomes required once agency profiles are public (position 08)
+- [x] Open question Q20 (bilingual content): resolved 2026-10-07, content is English only in the pilot, so `name_ar` stays optional
 - [ ] Gate G1 security review (`security-reviewer`) covers this position's RLS, guards, and secret key use

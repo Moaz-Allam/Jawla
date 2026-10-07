@@ -1,13 +1,14 @@
 # AGENTS.md
 
 Pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
-pay in EGP, instant confirmation. Launch **October 7, 2026**. Priority: working transactions > perfect
-design > advanced features. Product brief: `docs/brief/pilot-features.md`.
+pay in EGP, instant confirmation. Launch **October 21, 2026** (moved from October 7 on 2026-10-07; cut
+list if at risk: positions 09, 08). Priority: working transactions > perfect design > advanced features.
+Product brief: `docs/brief/pilot-features.md`.
 
 ## Status
 
-Position 00 (scaffold) built on branch `pos/00-scaffold` (2026-09-27): tooling, local Supabase + pgTAP, Supabase clients, payment seam, rule-4 lint, tokens, EN/AR RTL routing, Sentry + PostHog + server logs, CI. No product features yet. Next: gate G0 (CI green on the PR) → merge → spec for position 01 (staff
-auth). Current state and open questions: `context/progress-tracker.md`.
+Position 00 (scaffold) merged to `main` 2026-09-27, gate G0 passed: tooling, local Supabase + pgTAP, Supabase clients, payment seam, rule-4 lint, tokens, EN/AR RTL routing, Sentry + PostHog + server logs, CI. No product features yet. Now: position 01 (staff auth, spec 0002) on `pos/01-staff-auth`.
+Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
 

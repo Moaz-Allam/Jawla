@@ -19,8 +19,9 @@ preview per PR) + Supabase cloud. Timezone for departures: `Africa/Cairo` unless
 (Q16).
 
 **Locales:** next-intl, English default at unprefixed paths, Arabic at `/ar/...` with `dir="rtl"`. UI
-strings in `messages/{en,ar}.json`. Money/dates formatted with `Intl` per locale. Bilingual content
-storage (Q20) decided at position 02.
+strings in `messages/{en,ar}.json`. Money/dates formatted with `Intl` per locale. Trip/agency content
+is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. Only `agencies.name_ar`
+(spec 0002, optional) is bilingual.
 
 ## Trust boundaries
 
