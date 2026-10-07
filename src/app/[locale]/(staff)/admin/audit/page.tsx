@@ -1,0 +1,118 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Pagination } from "@/components/admin/pagination";
+import { buttonClasses } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/field";
+import { describeChanges, formatCairo } from "@/lib/admin/audit-format";
+import { parsePage } from "@/lib/admin/paging";
+import { type AuditEntityFilter, listAudit } from "@/lib/admin/queries";
+import { requireStaffPage } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+
+type Props = {
+  searchParams: Promise<{ page?: string | string[]; entityType?: string | string[] }>;
+};
+
+function parseEntity(raw: string | string[] | undefined): AuditEntityFilter | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return value === "agency" || value === "staff" ? value : null;
+}
+
+// AC-13: newest first, 50 per page, filter by entity type, actor names, Cairo time.
+export default async function AuditPage({ searchParams }: Props) {
+  setRequestLocale("en");
+  await requireStaffPage("admin", "en");
+  const query = await searchParams;
+  const page = parsePage(query.page);
+  const entity = parseEntity(query.entityType);
+  const { rows, total } = await listAudit(await createClient(), page, entity);
+  const t = await getTranslations({ locale: "en", namespace: "admin.audit" });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("title")}</h1>
+        <p className="mt-2 max-w-2xl text-body text-ink-muted">{t("intro")}</p>
+      </header>
+
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <div className="w-56">
+          <SelectField label={t("filter")} name="entityType" defaultValue={entity ?? ""}>
+            <option value="">{t("filterAll")}</option>
+            <option value="agency">{t("filterAgency")}</option>
+            <option value="staff">{t("filterStaff")}</option>
+          </SelectField>
+        </div>
+        <button type="submit" className={buttonClasses("secondary")}>
+          {t("apply")}
+        </button>
+      </form>
+
+      {rows.length === 0 ? (
+        <p className="rounded-card border border-dashed border-ink-muted/40 bg-surface p-6 text-body text-ink-muted">
+          {t("empty")}
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-card bg-surface shadow-card">
+          <table className="w-full min-w-[52rem] text-start text-small">
+            <thead className="border-b border-ink-muted/20 text-ink-muted">
+              <tr>
+                {(["time", "actor", "action", "entity", "changes"] as const).map((column) => (
+                  <th key={column} scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t(`columns.${column}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className="border-b border-ink-muted/10 align-top last:border-b-0">
+                  <td className="px-4 py-3 whitespace-nowrap text-ink">
+                    <time dateTime={row.occurredAt}>{formatCairo(row.occurredAt)}</time>
+                  </td>
+                  <td className="px-4 py-3 text-ink">
+                    {row.actorId === null ? (
+                      <span className="text-ink-muted">{t("system")}</span>
+                    ) : (
+                      (row.actorName ?? row.actorId.slice(0, 8))
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <code className="font-mono text-ink">{row.action}</code>
+                  </td>
+                  <td className="px-4 py-3 text-ink">
+                    <span className="text-ink-muted">{row.entityType}</span>{" "}
+                    {row.entityName ?? row.entityId.slice(0, 8)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <dl className="flex flex-col gap-1">
+                      {describeChanges(row.oldValue, row.newValue).map((change) => (
+                        <div key={change.field} className="flex flex-wrap gap-x-2">
+                          <dt className="font-semibold text-ink">{change.field}</dt>
+                          <dd className="text-ink-muted">
+                            <span className="line-through decoration-ink-muted/60">
+                              {change.before ?? t("empty_value")}
+                            </span>{" "}
+                            <span aria-hidden="true" className="inline-block rtl:rotate-180">
+                              →
+                            </span>{" "}
+                            <span className="text-ink">{change.after ?? t("empty_value")}</span>
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pagination
+        page={page}
+        total={total}
+        path="/admin/audit"
+        query={entity ? { entityType: entity } : {}}
+      />
+    </div>
+  );
+}

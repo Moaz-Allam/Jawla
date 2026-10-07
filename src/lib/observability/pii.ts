@@ -20,6 +20,9 @@ const PII_WORDS = new Set([
   "contact",
   "birth",
   "dob",
+  // Secrets (spec 0002 AC-16): temporary passwords must never reach logs or analytics.
+  "password",
+  "passwords",
 ]);
 
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;

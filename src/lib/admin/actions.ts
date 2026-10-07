@@ -1,0 +1,307 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { type ActionResult, fail, ok } from "@/lib/actions/result";
+import { syncAccessBans } from "@/lib/auth/access-sync";
+import { firstIssueCode } from "@/lib/auth/schemas";
+import { requireAdmin } from "@/lib/auth/session";
+import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
+import { type DbError, dbErrorCode } from "@/lib/db/errors";
+import { logger } from "@/lib/observability/logger";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  agencyIdSchema,
+  createAgencySchema,
+  createStaffSchema,
+  setDisabledSchema,
+  updateAgencySchema,
+  userIdSchema,
+} from "./schemas";
+
+// Admin actions (spec 0002 API surface). Each runs requireAdmin first (AC-18), writes with the
+// admin's own session so audit entries name the real actor, and uses the secret key only where
+// Supabase requires it: creating and deleting auth users, setting passwords, and bans.
+
+function refusal(error: DbError, operation: string): { ok: false; code: string } {
+  const code = dbErrorCode(error);
+  if (code) return fail(code);
+  throw new Error(`${operation} failed (${error.code ?? "unknown"}).`);
+}
+
+function field(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function revalidateAdmin() {
+  revalidatePath("/admin", "layout");
+}
+
+type LoginRef = { user_id: string } | { user_id: string }[] | null;
+function loginIds(login: LoginRef): string[] {
+  if (!login) return [];
+  return (Array.isArray(login) ? login : [login]).map((l) => l.user_id);
+}
+
+// ------------------------------------------------------------------------------- agencies
+
+export async function createAgency(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<{ id: string }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = createAgencySchema.safeParse({
+    slug: field(formData, "slug"),
+    name: field(formData, "name"),
+    nameAr: field(formData, "nameAr"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+
+  const { data, error } = await guard.supabase
+    .from("agencies")
+    .insert({ slug: parsed.data.slug, name: parsed.data.name, name_ar: parsed.data.nameAr })
+    .select("id")
+    .single();
+  if (error) return refusal(error, "createAgency");
+
+  revalidateAdmin();
+  return ok({ id: data.id });
+}
+
+export async function updateAgency(_previous: unknown, formData: FormData): Promise<ActionResult> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = updateAgencySchema.safeParse({
+    id: field(formData, "id"),
+    name: field(formData, "name"),
+    nameAr: field(formData, "nameAr"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+
+  const { data, error } = await guard.supabase
+    .from("agencies")
+    .update({ name: parsed.data.name, name_ar: parsed.data.nameAr })
+    .eq("id", parsed.data.id)
+    .select("id");
+  if (error) return refusal(error, "updateAgency");
+  if (data.length === 0) return fail("not_found");
+
+  revalidateAdmin();
+  return ok(undefined);
+}
+
+/**
+ * AC-9: disable (reason + confirmation) or enable, then re sync the auth ban of the agency's login.
+ * Asking for the state that already holds writes nothing and only re syncs, so a run after
+ * `ban_sync_failed` finishes the job without a second audit entry.
+ */
+export async function setAgencyDisabled(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<{ disabled: boolean }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const id = agencyIdSchema.safeParse(field(formData, "id"));
+  if (!id.success) return fail("not_found");
+  const parsed = setDisabledSchema.safeParse({
+    disabled: field(formData, "disabled"),
+    reason: field(formData, "reason"),
+    confirm: field(formData, "confirm") || undefined,
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  const { disabled, reason } = parsed.data;
+
+  const { data: agency, error: readError } = await guard.supabase
+    .from("agencies")
+    .select("id, disabled_at, login:staff_members(user_id)")
+    .eq("id", id.data)
+    .maybeSingle();
+  if (readError) return refusal(readError, "setAgencyDisabled read");
+  if (!agency) return fail("not_found");
+
+  const alreadyInState = (agency.disabled_at !== null) === disabled;
+  if (!alreadyInState) {
+    const { error } = await guard.supabase
+      .from("agencies")
+      .update(
+        disabled
+          ? { disabled_at: new Date().toISOString(), disabled_reason: reason }
+          : { disabled_at: null, disabled_reason: null },
+      )
+      .eq("id", agency.id);
+    if (error) return refusal(error, "setAgencyDisabled");
+  }
+
+  const synced = await syncAccessBans(loginIds(agency.login));
+  revalidateAdmin();
+  if (!synced) return fail("ban_sync_failed");
+  if (alreadyInState && disabled) return fail("already_disabled");
+  return ok({ disabled });
+}
+
+// ------------------------------------------------------------------------------- staff
+
+/**
+ * AC-6, AC-7: preconditions are checked with the admin's session before any auth user exists; the
+ * auth user is created with the secret key; the staff row is inserted with the admin's session (so
+ * the audit names the admin); if that insert fails, the auth user is deleted again.
+ */
+export async function createStaffUser(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<{ userId: string; email: string; temporaryPassword: string }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = createStaffSchema.safeParse({
+    role: field(formData, "role"),
+    email: field(formData, "email"),
+    displayName: field(formData, "displayName"),
+    phone: field(formData, "phone"),
+    agencyId: field(formData, "agencyId"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  const input = parsed.data;
+
+  if (input.agencyId) {
+    const { data: agency, error } = await guard.supabase
+      .from("agencies")
+      .select("id, disabled_at, login:staff_members(user_id)")
+      .eq("id", input.agencyId)
+      .maybeSingle();
+    if (error) return refusal(error, "createStaffUser agency check");
+    if (!agency) return fail("not_found");
+    if (agency.disabled_at) return fail("agency_disabled");
+    if (loginIds(agency.login).length > 0) return fail("agency_has_login");
+  }
+
+  const { data: existing, error: emailError } = await guard.supabase
+    .from("staff_members")
+    .select("user_id")
+    .eq("email", input.email)
+    .maybeSingle();
+  if (emailError) return refusal(emailError, "createStaffUser email check");
+  if (existing) return fail("email_in_use");
+
+  const temporaryPassword = generateTemporaryPassword();
+  const admin = createAdminClient();
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email: input.email,
+    password: temporaryPassword,
+    email_confirm: true,
+  });
+  if (createError) {
+    if (createError.code === "email_exists") return fail("email_in_use");
+    throw new Error(`Creating the auth user failed (${createError.code ?? "unknown"}).`);
+  }
+  const userId = created.user.id;
+
+  const { error: insertError } = await guard.supabase.from("staff_members").insert({
+    user_id: userId,
+    role: input.role,
+    agency_id: input.agencyId,
+    email: input.email,
+    display_name: input.displayName,
+    phone: input.phone,
+    must_change_password: true,
+    password_issued_at: new Date().toISOString(),
+  });
+  if (insertError) {
+    const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
+    if (cleanupError) {
+      logger.error("createStaffUser: deleting the orphaned auth user failed", {
+        userId,
+        code: cleanupError.code ?? "unknown",
+      });
+    }
+    return refusal(insertError, "createStaffUser insert");
+  }
+
+  revalidateAdmin();
+  return ok({ userId, email: input.email, temporaryPassword });
+}
+
+/**
+ * AC-7: a new temporary password, shown once. The "must change password" mark is set first (with the
+ * admin's session, audited as staff.password_issued), so a failure afterwards can never leave a
+ * temporary password without the forced change.
+ */
+export async function issueTemporaryPassword(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<{ email: string; temporaryPassword: string }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const userId = userIdSchema.safeParse(field(formData, "userId"));
+  if (!userId.success) return fail("not_found");
+
+  const { data: marked, error: markError } = await guard.supabase
+    .from("staff_members")
+    .update({ must_change_password: true, password_issued_at: new Date().toISOString() })
+    .eq("user_id", userId.data)
+    .select("email");
+  if (markError) return refusal(markError, "issueTemporaryPassword mark");
+  const target = marked[0];
+  if (!target) return fail("not_found");
+
+  const temporaryPassword = generateTemporaryPassword();
+  const { error } = await createAdminClient().auth.admin.updateUserById(userId.data, {
+    password: temporaryPassword,
+  });
+  if (error) throw new Error(`Setting the temporary password failed (${error.code ?? "unknown"}).`);
+
+  revalidateAdmin();
+  return ok({ email: target.email, temporaryPassword });
+}
+
+/** AC-10: disable (reason + confirmation) or enable a staff user, then re sync their auth ban. */
+export async function setStaffDisabled(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<{ disabled: boolean }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const userId = userIdSchema.safeParse(field(formData, "userId"));
+  if (!userId.success) return fail("not_found");
+  const parsed = setDisabledSchema.safeParse({
+    disabled: field(formData, "disabled"),
+    reason: field(formData, "reason"),
+    confirm: field(formData, "confirm") || undefined,
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  const { disabled, reason } = parsed.data;
+  if (disabled && userId.data === guard.staff.userId) return fail("cannot_disable_self");
+
+  const { data: target, error: readError } = await guard.supabase
+    .from("staff_members")
+    .select("user_id, disabled_at")
+    .eq("user_id", userId.data)
+    .maybeSingle();
+  if (readError) return refusal(readError, "setStaffDisabled read");
+  if (!target) return fail("not_found");
+
+  const alreadyInState = (target.disabled_at !== null) === disabled;
+  if (!alreadyInState) {
+    const { error } = await guard.supabase
+      .from("staff_members")
+      .update(
+        disabled
+          ? { disabled_at: new Date().toISOString(), disabled_reason: reason }
+          : { disabled_at: null, disabled_reason: null },
+      )
+      .eq("user_id", target.user_id);
+    if (error) return refusal(error, "setStaffDisabled");
+  }
+
+  const synced = await syncAccessBans([target.user_id]);
+  revalidateAdmin();
+  if (!synced) return fail("ban_sync_failed");
+  if (alreadyInState && disabled) return fail("already_disabled");
+  return ok({ disabled });
+}

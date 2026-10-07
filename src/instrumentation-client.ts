@@ -1,7 +1,12 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
 import { sentryDataCollection, sentryDsn, sentryEnvironment } from "../sentry.shared";
+import { isStaffPath } from "./lib/auth/paths";
 import { stripSensitiveParams } from "./lib/observability/pii";
+
+// Staff pages show temporary passwords, staff email, and phone: no recorder starts there (spec 0002
+// AC-16). StaffPrivacy stops one already running after client navigation from a public page.
+const onStaffPage = isStaffPath(window.location.pathname);
 
 const URL_PROPERTIES = [
   "$current_url",
@@ -27,7 +32,7 @@ Sentry.init({
   // General session recording is PostHog's job; Sentry records only sessions that hit an error,
   // so phones don't run two full recorders.
   replaysSessionSampleRate: 0,
-  replaysOnErrorSampleRate: 1.0,
+  replaysOnErrorSampleRate: onStaffPage ? 0 : 1.0,
 
   dataCollection: sentryDataCollection,
 });
@@ -46,6 +51,7 @@ if (projectToken) {
     capture_exceptions: true,
     // Tourists are anonymous; profiles only for identified staff (cheaper, less personal data).
     person_profiles: "identified_only",
+    disable_session_recording: onStaffPage,
     session_recording: {
       maskAllInputs: true,
       // Wrap any element that displays PII (e.g. traveler names) with data-ph-mask.
