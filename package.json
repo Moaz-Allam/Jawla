@@ -50,7 +50,8 @@
     "prepare": "husky",
     "test:e2e": "playwright test",
     "db:env": "node scripts/local-supabase-env.mjs",
-    "db:seed": "node scripts/db-seed.mjs"
+    "db:seed": "node scripts/db-seed.mjs",
+    "admin:create": "node scripts/admin-create.mjs"
   },
   "name": "jawla",
   "version": "0.1.0",
