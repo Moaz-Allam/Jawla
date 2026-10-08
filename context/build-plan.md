@@ -51,20 +51,37 @@ A row is checked only when its spec's acceptance criteria are met, not when the 
 |---|---|---|---|---|---|
 | 00 | Scaffold: tooling, local Supabase, CI, lint-enforced doors, design tokens + brand config, en/ar RTL routing, PostHog analytics/replay/logs basics, placeholder page, Vercel previews | §26–29, §42 d1–2 | P0 | [0001](../docs/specs/0001-project-scaffold.md) | ✅ 2026-09-27 ([PR #1](https://github.com/Moaz-Allam/Jawla/pull/1), G0 passed) |
 | 01 | Staff auth: admin + agency login (temporary passwords), roles, role-gated admin and portal shells, minimal agencies (create/rename/disable), audit-log table + trigger pattern | §23, §24, §25, §35, §36 | P0 | [0002](../docs/specs/0002-staff-auth-roles-audit/index.md) | ✅ 2026-10-08 ([PR #2](https://github.com/Moaz-Allam/Jawla/pull/2); reviews in `docs/reviews/`; G1 agenda in tracker) |
-| 02 | Trips: admin extends the agency record (from 01) and creates a trip with media, publishes → public trip details page `/trips/[slug]` with SEO basics | §6, §24, §33, §34 | P0 | — | ☐ |
-| 03 | Departures + live inventory: admin creates departures, sets allocation → trip page shows dates and live seats | §10, §24 | P0 | — | ☐ |
-| 04 | Checkout hold: departure + travelers → Turnstile + rate limit → atomic 10-min hold → traveler details → booking `CHECKOUT_HOLD`; expiry releases seats | §12–15; tests 1–3 | P0 | — | ☐ |
-| 05 | Payment + confirmation: provider adapter (or approved fallback) → `PAID` → `CONFIRMED`; failure releases hold; confirmation page + email | §16, §17, §21; test 4 | P0 | — | ☐ |
+| 02a | Trips: admin creates a trip with media (Supabase Storage + Next.js images, MP4 ≤25 MB), previews, publishes → public trip page `/trips/[slug]` (gallery + viewer, placeholders) with SEO basics; one migration for all of 02 | §6, §24, §33, §34 | P0 | [0003](../docs/specs/0003-trips-media-publishing/index.md) | Built and reviewed 2026-10-09 (`docs/reviews/`); PR open, migration to the cloud before merge |
+| 02b | Agency public profile + private contacts (portal card), AI summary button (OpenRouter), JSON-LD + sitemap/robots, destinations admin. Can slip past 03 if time runs short | §7, §24, §34 | P1 | [0003](../docs/specs/0003-trips-media-publishing/index.md) | ☐ |
+| 03 | Departures + live inventory: admin creates departures (Cairo time), sets allocation → trip page shows dates and live seats | §10, §24 | P0 | 0004 (one spec for 03 to 05) | ☐ |
+| 04 | Checkout hold: departure + adults and children (optional child price per trip) → Turnstile + rate limit (Postgres) → atomic 10-min hold → traveler details → booking `CHECKOUT_HOLD`; expiry releases seats | §12–15; tests 1–3 | P0 | 0004 | ☐ |
+| 05 | Payment + confirmation: XPay adapter (test mode, signed webhooks, idempotency) → `PAID` → `CONFIRMED`; late payment confirms if seats are free, else full refund; failure releases hold; confirmation page + email | §16, §17, §21; test 4 | P0 | 0004 | ☐ |
 | 06 | Discovery: home page, trip listing, search (destination/name), filters (destination, price, duration) | §4, §5 | P0/P1 | — | ☐ |
 | 07 | Agency portal: dashboard, own trips, inventory increase / decrease-with-floor, own bookings | §11, §23; tests 5–6 | P1 | — | ☐ |
 | 08 | Agency profile page + admin verification records; "Verified Provider" badge | §7, §8 | P1 | — | ☐ |
 | 09 | Comparison: select up to 3; desktop table, mobile swipe cards | §9, §32; test 10 | P1 | — | ☐ |
-| 10 | Booking access + cancellation/refund (customer, agency, admin); refund status | §15, §19; tests 7–9 | P1 | — | ☐ |
+| 10 | Booking access + cancellation/refund (customer, agency, admin); refund status | §15, §19; tests 7–9 | P1 | — | **Deferred past launch** (owner 2026-10-09): admins refund manually in the XPay dashboard |
 | 11 | Admin operations: booking search/filter, payments view, settlement records + manual "settled", internal notes | §18, §24, §39 | P1 | — | ☐ |
 | 12 | Support WhatsApp buttons (prefilled); audit that every brief §38 event fires (each position adds its own events) | §22, §38 | P1 | — | ☐ |
 | 13 | Launch: all 10 brief test scenarios on real devices, production deploy, freeze | §42–44 | — | — | ☐ |
 
 P2 (reviews, advanced SEO, extra filters, animations, cosmetics) is not scheduled; brief §41.
+
+## Target schedule (owner 2026-10-09)
+
+Ideal: **3 days** from 2026-10-10. It is a target, not a limit: the owner executes and takes what it
+takes. Everything above stays in scope except 10. Order inside a day is the order to work in; spill
+over moves to the next day rather than skipping a gate.
+
+| Day | Work | Owner steps that day |
+|---|---|---|
+| 1 | Merge 02a (CI green, migration on the cloud). `/architect` spec 0004 for 03 + 04 + 05 (one spec, tests first on holds, inventory, pricing, webhooks). Build 03 | S1 XPay test account and keys, S5 domain, S6 Resend, S10 Turnstile, S7 WhatsApp number; ask XPay Q24 |
+| 2 | Build 04 and 05 on XPay test mode (holds, checkout, payment, confirmation page and email). **Gate G1** (fresh security review of auth, RLS, holds, payment webhooks) | Answer Q7 and Q22 if they come up in the spec |
+| 3 | 06 discovery, 07 agency portal, 11 admin operations, 12 WhatsApp and analytics audit, then 02b, 08, 09. **Gate G2** after 12; then 13 launch prep | Recruit agencies, real trips and photos (G3) |
+
+Realistic pace so far: one position (spec, migration, tests, UI, review) takes about a working day,
+so day 3 holds more than a day of work; expect it to spill. The money paths (03 to 05) keep full
+rigor; everything after G1 can be thinner.
 
 ## Gates
 

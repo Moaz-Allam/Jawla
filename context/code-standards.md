@@ -110,6 +110,29 @@ Set at position 00 (2026-09-27):
 - Admin UI strings live in `messages/en.json` under `admin` only (the admin area is English only,
   spec 0002); every other staff string is in both files.
 
+## Public reads and media (position 02)
+
+- Public pages read only through `createPublicClient()` (`src/lib/supabase/public.ts`), never the
+  cookie client: what a tourist sees must not depend on who is signed in.
+- Every query a public page runs names its columns, embeds included. Anon has column grants only, so
+  `select *` fails; a new public column needs a grant in a migration and a pgTAP assertion.
+- New tables start with `revoke all on <table> from anon, authenticated, service_role`, then grant
+  exactly what the spec lists; new functions revoke PUBLIC execute explicitly.
+- Uploads: the server generates every storage path (random uuid, never reused); type and size are
+  checked in the browser, by the bucket, and by the database guard; SVG is never accepted. The browser
+  re-encodes photos to JPEG before upload (no location metadata reaches storage).
+- Trip content is English plain text: render it escaped, mark each content block `lang="en"
+  dir="auto"`, split paragraphs on blank lines (`paragraphs()`), never auto link.
+- Numbers on Arabic pages use Western digits: format with `localeTag(locale)`
+  (`ar-EG-u-nu-latn`) from `src/lib/trips/format.ts`; ICU messages get preformatted numbers for
+  display and raw numbers only for plural selection.
+- Server logs identify trips and media by id; never log storage paths (the PII scrubber can mistake
+  their digit runs for phone numbers).
+- A refused media insert removes only uploaded files that no media row references (a replayed call
+  must never delete a live photo). Files in the `media` bucket are never replaced in place.
+- State names in an audited `status` column are letters and underscores only: the audit trigger
+  writes `<entity>.<lower(status)>`, which must match the `audit_log` action format.
+
 ## Error handling
 
 - Expected failures (seats no longer available, hold expired, invalid input) are return values:

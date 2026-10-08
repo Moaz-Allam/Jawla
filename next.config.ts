@@ -1,10 +1,26 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { mediaImagesConfig } from "./src/lib/media/image-config";
 
 const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
+  // Trip photos: resized from the public `media` bucket only (spec 0003 AC-17).
+  images: mediaImagesConfig(process.env.NEXT_PUBLIC_SUPABASE_URL),
+  // No site may frame our pages: admin publish and delete buttons can't be clickjacked
+  // (security review 02a #6). A full CSP comes before gate G1.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
   // PostHog first-party proxy (US cloud): /ingest → PostHog, so ad blockers don't drop events.
   async rewrites() {
     return [

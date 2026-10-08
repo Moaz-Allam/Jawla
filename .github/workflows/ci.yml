@@ -42,7 +42,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx supabase db start
+      # Storage is needed: the trips migration creates the media bucket and its guards read
+      # storage.objects (spec 0003). Same service list as scripts/e2e.mjs.
+      - run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta,mailpit
       - run: npm run test:db
 
   e2e:

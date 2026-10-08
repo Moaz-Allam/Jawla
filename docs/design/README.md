@@ -1,0 +1,91 @@
+# Design references
+
+Screenshots of Klook (captured 2026-09-26 by the owner) used as a **layout reference only**: structure,
+alignment, spacing rhythm, and component shapes. Colors, fonts, sizes, radius, and shadows come from
+`context/ui-tokens.md`; composition rules from `context/ui-rules.md`. Where Klook conflicts with a rule
+that never bends or with the brief, the rule wins (see "Deviations" below).
+
+Never copy Klook's brand, logo, orange palette, icons, illustrations, photos, or copy.
+
+## Index
+
+| File | Shows | Used by |
+|---|---|---|
+| `screencapture-klook-activity-…-17_43_30.jpg` | Trip page, desktop, full length | **02** |
+| `screencapture-klook-activity-…-17_54_55.jpg` | Trip page, phone (429px), full length | **02** |
+| `Screenshot 2026-09-26 174404.jpg` | Gallery viewer (dark overlay, arrows, `1 / 8`, thumbnail strip) | **02** |
+| `Screenshot 2026-09-26 174557.jpg` | Package options panel + "Package details" sidebar with itinerary timeline | **02** (dates placeholder, sidebar), 03/04 (date and quantity) |
+| `Screenshot 2026-09-26 174618.jpg`, `174626.jpg` | Itinerary timeline: day headers, `time • title`, step details | **02** |
+| `Screenshot 2026-09-26 174639.jpg` | What's included list (check icons) | **02** |
+| `Screenshot 2026-09-26 174658.jpg`, `174708.jpg` | Pick-up and meet-up: time, area, return (map not used) | **02** |
+| `Screenshot 2026-09-26 174719.jpg`, `174725.jpg` | Before you book, terms, cancellation policy (174725 duplicates 174719) | **02** |
+| `Screenshot 2026-09-26 174739.jpg` | Date picker with prices per day | 03/04 |
+| `Screenshot 2026-09-26 174800.jpg` | Quantity steppers with prices, running total | 04 |
+| `screencapture-klook-experiences-pay-….jpg` | Checkout "Enter info": stepper, contact form, sticky order summary | 04/05 |
+| `Screenshot 2026-09-26 175326.jpg` | Phone cart with sticky bottom bar (price + primary button) | **02** (sticky bar pattern), 04 |
+| `Screenshot 2026-09-26 174814.jpg` | Desktop cart | Not in scope (no cart in the brief) |
+| `screencapture-klook-2026-09-26-17_38_41.jpg`, `Screenshot 2026-09-26 175358.jpg` | Home page, desktop and phone | 06 |
+| `Screenshot 2026-09-26 174235.jpg`, `screencapture-klook-destination-….jpg` | Destination page, desktop and phone | 06 |
+| `Screenshot 2026-09-26 174303.jpg` | Listing: filter chips, sort, trip cards | 06 |
+| `screencapture-klook-wishlist-….jpg` | Wishlist and account | Not in scope (brief §40) |
+
+## Color and type mapping (Klook → Jawla)
+
+| Klook | Jawla token |
+|---|---|
+| Orange primary buttons ("Book now", "Select options") | `primary` background, white text (brief §30) |
+| Amber "Add to cart" | Not used |
+| Orange active tab and underline | `primary` text + 2px `primary` underline |
+| Orange bar before section headings | 4px `primary` bar, `rounded-full`, before each `h2` |
+| Orange text links | `primary`, underlined (`secondary` fails AA for small text) |
+| Warm beige highlights box | `sand` at 30% on `surface`, `rounded-card` |
+| Grey option panels | `bg` on `surface` sections, `rounded-card` |
+| Grey tag chips | `surface`, 1px border `ink-muted/30`, `text-ink-muted`, `text-small`, `rounded-control` |
+| Green check icons (included) | `success` |
+| Multicolour itinerary icons | `primary` dots on a 2px `sand` line; icons single colour |
+| Poppins | Inter (Latin), Cairo (Arabic); sizes from `h1`/`h2`/`body`/`small` tokens |
+| Card corners and shadows | `rounded-card`, `shadow-card` |
+
+## Trip page, position 02 (spec 0003)
+
+### Phone (390px first), top to bottom
+
+1. **Public header**: text logo (from `brand.ts`) and the language switch. No search, cart, or account (search arrives at 06).
+2. **Gallery**: full width carousel (CSS scroll snap), about 4:3, cover first. A counter pill `1 / 8` at the bottom start and a "Gallery" button (count + icon) at the bottom end; tapping a photo or the button opens the viewer. Video tiles show the poster and a play button.
+3. **Content sheet**: `surface` with rounded top corners, overlapping the gallery by 16px.
+4. **Title** (`h1`), then a meta line: destination and "by <agency name>" in `text-ink-muted`.
+5. **Chips row**: duration, "Pickup: <area>", "Free cancellation until 24h before", and one chip per included checklist item (transport, guide, meals...). Facts only.
+6. **Summary box**: the trip summary in the sand box (Klook's highlights box). No "See more".
+7. **Price row**: price per person in EGP, and "+ mandatory fees paid on site" (linked to Extra costs) when any exist. No "From".
+8. **Dates** section: a `bg` panel with a calendar icon, "Dates coming soon", disabled "Reserve Now" (primary) and "Compare" (secondary), and the hint "Booking opens soon". Position 03 replaces it with the date picker (174739).
+9. **Itinerary**: inline timeline (174618 look). Steps without a day first, then one collapsible group per day ("Day 1" with a calendar icon and a chevron, open by default). Each step: `time • title` in semibold, details in `text-ink-muted`, a `primary` dot on a `sand` line.
+10. **What's included** (`success` check icons) and **Not included** (`ink-muted` cross icons): checklist items, then the free text items.
+11. **Extra costs**: "Mandatory, paid on site" first, then "Optional". Each row: label at the start, amount and unit at the end ("EGP 300 per person", or "Varies").
+12. **Pickup**: area, instructions, and "Pickup time is the departure time" with a clock icon (174708 layout, no map).
+13. **Cancellation policy**: the three rules as a short bullet list (174719 layout).
+14. **What to expect**: the description as paragraphs.
+15. **More trips in <destination>** (02b): Klook's "You might also like" rows (thumbnail at the start, title, agency, duration, price), at most 4. Hidden when none.
+16. **About the agency**: logo, name, "Operating since <year>", office area (02a shows the name only). No contact details, no link until 08.
+17. **Support**: a muted line "WhatsApp support coming soon".
+18. **Sticky bottom bar** (175326 pattern): `surface`, top shadow, price per person and the fees line at the start, disabled "Reserve Now" at the end; respects the safe area.
+
+### Desktop (from 1024px; container about 1200px)
+
+- Header, then a breadcrumb: Home › <destination> (plain text until 06) › <title>.
+- Title, chips row, meta row (destination, agency, pickup area). No rating, booked count, or wishlist.
+- **Photo mosaic** (17_43_30 top): one large photo at the start (half width) and a 2 by 2 grid at the end, 4px gaps, outer corners `rounded-card`, "Gallery" button on the last tile. With fewer photos: 1 → single wide, 2 → two halves, 3 or 4 → large plus a stacked column.
+- Under the mosaic: summary box at the start (about two thirds) and the **price card** at the end (`surface`, border, `rounded-card`): price, fees line, disabled Reserve Now, hint.
+- **Sticky section tabs** under the header once the mosaic scrolls away: Overview · Dates · Details · What to expect · Agency. Active tab per the mapping above.
+- **Two columns below**: main column (Dates panel, included and not included, extra costs, pickup, cancellation, what to expect, more trips, agency) and a **sticky sidebar** "Trip details" card (174557 right): the cancellation chip, then the itinerary timeline with collapsible days. The sidebar scrolls inside itself when taller than the viewport. The itinerary is not repeated in the main column on desktop.
+- No sticky bottom bar on desktop.
+
+### Gallery viewer (174404)
+
+Dark overlay (`ink` at 85%), the photo centred and contained, close button at the top end, previous and next arrows (they flip in Arabic), counter `1 / 8`, and a thumbnail strip on desktop (the current one outlined in `surface`). Swipe on phones. Escape and the close button close it; focus returns to the opener.
+
+### Deviations from Klook (on purpose)
+
+- **Nothing about price or policy sits in a collapsed accordion**: extra costs, pickup, and cancellation stay visible (rule 2, brief §6 "clearly show"). Only itinerary days collapse.
+- Left out (brief §40, rule 2): reviews and ratings, booked counts, badges like "Klook's choice", wishlist, cart, share, map, FAQs, "Instant confirmation" (until 05), adult and child price steppers (Q15).
+- Price is a single per person amount with no "From".
+- Arabic: the whole layout mirrors through logical properties; trip text stays English inside `lang="en" dir="auto"` blocks.

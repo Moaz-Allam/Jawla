@@ -45,7 +45,29 @@ in `project-overview.md` §6).*
   test) or moved to the G1 agenda (`docs/reviews/2026-10-08-*`). Both migrations applied to the
   cloud project (advisors: no database findings). CI green. **PR #2 squash-merged to `main`
   (`8113194`). Position 01 done.**
-- **Next:** spec for position 02 (trips) with `/architect`. Open question Q11 (media storage) blocks it.
+- **2026-10-08:** Spec 0003 (position 02: trips, media, public trip page) written with `/architect`,
+  cross checked in a fresh context (3 high findings fixed: default grants, publish timestamps, media
+  row updates), **accepted by the owner**. Q11 resolved. Position 02 split into **02a** (sell a trip:
+  migration for all of 02, admin trips + media, public page) and **02b** (agency profile + contacts,
+  AI summary, JSON-LD + sitemap, destinations admin; can slip past 03).
+- **2026-10-08:** Position 02a built on `pos/02a-trips` (spec 0003 tasks 1 to 9, not committed):
+  migration `trips_catalog` (all of position 02's schema, bucket, guards, audit rule), public client,
+  image config, trip logic, loaders and actions, admin trips list / create / editor / media manager /
+  publishing / preview, the public trip page (EN + AR, phone + desktop, gallery viewer), audit page
+  for the new entities. Local: pgTAP 247/247 (incl. a two session media race), unit 255/255, e2e
+  13/13, typecheck/lint/lint:rtl/format clean, Supabase advisors clean. Verified in the browser:
+  create → fields → photo (PNG 3000px → 2400px JPEG) and MP4 video with poster → publish → EN/AR
+  pages → unpublish 404 → draft delete removes files; HEIC refused before upload. **The migration is
+  not applied to the cloud project yet.**
+- **2026-10-09:** Fresh context reviews of 02a on Sonnet (`docs/reviews/2026-10-09-position-02a-*`,
+  `docs/reviews/2026-10-08-pos-02a-trips.md`): CI database job blocker (no Storage tables) fixed; media
+  cleanup bug (a replayed `addTripMedia` could delete a live photo) fixed; gallery focus return
+  fixed; jsonb element shapes checked in the database; uploads folder scoped and never replaced;
+  anti framing headers. pgTAP 254/254, unit 258/258, e2e 13/13. Owner decided the rest of the plan
+  (decision log, 2026-10-09) and the provider switch to **XPay**.
+- **Next:** 02a PR, CI green on a clean runner, apply the migration to the cloud project, merge. Then
+  spec 0004 (positions 03 + 04 + 05 in one spec, `/architect`), owner setups S1 (XPay), S5, S6, S7,
+  S10 on 2026-10-10. Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
 
 ## Blockers
 
@@ -64,10 +86,15 @@ in `project-overview.md` §6).*
   (Turnstile, S10) against sign in and OTP email enumeration; per IP limit shared by the current
   password check and audit flooding (both with Q23). Position 05: Auth SMTP opens `/recover` and
   magic links outside the app's flow. Position 10: `audit_actor_unknown` for signed in non staff.
+  From the 02a reviews: full CSP (`img-src`, `media-src`) on top of the anti framing headers; audit
+  edits to inclusions, itinerary, pickup, and texts of published trips (spec change, owner); cache or
+  rate limit the public trip page; `moveTripMedia` deadlock between two admins; `nosniff` on the
+  cloud Storage domain; pgTAP `013` cold start flake if it shows up in CI.
 
-- **Top risk:** company registration in progress → Paymob live keys may not arrive before October 21.
-  Q5 (approved fallback) must be settled before position 05. The adapter + fake provider lets 01–04
-  proceed.
+- **Top risk:** payments. Provider is now **XPay** (Individual track: national ID + payout account,
+  no company registration). Before relying on it the owner confirms with XPay that an individual
+  account may collect money that belongs to agencies (marketplace), plus fees, payout timing, and
+  live refunds through the API. That is also a legal and tax question for the owner.
 - Pre-launch, PR previews and production share the Jawla DB (owner decision). Everything in it is
   test data until gate G3, which wipes it and creates staging. No real data may enter it before G3.
 - Free plans (owner decision): upgrade to paid at G3, then turn on Supabase Auth "leaked password
@@ -84,6 +111,24 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-09 | **Payment provider: XPay** replaces Paymob as the target (Individual track goes live without company registration; Stripe like API with signed webhooks, idempotent refunds). Paymob stays a later option behind the same adapter. **Resolves Q5**: no manual fallback planned | Owner | architecture single doors, AGENTS.md services |
+| 2026-10-09 | **Q16:** departures are always `Africa/Cairo` | Owner | spec 0004 |
+| 2026-10-09 | **Q15:** each trip gets an optional **separate child price** (adults pay the trip price); snapshot both at booking | Owner | spec 0004 |
+| 2026-10-09 | **Q13:** a payment that lands after the hold expired confirms the booking if seats are still free, else a full automatic refund (never oversell) | Owner | spec 0004 |
+| 2026-10-09 | **Q23:** rate limits live in a Postgres table (no new vendor) | Owner | spec 0004 |
+| 2026-10-09 | **Scope and schedule:** everything stays in except position **10 (self service cancel and refund), deferred past launch** (admins refund manually in the XPay dashboard; brief tests 7 to 9 move with it). Target 3 days, not a hard limit; the owner executes and takes what it takes | Owner | build-plan |
+| 2026-10-09 | **Process for 03 to 05:** one combined spec (0004) written up front, tests first on holds, inventory, pricing, and payment webhooks, one fresh security review at G1 | Owner | build-plan |
+| 2026-10-09 | `media` bucket: admins upload only into `trips/<uuid>/` or `agencies/<uuid>/` and never replace a stored file (spec 0003 AC-15 amended); design screenshots stored as JPEG | Owner | spec 0003, architecture |
+| 2026-10-08 | Position 02a build choices: icons are a small inline SVG set (no icon dependency); gallery is one set of tiles (phone scroll snap carousel, desktop CSS grid mosaic) plus a native `<dialog>` viewer; Next.js images in WebP (default format, protects the Hobby resize quota); admin preview renders inside the admin shell in English; the race test commits fixtures through dblink in `session_replication_role = replica` (no audit residue); `scripts/e2e.mjs` keeps Storage running; `html` gets `scroll-padding-bottom` so sticky bars never cover focused fields; desktop meta row shows destination and agency only (pickup is already a chip) | Default | code, architecture, code-standards |
+| 2026-10-08 | Found at 02: the 0002 per schema `alter default privileges ... revoke execute ... from public` does not remove PUBLIC's global default; every new function revokes it explicitly (pgTAP 010 checks) | Default | architecture, code-standards |
+| 2026-10-08 | **Q11 resolved:** trip and agency media in one public Supabase bucket `media` (admin only writes); photos shrunk in the browser (2400px JPEG) and resized by Next.js `<Image>` on Vercel; MP4 video ≤25 MB / 60 s in the same bucket, poster first, tap to play. Limits 12 photos + 2 videos per trip | Owner | spec 0003 |
+| 2026-10-08 | Trip data shape: destinations table (admin adds/renames), duration as hours or days + nights, inclusion checklist + free text, itinerary steps (day, time, title, details), extra costs with unit (per person / per booking) and **always paid on site** (never online), pickup time = departure time, plain text content, summary max 160 | Owner | spec 0003 |
+| 2026-10-08 | Trip lifecycle: publish needs required fields + 1 photo + active agency (DB enforced); slug fixed after first publish; agency fixed; only never published drafts deletable; edits go live on save, last save wins; disabled agency hides its trips automatically | Owner | spec 0003 |
+| 2026-10-08 | Agencies gain public profile fields (logo, about, office area, founding year) and private contacts (phone, WhatsApp, email, contact person, notes) readable by admins and the agency's own login; contacts audited without values | Owner (audit form: Default) | spec 0003 |
+| 2026-10-08 | **AI summary via OpenRouter free model** (not in brief; owner request): "Suggest summary" button only, admin edits and saves, summary still required to publish; model id in `OPENROUTER_MODEL`. **Rule 4 gains a fourth door** `src/lib/ai/` | Owner | spec 0003, project-overview §4 (to update at build) |
+| 2026-10-08 | Public trip pages: placeholders for parts of later positions (dates, Reserve Now, Compare, support); carousel + full screen viewer; admin preview page; **indexable now** (recommendation was noindex until launch); SEO = brief list + JSON-LD `TouristTrip` + sitemap/robots; unknown/unpublished trip → normal 404; Western digits on Arabic pages | Owner | spec 0003 |
+| 2026-10-08 | **Design reference: Klook** (owner screenshots in `docs/design/`): copy layout, alignment, and component shapes; colors and fonts from our tokens; rules win over the reference. Trip page: phone carousel + sticky bottom bar, desktop mosaic + price card + sticky tabs + itinerary sidebar, inline collapsible itinerary days on phones, deep blue heading bar; Klook extras left out except a "More trips in <destination>" row (02b). Extra costs, pickup, cancellation never collapsed | Owner (mapping: Default) | `docs/design/README.md`, spec 0003 AC-11, AC-12, AC-25 |
+| 2026-10-08 | Declined the Composio "OpenRouter Automation" skill (needs Rube MCP, unknown source/license). Owner may connect `@th3nolo/openrouter-mcp` themselves | Owner | spec 0003 follow-up |
 | 2026-10-08 | Position 01 review fixes: "must change password" enforced in the database (`current_staff()` requires the mark cleared; own row readable via `current_login()`); client forms use `method="post"` with submit disabled until hydrated (no native GET leaking typed passwords into URLs); login does a full page load to `/staff` after sign in; audit view formats only valid `*_at` values and shows the recorded actor role | Default (security + slice review) | spec 0002 (amended), architecture, docs/reviews |
 | 2026-10-08 | Kept AC-2's "access disabled" message for banned accounts even though it reveals that an email belongs to a disabled account (security review L1). Owner may revisit | Default | docs/reviews |
 | 2026-10-07 | Position 01 build choices: forms submit via `useFormAction` (React 19 clears fields after `<form action>` even on errors); `/admin` routed by a next-intl instance with locale detection off (no /ar bounce); last admin lock proven with dblink in its own pgTAP file; Node scripts import TS via Node 24 type stripping; e2e runs with analytics/Sentry off | Default | code-standards, architecture |
@@ -142,15 +187,10 @@ they block soonest.
 |---|---|---|
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
 | Q2 | Approve/amend the candidate rules in project-overview §4 (verified payment callback only, booking access token, no client secrets, escaped content) | 04, 05, 10 |
-| Q11 | Media: Supabase Storage + Next.js image optimization, or a media CDN (Cloudinary etc.)? Video hosting? | 02 |
-| Q15 | Child pricing: brief collects adult/child but prices "× number of travelers". Same price for children? | 04 |
-| Q16 | Departure timezone: always `Africa/Cairo`? | 03 |
-| Q5 | **Payment fallback if Paymob live keys aren't approved by launch** (company registration in progress): e.g. admin-confirmed manual payment (InstaPay/bank transfer) with the booking held as `PAYMENT_PENDING`? Needs owner + legal sign-off; interacts with rule 1 (how long seats stay held) | 05 |
-| Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | Paymob live approval |
-| Q23 | Rate-limit store for start-checkout and booking access: Upstash Redis (Vercel Marketplace) or a Postgres table? | 04 |
-| Q13 | Payment confirmed after the 10-min hold expired (tourist slow at gateway): auto-confirm if seats still free, else refund? | 05 |
-| Q7 | Tourist booking access: magic link, booking ref + email/phone, or both? | 10 |
-| Q14 | Refund execution: manual in provider dashboard, or via provider API? | 10 |
+| Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay) | 05 live |
+| Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | XPay live review |
+| Q7 | Tourist booking access after payment: signed link only, or booking ref + email/phone too? (the confirmation page needs at least the link; full access moves with 10) | 05, 10 |
+| Q14 | Refund execution: manual in the XPay dashboard (launch, with 10 deferred) or via the API later? | 10 |
 | Q17 | Admin cancels a whole departure: auto-cancel its bookings as `ADMIN_CANCELLED`/`AGENCY_CANCELLED` with full refund? | 03/10 |
 
 ## Owner setup checklist
@@ -162,7 +202,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 
 | # | Action (owner) | Then Claude | Blocks |
 |---|---|---|---|
-| S1 | Apply to Paymob (sandbox now, live when company registration completes) | Integrate sandbox at 05 | 05 live |
+| S1 | **XPay** (2026-10-10): sign up at app.xpay.app (test mode), add the test secret key and webhook signing secret to Vercel env and `.env.local`; then submit the Individual live application. Ask XPay Q24 | XPay adapter in test mode at 05 | 05 |
 | S2 | ✅ Vercel project `jawla` on **Hobby** (owner: free for now), GitHub connected, CLI linked. Reconnect the Vercel connector to the personal scope `moaz-allam-4163s-projects` (still 403 on 2026-10-07). Production alias is `jawla-coral.vercel.app`; `jawla.vercel.app` belongs to someone else | ✅ previews deploy; `fra1` pinned | — |
 | S3 | ✅ Org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**, CLI logged in + linked, connector sees it. Staging deferred to launch (decision log) | At G3: create `jawla-staging`, repoint Vercel Preview env | G3 |
 | S4 | Confirm GitHub repo name + private + personal/org | Create repo via `gh`, branch protection requiring CI | 00 (AC-13) |
@@ -174,6 +214,8 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S10 | Create Cloudflare account, Turnstile widget, add secret to Vercel env | Bot check on start-checkout | 04 |
 | S11 | Create Better Stack or UptimeRobot monitor → your phone | Health endpoint | G1 |
 | S12 | After launch: Google Search Console, verify domain via DNS, submit sitemap | Sitemap route | Post-launch |
+| S13 | ✅ Design screenshots shared in `docs/design/` (Klook references, 2026-10-08) | ✅ Mapped in `docs/design/README.md` | — |
+| S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 
@@ -192,6 +234,6 @@ Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Strip
 | 9 Starter hooks + `.env` deny rules | ✅ 2026-09-27 |
 | 10 Custom review/security subagents | ✅ 2026-09-27 (`slice-reviewer`, `security-reviewer`) |
 | 11 Model/effort posture | ✅ in AGENTS.md |
-| 12 Check libraries for official skills | ✅ 2026-09-27: vendored `supabase` + `supabase-postgres-best-practices` @ 551274e; declined `vercel-plugin` (AGENTS.md → Skills). Paymob: check at position 05 |
+| 12 Check libraries for official skills | ✅ 2026-09-27: vendored `supabase` + `supabase-postgres-best-practices` @ 551274e; declined `vercel-plugin` (AGENTS.md → Skills). XPay: check at position 05 |
 | 13 Independent-review checkpoint | ✅ planned as gates G1, G2 |
 | 14 Design system (tokens/rules/registry) | ✅ docs from brief; code tokens at 00; build-ui skill ☐ before 02 |

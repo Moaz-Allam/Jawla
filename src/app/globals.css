@@ -36,6 +36,11 @@
   --radius-control: 0.5rem;
   --radius-card: 0.75rem;
   --shadow-card: 0 1px 2px rgb(32 38 45 / 0.06), 0 2px 8px rgb(32 38 45 / 0.06);
+  /* Bars fixed to the bottom edge (trip page on phones) cast a soft shadow upwards. */
+  --shadow-bar: 0 -2px 8px rgb(32 38 45 / 0.08);
+
+  /* Public page content width (trip page, public header). */
+  --container-page: 75rem;
 
   /* Motion: short and minimal */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -44,6 +49,12 @@
 
 html[lang="ar"] {
   --font-sans: var(--font-cairo), var(--font-inter), system-ui, sans-serif;
+}
+
+/* Sticky bottom bars (trip page on phones, the trip editor's save bar) never cover a focused or
+   scrolled-to element. */
+html {
+  scroll-padding-bottom: 7rem;
 }
 
 body {

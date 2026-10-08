@@ -43,3 +43,45 @@ describe("describeChanges", () => {
     ]);
   });
 });
+
+describe("describeChanges for trips (spec 0003 AC-16)", () => {
+  it("shows piaster amounts as EGP", () => {
+    expect(
+      describeChanges({ price_per_person_piasters: 150000 }, { price_per_person_piasters: 175000 }),
+    ).toEqual([{ field: "price_per_person_piasters", before: "EGP 1,500", after: "EGP 1,750" }]);
+  });
+
+  it("leaves out fields that are empty on both sides", () => {
+    expect(describeChanges(null, { extra_costs: [], title: "Trip" })).toEqual([
+      { field: "title", before: null, after: "Trip" },
+    ]);
+  });
+
+  it("describes extra costs in EGP and names destinations", () => {
+    expect(
+      describeChanges(
+        { extra_costs: [], destination_id: "d1" },
+        {
+          extra_costs: [
+            { label: "Park fee", mandatory: true, per: "person", amount_piasters: 30000 },
+            { label: "Snacks", mandatory: false, per: "booking" },
+          ],
+          destination_id: "d2",
+        },
+        {
+          destinations: new Map([
+            ["d1", "Dahab"],
+            ["d2", "Siwa"],
+          ]),
+        },
+      ),
+    ).toEqual([
+      { field: "destination_id", before: "Dahab", after: "Siwa" },
+      {
+        field: "extra_costs",
+        before: null,
+        after: "Park fee: EGP 300 per person, mandatory; Snacks: varies per booking, optional",
+      },
+    ]);
+  });
+});

@@ -39,7 +39,7 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 
 | System | Module | Status |
 |---|---|---|
-| Payment provider (EGP) | `src/lib/payments/` (adapter interface + Paymob impl + fallback) | Paymob (sandbox); fallback undecided (Q5) |
+| Payment provider (EGP) | `src/lib/payments/` (adapter interface + XPay impl; fake provider for tests) | **XPay** (owner 2026-10-09; test mode first, Individual track live); Paymob possible later behind the same adapter |
 | Supabase service role | `src/lib/supabase/admin.ts` | Position 00 |
 | Email provider | `src/lib/email/` | Resend |
 
@@ -76,7 +76,7 @@ commission rate at time of booking.
 - **Hold expiry vs late payment**: payment confirmed after hold expired (Q13). TBD at 05.
 - **Payment adapter + fallback**: TBD at 05.
 - **Tourist booking access**: TBD at 10 (Q7).
-- **Media pipeline** (responsive images, lazy load, video thumbnails, no mobile autoplay): TBD at 02 (Q11).
+- **Media pipeline**: decided at 02 (spec 0003, Q11 resolved); see "Trips and media" below.
 - **Audit logging** (rule 7): pattern set at 01, applied by every later position (see below).
 
 ## Staff auth and roles (position 01, spec 0002)
@@ -93,7 +93,9 @@ commission rate at time of booking.
   still on a temporary password gets nothing. The one exception is `staff_members` select, which
   uses `private.my_login_id()` (from `current_login()`, active but mark ignored) so the user can
   read their own row and reach the password page. Never read `user_metadata` or JWT claims for
-  authorization. Functions created in `private` have no PUBLIC execute by default.
+  authorization. **Revoke PUBLIC execute on every new function explicitly** (`revoke all on function
+  ... from public, anon, authenticated, service_role`): the 0002 follow-up's per schema default
+  privilege cannot remove PUBLIC's global default (found at 02; pgTAP `010` catches a miss).
 - **Disabling is immediate:** the helpers stop returning a disabled user/agency on the next query,
   and `syncAccessBans` (`src/lib/auth/access-sync.ts`) then bans the auth user (`876000h`) so sign
   in and refresh fail. The ban always mirrors effective access = user active AND (admin OR agency
@@ -116,3 +118,52 @@ commission rate at time of booking.
 - **Routes:** `src/app/[locale]/(staff)/` (login, staff router, access disabled, account/password,
   portal, admin). Admin is English only: `proxy.ts` redirects `/ar/admin/*` → `/admin/*` and never
   auto detects Arabic there. Staff pages are `noindex` and never session recorded.
+
+## Trips and media (position 02, spec 0003)
+
+- **Tables:** `destinations` (public, admin adds/renames, never deleted), `trips` (one agency forever,
+  slug fixed after first publish, `draft → published ⇄ unpublished`, prices in piasters, itinerary and
+  extra costs as jsonb arrays checked by Zod on every write), `trip_media` (photos and videos, only
+  `position` and `caption` change after upload), `agency_contacts` (private, 02b UI), plus public
+  profile columns on `agencies`. One migration for all of position 02: `*_trips_catalog.sql`.
+- **Visibility = `status = 'published'` AND agency active**, enforced by anon RLS policies (trips read
+  agencies, media read trips, each under anon's own RLS) and **column grants** (anon never gets
+  `created_by`, contacts, or `disabled_reason`; `select *` fails for anon by design). New tables start
+  with `revoke all ... from anon, authenticated, service_role`, then grant exactly what the spec lists.
+  The secret key has no rights on these tables (no slice needed it).
+- **Public reads** go through `src/lib/supabase/public.ts` (`createPublicClient`): publishable key, no
+  session, so a signed in admin sees exactly what an anonymous visitor sees. Public loaders name every
+  column (`src/lib/trips/queries.ts`); the admin preview passes its own session to the same loader.
+- **Guards** (`private.guard_trips`, `guard_trip_media`, `guard_destinations`, `guard_agency_contacts`,
+  extended `guard_agencies`) hold the publish checks (required fields, at least one photo, agency
+  active), the slug lock, pinned publish times, the transition list, the media limits (12 photos,
+  2 videos), and "a published trip keeps a photo". Media inserts and deletes lock the parent trip row
+  (`for update`), which serializes uploads with each other and with publishing (pgTAP `023` races two
+  sessions).
+- **Guards read Storage's own table** `storage.objects` (bucket, name, `metadata->>'mimetype'`,
+  `metadata->>'size'`) to accept a media row only when its file exists in that trip's folder with the
+  right type and size. They are `security definer` owned by `postgres` (which bypasses RLS), so they
+  work for an admin session. This couples the schema to Storage internals; a Storage change to that
+  table would break uploads, and pgTAP `021` would catch it.
+- **Media pipeline:** one public bucket `media` (25 MiB, JPEG/PNG/WebP/MP4 only; admins upload, list,
+  replace, delete; anyone fetches by URL; paths are random uuids, never reused). The admin's browser
+  shrinks photos to 2400px JPEG (drops location data) and reads MP4s (60 s max, poster frame) before
+  upload; `prepareMediaUpload` → browser upload with the admin's session → `addTripMedia` (the guard
+  verifies the file; on refusal the action removes it). Deletes remove the row first (audited), then
+  the files. Next.js resizes photos for each screen (`images.remotePatterns` limited to the bucket's
+  public path, 31 day cache, `dangerouslyAllowLocalIP` only for a local Supabase). Videos load nothing
+  until played. Supabase's CDN keeps files up to a year and Next.js resized copies 31 days, so a
+  deleted file is not removed from caches at once. Admins upload only into `trips/<uuid>/` or
+  `agencies/<uuid>/` and can't replace a stored file (the guards check type and size at
+  registration only). Videos are stored as uploaded, so an MP4's own metadata (for example where
+  it was filmed) stays in the public file; ask admins to export clean H.264 files.
+- **Audit:** `audit_row_change` gained one generic rule: a change to an audited `status` column is
+  recorded as `<entity>.<lower(new status)>` (`trip.published`, `trip.unpublished`), inherited by
+  bookings and payments later. Contacts are audited by `updated_at` only (never values). The audit page
+  names each subject (trip title, parent trip title for media, destination, agency for contacts; a
+  deleted draft's title comes from its own entries) and shows piasters as EGP.
+- **Public trip page** `/[locale]/trips/[slug]` renders on every request (`connection()`), so an
+  unpublish is a 404 at once; unknown, draft, unpublished, and hidden trips all render the same
+  localized 404. Metadata: title, description = summary, canonical, `en`/`ar`/`x-default`
+  alternates, Open Graph image = cover at 1200px; `metadataBase` from `VERCEL_PROJECT_PRODUCTION_URL`
+  (`src/lib/site.ts`). Trip pages are indexable; staff pages stay `noindex`.

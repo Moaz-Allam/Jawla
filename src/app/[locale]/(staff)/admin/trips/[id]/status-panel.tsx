@@ -1,0 +1,119 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { CheckIcon, CrossCircleIcon } from "@/components/ui/icons";
+import { Notice } from "@/components/ui/notice";
+import { useFormAction } from "@/components/ui/use-form-action";
+import { useRouter } from "@/i18n/navigation";
+import { setTripStatus, type TripActionResult } from "@/lib/trips/actions";
+import type { TripStatus } from "@/lib/trips/queries";
+import { READINESS_ITEMS, type ReadinessItem } from "@/lib/trips/readiness";
+import { useActionError } from "../../use-action-error";
+import { useEditorDirty } from "./editor-dirty";
+
+type State = TripActionResult<{ status: "published" | "unpublished" }> | null;
+
+// AC-6: the readiness checklist from the saved trip, and the allowed status moves. The database
+// makes the final call; a refusal brings back the list of what is missing.
+export function StatusPanel({
+  tripId,
+  status,
+  missing,
+  firstPublished,
+}: {
+  tripId: string;
+  status: TripStatus;
+  missing: ReadinessItem[];
+  firstPublished: string | null;
+}) {
+  const t = useTranslations("admin.trips.readiness");
+  const tStaff = useTranslations("staff");
+  const message = useActionError();
+  const router = useRouter();
+  const { dirty } = useEditorDirty();
+  const { state, pending, onSubmit, ready } = useFormAction<State>(setTripStatus, null);
+
+  useEffect(() => {
+    if (state?.ok) router.refresh();
+  }, [state, router]);
+
+  const refusedMissing = state && !state.ok && "missing" in state ? state.missing : null;
+  const shownMissing = refusedMissing ?? missing;
+  const target = status === "published" ? "unpublished" : "published";
+  const label =
+    status === "published"
+      ? t("unpublish")
+      : status === "unpublished"
+        ? t("republish")
+        : t("publish");
+  const blocked = target === "published" && (shownMissing.length > 0 || dirty);
+
+  return (
+    <section
+      aria-labelledby="publishing"
+      className="flex flex-col gap-4 rounded-card bg-surface p-5 shadow-card"
+    >
+      <h2 id="publishing" className="text-h2 font-bold text-ink">
+        {t("title")}
+      </h2>
+      {firstPublished && (
+        <p className="text-small text-ink-muted">{t("firstPublished", { date: firstPublished })}</p>
+      )}
+      {status === "published" && <p className="text-small text-ink">{t("liveNote")}</p>}
+
+      {shownMissing.length === 0 ? (
+        <p className="flex items-center gap-2 text-small font-semibold text-success">
+          <CheckIcon className="size-5" />
+          {t("ready")}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-small font-semibold text-ink">{t("missingIntro")}</p>
+          <ul className="flex flex-col gap-1.5">
+            {READINESS_ITEMS.map((item) => {
+              const isMissing = shownMissing.includes(item);
+              return (
+                <li
+                  key={item}
+                  className={`flex items-center gap-2 text-small ${isMissing ? "font-semibold text-danger" : "text-ink-muted"}`}
+                >
+                  {isMissing ? (
+                    <CrossCircleIcon className="size-5" />
+                  ) : (
+                    <CheckIcon className="size-5 text-success" />
+                  )}
+                  {t(`items.${item}`)}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {state?.ok && (
+        <Notice tone="success">
+          {state.data.status === "published" ? t("published") : t("unpublished")}
+        </Notice>
+      )}
+      {state && !state.ok && !refusedMissing && <Notice tone="error">{message(state.code)}</Notice>}
+      {dirty && target === "published" && <Notice tone="info">{t("saveFirst")}</Notice>}
+
+      <form method="post" onSubmit={onSubmit}>
+        <input type="hidden" name="id" value={tripId} />
+        <input type="hidden" name="status" value={target} />
+        <Button
+          type="submit"
+          variant={target === "published" ? "primary" : "secondary"}
+          disabled={!ready || blocked}
+          pending={pending}
+          pendingLabel={tStaff("saving")}
+          className="w-full"
+        >
+          {label}
+        </Button>
+      </form>
+    </section>
+  );
+}
