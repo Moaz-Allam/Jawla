@@ -52,6 +52,17 @@ in `project-overview.md` §6).*
   account could be created) returned `422 weak_password` "at least 6 characters", meaning sign up
   is still on with the default minimum. Once changed, Claude re-probes and records
   `signup_disabled` here (AC-3).
+  ☐ **Push the second migration** `20261008122712_staff_password_mark` (review fix: "must change
+  password" enforced in the database) with `npx supabase db push`. Until then the cloud project and
+  PR previews run the older, weaker helpers.
+- **G1 security agenda (from the 2026-10-08 reviews, `docs/reviews/`):** turn on
+  `secure_password_change` once email exists (position 05); revoke a user's sessions when an admin
+  issues a temporary password; ban sync ordering under concurrent enable/disable; orphaned auth user
+  runbook; tests for secret key paths in server actions (orphan cleanup, ban retry, mark clearing),
+  a two session last admin race, a disabled admin's valid token, a JWT without `sub`; Auth CAPTCHA
+  (Turnstile, S10) against sign in and OTP email enumeration; per IP limit shared by the current
+  password check and audit flooding (both with Q23). Position 05: Auth SMTP opens `/recover` and
+  magic links outside the app's flow. Position 10: `audit_actor_unknown` for signed in non staff.
 
 - **Top risk:** company registration in progress → Paymob live keys may not arrive before October 21.
   Q5 (approved fallback) must be settled before position 05. The adapter + fake provider lets 01–04
@@ -71,6 +82,8 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-08 | Position 01 review fixes: "must change password" enforced in the database (`current_staff()` requires the mark cleared; own row readable via `current_login()`); client forms use `method="post"` with submit disabled until hydrated (no native GET leaking typed passwords into URLs); login does a full page load to `/staff` after sign in; audit view formats only valid `*_at` values and shows the recorded actor role | Default (security + slice review) | spec 0002 (amended), architecture, docs/reviews |
+| 2026-10-08 | Kept AC-2's "access disabled" message for banned accounts even though it reveals that an email belongs to a disabled account (security review L1). Owner may revisit | Default | docs/reviews |
 | 2026-10-07 | Position 01 build choices: forms submit via `useFormAction` (React 19 clears fields after `<form action>` even on errors); `/admin` routed by a next-intl instance with locale detection off (no /ar bounce); last admin lock proven with dblink in its own pgTAP file; Node scripts import TS via Node 24 type stripping; e2e runs with analytics/Sentry off | Default | code-standards, architecture |
 | 2026-10-07 | Local `[auth.email] enable_signup` stays **true**: the CLI maps it to the email provider, and false blocks email sign in. Sign up is off through `[auth] enable_signup = false` | Default | config.toml |
 | 2026-10-07 | **Launch moved to October 21, 2026** (Q18). P1 cut order if at risk: 09 Comparison, then 08 Verified badge (deferred post-launch) | Owner | AGENTS.md, project-overview, build-plan |

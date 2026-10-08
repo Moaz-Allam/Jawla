@@ -101,6 +101,10 @@ Set at position 00 (2026-09-27):
   `src/lib/db/errors.ts` and `messages/*.json` together.
 - Client forms submit through `useFormAction` (`src/components/ui/use-form-action.ts`), not
   `<form action>`: React 19 clears uncontrolled fields after an action even when it returns an error.
+  Every such form has `method="post"` and its submit button `disabled={!ready}` (`useHydrated`), so a
+  submit before hydration can't fall back to a native GET that puts typed values in the URL.
+- Every exported staff server action is covered by `src/lib/actions/guards.test.ts` automatically;
+  add new action modules to its imports.
 - Staff PII and secrets on screen (email, phone, temporary password): wrap in `data-ph-mask` +
   `ph-no-capture`. Temporary passwords are returned once and never stored or logged.
 - Admin UI strings live in `messages/en.json` under `admin` only (the admin area is English only,

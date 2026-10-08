@@ -86,10 +86,14 @@ commission rate at time of booking.
   only by admins (admin API) or `npm run admin:create`.
 - **Authorization lives in the database.** Private schema helpers, `security definer` with an empty
   `search_path`, callable by `authenticated` only: `private.current_staff()` (the caller's row, only
-  while the user and their agency are active), `is_admin()`, `my_agency_id()`, `my_user_id()`. Every
-  policy is `to authenticated` and wraps helpers in `(select ...)`. Later positions write policies
-  like `using ((select private.is_admin()) or agency_id = (select private.my_agency_id()))`.
-  Never read `user_metadata` or JWT claims for authorization.
+  while the user and their agency are active **and the "must change password" mark is cleared**),
+  `is_admin()`, `my_agency_id()`, `my_user_id()`. Every policy is `to authenticated` and wraps
+  helpers in `(select ...)`. Later positions write policies like
+  `using ((select private.is_admin()) or agency_id = (select private.my_agency_id()))`, so a user
+  still on a temporary password gets nothing. The one exception is `staff_members` select, which
+  uses `private.my_login_id()` (from `current_login()`, active but mark ignored) so the user can
+  read their own row and reach the password page. Never read `user_metadata` or JWT claims for
+  authorization. Functions created in `private` have no PUBLIC execute by default.
 - **Disabling is immediate:** the helpers stop returning a disabled user/agency on the next query,
   and `syncAccessBans` (`src/lib/auth/access-sync.ts`) then bans the auth user (`876000h`) so sign
   in and refresh fail. The ban always mirrors effective access = user active AND (admin OR agency

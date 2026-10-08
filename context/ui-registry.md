@@ -9,7 +9,8 @@ near-duplicate of a listed component is a bug.*
 | `Field`, `TextAreaField`, `SelectField` | `src/components/ui/field.tsx` | Labelled controls with persistent label, hint, and error tied via `aria-describedby` / `aria-invalid` | input, textarea, select | 01 |
 | `Notice` | `src/components/ui/notice.tsx` | Inline feedback after an action (`role="alert"` for errors, `status` otherwise) | error, success, info | 01 |
 | `StatusBadge` | `src/components/ui/status-badge.tsx` | Small text status pill (colour never alone) | success, danger, warning, neutral | 01 |
-| `useFormAction` | `src/components/ui/use-form-action.ts` | Submit a server action from onSubmit so React 19 doesn't clear input after an error | — | 01 |
+| `useFormAction` | `src/components/ui/use-form-action.ts` | Submit a server action from onSubmit so React 19 doesn't clear input after an error; returns `ready` for the hydration guard | — | 01 |
+| `useHydrated` | `src/components/ui/use-hydrated.ts` | False until React hydrates; keep submit buttons disabled until then | — | 01 |
 | `LocaleSwitch` | `src/components/locale-switch.tsx` | EN ⇄ AR link for the current page, labelled in the other language | — | 01 |
 | `StaffFrame` | `src/components/staff/staff-frame.tsx` | Header (brand, "Staff area", language) + footer for login, access disabled, password pages | — | 01 |
 | `SignOutButton` | `src/components/staff/sign-out-button.tsx` | Sign out form, returns to the login page in the given language | Button variants | 01 |
