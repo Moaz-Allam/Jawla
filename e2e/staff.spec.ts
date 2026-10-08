@@ -37,6 +37,8 @@ test("agency first sign in: temporary password, forced change, then the portal (
   // The admin creates the agency (slug prefilled from the name) and its login.
   await signIn(page, seeded.admin.email, seeded.admin.password());
   await expectPath(page, "/admin/agencies");
+  // Submit buttons stay disabled until React hydrates; type only after that, so the slug prefill runs.
+  await expect(page.getByRole("button", { name: "Create agency" })).toBeEnabled();
   await page.getByLabel("Name", { exact: true }).fill(agencyName);
   await expect(page.getByLabel("Web address")).toHaveValue(`e2e-first-${id}`);
   await page.getByRole("button", { name: "Create agency" }).click();

@@ -23,7 +23,7 @@ export function PasswordForm({ email }: { email: string }) {
   const t = useTranslations("account");
   const tStaff = useTranslations("staff");
   const router = useRouter();
-  const { state, pending, onSubmit } = useFormAction<FormState<{ wasForced: boolean }>>(
+  const { state, pending, onSubmit, ready } = useFormAction<FormState<{ wasForced: boolean }>>(
     changeOwnPassword,
     null,
   );
@@ -58,7 +58,7 @@ export function PasswordForm({ email }: { email: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
+    <form method="post" onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
       {message && <Notice tone="error">{message}</Notice>}
       {/* Lets password managers attach the new password to the right account. */}
       <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
@@ -90,7 +90,13 @@ export function PasswordForm({ email }: { email: string }) {
             : undefined
         }
       />
-      <Button type="submit" pending={pending} pendingLabel={tStaff("saving")} className="mt-2">
+      <Button
+        type="submit"
+        disabled={!ready}
+        pending={pending}
+        pendingLabel={tStaff("saving")}
+        className="mt-2"
+      >
         {t("submit")}
       </Button>
     </form>

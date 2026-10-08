@@ -37,7 +37,15 @@ Sentry.init({
   dataCollection: sentryDataCollection,
 });
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+// Runs before a client navigation renders: stop recorders before a staff page's first snapshot,
+// not after it (StaffPrivacy is a backstop that runs after mount).
+export function onRouterTransitionStart(href: string, navigationType: string) {
+  Sentry.captureRouterTransitionStart(href, navigationType);
+  if (isStaffPath(new URL(href, window.location.origin).pathname)) {
+    if (posthog.__loaded) posthog.stopSessionRecording();
+    void Sentry.getReplay()?.stop();
+  }
+}
 
 // PostHog (spec 0001, AC-19). Without a token (local, tests, CI) it stays off instead of erroring.
 const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;

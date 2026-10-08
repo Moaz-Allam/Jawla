@@ -99,7 +99,8 @@
       "agencies": "Agencies",
       "staff": "Staff",
       "audit": "Audit log",
-      "changePassword": "Change password"
+      "changePassword": "Change password",
+      "label": "Admin"
     },
     "pagination": {
       "label": "Pages",
@@ -213,6 +214,10 @@
         "changes": "Changes"
       },
       "system": "system",
+      "roles": {
+        "admin": "admin",
+        "agency": "agency login"
+      },
       "empty_value": "empty"
     },
     "errors": {
@@ -227,7 +232,7 @@
       "reason_required": "Enter a reason before disabling.",
       "confirm_required": "Tick the box to confirm.",
       "already_disabled": "It was already disabled. Its sign in block is now in sync.",
-      "ban_sync_failed": "Saved, but blocking sign in didn't finish. Run the same action again to complete it.",
+      "ban_sync_failed": "Saved, but blocking or unblocking sign in didn't finish. Use \"Retry the sign in block\" below to complete it.",
       "email_in_use": "That email already has an account.",
       "agency_required": "Choose an agency for this login.",
       "agency_has_login": "That agency already has a login.",
@@ -240,7 +245,8 @@
       "access_disabled": "Your access is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
       "forbidden": "Only admins can do that.",
-      "unexpected": "Something went wrong. Nothing was changed. Please try again."
-    }
+      "unexpected": "Something went wrong. Please try again."
+    },
+    "retrySync": "Retry the sign in block"
   }
 }

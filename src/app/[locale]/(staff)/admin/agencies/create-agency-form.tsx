@@ -25,7 +25,10 @@ export function CreateAgencyForm() {
   const tStaff = useTranslations("staff");
   const message = useActionError();
   const router = useRouter();
-  const { state, pending, onSubmit } = useFormAction<FormState<{ id: string }>>(createAgency, null);
+  const { state, pending, onSubmit, ready } = useFormAction<FormState<{ id: string }>>(
+    createAgency,
+    null,
+  );
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
 
@@ -37,7 +40,7 @@ export function CreateAgencyForm() {
   const fieldWithError = error ? FIELD_CODES[error] : undefined;
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
+    <form method="post" onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
       {error && !fieldWithError && (
         <Notice tone="error" className="md:col-span-2">
           {message(error)}
@@ -80,7 +83,7 @@ export function CreateAgencyForm() {
         error={fieldWithError === "slug" ? message(error!) : undefined}
       />
       <div className="flex items-end">
-        <Button type="submit" pending={pending} pendingLabel={tStaff("saving")}>
+        <Button type="submit" disabled={!ready} pending={pending} pendingLabel={tStaff("saving")}>
           {t("create")}
         </Button>
       </div>

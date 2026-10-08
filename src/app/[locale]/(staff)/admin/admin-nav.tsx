@@ -15,7 +15,7 @@ export function AdminNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Admin">
+    <nav aria-label={t("label")}>
       <ul className="flex flex-wrap gap-1">
         {LINKS.map(({ href, key }) => {
           const current = pathname === href || pathname.startsWith(`${href}/`);

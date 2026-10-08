@@ -13,12 +13,12 @@ import { updateOwnProfile } from "@/lib/auth/actions";
 export function ProfileForm({ displayName, phone }: { displayName: string; phone: string | null }) {
   const t = useTranslations("portal");
   const tStaff = useTranslations("staff");
-  const { state, pending, onSubmit } = useFormAction<FormState>(updateOwnProfile, null);
+  const { state, pending, onSubmit, ready } = useFormAction<FormState>(updateOwnProfile, null);
   const error = state && !state.ok ? state.code : null;
   const isFieldError = error === "invalid_display_name" || error === "invalid_phone";
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
       {state?.ok && <Notice tone="success">{t("saved")}</Notice>}
       {error && !isFieldError && (
         <Notice tone="error">
@@ -47,7 +47,13 @@ export function ProfileForm({ displayName, phone }: { displayName: string; phone
         error={error === "invalid_phone" ? t("errors.invalid_phone") : undefined}
       />
       <div>
-        <Button type="submit" variant="secondary" pending={pending} pendingLabel={tStaff("saving")}>
+        <Button
+          type="submit"
+          disabled={!ready}
+          variant="secondary"
+          pending={pending}
+          pendingLabel={tStaff("saving")}
+        >
           {t("save")}
         </Button>
       </div>

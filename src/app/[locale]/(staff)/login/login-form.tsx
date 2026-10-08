@@ -5,8 +5,9 @@ import { type FormEvent, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { useHydrated } from "@/components/ui/use-hydrated";
 import { brand } from "@/config/brand";
-import { useRouter } from "@/i18n/navigation";
+import { getPathname } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { mapSignInError, type SignInErrorCode } from "@/lib/auth/sign-in-errors";
 import { createClient } from "@/lib/supabase/client";
@@ -16,9 +17,9 @@ import { createClient } from "@/lib/supabase/client";
 export function LoginForm() {
   const t = useTranslations("login");
   const locale = useLocale() as AppLocale;
-  const router = useRouter();
   const [error, setError] = useState<SignInErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
+  const ready = useHydrated();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,13 +39,14 @@ export function LoginForm() {
         setError(mapSignInError(signInError));
         return;
       }
-      router.replace("/staff");
-      router.refresh();
+      // A full page load, not a client transition: the server then reads the new session cookies
+      // for the whole /staff → role home redirect chain, with no cached render racing it.
+      window.location.assign(getPathname({ href: "/staff", locale }));
     });
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
       {error && <Notice tone="error">{t(`errors.${error}`, { brand: brand.name[locale] })}</Notice>}
       <Field
         label={t("email")}
@@ -65,7 +67,13 @@ export function LoginForm() {
         required
         className="ph-no-capture"
       />
-      <Button type="submit" pending={pending} pendingLabel={t("submitting")} className="mt-2">
+      <Button
+        type="submit"
+        disabled={!ready}
+        pending={pending}
+        pendingLabel={t("submitting")}
+        className="mt-2"
+      >
         {t("submit")}
       </Button>
     </form>

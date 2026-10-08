@@ -45,6 +45,9 @@ export const updateAgencySchema = z.object({
   nameAr: optionalArabicName,
 });
 
+/** The state an admin asks for: "true" disables, "false" enables. */
+export const disabledFlagSchema = z.enum(["true", "false"]).transform((value) => value === "true");
+
 /** Disable needs a reason and an explicit confirmation; enable needs neither (AC-9, AC-10). */
 export const setDisabledSchema = z
   .object({

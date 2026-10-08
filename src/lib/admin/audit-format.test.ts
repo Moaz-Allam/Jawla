@@ -16,6 +16,18 @@ describe("describeChanges", () => {
     ]);
   });
 
+  it("never formats free text, even when it looks like a date (security review)", () => {
+    expect(
+      describeChanges({ display_name: "Mona" }, { display_name: "2026-10-07T12:00x" }),
+    ).toEqual([{ field: "display_name", before: "Mona", after: "2026-10-07T12:00x" }]);
+    expect(describeChanges(null, { display_name: "2026-10-07T12:00:00Z" })).toEqual([
+      { field: "display_name", before: null, after: "2026-10-07T12:00:00Z" },
+    ]);
+    expect(describeChanges(null, { disabled_at: "not a time" })).toEqual([
+      { field: "disabled_at", before: null, after: "not a time" },
+    ]);
+  });
+
   it("handles creation, deletion, and empty values", () => {
     expect(describeChanges(null, { display_name: "Mona" })).toEqual([
       { field: "display_name", before: null, after: "Mona" },

@@ -22,11 +22,11 @@ export function RenameAgencyForm({
   const t = useTranslations("admin");
   const tStaff = useTranslations("staff");
   const message = useActionError();
-  const { state, pending, onSubmit } = useFormAction<FormState>(updateAgency, null);
+  const { state, pending, onSubmit, ready } = useFormAction<FormState>(updateAgency, null);
   const error = state && !state.ok ? state.code : null;
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
+    <form method="post" onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
       <input type="hidden" name="id" value={id} />
       {state?.ok && (
         <Notice tone="success" className="md:col-span-2">
@@ -56,7 +56,7 @@ export function RenameAgencyForm({
         lang="ar"
       />
       <div>
-        <Button type="submit" pending={pending} pendingLabel={tStaff("saving")}>
+        <Button type="submit" disabled={!ready} pending={pending} pendingLabel={tStaff("saving")}>
           {t("agency.save")}
         </Button>
       </div>

@@ -145,8 +145,9 @@ export type AuditEntityFilter = "agency" | "staff";
 export type AuditRow = {
   id: number;
   occurredAt: string;
-  actorName: string | null; // null: system
+  actorName: string | null; // the actor's current display name; null for system or deleted
   actorId: string | null;
+  actorRole: string; // recorded at the time of the change: admin, agency, or system
   action: string;
   entityType: string;
   entityId: string;
@@ -202,6 +203,7 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
     id: row.id,
     occurredAt: row.occurred_at,
     actorId: row.actor_user_id,
+    actorRole: row.actor_role,
     actorName: row.actor_user_id ? (staffName.get(row.actor_user_id) ?? null) : null,
     action: row.action,
     entityType: row.entity_type,

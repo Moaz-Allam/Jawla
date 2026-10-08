@@ -9,7 +9,10 @@ import { AdminNav } from "./admin-nav";
 
 type Props = { children: ReactNode; params: Promise<{ locale: string }> };
 
-export const metadata: Metadata = { title: `Admin · ${brand.name.en}` };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations({ locale: "en", namespace: "admin" });
+  return { title: `${t("metaTitle")} · ${brand.name.en}` };
+}
 
 // AC-14: the admin shell is English only and links to Agencies, Staff, Audit log, and change
 // password. Each admin page checks access again itself; this layout is the frame.

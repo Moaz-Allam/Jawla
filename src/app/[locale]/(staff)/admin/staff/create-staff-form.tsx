@@ -34,7 +34,10 @@ export function CreateStaffForm({
   const t = useTranslations("admin.staff");
   const tStaff = useTranslations("staff");
   const message = useActionError();
-  const { state, pending, onSubmit } = useFormAction<FormState<Created>>(createStaffUser, null);
+  const { state, pending, onSubmit, ready } = useFormAction<FormState<Created>>(
+    createStaffUser,
+    null,
+  );
   const [role, setRole] = useState<"agency" | "admin">("agency");
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
 
@@ -53,7 +56,12 @@ export function CreateStaffForm({
     error && FIELD_CODES[error] === name ? message(error) : undefined;
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2" key={dismissedFor ?? "new"}>
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      className="grid gap-4 md:grid-cols-2"
+      key={dismissedFor ?? "new"}
+    >
       {error && !FIELD_CODES[error] && (
         <Notice tone="error" className="md:col-span-2">
           {message(error)}
@@ -127,7 +135,7 @@ export function CreateStaffForm({
           type="submit"
           pending={pending}
           pendingLabel={tStaff("saving")}
-          disabled={role === "agency" && agencies.length === 0}
+          disabled={!ready || (role === "agency" && agencies.length === 0)}
         >
           {t("create")}
         </Button>

@@ -35,6 +35,12 @@ update public.agencies set disabled_at = now(), disabled_reason = 'Test: disable
 update public.staff_members set disabled_at = now(), disabled_reason = 'Test: disabled user'
   where user_id in ('00000000-0000-4000-8000-0000000000b3', '00000000-0000-4000-8000-0000000000b4');
 
+-- Isolation: on a seeded local database other admins exist, which would let the "last active
+-- admin" checks below pass. Disable them inside this (rolled back) transaction.
+update public.staff_members set disabled_at = now(), disabled_reason = 'pgTAP isolation'
+  where role = 'admin' and disabled_at is null
+    and user_id not in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2');
+
 -- ---------------------------------------------------------------- as admin A
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;

@@ -32,6 +32,7 @@ export function StaffRowActions({
     state: issued,
     pending: issuing,
     onSubmit: issueSubmit,
+    ready,
   } = useFormAction<FormState<Issued>>(issueTemporaryPassword, null);
   const [confirmingIssue, setConfirmingIssue] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -54,11 +55,16 @@ export function StaffRowActions({
       {issued && !issued.ok && <Notice tone="error">{message(issued.code)}</Notice>}
 
       {confirmingIssue ? (
-        <form onSubmit={issueSubmit} className="flex flex-col gap-2">
+        <form method="post" onSubmit={issueSubmit} className="flex flex-col gap-2">
           <input type="hidden" name="userId" value={userId} />
           <p className="text-small text-ink">{t("issueConfirm", { name: displayName })}</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" pending={issuing} pendingLabel={tStaff("saving")}>
+            <Button
+              type="submit"
+              disabled={!ready}
+              pending={issuing}
+              pendingLabel={tStaff("saving")}
+            >
               {t("issuePassword")}
             </Button>
             <Button variant="secondary" onClick={() => setConfirmingIssue(false)}>

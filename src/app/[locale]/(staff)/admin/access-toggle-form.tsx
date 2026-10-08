@@ -2,6 +2,7 @@
 
 import { useFormAction } from "@/components/ui/use-form-action";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextAreaField } from "@/components/ui/field";
@@ -45,15 +46,29 @@ export function AccessToggleForm({
     state,
     pending,
     onSubmit: formSubmit,
+    ready,
   } = useFormAction<FormState<{ disabled: boolean }>>(action, null);
+  const tAdmin = useTranslations("admin");
+  // The state last asked for. After ban_sync_failed the page already shows the new state, so the
+  // toggle would flip it back; retry mode posts the same request again instead (AC-9).
+  const [requested, setRequested] = useState<"true" | "false" | null>(null);
   const error = state && !state.ok ? state.code : null;
+  const retrying = error === "ban_sync_failed" && requested !== null;
+  const value = retrying ? requested : isDisabled ? "false" : "true";
 
   return (
-    <form onSubmit={formSubmit} className="flex flex-col gap-3">
-      {Object.entries(hidden).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
+    <form
+      method="post"
+      onSubmit={(event) => {
+        setRequested(value);
+        formSubmit(event);
+      }}
+      className="flex flex-col gap-3"
+    >
+      {Object.entries(hidden).map(([name, hiddenValue]) => (
+        <input key={name} type="hidden" name={name} value={hiddenValue} />
       ))}
-      <input type="hidden" name="disabled" value={isDisabled ? "false" : "true"} />
+      <input type="hidden" name="disabled" value={value} />
 
       {state?.ok && (
         <Notice tone="success">
@@ -64,7 +79,7 @@ export function AccessToggleForm({
         <Notice tone={error === "already_disabled" ? "info" : "error"}>{message(error)}</Notice>
       )}
 
-      {!isDisabled && (
+      {!isDisabled && !retrying && (
         <>
           <TextAreaField
             id={`${idPrefix}-reason`}
@@ -96,14 +111,21 @@ export function AccessToggleForm({
       )}
 
       <div>
-        <Button
-          type="submit"
-          variant={isDisabled ? "primary" : "destructive"}
-          pending={pending}
-          pendingLabel={tStaff("saving")}
-        >
-          {isDisabled ? labels.enable : labels.disable}
-        </Button>
+        {retrying ? (
+          <Button type="submit" disabled={!ready} pending={pending} pendingLabel={tStaff("saving")}>
+            {tAdmin("retrySync")}
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            disabled={!ready}
+            variant={isDisabled ? "primary" : "destructive"}
+            pending={pending}
+            pendingLabel={tStaff("saving")}
+          >
+            {isDisabled ? labels.enable : labels.disable}
+          </Button>
+        )}
       </div>
     </form>
   );

@@ -3,7 +3,7 @@
 -- anonymous callers get nothing; nobody writes the audit log directly.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(57);
 
 -- Fixtures, written as the database owner with no JWT (system context).
 insert into auth.users (id, email, aud, role) values
@@ -13,13 +13,16 @@ insert into auth.users (id, email, aud, role) values
   ('00000000-0000-4000-8000-0000000000b2', 'user.two@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-4000-8000-0000000000b3', 'user.three@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-4000-8000-0000000000b4', 'user.four@test.local', 'authenticated', 'authenticated'),
-  ('00000000-0000-4000-8000-0000000000c1', 'nobody@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-4000-8000-0000000000c1', 'nobody@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-4000-8000-0000000000a3', 'admin.marked@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-4000-8000-0000000000b5', 'user.marked@test.local', 'authenticated', 'authenticated');
 
 insert into public.agencies (id, slug, name, name_ar) values
   ('a0000000-0000-4000-8000-000000000001', 'agency-one', 'Agency One', 'الوكالة الأولى'),
   ('a0000000-0000-4000-8000-000000000002', 'agency-two', 'Agency Two', null),
   ('a0000000-0000-4000-8000-000000000003', 'agency-three', 'Agency Three', null),
-  ('a0000000-0000-4000-8000-000000000004', 'agency-four', 'Agency Four', null);
+  ('a0000000-0000-4000-8000-000000000004', 'agency-four', 'Agency Four', null),
+  ('a0000000-0000-4000-8000-000000000006', 'agency-marked', 'Agency Marked', null);
 
 insert into public.staff_members (user_id, role, agency_id, email, display_name, phone, must_change_password) values
   ('00000000-0000-4000-8000-0000000000a1', 'admin', null, 'admin.a@test.local', 'Admin A', null, false),
@@ -27,7 +30,10 @@ insert into public.staff_members (user_id, role, agency_id, email, display_name,
   ('00000000-0000-4000-8000-0000000000b1', 'agency', 'a0000000-0000-4000-8000-000000000001', 'user.one@test.local', 'User One', '+20 100 000 0001', false),
   ('00000000-0000-4000-8000-0000000000b2', 'agency', 'a0000000-0000-4000-8000-000000000002', 'user.two@test.local', 'User Two', null, false),
   ('00000000-0000-4000-8000-0000000000b3', 'agency', 'a0000000-0000-4000-8000-000000000003', 'user.three@test.local', 'User Three', null, false),
-  ('00000000-0000-4000-8000-0000000000b4', 'agency', 'a0000000-0000-4000-8000-000000000004', 'user.four@test.local', 'User Four', null, false);
+  ('00000000-0000-4000-8000-0000000000b4', 'agency', 'a0000000-0000-4000-8000-000000000004', 'user.four@test.local', 'User Four', null, false),
+  -- Signed in with a temporary password, not yet changed (spec 0002 AC-8).
+  ('00000000-0000-4000-8000-0000000000a3', 'admin', null, 'admin.marked@test.local', 'Admin Marked', null, true),
+  ('00000000-0000-4000-8000-0000000000b5', 'agency', 'a0000000-0000-4000-8000-000000000006', 'user.marked@test.local', 'User Marked', null, true);
 
 update public.agencies set disabled_at = now(), disabled_reason = 'Test: disabled agency'
   where id = 'a0000000-0000-4000-8000-000000000003';
@@ -48,8 +54,15 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
 set local role authenticated;
 
-select results_eq('select count(*)::int from public.agencies', 'values (4)', 'admin reads every agency');
-select results_eq('select count(*)::int from public.staff_members', 'values (6)', 'admin reads every staff account');
+-- Counted over this file's fixtures only, so seeded or leftover local rows don't matter.
+select results_eq(
+  $$ select count(*)::int from public.agencies where id::text like 'a0000000-0000-4000-8000-%' $$,
+  'values (5)', 'admin reads every agency'
+);
+select results_eq(
+  $$ select count(*)::int from public.staff_members where user_id::text like '00000000-0000-4000-8000-%' $$,
+  'values (8)', 'admin reads every staff account'
+);
 select ok((select count(*) from public.audit_log) > 0, 'admin reads the audit log');
 select results_eq(
   $$ with changed as (
@@ -157,6 +170,62 @@ set local role authenticated;
 
 select is_empty('select * from public.agencies', 'user without a staff row reads no agencies');
 select is_empty('select * from public.staff_members', 'user without a staff row reads no staff rows');
+
+-- ---------------------------------------------------------------- password mark set (AC-8, enforced in the database)
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a3","role":"authenticated"}', true);
+set local role authenticated;
+
+select results_eq(
+  'select user_id from public.staff_members',
+  $$ values ('00000000-0000-4000-8000-0000000000a3'::uuid) $$,
+  'an admin with a temporary password reads only their own staff row'
+);
+select is_empty('select * from public.agencies', 'an admin with a temporary password reads no agencies');
+select is_empty('select * from public.audit_log', 'an admin with a temporary password reads no audit entries');
+select throws_ok(
+  $$ insert into public.agencies (slug, name) values ('sneaky', 'Sneaky') $$,
+  '42501', null, 'an admin with a temporary password cannot create agencies'
+);
+select results_eq(
+  $$ with changed as (
+       update public.staff_members set display_name = 'Hijacked'
+       where user_id = '00000000-0000-4000-8000-0000000000b2' returning 1)
+     select count(*)::int from changed $$,
+  'values (0)',
+  'an admin with a temporary password cannot change staff rows'
+);
+
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b5","role":"authenticated"}', true);
+set local role authenticated;
+
+select results_eq(
+  'select user_id from public.staff_members',
+  $$ values ('00000000-0000-4000-8000-0000000000b5'::uuid) $$,
+  'an agency user with a temporary password reads only their own staff row'
+);
+select is_empty('select * from public.agencies', 'an agency user with a temporary password reads no agencies');
+select results_eq(
+  $$ with changed as (
+       update public.staff_members set display_name = 'Early edit'
+       where user_id = '00000000-0000-4000-8000-0000000000b5' returning 1)
+     select count(*)::int from changed $$,
+  'values (0)',
+  'an agency user with a temporary password cannot edit their profile yet'
+);
+select ok(
+  not has_function_privilege('anon', 'private.current_login()', 'execute'),
+  'anon cannot execute current_login'
+);
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+select is_empty(
+  $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'private' and has_function_privilege('public', p.oid, 'execute') $$,
+  'no private function is executable by PUBLIC'
+);
 
 -- ---------------------------------------------------------------- disabling takes effect on the next query
 reset role;

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, startTransition, useActionState } from "react";
+import { useHydrated } from "./use-hydrated";
 
 /**
  * Runs a server action from a form's onSubmit instead of `<form action>`. React 19 resets every
@@ -19,5 +20,6 @@ export function useFormAction<State>(
     startTransition(() => dispatch(formData));
   }
 
-  return { state, pending, onSubmit };
+  // `ready`: disable submit buttons until hydrated (see useHydrated).
+  return { state, pending, onSubmit, ready: useHydrated() };
 }

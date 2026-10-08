@@ -20,13 +20,15 @@ export function formatCairo(iso: string): string {
   return cairo.format(new Date(iso));
 }
 
-const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-
 export type FieldChange = { field: string; before: string | null; after: string | null };
 
-function display(value: Json | undefined): string | null {
+// Only timestamp columns (`*_at`) are formatted, and only when they parse: other fields hold free
+// text a staff member typed (a display name that looks like a date must not break the page).
+function display(field: string, value: Json | undefined): string | null {
   if (value === null || value === undefined) return null;
-  if (typeof value === "string") return TIMESTAMP.test(value) ? formatCairo(value) : value;
+  if (typeof value === "string") {
+    return field.endsWith("_at") && !Number.isNaN(Date.parse(value)) ? formatCairo(value) : value;
+  }
   return JSON.stringify(value);
 }
 
@@ -37,8 +39,8 @@ export function describeChanges(oldValue: Json, newValue: Json): FieldChange[] {
   const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
   return fields.map((field) => ({
     field,
-    before: display(before[field]),
-    after: display(after[field]),
+    before: display(field, before[field]),
+    after: display(field, after[field]),
   }));
 }
 

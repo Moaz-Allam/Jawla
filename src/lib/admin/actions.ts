@@ -13,6 +13,7 @@ import {
   agencyIdSchema,
   createAgencySchema,
   createStaffSchema,
+  disabledFlagSchema,
   setDisabledSchema,
   updateAgencySchema,
   userIdSchema,
@@ -41,6 +42,26 @@ type LoginRef = { user_id: string } | { user_id: string }[] | null;
 function loginIds(login: LoginRef): string[] {
   if (!login) return [];
   return (Array.isArray(login) ? login : [login]).map((l) => l.user_id);
+}
+
+/**
+ * The update for a disable or enable that actually changes state. A disable needs a reason and an
+ * explicit confirmation; a retry of a state that already holds never gets here, so it needs neither.
+ */
+function stateChange(
+  disabled: boolean,
+  formData: FormData,
+):
+  | { ok: true; data: { disabled_at: string | null; disabled_reason: string | null } }
+  | { ok: false; code: string } {
+  if (!disabled) return ok({ disabled_at: null, disabled_reason: null });
+  const parsed = setDisabledSchema.safeParse({
+    disabled: "true",
+    reason: field(formData, "reason"),
+    confirm: field(formData, "confirm") || undefined,
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  return ok({ disabled_at: new Date().toISOString(), disabled_reason: parsed.data.reason });
 }
 
 // ------------------------------------------------------------------------------- agencies
@@ -107,13 +128,9 @@ export async function setAgencyDisabled(
 
   const id = agencyIdSchema.safeParse(field(formData, "id"));
   if (!id.success) return fail("not_found");
-  const parsed = setDisabledSchema.safeParse({
-    disabled: field(formData, "disabled"),
-    reason: field(formData, "reason"),
-    confirm: field(formData, "confirm") || undefined,
-  });
-  if (!parsed.success) return fail(firstIssueCode(parsed.error));
-  const { disabled, reason } = parsed.data;
+  const requested = disabledFlagSchema.safeParse(field(formData, "disabled"));
+  if (!requested.success) return fail("invalid_input");
+  const disabled = requested.data;
 
   const { data: agency, error: readError } = await guard.supabase
     .from("agencies")
@@ -125,14 +142,9 @@ export async function setAgencyDisabled(
 
   const alreadyInState = (agency.disabled_at !== null) === disabled;
   if (!alreadyInState) {
-    const { error } = await guard.supabase
-      .from("agencies")
-      .update(
-        disabled
-          ? { disabled_at: new Date().toISOString(), disabled_reason: reason }
-          : { disabled_at: null, disabled_reason: null },
-      )
-      .eq("id", agency.id);
+    const change = stateChange(disabled, formData);
+    if (!change.ok) return change;
+    const { error } = await guard.supabase.from("agencies").update(change.data).eq("id", agency.id);
     if (error) return refusal(error, "setAgencyDisabled");
   }
 
@@ -269,18 +281,14 @@ export async function setStaffDisabled(
 
   const userId = userIdSchema.safeParse(field(formData, "userId"));
   if (!userId.success) return fail("not_found");
-  const parsed = setDisabledSchema.safeParse({
-    disabled: field(formData, "disabled"),
-    reason: field(formData, "reason"),
-    confirm: field(formData, "confirm") || undefined,
-  });
-  if (!parsed.success) return fail(firstIssueCode(parsed.error));
-  const { disabled, reason } = parsed.data;
+  const requested = disabledFlagSchema.safeParse(field(formData, "disabled"));
+  if (!requested.success) return fail("invalid_input");
+  const disabled = requested.data;
   if (disabled && userId.data === guard.staff.userId) return fail("cannot_disable_self");
 
   const { data: target, error: readError } = await guard.supabase
     .from("staff_members")
-    .select("user_id, disabled_at")
+    .select("user_id, disabled_at, agency:agencies(disabled_at)")
     .eq("user_id", userId.data)
     .maybeSingle();
   if (readError) return refusal(readError, "setStaffDisabled read");
@@ -288,13 +296,11 @@ export async function setStaffDisabled(
 
   const alreadyInState = (target.disabled_at !== null) === disabled;
   if (!alreadyInState) {
+    const change = stateChange(disabled, formData);
+    if (!change.ok) return change;
     const { error } = await guard.supabase
       .from("staff_members")
-      .update(
-        disabled
-          ? { disabled_at: new Date().toISOString(), disabled_reason: reason }
-          : { disabled_at: null, disabled_reason: null },
-      )
+      .update(change.data)
       .eq("user_id", target.user_id);
     if (error) return refusal(error, "setStaffDisabled");
   }
@@ -303,5 +309,7 @@ export async function setStaffDisabled(
   revalidateAdmin();
   if (!synced) return fail("ban_sync_failed");
   if (alreadyInState && disabled) return fail("already_disabled");
+  // Enabled, but still blocked by a disabled agency: say so instead of reporting success.
+  if (!disabled && target.agency?.disabled_at) return fail("agency_disabled");
   return ok({ disabled });
 }
