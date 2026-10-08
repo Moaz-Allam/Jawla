@@ -44,6 +44,7 @@
       "invalid_credentials": "That email and password don't match. Check both and try again.",
       "access_disabled": "Access to this account is disabled. Contact the {brand} team if you think this is a mistake.",
       "rate_limited": "Too many sign in attempts. Wait a few minutes, then try again.",
+      "unreachable": "We can't reach the sign in service right now. Check your connection and try again in a moment.",
       "unexpected": "We couldn't sign you in just now. Please try again."
     }
   },

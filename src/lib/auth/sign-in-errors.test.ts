@@ -21,6 +21,12 @@ describe("mapSignInError (AC-2)", () => {
     expect(mapSignInError({ status: 429 })).toBe("rate_limited");
   });
 
+  it("says when the sign in service can't be reached", () => {
+    expect(mapSignInError({ name: "AuthRetryableFetchError", status: 0 })).toBe("unreachable");
+    expect(mapSignInError({ name: "AuthRetryableFetchError", status: 503 })).toBe("unreachable");
+    expect(mapSignInError({ status: 0 })).toBe("unreachable");
+  });
+
   it("falls back to a generic error", () => {
     expect(mapSignInError({ status: 500 })).toBe("unexpected");
   });

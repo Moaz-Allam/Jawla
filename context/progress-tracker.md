@@ -45,13 +45,13 @@ in `project-overview.md` §6).*
 
 ## Blockers
 
-- **Owner steps for position 01 (cloud project, before merge or right after):** (1) Supabase
-  dashboard → Auth: turn **off** "Allow new users to sign up", set minimum password length **12**;
-  (2) apply the `staff_auth` migration to the cloud project (`npx supabase db push`, asks first;
-  previews share this DB, so admin pages fail there until it runs); (3) Claude then probes sign up
-  with the publishable key and records `signup_disabled` here (AC-3); (4) run
-  `npm run admin:create -- --env <file with cloud URL + secret key> --email <you> --name <you> --production`
-  and sign in with the printed temporary password (AC-15).
+- **Owner steps for position 01 (cloud project):** ✅ `staff_auth` migration applied (2026-10-08,
+  cloud advisors clean). ✅ First admin created and signs in on the PR preview (2026-10-08, AC-15).
+  ☐ **Still pending:** Supabase dashboard → Auth: turn **off** "Allow new users to sign up" and set
+  minimum password length **12**. A probe on 2026-10-08 (invalid email, 1 character password, so no
+  account could be created) returned `422 weak_password` "at least 6 characters", meaning sign up
+  is still on with the default minimum. Once changed, Claude re-probes and records
+  `signup_disabled` here (AC-3).
 
 - **Top risk:** company registration in progress → Paymob live keys may not arrive before October 21.
   Q5 (approved fallback) must be settled before position 05. The adapter + fake provider lets 01–04
