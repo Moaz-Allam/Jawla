@@ -7,9 +7,9 @@ Product brief: `docs/brief/pilot-features.md`.
 
 ## Status
 
-Position 00 (scaffold) merged to `main` 2026-09-27, gate G0 passed. Position 01 (staff auth, roles,
-agencies, audit log; spec 0002) built on `pos/01-staff-auth` 2026-10-07; PR, review, and owner cloud
-steps pending. Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth.
+Position 00 (scaffold) merged 2026-09-27, gate G0 passed. Position 01 (staff auth, roles, agencies,
+audit log; spec 0002) merged 2026-10-08 after fresh security and slice reviews (`docs/reviews/`).
+Next: spec for position 02 (trips). Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth.
 Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)

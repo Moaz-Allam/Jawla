@@ -40,23 +40,24 @@ in `project-overview.md` §6).*
   e2e wrapper. Local: pgTAP 94/94, unit 141/141, e2e 10/10, typecheck/lint/lint:rtl clean, Supabase
   advisors clean (one expected unused index). Verified in the browser: create agency → login → forced
   change → Arabic portal; disable → banned (`user_banned`) with one audit entry.
-- **Next:** open the PR for 01 → CI green → fresh-context review (`slice-reviewer`, and
-  `security-reviewer` for RLS/guards/secret key) → owner cloud steps below → merge → spec for 02.
+- **2026-10-08:** Fresh-context `security-reviewer` and `slice-reviewer` ran on PR #2; findings fixed
+  (database-enforced password mark, AC-9 retry, audit crash, pre-hydration form submits, AC-18 guard
+  test) or moved to the G1 agenda (`docs/reviews/2026-10-08-*`). Both migrations applied to the
+  cloud project (advisors: no database findings). CI green. **PR #2 squash-merged to `main`
+  (`8113194`). Position 01 done.**
+- **Next:** spec for position 02 (trips) with `/architect`. Open question Q11 (media storage) blocks it.
 
 ## Blockers
 
-- **Owner steps for position 01 (cloud project):** ✅ `staff_auth` migration applied (2026-10-08,
-  cloud advisors clean). ✅ First admin created and signs in on the PR preview (2026-10-08, AC-15).
-  ☐ **Still pending:** Supabase dashboard → Auth: turn **off** "Allow new users to sign up" and set
-  minimum password length **12**. A probe on 2026-10-08 (invalid email, 1 character password, so no
-  account could be created) returned `422 weak_password` "at least 6 characters", meaning sign up
-  is still on with the default minimum. Once changed, Claude re-probes and records
-  `signup_disabled` here (AC-3).
-  ☐ **Push the second migration** `20261008122712_staff_password_mark` (review fix: "must change
-  password" enforced in the database) with `npx supabase db push`. Until then the cloud project and
-  PR previews run the older, weaker helpers.
-- **G1 security agenda (from the 2026-10-08 reviews, `docs/reviews/`):** turn on
-  `secure_password_change` once email exists (position 05); revoke a user's sessions when an admin
+- **Owner steps for position 01 (cloud project):** ✅ both migrations applied. ✅ First admin created
+  and signs in (AC-15). ✅ Public sign up off: probe on 2026-10-08 returned `422 signup_disabled`
+  (AC-3). ☐ **Minimum password length 12**: Supabase dashboard → Authentication → Sign In /
+  Providers → **Email** provider panel → "Minimum password length" (cloud default is 6; the app's own
+  forms already require 12). In the same panel leave "Require current password" off until the app
+  sends `current_password` (G1 item below), or password changes break.
+- **G1 security agenda (from the 2026-10-08 reviews, `docs/reviews/`):** turn on Supabase's
+  "Require current password" for password changes (Email provider setting; the app then passes
+  `current_password` to `updateUser`) and `secure_password_change` once email exists (position 05); revoke a user's sessions when an admin
   issues a temporary password; ban sync ordering under concurrent enable/disable; orphaned auth user
   runbook; tests for secret key paths in server actions (orphan cleanup, ban retry, mark clearing),
   a two session last admin race, a disabled admin's valid token, a JWT without `sub`; Auth CAPTCHA
@@ -69,7 +70,8 @@ in `project-overview.md` §6).*
   proceed.
 - Pre-launch, PR previews and production share the Jawla DB (owner decision). Everything in it is
   test data until gate G3, which wipes it and creates staging. No real data may enter it before G3.
-- Free plans (owner decision): upgrade to paid at G3. The 7-day pause **already happened once**
+- Free plans (owner decision): upgrade to paid at G3, then turn on Supabase Auth "leaked password
+  protection" (HaveIBeenPwned check; Pro plan only, flagged by the cloud advisor 2026-10-08). The 7-day pause **already happened once**
   (found 2026-10-07): if the DB idles a week again, previews and prod lose their database until
   restored. Vercel Hobby's terms are non-commercial.
 - **Schedule:** 13 positions in 14 days. Every position must stay thin; cut 09 then 08 early rather
