@@ -1,13 +1,16 @@
 # AGENTS.md
 
 Pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
-pay in EGP, instant confirmation. Launch **October 7, 2026**. Priority: working transactions > perfect
-design > advanced features. Product brief: `docs/brief/pilot-features.md`.
+pay in EGP, instant confirmation. Launch **October 21, 2026** (moved from October 7 on 2026-10-07; cut
+list if at risk: positions 09, 08). Priority: working transactions > perfect design > advanced features.
+Product brief: `docs/brief/pilot-features.md`.
 
 ## Status
 
-Position 00 (scaffold) built on branch `pos/00-scaffold` (2026-09-27): tooling, local Supabase + pgTAP, Supabase clients, payment seam, rule-4 lint, tokens, EN/AR RTL routing, Sentry + PostHog + server logs, CI. No product features yet. Next: gate G0 (CI green on the PR) → merge → spec for position 01 (staff
-auth). Current state and open questions: `context/progress-tracker.md`.
+Position 00 (scaffold) merged to `main` 2026-09-27, gate G0 passed. Position 01 (staff auth, roles,
+agencies, audit log; spec 0002) built on `pos/01-staff-auth` 2026-10-07; PR, review, and owner cloud
+steps pending. Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth.
+Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
 
@@ -18,7 +21,7 @@ auth). Current state and open questions: `context/progress-tracker.md`.
 | Data | Supabase (Postgres, Auth, RLS, Storage): @supabase/supabase-js 2.117.2, @supabase/ssr 0.12.7, supabase CLI 2.118.0 (devDep) |
 | Validation / UI | zod 4.6.5, tailwindcss 4.3.3 + @tailwindcss/postcss 4.3.3 (tokens in `src/app/globals.css` `@theme`), Inter (Latin) + Cairo (Arabic) via next/font, server-only 0.0.1 |
 | i18n | next-intl 4.14.7. English (default, unprefixed) + Arabic RTL (`/ar`). Strings only in `messages/*.json`; logical Tailwind classes only (`ms-`/`me-`/`ps-`/`pe-`/`text-start`), never `ml-`/`mr-`/`text-left` |
-| Hosting / CI | Vercel project `jawla` on **Hobby** (connected to GitHub; functions pinned to `fra1` in `vercel.json`) + Supabase project "Jawla" (`ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**; both free by owner decision 2026-09-27, revisit before launch. GitHub Actions CI. Preview env must point at a staging DB before any migration ships |
+| Hosting / CI | Vercel project `jawla` on **Hobby** (connected to GitHub; functions pinned to `fra1` in `vercel.json`) + Supabase project "Jawla" (`ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**; both free by owner decision 2026-09-27, revisit before launch. GitHub Actions CI. **Pre-launch, PR previews share the production DB** (all data is test data; gate G3 wipes it and adds staging). Never put real data in it before G3 |
 | Tests | vitest 5.0.2, pgTAP (`supabase test db`), @playwright/test 1.63.0 |
 | Quality | eslint **9.39.5** (not 10: eslint-config-next 16.3.6's bundled eslint-plugin-react breaks on 10), eslint-config-next 16.3.6 (brings typescript-eslint), prettier 3.9.9, husky 9.1.7 + lint-staged 17.6.0 (pre-commit) |
 | Services | Paymob (EGP, sandbox; live pending company registration), Resend (email + Supabase Auth SMTP), Sentry (EU; @sentry/nextjs 11.0.0), PostHog (US cloud: posthog-js 1.434.15; posthog-node 5.54.1 planned for position 05, not installed; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor. Other SDK versions pinned at the position that adds them |
@@ -37,7 +40,9 @@ Never add a dependency without pinning its exact version and recording it here.
 | `npm run lint:rtl` | Fails on physical-direction Tailwind classes (`ml-`, `text-left`...) in `src/` |
 | `npm run format` / `format:check` | Prettier (markdown excluded) |
 | `npm test` | Vitest unit tests |
-| `npm run test:e2e` | Playwright smoke at 390px, EN + AR (builds must exist: run `build` first) |
+| `npm run test:e2e` | Starts local Supabase if needed, builds with LOCAL values, seeds random per run passwords, runs Playwright at 390px (EN + AR). `-- --skip-build` reuses the last build (only if it was made by this command) |
+| `npm run db:seed` | LOCAL only: admin `admin@jawla.local`, "Demo Agency" + its login; prints new passwords (or uses `SEED_ADMIN_PASSWORD` / `SEED_AGENCY_PASSWORD`) |
+| `npm run admin:create -- --env <file> --email <e> --name <n> [--production]` | Owner: creates an admin (first one on a project). Prints the target host; needs `--production` for a cloud project; prints the temporary password once |
 | `npm run db:start` / `db:stop` | Local Supabase in Docker, ports **553xx** (careery's stack keeps 543xx) |
 | `npm run db:env` | Writes LOCAL Supabase URL/keys to `.env.development.local` (dev never hits prod) |
 | `npm run db:reset` | Re-apply `supabase/migrations/` to the local DB |
@@ -103,7 +108,9 @@ Canonical text and reasons: `context/project-overview.md` §4 (it wins if this s
 - Fast model: copy tweaks, renames, formatting, doc updates.
 - Reviews at gates G1/G2 run in a fresh context that did not write the code (`/check review`).
 
-## Skills (user-level, `~/.claude/skills/`; reviewed only for file conventions so far)
+## Skills
+
+**User-level** (`~/.claude/skills/`; reviewed only for file conventions so far):
 
 | Skill | Use here | Project override |
 |---|---|---|
@@ -118,7 +125,18 @@ Canonical text and reasons: `context/project-overview.md` §4 (it wins if this s
 | `/scope` | **Do not use until Q1 is resolved.** It writes `docs/scope/`, overlapping `context/build-plan.md` (authoritative) | — |
 | caveman (plugin) | Terse chat output | Never applied to code, commits, or docs |
 
-Declined: none yet. Record declines with the reason.
+**Project skills** (`.claude/skills/`, committed, reviewed line by line):
+
+| Skill | Source | Use here | Project override |
+|---|---|---|---|
+| `supabase` | [supabase/agent-skills](https://github.com/supabase/agent-skills) @ `551274e` (2026-09-24), MIT, vendored 2026-09-27; markdown only, no scripts | Security checklist for auth/RLS/views/storage; CLI and docs lookup | **Its "iterate with `execute_sql` / `supabase db query`, then `db pull`" workflow is wrong here**: the Supabase connector points at the cloud project, so that would edit production. Schema changes: `npx supabase migration new <name>`, edit the file, `npm run db:reset` locally, pgTAP tests. **Ignore "create `.mcp.json`"**: we use the account connector |
+| `supabase-postgres-best-practices` | same repo and commit | Schema, RLS, indexes, locking (holds: `lock-skip-locked`, `lock-short-transactions`) | None |
+| `integration-nextjs-app-router/` | Left by the PostHog wizard | None: reference docs only, no `SKILL.md`, never loads | Delete if it causes confusion |
+
+To update a vendored skill: re-review the diff between the pinned commit and the new one, then bump the commit here.
+
+**Declined:**
+- `vercel/vercel-plugin` (2026-09-27): adds 3 SessionStart hooks (one injects its own CLAUDE.md content), a PostToolUse **telemetry** hook on every Skill call, plus 3 agents and 4 commands. That's heavy context and data sent out, for a project that only uses Vercel for hosting and env (the CLI covers that).
 
 ## MCP servers (account-level connectors, not project config)
 

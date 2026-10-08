@@ -8,7 +8,8 @@ in `project-overview.md` §6).*
 - **2026-09-26:** Bootstrap complete for docs: `AGENTS.md`, `CLAUDE.md`, `context/` (overview,
   architecture, code-standards, build-plan, progress-tracker, ui-tokens/rules/registry), spec 0001,
   brief imported to `docs/brief/`. No application code, no commits, no git remote.
-- **Launch:** October 7, 2026 (11 days from bootstrap; the brief's timeline assumes 14).
+- **Launch:** ~~October 7, 2026~~ → **October 21, 2026** (owner, 2026-10-07). Cut order if at risk:
+  09, then 08.
 - **2026-09-27:** Owner ran the Sentry and PostHog wizards in the repo (npm, JS config files, root `app/`). Claude fixed the duplicated `next.config.js`, made Sentry PII-safe with DSN from env, merged Sentry into `instrumentation-client.ts` and `app/global-error.tsx`, fixed `.gitignore` (node_modules, `.env.example`), installed `posthog-js` 1.434.15. Build not yet verified: TypeScript/tsconfig come with position 00.
 - **2026-09-27:** Added pinned `next` 16.3.6, `react`/`react-dom` 19.3.0, `typescript` 6.0.3, `@types/*` (npm) + dev/build/start scripts; Next auto-created `tsconfig.json`. Verified in dev: `/sentry-example-page` browser + API errors reach Sentry through the `/monitoring` tunnel (all 200); PostHog pageview + replay sent. Sentry MCP connector only sees an empty org `jawla-0q` (stray; delete it and reconnect the connector to `jawla-i1` so Claude can read issues).
 - **2026-09-27:** Owner connected GitHub ↔ Vercel ↔ Sentry ↔ PostHog ↔ Supabase and pulled env locally. First commit `8f999a6` pushed to `Moaz-Allam/Jawla` `main` (on top of GitHub's LICENSE commit; repo is **MIT-licensed**, owner to confirm that's intended). Vercel production build **Ready**, Sentry source maps uploaded. Functions currently in `iad1`, must move to `fra1`.
@@ -22,18 +23,57 @@ in `project-overview.md` §6).*
   4 major fixed with tests. GitHub CI green on a clean runner (checks, pgTAP, e2e); Vercel preview
   deployed. Supabase + Vercel CLIs linked; Supabase connector sees the Jawla org; Vercel connector
   still 403 on the personal scope (CLI works).
-- **Next:** merge PR #1 (gate G0) → create `jawla-staging` and point Vercel Preview env at it →
-  review/install library skills → spec for position 01 (staff auth).
+- **2026-09-27:** PR #1 squash-merged to `main` (`c2431a5`); **gate G0 passed** (CI green on a clean
+  runner). Position 00 done.
+- **2026-09-27 → 2026-10-07:** no build work (10 days). Original launch day reached with only 00 done.
+- **2026-10-07:** Status review. Supabase prod had **auto-paused** (Free, 7 days idle); restored.
+  Vercel: last deploy 2026-09-27, prod `jawla-coral.vercel.app` 200 on `/` and `/ar`, no 5xx. Sentry:
+  0 prod events (no traffic); 2 wizard test issues resolved. PostHog connector reads the wrong
+  project (S9). Local: Docker stack healthy after disabling local analytics (vector restart loop);
+  typecheck/lint/unit (89)/pgTAP pass. `npm audit fix`: prod deps 0 vulnerabilities (sharp 0.35.5,
+  source-map-js 1.2.2); dev-only `braces` ≤3.0.3 via eslint-config-next has no upstream fix.
+  Re-planned: launch Oct 21, paid plans at G3, Q20 = English-only content.
+- **2026-10-07:** Position 01 built on `pos/01-staff-auth` (spec 0002, all 13 build tasks): migration
+  `staff_auth` (agencies, staff_members, audit_log, private RLS helpers, guard triggers, generic
+  audit trigger), sign in (EN/AR), role router, access disabled, forced/voluntary password change,
+  admin agencies/staff/audit pages, agency portal shell with own profile, `db:seed`, `admin:create`,
+  e2e wrapper. Local: pgTAP 94/94, unit 141/141, e2e 10/10, typecheck/lint/lint:rtl clean, Supabase
+  advisors clean (one expected unused index). Verified in the browser: create agency → login → forced
+  change → Arabic portal; disable → banned (`user_banned`) with one audit entry.
+- **Next:** open the PR for 01 → CI green → fresh-context review (`slice-reviewer`, and
+  `security-reviewer` for RLS/guards/secret key) → owner cloud steps below → merge → spec for 02.
 
 ## Blockers
 
-- **Top risk:** company registration in progress → Paymob live keys may not arrive before October 7.
+- **Owner steps for position 01 (cloud project):** ✅ `staff_auth` migration applied (2026-10-08,
+  cloud advisors clean). ✅ First admin created and signs in on the PR preview (2026-10-08, AC-15).
+  ☐ **Still pending:** Supabase dashboard → Auth: turn **off** "Allow new users to sign up" and set
+  minimum password length **12**. A probe on 2026-10-08 (invalid email, 1 character password, so no
+  account could be created) returned `422 weak_password` "at least 6 characters", meaning sign up
+  is still on with the default minimum. Once changed, Claude re-probes and records
+  `signup_disabled` here (AC-3).
+  ☐ **Push the second migration** `20261008122712_staff_password_mark` (review fix: "must change
+  password" enforced in the database) with `npx supabase db push`. Until then the cloud project and
+  PR previews run the older, weaker helpers.
+- **G1 security agenda (from the 2026-10-08 reviews, `docs/reviews/`):** turn on
+  `secure_password_change` once email exists (position 05); revoke a user's sessions when an admin
+  issues a temporary password; ban sync ordering under concurrent enable/disable; orphaned auth user
+  runbook; tests for secret key paths in server actions (orphan cleanup, ban retry, mark clearing),
+  a two session last admin race, a disabled admin's valid token, a JWT without `sub`; Auth CAPTCHA
+  (Turnstile, S10) against sign in and OTP email enumeration; per IP limit shared by the current
+  password check and audit flooding (both with Q23). Position 05: Auth SMTP opens `/recover` and
+  magic links outside the app's flow. Position 10: `audit_actor_unknown` for signed in non staff.
+
+- **Top risk:** company registration in progress → Paymob live keys may not arrive before October 21.
   Q5 (approved fallback) must be settled before position 05. The adapter + fake provider lets 01–04
   proceed.
-- `jawla-staging` must exist and back the Vercel Preview env before position 01's first migration
-  (otherwise previews write to the production DB).
-- Free plans (owner decision): before launch, recheck Vercel Hobby's non-commercial terms and
-  Supabase Free's 7-day pause / no backups against real bookings.
+- Pre-launch, PR previews and production share the Jawla DB (owner decision). Everything in it is
+  test data until gate G3, which wipes it and creates staging. No real data may enter it before G3.
+- Free plans (owner decision): upgrade to paid at G3. The 7-day pause **already happened once**
+  (found 2026-10-07): if the DB idles a week again, previews and prod lose their database until
+  restored. Vercel Hobby's terms are non-commercial.
+- **Schedule:** 13 positions in 14 days. Every position must stay thin; cut 09 then 08 early rather
+  than late.
 
 ## Decision log
 
@@ -42,6 +82,14 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-08 | Position 01 review fixes: "must change password" enforced in the database (`current_staff()` requires the mark cleared; own row readable via `current_login()`); client forms use `method="post"` with submit disabled until hydrated (no native GET leaking typed passwords into URLs); login does a full page load to `/staff` after sign in; audit view formats only valid `*_at` values and shows the recorded actor role | Default (security + slice review) | spec 0002 (amended), architecture, docs/reviews |
+| 2026-10-08 | Kept AC-2's "access disabled" message for banned accounts even though it reveals that an email belongs to a disabled account (security review L1). Owner may revisit | Default | docs/reviews |
+| 2026-10-07 | Position 01 build choices: forms submit via `useFormAction` (React 19 clears fields after `<form action>` even on errors); `/admin` routed by a next-intl instance with locale detection off (no /ar bounce); last admin lock proven with dblink in its own pgTAP file; Node scripts import TS via Node 24 type stripping; e2e runs with analytics/Sentry off | Default | code-standards, architecture |
+| 2026-10-07 | Local `[auth.email] enable_signup` stays **true**: the CLI maps it to the email provider, and false blocks email sign in. Sign up is off through `[auth] enable_signup = false` | Default | config.toml |
+| 2026-10-07 | **Launch moved to October 21, 2026** (Q18). P1 cut order if at risk: 09 Comparison, then 08 Verified badge (deferred post-launch) | Owner | AGENTS.md, project-overview, build-plan |
+| 2026-10-07 | **Paid plans at G3** (Supabase Pro + Vercel Pro), not before; free during the build | Owner | blockers, G3 |
+| 2026-10-07 | **Q20: trip/agency content English only** in the pilot; only UI chrome is bilingual. `agencies.name_ar` (spec 0002) stays optional | Owner (`name_ar` reading: Default) | project-overview, architecture |
+| 2026-10-07 | Local Supabase analytics disabled (`supabase/config.toml`): vector restart-loops on Windows Docker Desktop | Default | config.toml |
 | 2026-09-26 | Payment gateway target: **Paymob** (EGP). Stripe rejected: not available to Egypt-registered businesses. Company registration in progress → sandbox now, live keys pending | Owner | architecture single doors |
 | 2026-09-26 | Email: **Resend** (transactional + Supabase Auth SMTP) | Owner | architecture single doors |
 | 2026-09-27 | ESLint 9.39.5 instead of 10 (eslint-config-next 16.3.6 incompatible with 10) | Default | spec 0001 notes |
@@ -49,7 +97,9 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 | 2026-09-27 | Local Supabase on ports 553xx; `npm run db:env` writes local values to `.env.development.local` | Default | AGENTS.md |
 | 2026-09-27 | Spec 0001 **Accepted**; 14-position build order confirmed | Owner | spec 0001, build-plan |
 | 2026-09-27 | **Free plans for now: Vercel Hobby + Supabase Free.** Supersedes the Pro recommendation. Known limits, revisit before launch: Vercel Hobby terms are non-commercial; Supabase Free pauses a project after 7 days of low activity and has no backups | Owner | S2, S3 |
-| 2026-09-27 | Staging DB: free `jawla-staging` as the **second free project in the Jawla org** (the free plan allows 2 per org), so `quraan` stays untouched. Supersedes option B's placement | Default | S3 |
+| 2026-09-27 | **Spec 0002 Accepted** (staff auth): roles in a `staff_members` table read by private DB helpers; one login per agency; temporary passwords now, email invites + self-service reset at position 05; browser-side sign in; role/agency/email/slug fixed after creation; generic `audit_log` written by triggers (resets audited as `staff.password_issued`); admin UI English, portal EN + AR; admin MFA required before G2 | Owner | spec 0002 |
+| 2026-09-27 | **No staging DB until launch.** Pre-launch, previews and production share the Jawla DB (all data is test data). At gate G3: wipe prod, load real data, create `jawla-staging` (2nd free project in the Jawla org), point Vercel Preview env at it. Mandatory once real bookings exist | Owner | build-plan G3 |
+| 2026-09-27 | ~~Staging DB: free `jawla-staging` as the second free project in the Jawla org~~ deferred to launch (row above) | Default | S3 |
 | 2026-09-27 | ~~Staging DB: option **B**, free `jawla-staging` in org "Moaz" after pausing idle `quraan`~~ superseded same day (placement above) | Owner | S3 |
 | 2026-09-27 | GitHub: **Moaz-Allam/jawla**, private | Owner | S4 |
 | 2026-09-27 | **npm** with exact pins (`.npmrc` `save-exact=true`), replacing pnpm: wizards and Vercel already on npm | Owner | spec 0001 |
@@ -88,7 +138,6 @@ they block soonest.
 
 | # | Question | Blocks |
 |---|---|---|
-| Q20 | Bilingual **content**: must admins enter Arabic versions of trip/agency content (title, description, itinerary, inclusions, pickup), or is only the UI chrome bilingual in the pilot? Doubles admin data entry if yes | 02 (schema) |
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
 | Q2 | Approve/amend the candidate rules in project-overview §4 (verified payment callback only, booking access token, no client secrets, escaped content) | 04, 05, 10 |
 | Q11 | Media: Supabase Storage + Next.js image optimization, or a media CDN (Cloudinary etc.)? Video hosting? | 02 |
@@ -101,7 +150,6 @@ they block soonest.
 | Q7 | Tourist booking access: magic link, booking ref + email/phone, or both? | 10 |
 | Q14 | Refund execution: manual in provider dashboard, or via provider API? | 10 |
 | Q17 | Admin cancels a whole departure: auto-cancel its bookings as `ADMIN_CANCELLED`/`AGENCY_CANCELLED` with full refund? | 03/10 |
-| Q18 | Launch date: October 7, 2026 confirmed? 11 days vs the brief's 14-day plan, now plus bilingual UI; P2 already cut. What goes next if it slips? | Planning |
 
 ## Owner setup checklist
 
@@ -113,14 +161,14 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | # | Action (owner) | Then Claude | Blocks |
 |---|---|---|---|
 | S1 | Apply to Paymob (sandbox now, live when company registration completes) | Integrate sandbox at 05 | 05 live |
-| S2 | ✅ Vercel project `jawla` on **Hobby** (owner: free for now), GitHub connected, CLI linked. Reconnect the Vercel connector to the personal scope `moaz-allam-4163s-projects` (currently 403) | ✅ previews deploy; `fra1` pinned | — |
-| S3 | ✅ Org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**, CLI logged in + linked, connector sees it. ☐ Create `jawla-staging` (Frankfurt) in the Jawla org, or tell Claude to | Point Vercel **Preview** Supabase env at staging (today Preview shares Production's keys, so PR previews would hit the prod DB) | **01** (first migration) |
+| S2 | ✅ Vercel project `jawla` on **Hobby** (owner: free for now), GitHub connected, CLI linked. Reconnect the Vercel connector to the personal scope `moaz-allam-4163s-projects` (still 403 on 2026-10-07). Production alias is `jawla-coral.vercel.app`; `jawla.vercel.app` belongs to someone else | ✅ previews deploy; `fra1` pinned | — |
+| S3 | ✅ Org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**, CLI logged in + linked, connector sees it. Staging deferred to launch (decision log) | At G3: create `jawla-staging`, repoint Vercel Preview env | G3 |
 | S4 | Confirm GitHub repo name + private + personal/org | Create repo via `gh`, branch protection requiring CI | 00 (AC-13) |
 | S5 | Domain (placeholder OK): free via paid Vercel Pro, or `.com` via Cloudflare Registrar | DNS for Vercel + Resend (SPF/DKIM/DMARC) | 05 email, launch |
 | S6 | Create Resend account, verify domain, add API key to Vercel env | Email door + Supabase Auth SMTP | 05 |
 | S7 | WhatsApp Business number | Support links (position 12) | 12 |
-| S8 | ✅ Sentry EU org `jawla-i1` / project `jawla`; Vercel integration added DSN + auth token. **Revoke the wizard token printed in chat** (Sentry → Settings → Auth Tokens) | ✅ `@sentry/nextjs` wired 2026-09-27 (PII-safe, DSN from env, error-only replay) | — |
-| S9 | ✅ PostHog project (US cloud); Vercel integration added `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`/`HOST` (plus unused Nuxt/Vite/`PUBLIC_` copies you may delete) | Client init exists (wizard); proxy, masked replay, OTel logs at position 00 | 00 |
+| S8 | ✅ Sentry EU org `jawla-i1` / project `jawla`; Vercel integration added DSN + auth token; connector reads `jawla-i1` (2026-10-07). **Revoke the wizard token printed in chat** (Sentry → Settings → Auth Tokens), unconfirmed | ✅ `@sentry/nextjs` wired 2026-09-27 (PII-safe, DSN from env, error-only replay) | — |
+| S9 | ✅ PostHog project (US cloud), created by the Vercel integration: org **Jawla**, project 631004 (key `phc_twU…`). Connector reconnected to it 2026-10-08; production sends `$pageview`, `$exception`, `$rageclick`. Unused Nuxt/Vite/`PUBLIC_` copies in Vercel env may be deleted. **Consider:** project setting "Discard client IP data" is off (`anonymize_ips: false`), so tourist IPs are stored (rule 3) | Client init exists (wizard); proxy, masked replay, OTel logs at position 00 | 00 |
 | S10 | Create Cloudflare account, Turnstile widget, add secret to Vercel env | Bot check on start-checkout | 04 |
 | S11 | Create Better Stack or UptimeRobot monitor → your phone | Health endpoint | G1 |
 | S12 | After launch: Google Search Console, verify domain via DNS, submit sitemap | Sitemap route | Post-launch |
@@ -142,6 +190,6 @@ Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Strip
 | 9 Starter hooks + `.env` deny rules | ✅ 2026-09-27 |
 | 10 Custom review/security subagents | ✅ 2026-09-27 (`slice-reviewer`, `security-reviewer`) |
 | 11 Model/effort posture | ✅ in AGENTS.md |
-| 12 Check libraries for official skills (Supabase, Next.js, payment provider) | ☐ before position 01: candidates `supabase/agent-skills`, `vercel/vercel-plugin`; read each SKILL.md + scripts before installing |
+| 12 Check libraries for official skills | ✅ 2026-09-27: vendored `supabase` + `supabase-postgres-best-practices` @ 551274e; declined `vercel-plugin` (AGENTS.md → Skills). Paymob: check at position 05 |
 | 13 Independent-review checkpoint | ✅ planned as gates G1, G2 |
 | 14 Design system (tokens/rules/registry) | ✅ docs from brief; code tokens at 00; build-ui skill ☐ before 02 |

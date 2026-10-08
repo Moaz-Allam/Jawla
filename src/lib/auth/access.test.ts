@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import {
+  checkAccess,
+  hasEffectiveAccess,
+  type Staff,
+  type StaffSession,
+  staffPageRedirect,
+} from "./access";
+
+const admin: Staff = {
+  userId: "a1",
+  role: "admin",
+  email: "admin@test.local",
+  displayName: "Admin",
+  phone: null,
+  mustChangePassword: false,
+  agency: null,
+};
+const agencyUser: Staff = {
+  ...admin,
+  userId: "b1",
+  role: "agency",
+  agency: { id: "g1", slug: "agency-one", name: "Agency One", nameAr: null },
+};
+
+const anonymous: StaffSession = { status: "anonymous" };
+const inactive: StaffSession = { status: "inactive" };
+const active = (staff: Staff): StaffSession => ({ status: "active", staff });
+const mustChange = (staff: Staff): StaffSession => active({ ...staff, mustChangePassword: true });
+
+describe("checkAccess (server actions, AC-8, AC-18)", () => {
+  it("refuses anonymous and inactive callers", () => {
+    expect(checkAccess(anonymous)).toEqual({ ok: false, code: "unauthenticated" });
+    expect(checkAccess(inactive)).toEqual({ ok: false, code: "access_disabled" });
+  });
+
+  it("refuses every action while the password mark is set, except the password change", () => {
+    expect(checkAccess(mustChange(admin), { role: "admin" })).toEqual({
+      ok: false,
+      code: "must_change_password",
+    });
+    expect(checkAccess(mustChange(admin), { allowMustChangePassword: true }).ok).toBe(true);
+  });
+
+  it("checks the role", () => {
+    expect(checkAccess(active(agencyUser), { role: "admin" })).toEqual({
+      ok: false,
+      code: "forbidden",
+    });
+    expect(checkAccess(active(admin), { role: "admin" })).toEqual({ ok: true, staff: admin });
+    expect(checkAccess(active(agencyUser))).toEqual({ ok: true, staff: agencyUser });
+  });
+});
+
+describe("staffPageRedirect (pages, AC-1, AC-4, AC-8, AC-14)", () => {
+  it("sends anonymous visitors to the login page in the matching language", () => {
+    expect(staffPageRedirect(anonymous, "portal", "ar")).toEqual({ href: "/login", locale: "ar" });
+    expect(staffPageRedirect(anonymous, "portal", "en")).toEqual({ href: "/login", locale: "en" });
+    expect(staffPageRedirect(anonymous, "admin", "ar")).toEqual({ href: "/login", locale: "en" });
+    expect(staffPageRedirect(anonymous, "account", "ar")).toEqual({ href: "/login", locale: "ar" });
+    expect(staffPageRedirect(anonymous, "access-disabled", "ar")).toEqual({
+      href: "/login",
+      locale: "ar",
+    });
+  });
+
+  it("shows the login page unless the visitor is already an active staff member", () => {
+    expect(staffPageRedirect(anonymous, "login", "ar")).toBeNull();
+    expect(staffPageRedirect(inactive, "login", "en")).toBeNull();
+    expect(staffPageRedirect(active(admin), "login", "ar")).toEqual({
+      href: "/staff",
+      locale: "ar",
+    });
+  });
+
+  it("sends signed in users without an active staff row to access disabled", () => {
+    for (const page of ["staff", "account", "admin", "portal"] as const) {
+      expect(staffPageRedirect(inactive, page, "ar")?.href).toBe("/access-disabled");
+    }
+    expect(staffPageRedirect(inactive, "access-disabled", "ar")).toBeNull();
+    expect(staffPageRedirect(active(agencyUser), "access-disabled", "ar")).toEqual({
+      href: "/staff",
+      locale: "ar",
+    });
+  });
+
+  it("forces the password page before any other staff page", () => {
+    expect(staffPageRedirect(mustChange(agencyUser), "portal", "ar")).toEqual({
+      href: "/account/password",
+      locale: "ar",
+    });
+    expect(staffPageRedirect(mustChange(admin), "admin", "en")).toEqual({
+      href: "/account/password",
+      locale: "en",
+    });
+    expect(staffPageRedirect(mustChange(agencyUser), "staff", "en")?.href).toBe(
+      "/account/password",
+    );
+    expect(staffPageRedirect(mustChange(agencyUser), "account", "ar")).toBeNull();
+  });
+
+  it("routes each role to its own home, admin in English, portal in the visitor's language", () => {
+    expect(staffPageRedirect(active(admin), "staff", "ar")).toEqual({
+      href: "/admin",
+      locale: "en",
+    });
+    expect(staffPageRedirect(active(agencyUser), "staff", "ar")).toEqual({
+      href: "/portal",
+      locale: "ar",
+    });
+  });
+
+  it("redirects a user opening the other role's area to their own home", () => {
+    expect(staffPageRedirect(active(agencyUser), "admin", "en")).toEqual({
+      href: "/portal",
+      locale: "en",
+    });
+    expect(staffPageRedirect(active(admin), "portal", "ar")).toEqual({
+      href: "/admin",
+      locale: "en",
+    });
+    expect(staffPageRedirect(active(admin), "admin", "en")).toBeNull();
+    expect(staffPageRedirect(active(agencyUser), "portal", "ar")).toBeNull();
+  });
+});
+
+describe("hasEffectiveAccess (the auth ban mirrors it, AC-9)", () => {
+  it("is active only when the user is active and, for agency users, the agency is too", () => {
+    expect(hasEffectiveAccess({ role: "admin", disabled_at: null, agency: null })).toBe(true);
+    expect(hasEffectiveAccess({ role: "admin", disabled_at: "2026-10-07", agency: null })).toBe(
+      false,
+    );
+    expect(
+      hasEffectiveAccess({ role: "agency", disabled_at: null, agency: { disabled_at: null } }),
+    ).toBe(true);
+    expect(
+      hasEffectiveAccess({
+        role: "agency",
+        disabled_at: null,
+        agency: { disabled_at: "2026-10-07" },
+      }),
+    ).toBe(false);
+    expect(
+      hasEffectiveAccess({
+        role: "agency",
+        disabled_at: "2026-10-07",
+        agency: { disabled_at: null },
+      }),
+    ).toBe(false);
+    expect(hasEffectiveAccess({ role: "agency", disabled_at: null, agency: null })).toBe(false);
+  });
+});

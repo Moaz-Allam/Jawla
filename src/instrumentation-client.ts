@@ -1,7 +1,12 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
 import { sentryDataCollection, sentryDsn, sentryEnvironment } from "../sentry.shared";
+import { isStaffPath } from "./lib/auth/paths";
 import { stripSensitiveParams } from "./lib/observability/pii";
+
+// Staff pages show temporary passwords, staff email, and phone: no recorder starts there (spec 0002
+// AC-16). StaffPrivacy stops one already running after client navigation from a public page.
+const onStaffPage = isStaffPath(window.location.pathname);
 
 const URL_PROPERTIES = [
   "$current_url",
@@ -27,12 +32,20 @@ Sentry.init({
   // General session recording is PostHog's job; Sentry records only sessions that hit an error,
   // so phones don't run two full recorders.
   replaysSessionSampleRate: 0,
-  replaysOnErrorSampleRate: 1.0,
+  replaysOnErrorSampleRate: onStaffPage ? 0 : 1.0,
 
   dataCollection: sentryDataCollection,
 });
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+// Runs before a client navigation renders: stop recorders before a staff page's first snapshot,
+// not after it (StaffPrivacy is a backstop that runs after mount).
+export function onRouterTransitionStart(href: string, navigationType: string) {
+  Sentry.captureRouterTransitionStart(href, navigationType);
+  if (isStaffPath(new URL(href, window.location.origin).pathname)) {
+    if (posthog.__loaded) posthog.stopSessionRecording();
+    void Sentry.getReplay()?.stop();
+  }
+}
 
 // PostHog (spec 0001, AC-19). Without a token (local, tests, CI) it stays off instead of erroring.
 const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
@@ -46,6 +59,7 @@ if (projectToken) {
     capture_exceptions: true,
     // Tourists are anonymous; profiles only for identified staff (cheaper, less personal data).
     person_profiles: "identified_only",
+    disable_session_recording: onStaffPage,
     session_recording: {
       maskAllInputs: true,
       // Wrap any element that displays PII (e.g. traveler names) with data-ph-mask.

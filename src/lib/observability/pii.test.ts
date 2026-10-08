@@ -21,6 +21,17 @@ describe("scrubPii", () => {
     ).toEqual({ bookingReference: "BK-00231", travelers: 2 });
   });
 
+  it("drops password attributes (spec 0002 AC-16)", () => {
+    expect(
+      scrubPii({
+        temporaryPassword: "Abcdefgh23456789",
+        new_password: "x",
+        password: "y",
+        userId: "u1",
+      }),
+    ).toEqual({ userId: "u1" });
+  });
+
   it("redacts email- and phone-looking values under innocent keys", () => {
     expect(
       scrubPii({ note: "call +201001234567", contact_ok: "a@b.co", route: "/checkout" }),

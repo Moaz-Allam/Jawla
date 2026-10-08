@@ -45,3 +45,36 @@ describe("proxy: locale routing + session refresh", () => {
     expect(response.status).toBeLessThan(400);
   });
 });
+
+describe("proxy: the admin area is English only (spec 0002 AC-14)", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:55321");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "test-key");
+  });
+
+  it("redirects /ar/admin pages to their English path, keeping the query", async () => {
+    const proxy = await loadProxy();
+    const response = await proxy(new NextRequest("http://localhost/ar/admin/audit?page=2"));
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location")!).pathname).toBe("/admin/audit");
+    expect(new URL(response.headers.get("location")!).search).toBe("?page=2");
+    expect(response.cookies.get("sb-auth-token")?.value).toBe("fresh");
+  });
+
+  it("never sends /admin to Arabic, whatever the cookie or browser language", async () => {
+    const proxy = await loadProxy();
+    const response = await proxy(
+      new NextRequest("http://localhost/admin", {
+        headers: { cookie: "NEXT_LOCALE=ar", "accept-language": "ar" },
+      }),
+    );
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.status).toBeLessThan(300);
+  });
+
+  it("leaves other Arabic pages alone", async () => {
+    const proxy = await loadProxy();
+    const response = await proxy(new NextRequest("http://localhost/ar/portal"));
+    expect(response.headers.get("location")).toBeNull();
+  });
+});

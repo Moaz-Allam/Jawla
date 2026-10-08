@@ -1,0 +1,94 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import { createClient } from "@/lib/supabase/server";
+import {
+  type AccessCode,
+  checkAccess,
+  type Staff,
+  type StaffPage,
+  type StaffRole,
+  type StaffSession,
+  staffPageRedirect,
+} from "./access";
+
+// Staff session helpers (spec 0002, AC-4, AC-18). Every check reads the caller's staff row from the
+// database through RLS, so a disabled user or agency is cut off on the very next request, whatever
+// their access token says.
+
+const STAFF_COLUMNS =
+  "user_id, role, email, display_name, phone, must_change_password, agency:agencies(id, slug, name, name_ar)";
+
+/** The caller's staff session, read once per request. */
+export const getStaffSession = cache(async (): Promise<StaffSession> => {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
+  if (!userId) return { status: "anonymous" };
+
+  const { data: row, error } = await supabase
+    .from("staff_members")
+    .select(STAFF_COLUMNS)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(`Reading the staff session failed (${error.code}).`);
+  if (!row) return { status: "inactive" };
+
+  const staff: Staff = {
+    userId: row.user_id,
+    role: row.role as StaffRole,
+    email: row.email,
+    displayName: row.display_name,
+    phone: row.phone,
+    mustChangePassword: row.must_change_password,
+    agency: row.agency
+      ? {
+          id: row.agency.id,
+          slug: row.agency.slug,
+          name: row.agency.name,
+          nameAr: row.agency.name_ar,
+        }
+      : null,
+  };
+  return { status: "active", staff };
+});
+
+/** For staff pages: redirects unless this page is right for the visitor, else returns the session. */
+export async function guardStaffPage(page: StaffPage, locale: AppLocale): Promise<StaffSession> {
+  const session = await getStaffSession();
+  const target = staffPageRedirect(session, page, locale);
+  if (target) redirect(target);
+  return session;
+}
+
+/** For pages that need an active staff member (admin, portal, account). */
+export async function requireStaffPage(
+  page: "admin" | "portal" | "account",
+  locale: AppLocale,
+): Promise<Staff> {
+  const session = await guardStaffPage(page, locale);
+  if (session.status !== "active") {
+    // staffPageRedirect never lets a non active session through these pages.
+    throw new Error("Staff page rendered without an active staff session.");
+  }
+  return session.staff;
+}
+
+export type GuardFailure = { ok: false; code: AccessCode };
+
+/**
+ * For server actions (AC-18): checks the caller's active staff row in the database before anything
+ * else, including before any call that uses the secret key. Returns the user scoped client to reuse.
+ */
+export async function requireStaff(
+  need: { role?: StaffRole; allowMustChangePassword?: boolean } = {},
+) {
+  const result = checkAccess(await getStaffSession(), need);
+  if (!result.ok) return result;
+  return { ok: true as const, staff: result.staff, supabase: await createClient() };
+}
+
+export function requireAdmin() {
+  return requireStaff({ role: "admin" });
+}

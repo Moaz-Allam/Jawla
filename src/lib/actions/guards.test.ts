@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Spec 0002 AC-18: every staff server action checks the caller's active staff record in the
+// database before doing anything, including before any call that uses the secret key. This runs
+// every exported action (so a new one without the check fails here) with the database answering for
+// an anonymous caller, an agency user, and a user who still has a temporary password.
+
+const secretKeyClient = vi.fn(() => {
+  throw new Error("secret key client used before the staff check");
+});
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: secretKeyClient }));
+vi.mock("@/lib/supabase/verify-password", () => ({
+  verifyPassword: vi.fn(() => {
+    throw new Error("password check ran before the staff check");
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+let claims: { sub: string } | null = null;
+let staffRow: Record<string, unknown> | null = null;
+const writes = vi.fn();
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => {
+    const query = {
+      select: () => query,
+      eq: () => query,
+      maybeSingle: async () => ({ data: staffRow, error: null }),
+      insert: (...args: unknown[]) => (writes(...args), query),
+      update: (...args: unknown[]) => (writes(...args), query),
+    };
+    return {
+      auth: {
+        getClaims: async () => ({ data: claims ? { claims } : null, error: null }),
+        updateUser: (...args: unknown[]) => writes(...args),
+      },
+      from: () => query,
+    };
+  },
+}));
+
+const adminActions = await import("@/lib/admin/actions");
+const authActions = await import("@/lib/auth/actions");
+
+type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
+const exported = (module: Record<string, unknown>) =>
+  Object.entries(module).filter(([, value]) => typeof value === "function") as [string, Action][];
+
+// signOut needs no staff record: it only ends the caller's own session.
+const staffActions = [...exported(adminActions), ...exported(authActions)].filter(
+  ([name]) => name !== "signOut",
+);
+const admin = exported(adminActions);
+
+const agencyUser = {
+  user_id: "b1",
+  role: "agency",
+  email: "agency@test.local",
+  display_name: "Agency",
+  phone: null,
+  must_change_password: false,
+  agency: { id: "g1", slug: "g", name: "G", name_ar: null },
+};
+
+beforeEach(() => {
+  claims = null;
+  staffRow = null;
+  secretKeyClient.mockClear();
+  writes.mockClear();
+});
+
+describe("every staff server action checks the database first (AC-18)", () => {
+  it("covers the actions this position defines", () => {
+    expect(staffActions.map(([name]) => name).sort()).toEqual([
+      "changeOwnPassword",
+      "createAgency",
+      "createStaffUser",
+      "issueTemporaryPassword",
+      "setAgencyDisabled",
+      "setStaffDisabled",
+      "updateAgency",
+      "updateOwnProfile",
+    ]);
+  });
+
+  it.each(staffActions)("%s refuses an anonymous caller", async (_name, action) => {
+    await expect(action(null, new FormData())).resolves.toEqual({
+      ok: false,
+      code: "unauthenticated",
+    });
+    expect(secretKeyClient).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  it.each(staffActions)(
+    "%s refuses a signed in user with no active staff row",
+    async (_n, action) => {
+      claims = { sub: "x1" };
+      await expect(action(null, new FormData())).resolves.toEqual({
+        ok: false,
+        code: "access_disabled",
+      });
+      expect(secretKeyClient).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(admin)("%s refuses an agency user", async (_name, action) => {
+    claims = { sub: "b1" };
+    staffRow = agencyUser;
+    await expect(action(null, new FormData())).resolves.toEqual({ ok: false, code: "forbidden" });
+    expect(secretKeyClient).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  it.each(staffActions.filter(([name]) => name !== "changeOwnPassword"))(
+    "%s refuses a user who still has a temporary password (AC-8)",
+    async (_name, action) => {
+      claims = { sub: "b1" };
+      staffRow = { ...agencyUser, must_change_password: true };
+      await expect(action(null, new FormData())).resolves.toEqual({
+        ok: false,
+        code: "must_change_password",
+      });
+      expect(secretKeyClient).not.toHaveBeenCalled();
+    },
+  );
+});

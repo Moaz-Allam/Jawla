@@ -8,7 +8,7 @@ every session. Section refs like "brief §12" point into that file.*
 A **pilot marketplace connecting tourists with Egyptian tourism agencies**. We sell seats on trips;
 agencies deliver the trips. We never operate trips ourselves.
 
-**Launch: October 7, 2026.** Priority is *working transactions > perfect design > advanced features*.
+**Launch: October 21, 2026** (moved from October 7 by the owner on 2026-10-07). Priority is *working transactions > perfect design > advanced features*.
 A feature is in scope only if it directly helps sell a trip, manage availability, confirm a booking,
 operate the booking, or learn from real customers (brief, Project goal).
 
@@ -20,7 +20,9 @@ operate the booking, or learn from real customers (brief, Project goal).
 - Brand name and logo are **placeholders** ("Jawla" / "جولة"), stored in one config so they can change
   in a day.
 - **Bilingual: English (default) and Arabic (RTL)** on every public page (owner decision; beyond brief
-  §40's "only if trivial"). Whether trip/agency *content* is bilingual is open (Q20).
+  §40's "only if trivial"). Trip and agency *content* is English only in the pilot; only the UI
+  chrome is bilingual (owner, Q20, 2026-10-07). Exception: the agency name keeps the optional Arabic
+  form from spec 0002.
 
 ## 2. Actors
 
