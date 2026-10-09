@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { formatDepartureDateTime } from "@/lib/departures/time";
 import { pageRange } from "./paging";
 
 // Admin reads (spec 0002, AC-13 and the admin lists). They run with the admin's own session, so RLS
@@ -147,6 +148,7 @@ export const AUDIT_ENTITIES = [
   "trip_media",
   "destination",
   "agency_contact",
+  "departure",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 
@@ -199,10 +201,25 @@ async function namesById(
   return new Map(data.map((row) => [row.id, row.name]));
 }
 
+/** Each departure's trip and time, for naming departure entries (spec 0004 AC-10). */
+async function departuresById(
+  supabase: Client,
+  ids: Set<string>,
+): Promise<Map<string, { tripId: string; departsAt: string }>> {
+  if (ids.size === 0) return new Map();
+  const { data, error } = await supabase
+    .from("departures")
+    .select("id, trip_id, departs_at")
+    .in("id", [...ids]);
+  if (error) failed("listAudit departures", error);
+  return new Map(data.map((d) => [d.id, { tripId: d.trip_id, departsAt: d.departs_at }]));
+}
+
 /**
  * Newest first, 50 per page, optional entity filter, actor and subject names resolved (spec 0002
- * AC-13, spec 0003 AC-16): the trip title, the parent trip's title for media, the destination name,
- * and the agency name for contacts. A deleted subject falls back to the title it had in the entry.
+ * AC-13, spec 0003 AC-16, spec 0004 AC-10): the trip title, the parent trip's title for media, the
+ * destination name, the agency name for contacts, and the trip title plus Cairo time for
+ * departures. A deleted subject falls back to the title it had in the entry.
  */
 export async function listAudit(supabase: Client, page: number, entity: AuditEntityFilter | null) {
   const { from, to } = pageRange(page);
@@ -223,7 +240,9 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
   const agencyIds = new Set<string>();
   const tripIds = new Set<string>();
   const destinationIds = new Set<string>();
+  const departureIds = new Set<string>();
   for (const row of data) {
+    if (row.entity_type === "departure") departureIds.add(row.entity_id);
     if (row.actor_user_id) staffIds.add(row.actor_user_id);
     if (row.entity_type === "staff") staffIds.add(row.entity_id);
     if (row.entity_type === "agency" || row.entity_type === "agency_contact") {
@@ -238,6 +257,9 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
     const destinationId = valueOf(row, "destination_id");
     if (destinationId) destinationIds.add(destinationId);
   }
+
+  const departureInfo = await departuresById(supabase, departureIds);
+  for (const info of departureInfo.values()) tripIds.add(info.tripId);
 
   const [staffName, agencyName, tripTitle, destinationName] = await Promise.all([
     namesById(supabase, "staff_members", staffIds),
@@ -282,6 +304,13 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
       }
       case "destination":
         return destinationName.get(row.entity_id) ?? valueOf(row, "name");
+      case "departure": {
+        const info = departureInfo.get(row.entity_id);
+        const title = info ? tripTitle.get(info.tripId) : undefined;
+        const when = info?.departsAt ?? valueOf(row, "departs_at");
+        const parts = [title, when ? formatDepartureDateTime(when) : null].filter(Boolean);
+        return parts.length > 0 ? parts.join(", ") : null;
+      }
       default:
         return null;
     }

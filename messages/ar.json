@@ -122,7 +122,10 @@
       "label": "السعر للفرد",
       "perPerson": "للفرد",
       "mandatoryFees": "+ رسوم إلزامية تُدفع في الموقع",
-      "missing": "لم يُحدد السعر"
+      "missing": "لم يُحدد السعر",
+      "perAdult": "للبالغ",
+      "childLine": "{price} للطفل (حتى سن {age})",
+      "labelSplit": "الأسعار"
     },
     "sections": {
       "tabsLabel": "أقسام الرحلة",
@@ -140,11 +143,31 @@
       "tripDetails": "تفاصيل الرحلة"
     },
     "dates": {
-      "comingSoon": "المواعيد قريبًا",
-      "body": "ستظهر هنا مواعيد الانطلاق والمقاعد المتاحة فور فتح الحجز.",
       "hint": "الحجز يفتح قريبًا",
       "reserve": "احجز الآن",
-      "compare": "قارن"
+      "compare": "قارن",
+      "egyptTime": "بتوقيت مصر",
+      "chooseDate": "اختر موعدًا",
+      "seatsAvailable": "{count, plural, one {مقعد واحد متاح} two {مقعدان متاحان} few {{seats} مقاعد متاحة} many {{seats} مقعدًا متاحًا} other {{seats} مقعد متاح}}",
+      "seatsLow": "{count, plural, one {تبقّى مقعد واحد فقط} two {تبقّى مقعدان فقط} few {تبقّت {seats} مقاعد فقط} many {تبقّى {seats} مقعدًا فقط} other {تبقّى {seats} مقعد فقط}}",
+      "soldOut": "نفدت المقاعد",
+      "none": "لا توجد مواعيد قادمة",
+      "noneBody": "تظهر المواعيد الجديدة هنا فور تأكيدها من الشركة.",
+      "travelers": "المسافرون",
+      "adults": "البالغون",
+      "adultsHint": "من سن {age} فأكثر",
+      "children": "الأطفال",
+      "childrenHint": "حتى سن {age}",
+      "fewer": "تقليل {type}",
+      "more": "زيادة {type}",
+      "count": "{type}: {count}",
+      "maxTravelers": "حتى {max} مسافرين في الحجز الواحد.",
+      "maxSeats": "{count, plural, one {تبقّى مقعد واحد فقط في هذا الموعد.} two {تبقّى مقعدان فقط في هذا الموعد.} few {تبقّت {seats} مقاعد فقط في هذا الموعد.} many {تبقّى {seats} مقعدًا فقط في هذا الموعد.} other {تبقّى {seats} مقعد فقط في هذا الموعد.}}",
+      "total": "الإجمالي",
+      "totalFor": "{count, plural, one {لمسافر واحد} two {لمسافرَين} few {لـ {travelers} مسافرين} many {لـ {travelers} مسافرًا} other {لـ {travelers} مسافر}}",
+      "feesOnSite": "+ <name>{label}</name>: {amount}، تُدفع في الموقع",
+      "selectedGone": "هذا الموعد لم يعد متاحًا. يُرجى اختيار موعد آخر.",
+      "scrollToDates": "اختر موعدًا"
     },
     "itinerary": {
       "day": "اليوم {day}",

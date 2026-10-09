@@ -1,0 +1,336 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { buttonClasses } from "@/components/ui/button";
+import { CalendarIcon, ClockIcon, MinusIcon, PlusIcon } from "@/components/ui/icons";
+import type { AppLocale } from "@/i18n/routing";
+import { bookingTotal } from "@/lib/bookings/pricing";
+import { maxTravelers, seatState } from "@/lib/departures/seats";
+import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
+import { formatEgp, formatNumber } from "@/lib/trips/format";
+import { platform } from "@/config/platform";
+
+// Spec 0004 AC-7, AC-9: the trip page's Dates section. Seat numbers come from the database
+// (`api.trip_departures`) on page load and again when the tourist picks a date, changes travelers,
+// or comes back to the tab; nothing here is trusted later (the hold checks again, rule 1). The total
+// is display only (rule 2). Times are always Egypt (Cairo) time.
+
+export type PickerDeparture = { id: string; departsAt: string; available: number };
+
+type Props = {
+  tripId: string;
+  initialDepartures: PickerDeparture[];
+  locale: AppLocale;
+  adultPiasters: number | null;
+  childPiasters: number | null;
+  childMaxAge: number | null;
+  /** Mandatory fees paid on site: English label and the formatted amount with its unit. */
+  fees: { label: string; amount: string }[];
+  /** False in the admin preview: no fetching, the numbers stay as rendered. */
+  live: boolean;
+};
+
+const chip =
+  "flex min-h-11 w-32 flex-col items-start gap-0.5 rounded-card border px-3 py-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+export function DeparturePicker({
+  tripId,
+  initialDepartures,
+  locale,
+  adultPiasters,
+  childPiasters,
+  childMaxAge,
+  fees,
+  live,
+}: Props) {
+  const t = useTranslations("trip.dates");
+  const [departures, setDepartures] = useState(initialDepartures);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [adults, setAdults] = useState(1);
+  const [children, setChildren] = useState(0);
+  const request = useRef<AbortController | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!live) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const response = await fetch(`/api/trips/${tripId}/departures`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) return;
+      const body = (await response.json()) as { departures: PickerDeparture[] };
+      setDepartures(body.departures);
+    } catch {
+      // Offline or aborted: keep the last numbers; the hold checks again anyway.
+    }
+  }, [live, tripId]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      request.current?.abort();
+    };
+  }, [refresh]);
+
+  const selected = departures.find((departure) => departure.id === selectedId) ?? null;
+  // The chosen date vanished or sold out after a refresh.
+  const selectionGone =
+    selectedId !== null && (selected === null || seatState(selected.available).kind === "sold_out");
+  const active = selectionGone ? null : selected;
+
+  const travelers = adults + children;
+  const limit = active ? maxTravelers(active.available) : platform.maxTravelersPerBooking;
+  const atLimit = travelers >= limit;
+  const overLimit = travelers > limit;
+
+  function choose(id: string) {
+    setSelectedId(id);
+    void refresh();
+  }
+
+  function change(setter: (value: number) => void, value: number) {
+    setter(value);
+    void refresh();
+  }
+
+  if (departures.length === 0) {
+    return (
+      <div className="flex flex-col gap-2 rounded-card bg-bg p-5">
+        <p className="flex items-center gap-3 text-body font-semibold text-ink">
+          <CalendarIcon className="size-6 text-primary" />
+          {t("none")}
+        </p>
+        <p className="text-small text-ink-muted">{t("noneBody")}</p>
+      </div>
+    );
+  }
+
+  const adultsLabel = t("adults");
+  const childrenLabel = t("children");
+
+  return (
+    <div className="flex flex-col gap-5 rounded-card bg-bg p-5">
+      <fieldset className="flex min-w-0 flex-col gap-3">
+        <legend className="text-body font-semibold text-ink">{t("chooseDate")}</legend>
+        <p className="-mt-1 flex items-center gap-1.5 text-small text-ink-muted">
+          <ClockIcon className="size-4" />
+          {t("egyptTime")}
+        </p>
+        <ul className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+          {departures.map((departure) => {
+            const state = seatState(departure.available);
+            const isSelected = departure.id === selectedId && !selectionGone;
+            const seats = formatNumber(departure.available, locale);
+            const seatText =
+              state.kind === "sold_out"
+                ? t("soldOut")
+                : state.kind === "low"
+                  ? t("seatsLow", { count: departure.available, seats })
+                  : t("seatsAvailable", { count: departure.available, seats });
+            return (
+              <li key={departure.id} className="shrink-0 snap-start">
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={state.kind === "sold_out"}
+                  onClick={() => choose(departure.id)}
+                  className={`${chip} ${
+                    isSelected
+                      ? "border-primary bg-primary text-surface"
+                      : state.kind === "sold_out"
+                        ? "cursor-not-allowed border-ink-muted/20 bg-bg text-ink-muted"
+                        : "border-ink-muted/30 bg-surface text-ink hover:border-primary"
+                  }`}
+                >
+                  <time dateTime={departure.departsAt} className="flex flex-col">
+                    <span className="text-small font-semibold">
+                      {formatDepartureDay(departure.departsAt, locale)}
+                    </span>
+                    <span className="text-small" dir="ltr">
+                      {formatDepartureTime(departure.departsAt, locale)}
+                    </span>
+                  </time>
+                  <span
+                    className={`text-small ${
+                      isSelected
+                        ? "text-surface"
+                        : state.kind === "low"
+                          ? "font-semibold text-ink"
+                          : "text-ink-muted"
+                    }`}
+                  >
+                    {state.kind === "low" && !isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="me-1.5 inline-block size-2 rounded-full bg-accent align-middle"
+                      />
+                    )}
+                    {seatText}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {selectionGone && (
+          <p role="status" className="text-small font-semibold text-danger">
+            {t("selectedGone")}
+          </p>
+        )}
+      </fieldset>
+
+      {active && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="text-body font-semibold text-ink">{t("travelers")}</legend>
+          <Stepper
+            id="adults"
+            label={adultsLabel}
+            hint={childMaxAge !== null ? t("adultsHint", { age: childMaxAge + 1 }) : undefined}
+            value={adults}
+            locale={locale}
+            canDecrease={adults > 1}
+            canIncrease={!atLimit}
+            decreaseLabel={t("fewer", { type: adultsLabel })}
+            increaseLabel={t("more", { type: adultsLabel })}
+            onChange={(value) => change(setAdults, value)}
+          />
+          <Stepper
+            id="children"
+            label={childrenLabel}
+            hint={childMaxAge !== null ? t("childrenHint", { age: childMaxAge }) : undefined}
+            value={children}
+            locale={locale}
+            canDecrease={children > 0}
+            canIncrease={!atLimit}
+            decreaseLabel={t("fewer", { type: childrenLabel })}
+            increaseLabel={t("more", { type: childrenLabel })}
+            onChange={(value) => change(setChildren, value)}
+          />
+          {atLimit && (
+            <p
+              role="status"
+              className={`text-small ${overLimit ? "font-semibold text-danger" : "text-ink-muted"}`}
+            >
+              {limit < platform.maxTravelersPerBooking
+                ? t("maxSeats", { count: limit, seats: formatNumber(limit, locale) })
+                : t("maxTravelers", { max: formatNumber(limit, locale) })}
+            </p>
+          )}
+        </fieldset>
+      )}
+
+      {active && adultPiasters !== null && (
+        <div className="flex flex-col gap-1 border-t border-ink-muted/20 pt-4">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="text-body font-semibold text-ink">{t("total")}</span>
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-h2 font-bold text-ink" dir="ltr">
+                {formatEgp(
+                  bookingTotal(adults, children, { adultPiasters, childPiasters }),
+                  locale,
+                )}
+              </span>
+              <span className="text-small text-ink-muted">
+                {t("totalFor", { count: travelers, travelers: formatNumber(travelers, locale) })}
+              </span>
+            </span>
+          </p>
+          {fees.map((fee) => (
+            <p key={fee.label} className="text-small text-ink-muted">
+              {t.rich("feesOnSite", {
+                amount: fee.amount,
+                label: fee.label,
+                name: (chunks) => (
+                  <span lang="en" dir="auto">
+                    {chunks}
+                  </span>
+                ),
+              })}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        <button type="button" disabled className={buttonClasses("primary")}>
+          {t("reserve")}
+        </button>
+        <button type="button" disabled className={buttonClasses("secondary")}>
+          {t("compare")}
+        </button>
+      </div>
+      <p className="text-small font-semibold text-ink-muted">{t("hint")}</p>
+    </div>
+  );
+}
+
+function Stepper({
+  id,
+  label,
+  hint,
+  value,
+  locale,
+  canDecrease,
+  canIncrease,
+  decreaseLabel,
+  increaseLabel,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  value: number;
+  locale: AppLocale;
+  canDecrease: boolean;
+  canIncrease: boolean;
+  decreaseLabel: string;
+  increaseLabel: string;
+  onChange: (value: number) => void;
+}) {
+  const button =
+    "inline-flex size-11 items-center justify-center rounded-full border border-primary text-primary transition-colors hover:bg-primary hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:border-ink-muted/30 disabled:text-ink-muted/50 disabled:hover:bg-transparent";
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-card bg-surface px-4 py-2">
+      <div className="flex flex-col">
+        <span id={`${id}-label`} className="text-body font-semibold text-ink">
+          {label}
+        </span>
+        {hint && <span className="text-small text-ink-muted">{hint}</span>}
+      </div>
+      <div className="flex items-center gap-3" role="group" aria-labelledby={`${id}-label`}>
+        <button
+          type="button"
+          className={button}
+          disabled={!canDecrease}
+          aria-label={decreaseLabel}
+          onClick={() => onChange(value - 1)}
+        >
+          <MinusIcon />
+        </button>
+        <output
+          aria-live="polite"
+          className="min-w-6 text-center text-body font-semibold text-ink tabular-nums"
+        >
+          {formatNumber(value, locale)}
+        </output>
+        <button
+          type="button"
+          className={button}
+          disabled={!canIncrease}
+          aria-label={increaseLabel}
+          onClick={() => onChange(value + 1)}
+        >
+          <PlusIcon />
+        </button>
+      </div>
+    </div>
+  );
+}

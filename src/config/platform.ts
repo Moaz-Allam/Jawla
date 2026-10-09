@@ -10,4 +10,18 @@ export const platform = {
   freeCancellationHoursBeforeDeparture: 24,
   /** Agency settlement becomes eligible this long before departure. */
   settlementEligibleHoursBeforeDeparture: 24,
+  /** Online sales for a departure close this long before it leaves (spec 0004 AC-7). */
+  bookingCutoffHours: 24,
+  /** "Only N seats left" from this many seats down (AC-7); above it, "N seats available". */
+  lowSeatsThreshold: 3,
+  /** Travelers per booking, every person a seat (AC-9). */
+  maxTravelersPerBooking: 10,
+  /** Reserve Now limits per network address (AC-12). */
+  holdRateLimit: { attempts: 5, windowMinutes: 10, maxActive: 2 },
+  /** Payments per booking that reach the provider (AC-21). */
+  maxPaymentAttempts: 3,
+  /** A retry after the one hold extension needs at least this much hold left (AC-21). */
+  minPayWindowMinutes: 3,
+  /** Failed booking link checks per network address (AC-28). */
+  bookingLinkFailureLimit: { attempts: 30, windowMinutes: 10 },
 } as const;

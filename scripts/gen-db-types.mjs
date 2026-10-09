@@ -10,7 +10,7 @@ let types;
 try {
   types = execFileSync(
     "npx",
-    ["supabase", "gen", "types", "typescript", "--local", "--schema", "public"],
+    ["supabase", "gen", "types", "typescript", "--local", "--schema", "public,api"],
     {
       encoding: "utf8",
       shell: process.platform === "win32",

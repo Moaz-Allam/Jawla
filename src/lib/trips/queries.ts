@@ -20,6 +20,7 @@ export type TripStatus = "draft" | "published" | "unpublished";
 
 const TRIP_PAGE_COLUMNS = `
   id, slug, title, summary, description, price_per_person_piasters,
+  child_price_per_person_piasters, child_max_age,
   duration_hours, duration_days, duration_nights,
   incl_transport, incl_guide, incl_meals, incl_accommodation, incl_equipment, incl_entry_tickets,
   included_other, not_included_other, itinerary, extra_costs, pickup_area, pickup_instructions,
@@ -48,6 +49,9 @@ export type TripPage = {
   summary: string | null;
   description: string | null;
   price_per_person_piasters: number | null;
+  /** Spec 0004 AC-8: optional child price and the oldest child age, set together. */
+  child_price_per_person_piasters: number | null;
+  child_max_age: number | null;
   duration_hours: number | null;
   duration_days: number | null;
   duration_nights: number | null;

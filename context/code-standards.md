@@ -133,6 +133,13 @@ Set at position 00 (2026-09-27):
 - State names in an audited `status` column are letters and underscores only: the audit trigger
   writes `<entity>.<lower(status)>`, which must match the `audit_log` action format.
 
+## Departures and the api schema (position 03)
+
+- A security definer function the API calls goes in the `api` schema, never `public` (pgTAP 010 refuses it there). Add it to pgTAP `005`'s list with exactly the roles that may execute it, revoke everything from `public, anon, authenticated, service_role` first, then grant. Call it with `supabase.schema("api").rpc(...)`.
+- Seat numbers are only ever read from `api.trip_departures` or `api.admin_trip_departures`; never compute or store them in app code (rule 1).
+- Departure times: Cairo wall clock in, `private.cairo_instant` converts; display with the helpers in `src/lib/departures/time.ts`. Compare instants with `Date.parse`, never as strings (Postgres and JavaScript format them differently).
+- Refusals that need values (a date, a floor) carry JSON in the error detail; read it with `dbError()` and pass it to the message.
+
 ## Error handling
 
 - Expected failures (seats no longer available, hold expired, invalid input) are return values:

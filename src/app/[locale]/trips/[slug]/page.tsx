@@ -9,6 +9,7 @@ import { PublicHeader } from "@/components/public/public-header";
 import { TripPageView } from "@/components/trips/trip-page-view";
 import { TripViewed } from "@/components/trips/trip-viewed";
 import { brand } from "@/config/brand";
+import { publicTripDepartures } from "@/lib/departures/queries";
 import { routing } from "@/i18n/routing";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/admin/schemas";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -61,12 +62,13 @@ export default async function TripPage({ params }: Props) {
   setRequestLocale(locale);
   const trip = await loadPublicTrip(slug);
   if (!trip) notFound();
+  const departures = await publicTripDepartures(trip.id);
 
   return (
     <>
       <PublicHeader locale={locale} />
       <main>
-        <TripPageView trip={trip} locale={locale} />
+        <TripPageView trip={trip} locale={locale} departures={departures} />
       </main>
       <TripViewed tripId={trip.id} slug={trip.slug} locale={locale} />
     </>

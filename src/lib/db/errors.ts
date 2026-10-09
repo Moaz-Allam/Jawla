@@ -19,6 +19,15 @@ const GUARD_CODES = new Set([
   "media_limit",
   "upload_missing",
   "last_photo",
+  // spec 0004 (departures); the JSON detail carries the numbers the message needs
+  "departure_in_past",
+  "departure_exists",
+  "invalid_seats",
+  "too_many_dates",
+  "invalid_local_time",
+  "departure_has_bookings",
+  "allocation_below_floor",
+  "departure_departed",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {
@@ -31,9 +40,13 @@ const UNIQUE_CONSTRAINTS: Record<string, string> = {
   destinations_name_lower_key: "name_taken",
   trip_media_storage_path_key: "already_added",
   trip_media_poster_path_key: "already_added",
+  departures_trip_scheduled_key: "departure_exists",
 };
 
 export type DbError = { code?: string; message?: string; details?: string | null };
+
+/** Numbers and dates a refusal's message needs (spec 0004: guards put JSON in the error detail). */
+export type DbErrorDetail = Record<string, string | number>;
 
 /** The known code for an expected database refusal, or null when the error is unexpected. */
 export function dbErrorCode(error: DbError): string | null {
@@ -47,4 +60,31 @@ export function dbErrorCode(error: DbError): string | null {
     }
   }
   return null;
+}
+
+/**
+ * The known code plus the JSON detail some guards attach (for example `{ "floor": 6 }` or
+ * `{ "date": "2026-10-16" }`), or null when the error is unexpected. A detail that is plain text
+ * (older guards) is left out.
+ */
+export function dbError(error: DbError): { code: string; detail: DbErrorDetail } | null {
+  const code = dbErrorCode(error);
+  if (!code) return null;
+  return { code, detail: parseDetail(error.details) };
+}
+
+function parseDetail(details: string | null | undefined): DbErrorDetail {
+  if (!details || !details.startsWith("{")) return {};
+  try {
+    const value: unknown = JSON.parse(details);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(
+      Object.entries(value).filter(
+        (entry): entry is [string, string | number] =>
+          typeof entry[1] === "string" || typeof entry[1] === "number",
+      ),
+    );
+  } catch {
+    return {};
+  }
 }
