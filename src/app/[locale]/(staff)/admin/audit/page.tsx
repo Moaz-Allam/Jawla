@@ -4,7 +4,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { describeChanges, formatCairo } from "@/lib/admin/audit-format";
 import { parsePage } from "@/lib/admin/paging";
-import { type AuditEntityFilter, listAudit } from "@/lib/admin/queries";
+import { AUDIT_ENTITIES, type AuditEntityFilter, listAudit } from "@/lib/admin/queries";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,18 +14,21 @@ type Props = {
 
 function parseEntity(raw: string | string[] | undefined): AuditEntityFilter | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  return value === "agency" || value === "staff" ? value : null;
+  return AUDIT_ENTITIES.find((entity) => entity === value) ?? null;
 }
 
-// AC-13: newest first, 50 per page, filter by entity type, actor names, Cairo time.
+// Spec 0002 AC-13, spec 0003 AC-16: newest first, 50 per page, filter by entity type, actor and
+// subject names, field labels, Cairo time, amounts in EGP.
 export default async function AuditPage({ searchParams }: Props) {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const query = await searchParams;
   const page = parsePage(query.page);
   const entity = parseEntity(query.entityType);
-  const { rows, total } = await listAudit(await createClient(), page, entity);
+  const { rows, total, names } = await listAudit(await createClient(), page, entity);
   const t = await getTranslations({ locale: "en", namespace: "admin.audit" });
+  const fieldLabel = (field: string) => (t.has(`fields.${field}`) ? t(`fields.${field}`) : field);
+  const entityLabel = (type: string) => (t.has(`entity.${type}`) ? t(`entity.${type}`) : type);
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,8 +41,11 @@ export default async function AuditPage({ searchParams }: Props) {
         <div className="w-56">
           <SelectField label={t("filter")} name="entityType" defaultValue={entity ?? ""}>
             <option value="">{t("filterAll")}</option>
-            <option value="agency">{t("filterAgency")}</option>
-            <option value="staff">{t("filterStaff")}</option>
+            {AUDIT_ENTITIES.map((option) => (
+              <option key={option} value={option}>
+                {t(`entities.${option}`)}
+              </option>
+            ))}
           </SelectField>
         </div>
         <button type="submit" className={buttonClasses("secondary")}>
@@ -86,14 +92,16 @@ export default async function AuditPage({ searchParams }: Props) {
                     <code className="font-mono text-ink">{row.action}</code>
                   </td>
                   <td className="px-4 py-3 text-ink">
-                    <span className="text-ink-muted">{row.entityType}</span>{" "}
-                    {row.entityName ?? row.entityId.slice(0, 8)}
+                    <span className="block text-ink-muted">{entityLabel(row.entityType)}</span>
+                    <span lang="en" dir="auto">
+                      {row.entityName ?? row.entityId.slice(0, 8)}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <dl className="flex flex-col gap-1">
-                      {describeChanges(row.oldValue, row.newValue).map((change) => (
+                      {describeChanges(row.oldValue, row.newValue, names).map((change) => (
                         <div key={change.field} className="flex flex-wrap gap-x-2">
-                          <dt className="font-semibold text-ink">{change.field}</dt>
+                          <dt className="font-semibold text-ink">{fieldLabel(change.field)}</dt>
                           <dd className="text-ink-muted">
                             <span className="line-through decoration-ink-muted/60">
                               {change.before ?? t("empty_value")}

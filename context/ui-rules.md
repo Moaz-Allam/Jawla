@@ -49,6 +49,9 @@ Every button has hover, focus-visible, disabled, and loading states.
 
 ## Trip page (brief §6)
 
+Layout reference: `docs/design/README.md` (owner's Klook screenshots; structure and component shapes
+only, every value from `ui-tokens.md`). Later pages (home, listing, checkout) use the same folder.
+
 Order of importance: title, destination, agency, price per person (EGP), duration, real photos → then
 description, itinerary as a timeline, included, not included, extra costs split into **mandatory** vs
 **optional** (mandatory never hidden), pickup (area, instructions, time; no agency phone), departures

@@ -1,0 +1,349 @@
+import { z } from "zod";
+import { slugSchema } from "@/lib/admin/schemas";
+
+// Trip inputs (spec 0003 AC-2, AC-3, AC-5, AC-6). Each issue message is the action's result code.
+// The database enforces the same rules (check constraints, guard triggers); element shapes inside
+// `itinerary` and `extra_costs` are checked only here, on every write.
+
+export const TITLE_MAX = 120;
+export const SUMMARY_MAX = 160;
+export const DESCRIPTION_MAX = 5000;
+export const PRICE_EGP_MAX = 1_000_000;
+export const OTHER_ITEMS_MAX = 10;
+export const OTHER_ITEM_MAX = 100;
+export const ITINERARY_MAX = 30;
+export const STEP_TITLE_MAX = 100;
+export const STEP_DETAILS_MAX = 500;
+export const EXTRA_COSTS_MAX = 15;
+export const EXTRA_COST_LABEL_MAX = 100;
+export const PICKUP_AREA_MAX = 120;
+export const PICKUP_INSTRUCTIONS_MAX = 1000;
+export const DURATION_DAYS_MAX = 30;
+export const CAPTION_MAX = 160;
+
+export const INCLUSION_KEYS = [
+  "transport",
+  "guide",
+  "meals",
+  "accommodation",
+  "equipment",
+  "entry_tickets",
+] as const;
+export type InclusionKey = (typeof INCLUSION_KEYS)[number];
+export type InclusionValue = "included" | "not_included" | null;
+
+export type ItineraryStep = { day?: number; time?: string; title: string; details?: string };
+export type ExtraCost = {
+  label: string;
+  mandatory: boolean;
+  per: "person" | "booking";
+  amount_piasters?: number;
+};
+
+/** Whole EGP → integer piasters (code-standards: money is integer piasters). */
+export function egpToPiasters(egp: number): number {
+  return egp * 100;
+}
+
+/** Line endings normalized, outer whitespace trimmed; empty → null. */
+function optionalText(max: number, code: string) {
+  return z
+    .string()
+    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+    .pipe(z.string().max(max, code))
+    .transform((value) => (value === "" ? null : value));
+}
+
+function requiredText(max: number, code: string) {
+  return z
+    .string()
+    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
+    .pipe(z.string().min(1, code).max(max, code));
+}
+
+const uuid = (code: string) => z.uuid(code);
+
+/** Whole EGP from 1 to 1,000,000, typed as text (commas allowed) or a number; empty → null. */
+function optionalWholeEgp(code: string) {
+  return z
+    .union([z.string(), z.number(), z.null()], { message: code })
+    .optional()
+    .transform((value, context) => {
+      if (value === null || value === undefined) return null;
+      const text = typeof value === "string" ? value.trim().replaceAll(",", "") : null;
+      if (text === "") return null;
+      const egp = text === null ? (value as number) : Number(text);
+      if (!Number.isInteger(egp) || egp < 1 || egp > PRICE_EGP_MAX) {
+        context.addIssue({ code: "custom", message: code });
+        return z.NEVER;
+      }
+      return egp;
+    });
+}
+
+export const tripTitleSchema = requiredText(TITLE_MAX, "invalid_title");
+
+export const createTripSchema = z.object({
+  agencyId: uuid("invalid_agency"),
+  destinationId: uuid("invalid_destination"),
+  title: tripTitleSchema,
+  slug: slugSchema,
+});
+
+// ------------------------------------------------------------------------------ duration
+
+export const durationSchema = z
+  .object({
+    mode: z.enum(["none", "hours", "days"], { message: "invalid_duration" }),
+    hours: z.union([z.string(), z.number(), z.null()]).optional(),
+    days: z.union([z.string(), z.number(), z.null()]).optional(),
+    nights: z.union([z.string(), z.number(), z.null()]).optional(),
+  })
+  .transform((value, context) => {
+    const none = { duration_hours: null, duration_days: null, duration_nights: null };
+    if (value.mode === "none") return none;
+    if (value.mode === "hours") {
+      const hours = Number(value.hours);
+      if (!Number.isFinite(hours) || hours < 0.5 || hours > 24 || (hours * 2) % 1 !== 0) {
+        context.addIssue({ code: "custom", message: "invalid_duration" });
+        return z.NEVER;
+      }
+      return { ...none, duration_hours: hours };
+    }
+    const days = Number(value.days);
+    const nights = Number(value.nights);
+    const valid =
+      Number.isInteger(days) &&
+      Number.isInteger(nights) &&
+      days >= 1 &&
+      days <= DURATION_DAYS_MAX &&
+      (nights === days || nights === days - 1) &&
+      !(days === 1 && nights === 0);
+    if (!valid) {
+      context.addIssue({ code: "custom", message: "invalid_duration" });
+      return z.NEVER;
+    }
+    return { ...none, duration_days: days, duration_nights: nights };
+  });
+
+export type DurationInput = z.input<typeof durationSchema>;
+
+// ------------------------------------------------------------------------------ lists
+
+const inclusionSchema = z
+  .union([z.enum(["included", "not_included"]), z.literal(""), z.null()], {
+    message: "invalid_inclusion",
+  })
+  .transform((value): InclusionValue => (value === "" ? null : value));
+
+const otherItemsSchema = (code: string) =>
+  z
+    .array(z.string(code), code)
+    .transform((items) => items.map((item) => item.trim()).filter((item) => item !== ""))
+    .pipe(z.array(z.string().max(OTHER_ITEM_MAX, code)).max(OTHER_ITEMS_MAX, code));
+
+const TIME_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+const itineraryStepSchema = z
+  .object({
+    day: z.union([z.null(), z.undefined(), z.literal(""), z.number(), z.string()]),
+    time: z.union([z.null(), z.undefined(), z.string()]),
+    title: z.string("invalid_itinerary"),
+    details: z.union([z.null(), z.undefined(), z.string()]),
+  })
+  .transform((step, context): ItineraryStep => {
+    const title = step.title.trim();
+    const details = (step.details ?? "").replace(/\r\n?/g, "\n").trim();
+    const time = (step.time ?? "").trim();
+    const day =
+      step.day === null || step.day === undefined || step.day === "" ? null : Number(step.day);
+    if (
+      title === "" ||
+      title.length > STEP_TITLE_MAX ||
+      details.length > STEP_DETAILS_MAX ||
+      (time !== "" && !TIME_PATTERN.test(time)) ||
+      (day !== null && (!Number.isInteger(day) || day < 1 || day > DURATION_DAYS_MAX))
+    ) {
+      context.addIssue({ code: "custom", message: "invalid_itinerary" });
+      return z.NEVER;
+    }
+    return {
+      ...(day !== null ? { day } : {}),
+      ...(time !== "" ? { time } : {}),
+      title,
+      ...(details !== "" ? { details } : {}),
+    };
+  });
+
+const extraCostSchema = z
+  .object({
+    label: z.string("invalid_extra_costs"),
+    mandatory: z.boolean("invalid_extra_costs"),
+    per: z.enum(["person", "booking"], { message: "invalid_extra_costs" }),
+    amountEgp: optionalWholeEgp("invalid_extra_cost_amount"),
+  })
+  .transform((cost, context): ExtraCost => {
+    const label = cost.label.trim();
+    if (label === "" || label.length > EXTRA_COST_LABEL_MAX) {
+      context.addIssue({ code: "custom", message: "invalid_extra_costs" });
+      return z.NEVER;
+    }
+    // Rule 2: a mandatory cost always shows its amount.
+    if (cost.mandatory && cost.amountEgp === null) {
+      context.addIssue({ code: "custom", message: "extra_cost_amount_required" });
+      return z.NEVER;
+    }
+    return {
+      label,
+      mandatory: cost.mandatory,
+      per: cost.per,
+      ...(cost.amountEgp !== null ? { amount_piasters: egpToPiasters(cost.amountEgp) } : {}),
+    };
+  });
+
+// ------------------------------------------------------------------------------ the editor
+
+/** Every field of the trip editor (AC-3). Parses to the database row update. */
+export const updateTripSchema = z
+  .object({
+    id: uuid("not_found"),
+    title: tripTitleSchema,
+    slug: slugSchema,
+    destinationId: uuid("invalid_destination"),
+    summary: optionalText(SUMMARY_MAX, "invalid_summary"),
+    description: optionalText(DESCRIPTION_MAX, "invalid_description"),
+    pricePerPersonEgp: optionalWholeEgp("invalid_price"),
+    duration: durationSchema,
+    inclusions: z.object(
+      Object.fromEntries(INCLUSION_KEYS.map((key) => [key, inclusionSchema])) as Record<
+        InclusionKey,
+        typeof inclusionSchema
+      >,
+      { message: "invalid_inclusion" },
+    ),
+    includedOther: otherItemsSchema("invalid_included_items"),
+    notIncludedOther: otherItemsSchema("invalid_not_included_items"),
+    itinerary: z
+      .array(itineraryStepSchema, "invalid_itinerary")
+      .max(ITINERARY_MAX, "invalid_itinerary"),
+    extraCosts: z
+      .array(extraCostSchema, "invalid_extra_costs")
+      .max(EXTRA_COSTS_MAX, "invalid_extra_costs"),
+    pickupArea: optionalText(PICKUP_AREA_MAX, "invalid_pickup_area"),
+    pickupInstructions: optionalText(PICKUP_INSTRUCTIONS_MAX, "invalid_pickup_instructions"),
+  })
+  .transform((input) => ({
+    id: input.id,
+    row: {
+      title: input.title,
+      slug: input.slug,
+      destination_id: input.destinationId,
+      summary: input.summary,
+      description: input.description,
+      price_per_person_piasters:
+        input.pricePerPersonEgp === null ? null : egpToPiasters(input.pricePerPersonEgp),
+      ...input.duration,
+      incl_transport: input.inclusions.transport,
+      incl_guide: input.inclusions.guide,
+      incl_meals: input.inclusions.meals,
+      incl_accommodation: input.inclusions.accommodation,
+      incl_equipment: input.inclusions.equipment,
+      incl_entry_tickets: input.inclusions.entry_tickets,
+      included_other: input.includedOther,
+      not_included_other: input.notIncludedOther,
+      itinerary: input.itinerary,
+      extra_costs: input.extraCosts,
+      pickup_area: input.pickupArea,
+      pickup_instructions: input.pickupInstructions,
+    },
+  }));
+
+export type UpdateTripInput = z.input<typeof updateTripSchema>;
+export type TripRowUpdate = z.output<typeof updateTripSchema>["row"];
+
+// ------------------------------------------------------------------------------ status, media
+
+export const tripIdSchema = uuid("not_found");
+export const mediaIdSchema = uuid("not_found");
+
+export const setTripStatusSchema = z.object({
+  id: tripIdSchema,
+  status: z.enum(["published", "unpublished"], { message: "invalid_transition" }),
+});
+
+/** After browser shrinking every photo is JPEG; videos are MP4 (AC-5). */
+export const MEDIA_RULES = {
+  photo: { contentType: "image/jpeg", extension: "jpg", maxBytes: 5 * 1024 * 1024 },
+  video: { contentType: "video/mp4", extension: "mp4", maxBytes: 25 * 1024 * 1024 },
+  poster: { contentType: "image/jpeg", maxBytes: 1024 * 1024 },
+} as const;
+
+/** Per trip limits, also enforced by the database (media_limit). */
+export const MEDIA_LIMITS = { photo: 12, video: 2 } as const;
+
+export type MediaKind = "photo" | "video";
+
+export const prepareMediaUploadSchema = z
+  .object({
+    target: z.literal("trip", "invalid_input"),
+    id: tripIdSchema,
+    kind: z.enum(["photo", "video"], { message: "invalid_type" }),
+    contentType: z.string("invalid_type"),
+    byteSize: z.number("too_large").int("too_large").min(1, "too_large"),
+  })
+  .superRefine((value, context) => {
+    const rule = MEDIA_RULES[value.kind];
+    if (value.contentType !== rule.contentType) {
+      context.addIssue({ code: "custom", message: "invalid_type" });
+    } else if (value.byteSize > rule.maxBytes) {
+      context.addIssue({ code: "custom", message: "too_large" });
+    }
+  });
+
+const UUID_PART = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/** The storage path rule for a trip's media, the same as the database check. */
+export function isTripMediaPath(tripId: string, path: string, kind: MediaKind | "poster"): boolean {
+  const ending = kind === "photo" ? "\\.jpg" : kind === "video" ? "\\.mp4" : "-poster\\.jpg";
+  return new RegExp(`^trips/${tripId}/${UUID_PART}${ending}$`).test(path);
+}
+
+export const addTripMediaSchema = z
+  .object({
+    tripId: tripIdSchema,
+    kind: z.enum(["photo", "video"], { message: "invalid_type" }),
+    path: z.string("upload_missing"),
+    posterPath: z.string().nullable().optional(),
+    width: z
+      .number("invalid_input")
+      .int("invalid_input")
+      .min(1, "invalid_input")
+      .max(10000, "invalid_input"),
+    height: z
+      .number("invalid_input")
+      .int("invalid_input")
+      .min(1, "invalid_input")
+      .max(10000, "invalid_input"),
+  })
+  .transform((value, context) => {
+    const posterPath = value.kind === "video" ? (value.posterPath ?? null) : null;
+    if (
+      !isTripMediaPath(value.tripId, value.path, value.kind) ||
+      (value.kind === "video" &&
+        (posterPath === null || !isTripMediaPath(value.tripId, posterPath, "poster")))
+    ) {
+      context.addIssue({ code: "custom", message: "upload_missing" });
+      return z.NEVER;
+    }
+    return { ...value, posterPath };
+  });
+
+export const updateMediaCaptionSchema = z.object({
+  mediaId: mediaIdSchema,
+  caption: optionalText(CAPTION_MAX, "invalid_caption"),
+});
+
+export const moveTripMediaSchema = z.object({
+  mediaId: mediaIdSchema,
+  direction: z.enum(["up", "down"], { message: "invalid_input" }),
+});

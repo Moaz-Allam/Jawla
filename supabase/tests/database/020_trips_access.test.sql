@@ -1,0 +1,365 @@
+-- Spec 0003 AC-1, AC-10, AC-15, AC-19 (database half), rule 3: who can read and write destinations,
+-- trips, trip media, agency contacts, and the `media` bucket. Column and table privileges are
+-- asserted directly, so a later grant that widens anon's access fails here.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(51);
+
+-- ---------------------------------------------------------------- fixtures (system context)
+insert into auth.users (id, email, aud, role) values
+  ('00000000-0000-4000-8000-0000000000a1', 'admin.a@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-4000-8000-0000000000b1', 'user.one@test.local', 'authenticated', 'authenticated'),
+  ('00000000-0000-4000-8000-0000000000b2', 'user.two@test.local', 'authenticated', 'authenticated');
+
+insert into public.agencies (id, slug, name) values
+  ('a0000000-0000-4000-8000-000000000001', 'agency-one', 'Agency One'),
+  ('a0000000-0000-4000-8000-000000000002', 'agency-two', 'Agency Two'),
+  ('a0000000-0000-4000-8000-000000000003', 'agency-three', 'Agency Three');
+
+insert into public.staff_members (user_id, role, agency_id, email, display_name, must_change_password) values
+  ('00000000-0000-4000-8000-0000000000a1', 'admin', null, 'admin.a@test.local', 'Admin A', false),
+  ('00000000-0000-4000-8000-0000000000b1', 'agency', 'a0000000-0000-4000-8000-000000000001', 'user.one@test.local', 'User One', false),
+  ('00000000-0000-4000-8000-0000000000b2', 'agency', 'a0000000-0000-4000-8000-000000000002', 'user.two@test.local', 'User Two', false);
+
+insert into public.agency_contacts (agency_id, phone, email) values
+  ('a0000000-0000-4000-8000-000000000001', '+20 100 000 0001', 'one@agency.test'),
+  ('a0000000-0000-4000-8000-000000000002', '+20 100 000 0002', 'two@agency.test');
+
+-- c1 published (agency one), c2 draft (agency one), c3 unpublished (agency one),
+-- c4 published by agency three, which is then disabled.
+insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,
+  price_per_person_piasters, duration_hours, pickup_area)
+select v.id::uuid, v.agency::uuid, d.id, v.slug, v.title, 'Summary', 'Description', 150000, 8, 'Dahab center'
+from (values
+  ('c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', 'access-published', 'Published'),
+  ('c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000001', 'access-draft', 'Draft'),
+  ('c0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000001', 'access-unpublished', 'Unpublished'),
+  ('c0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000003', 'access-hidden', 'Hidden')
+) as v(id, agency, slug, title)
+cross join (select id from public.destinations where slug = 'dahab') d;
+
+insert into storage.objects (bucket_id, name, metadata)
+select 'media', format('trips/%s/e0000000-0000-4000-8000-00000000000%s.jpg', t, n), '{"mimetype": "image/jpeg", "size": 2000}'
+from (values
+  ('c0000000-0000-4000-8000-000000000001', '1'),
+  ('c0000000-0000-4000-8000-000000000002', '2'),
+  ('c0000000-0000-4000-8000-000000000003', '3'),
+  ('c0000000-0000-4000-8000-000000000004', '4')
+) as v(t, n);
+
+insert into public.trip_media (id, trip_id, kind, storage_path, width, height)
+select format('d0000000-0000-4000-8000-00000000000%s', n)::uuid, t::uuid, 'photo',
+  format('trips/%s/e0000000-0000-4000-8000-00000000000%s.jpg', t, n), 1600, 1200
+from (values
+  ('c0000000-0000-4000-8000-000000000001', '1'),
+  ('c0000000-0000-4000-8000-000000000002', '2'),
+  ('c0000000-0000-4000-8000-000000000003', '3'),
+  ('c0000000-0000-4000-8000-000000000004', '4')
+) as v(t, n);
+
+update public.trips set status = 'published'
+  where id in ('c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000004');
+update public.trips set status = 'unpublished' where id = 'c0000000-0000-4000-8000-000000000003';
+update public.agencies set disabled_at = now(), disabled_reason = 'Test: disabled agency'
+  where id = 'a0000000-0000-4000-8000-000000000003';
+
+-- ---------------------------------------------------------------- privileges (AC-15)
+select is(
+  array(
+    select c.table_name || '.' || c.column_name
+    from information_schema.columns c
+    where c.table_schema = 'public'
+      and c.table_name in ('destinations', 'agencies', 'trips', 'trip_media', 'agency_contacts')
+      and has_column_privilege('anon', format('public.%I', c.table_name), c.column_name, 'SELECT')
+    order by 1
+  ),
+  array[
+    'agencies.about', 'agencies.disabled_at', 'agencies.founded_year', 'agencies.id', 'agencies.logo_path',
+    'agencies.name', 'agencies.name_ar', 'agencies.office_area', 'agencies.slug',
+    'destinations.id', 'destinations.name', 'destinations.slug',
+    'trip_media.byte_size', 'trip_media.caption', 'trip_media.created_at', 'trip_media.height', 'trip_media.id',
+    'trip_media.kind', 'trip_media.position', 'trip_media.poster_path', 'trip_media.storage_path',
+    'trip_media.trip_id', 'trip_media.width',
+    'trips.agency_id', 'trips.created_at', 'trips.description', 'trips.destination_id', 'trips.duration_days',
+    'trips.duration_hours', 'trips.duration_nights', 'trips.extra_costs', 'trips.first_published_at', 'trips.id',
+    'trips.incl_accommodation', 'trips.incl_entry_tickets', 'trips.incl_equipment', 'trips.incl_guide',
+    'trips.incl_meals', 'trips.incl_transport', 'trips.included_other', 'trips.itinerary',
+    'trips.not_included_other', 'trips.pickup_area', 'trips.pickup_instructions',
+    'trips.price_per_person_piasters', 'trips.published_at', 'trips.slug', 'trips.status', 'trips.summary',
+    'trips.title', 'trips.updated_at'
+  ],
+  'anon can read exactly the public columns: no created_by, contacts, or disabled_reason'
+);
+
+select is_empty(
+  $$ select t, p
+     from unnest(array['public.destinations', 'public.agencies', 'public.trips', 'public.trip_media', 'public.agency_contacts']) t,
+          unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) p
+     where has_table_privilege('anon', t, p)
+        or (p in ('INSERT', 'UPDATE', 'REFERENCES') and has_any_column_privilege('anon', t, p)) $$,
+  'anon holds no write, truncate, or other rights on these tables'
+);
+
+select is_empty(
+  $$ select r, t
+     from unnest(array['authenticated', 'service_role']) r,
+          unnest(array['public.destinations', 'public.trips', 'public.trip_media', 'public.agency_contacts']) t
+     where has_table_privilege(r, t, 'TRUNCATE') or has_table_privilege(r, t, 'TRIGGER')
+        or has_table_privilege(r, t, 'REFERENCES') $$,
+  'signed in users and the secret key cannot truncate the new tables'
+);
+
+select is(
+  array(
+    select c.column_name::text from information_schema.columns c
+    where c.table_schema = 'public' and c.table_name = 'trip_media'
+      and has_column_privilege('authenticated', 'public.trip_media', c.column_name, 'UPDATE')
+    order by 1
+  ),
+  array['caption', 'position'],
+  'after upload only a media row''s position and caption can be updated'
+);
+
+select ok(
+  not has_table_privilege('authenticated', 'public.destinations', 'DELETE')
+    and not has_table_privilege('service_role', 'public.destinations', 'DELETE'),
+  'nobody can delete a destination through the API'
+);
+
+select results_eq(
+  $$ select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'media' $$,
+  $$ values (true, 26214400::bigint, array['image/jpeg', 'image/png', 'image/webp', 'video/mp4']) $$,
+  'the media bucket is public, capped at 25 MB, and takes only JPEG, PNG, WebP, and MP4'
+);
+
+-- ---------------------------------------------------------------- anonymous
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+set local role anon;
+
+select results_eq(
+  $$ select slug from public.destinations
+     where slug in ('dahab', 'siwa', 'marsa-alam', 'hurghada', 'luxor', 'aswan') order by slug $$,
+  $$ values ('aswan'), ('dahab'), ('hurghada'), ('luxor'), ('marsa-alam'), ('siwa') $$,
+  'anon reads the seeded destinations (AC-1)'
+);
+select throws_ok('select * from public.destinations', '42501', null, 'anon cannot select * from destinations');
+select results_eq(
+  $$ select id from public.trips where id::text like 'c0000000-%' $$,
+  $$ values ('c0000000-0000-4000-8000-000000000001'::uuid) $$,
+  'anon reads only published trips of active agencies: no draft, unpublished, or disabled agency trip'
+);
+select is_empty(
+  $$ select 1 from public.trips where slug in ('access-draft', 'access-unpublished', 'access-hidden') $$,
+  'anon cannot read a hidden trip by slug either'
+);
+select throws_ok('select * from public.trips', '42501', null, 'anon cannot select * from trips');
+select throws_ok('select created_by from public.trips', '42501', null, 'anon cannot read who created a trip');
+select results_eq(
+  $$ select trip_id from public.trip_media where trip_id::text like 'c0000000-%' $$,
+  $$ values ('c0000000-0000-4000-8000-000000000001'::uuid) $$,
+  'anon reads only the media of visible trips'
+);
+select results_eq(
+  $$ select id from public.agencies where id::text like 'a0000000-%' order by id $$,
+  $$ values ('a0000000-0000-4000-8000-000000000001'::uuid), ('a0000000-0000-4000-8000-000000000002'::uuid) $$,
+  'anon reads active agencies only'
+);
+select is_empty(
+  $$ select 1 from public.agencies where disabled_at is not null $$,
+  'every agency anon can see has an empty disabled_at'
+);
+select throws_ok('select disabled_reason from public.agencies', '42501', null, 'anon cannot read disabled_reason');
+select throws_ok('select * from public.agency_contacts', '42501', null, 'anon cannot read agency contacts');
+select throws_ok(
+  $$ insert into public.trips (agency_id, destination_id, slug, title)
+     values ('a0000000-0000-4000-8000-000000000001', (select id from public.destinations where slug = 'dahab'), 'anon-trip', 'Anon') $$,
+  '42501', null, 'anon cannot create trips'
+);
+select is_empty(
+  $$ select 1 from storage.objects where bucket_id = 'media' $$,
+  'anon cannot list the media bucket'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'trips/anon/x.jpg', '{}') $$,
+  '42501', null, 'anon cannot upload to the media bucket'
+);
+
+-- ---------------------------------------------------------------- agency user one
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+set local role authenticated;
+
+select is_empty('select 1 from public.trips', 'agency user reads no trips yet (position 07 adds them)');
+select is_empty('select 1 from public.trip_media', 'agency user reads no trip media');
+select ok(
+  (select count(*) from public.destinations where slug in ('dahab', 'siwa', 'marsa-alam', 'hurghada', 'luxor', 'aswan')) = 6,
+  'agency user reads destinations'
+);
+select results_eq(
+  'select agency_id, phone from public.agency_contacts',
+  $$ values ('a0000000-0000-4000-8000-000000000001'::uuid, '+20 100 000 0001'::text) $$,
+  'agency user reads only their own agency''s contacts (AC-19)'
+);
+select results_eq(
+  $$ with changed as (
+       update public.agency_contacts set phone = '+20 199 999 9999'
+       where agency_id = 'a0000000-0000-4000-8000-000000000001' returning 1)
+     select count(*)::int from changed $$,
+  'values (0)',
+  'agency user cannot change their contacts'
+);
+select throws_ok(
+  $$ insert into public.agency_contacts (agency_id, phone) values ('a0000000-0000-4000-8000-000000000001', '+20 100 000 0003') $$,
+  '42501', null, 'agency user cannot create contacts'
+);
+select throws_ok(
+  $$ insert into public.trips (agency_id, destination_id, slug, title)
+     values ('a0000000-0000-4000-8000-000000000001', (select id from public.destinations where slug = 'dahab'), 'agency-trip', 'Agency') $$,
+  '42501', null, 'agency user cannot create trips'
+);
+select results_eq(
+  $$ with changed as (update public.trips set title = 'Hijacked' returning 1) select count(*)::int from changed $$,
+  'values (0)',
+  'agency user cannot change trips'
+);
+select throws_ok(
+  $$ insert into public.destinations (slug, name) values ('rogue', 'Rogue') $$,
+  '42501', null, 'agency user cannot create destinations'
+);
+select is_empty(
+  $$ select 1 from storage.objects where bucket_id = 'media' $$,
+  'agency user cannot list the media bucket'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'trips/agency/x.jpg', '{}') $$,
+  '42501', null, 'agency user cannot upload to the media bucket'
+);
+select set_config('storage.allow_delete_query', 'true', true);
+select results_eq(
+  $$ with removed as (delete from storage.objects where bucket_id = 'media' returning 1) select count(*)::int from removed $$,
+  'values (0)',
+  'agency user cannot delete from the media bucket'
+);
+select set_config('storage.allow_delete_query', 'false', true);
+
+-- ---------------------------------------------------------------- agency user two
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b2","role":"authenticated"}', true);
+set local role authenticated;
+
+select is_empty(
+  $$ select 1 from public.agency_contacts where agency_id = 'a0000000-0000-4000-8000-000000000001' $$,
+  'another agency cannot read agency one''s contacts'
+);
+
+-- ---------------------------------------------------------------- admin
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+set local role authenticated;
+
+select results_eq(
+  $$ select count(*)::int from public.trips where id::text like 'c0000000-%' $$,
+  'values (4)', 'admin reads every trip in any status'
+);
+select results_eq(
+  $$ select count(*)::int from public.trip_media where trip_id::text like 'c0000000-%' $$,
+  'values (4)', 'admin reads every media row'
+);
+select results_eq(
+  $$ select count(*)::int from public.agency_contacts where agency_id::text like 'a0000000-%' $$,
+  'values (2)', 'admin reads every agency''s contacts'
+);
+select lives_ok(
+  $$ insert into public.agency_contacts (agency_id, contact_person) values ('a0000000-0000-4000-8000-000000000003', 'Owner') $$,
+  'admin creates contacts'
+);
+select results_eq(
+  $$ with changed as (
+       update public.agency_contacts set notes = 'Call mornings'
+       where agency_id = 'a0000000-0000-4000-8000-000000000001' returning 1)
+     select count(*)::int from changed $$,
+  'values (1)', 'admin changes contacts'
+);
+select lives_ok(
+  $$ insert into public.destinations (slug, name) values ('fayoum', 'Fayoum') $$,
+  'admin creates destinations'
+);
+select lives_ok(
+  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'trips/c0000000-0000-4000-8000-0000000000aa/x.jpg', '{"mimetype": "image/jpeg", "size": 10}') $$,
+  'admin uploads into a trip folder of the media bucket'
+);
+select throws_ok(
+  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'banner.jpg', '{"mimetype": "image/jpeg", "size": 10}') $$,
+  '42501', null, 'admin cannot upload outside the trips/ and agencies/ folders'
+);
+select results_eq(
+  $$ with replaced as (
+       update storage.objects set metadata = '{"mimetype": "image/png", "size": 99999999}'
+       where bucket_id = 'media' and name = 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.jpg'
+       returning 1)
+     select count(*)::int from replaced $$,
+  'values (0)', 'admin cannot replace a stored file (no update right on the bucket)'
+);
+select ok(
+  (select count(*) from storage.objects where bucket_id = 'media' and name like 'trips/c0000000-%' and name not like '%0000000000aa%') = 4,
+  'admin lists the media bucket'
+);
+select set_config('storage.allow_delete_query', 'true', true);
+select results_eq(
+  $$ with removed as (delete from storage.objects where bucket_id = 'media' and name = 'trips/c0000000-0000-4000-8000-0000000000aa/x.jpg' returning 1)
+     select count(*)::int from removed $$,
+  'values (1)', 'admin deletes from the media bucket'
+);
+select set_config('storage.allow_delete_query', 'false', true);
+select results_eq(
+  $$ with changed as (
+       update public.trip_media set caption = 'Sunset', position = 3
+       where id = 'd0000000-0000-4000-8000-000000000002' returning 1)
+     select count(*)::int from changed $$,
+  'values (1)', 'admin changes a media row''s caption and position'
+);
+select throws_ok(
+  $$ update public.trip_media set trip_id = 'c0000000-0000-4000-8000-000000000001' where id = 'd0000000-0000-4000-8000-000000000002' $$,
+  '42501', null, 'admin cannot move a media row to another trip'
+);
+select throws_ok(
+  $$ update public.trip_media set kind = 'video' where id = 'd0000000-0000-4000-8000-000000000002' $$,
+  '42501', null, 'admin cannot change a media row''s kind'
+);
+select throws_ok(
+  $$ update public.trip_media set storage_path = 'trips/c0000000-0000-4000-8000-000000000002/e0000000-0000-4000-8000-000000000009.jpg'
+     where id = 'd0000000-0000-4000-8000-000000000002' $$,
+  '42501', null, 'admin cannot point a media row at another file'
+);
+
+-- ---------------------------------------------------------------- a disabled agency's trips return when it is enabled (AC-10)
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.agencies set disabled_at = null, disabled_reason = null
+  where id = 'a0000000-0000-4000-8000-000000000003';
+
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+set local role anon;
+select results_eq(
+  $$ select id, status from public.trips where id::text like 'c0000000-%' order by id $$,
+  $$ values ('c0000000-0000-4000-8000-000000000001'::uuid, 'published'::text),
+            ('c0000000-0000-4000-8000-000000000004'::uuid, 'published'::text) $$,
+  'enabling the agency shows its published trip again with no status change'
+);
+select results_eq(
+  $$ select count(*)::int from public.trip_media where trip_id = 'c0000000-0000-4000-8000-000000000004' $$,
+  'values (1)', 'and its media'
+);
+
+-- ---------------------------------------------------------------- the secret key holds nothing it did not earn
+reset role;
+select set_config('request.jwt.claims', '', true);
+select is_empty(
+  $$ select t from unnest(array['public.destinations', 'public.trips', 'public.trip_media', 'public.agency_contacts']) t
+     where has_table_privilege('service_role', t, 'SELECT') or has_table_privilege('service_role', t, 'INSERT')
+        or has_table_privilege('service_role', t, 'UPDATE') or has_table_privilege('service_role', t, 'DELETE') $$,
+  'the secret key has no rights on the new tables (no slice earned them yet)'
+);
+
+select * from finish();
+rollback;

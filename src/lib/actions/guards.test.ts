@@ -41,16 +41,16 @@ vi.mock("@/lib/supabase/server", () => ({
 
 const adminActions = await import("@/lib/admin/actions");
 const authActions = await import("@/lib/auth/actions");
+const tripActions = await import("@/lib/trips/actions");
+const mediaActions = await import("@/lib/trips/media-actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
   Object.entries(module).filter(([, value]) => typeof value === "function") as [string, Action][];
 
 // signOut needs no staff record: it only ends the caller's own session.
-const staffActions = [...exported(adminActions), ...exported(authActions)].filter(
-  ([name]) => name !== "signOut",
-);
-const admin = exported(adminActions);
+const admin = [...exported(adminActions), ...exported(tripActions), ...exported(mediaActions)];
+const staffActions = [...admin, ...exported(authActions)].filter(([name]) => name !== "signOut");
 
 const agencyUser = {
   user_id: "b1",
@@ -70,16 +70,25 @@ beforeEach(() => {
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers the actions this position defines", () => {
+  it("covers every staff action (positions 01 and 02)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
+      "addTripMedia",
       "changeOwnPassword",
       "createAgency",
       "createStaffUser",
+      "createTrip",
+      "deleteTrip",
+      "deleteTripMedia",
       "issueTemporaryPassword",
+      "moveTripMedia",
+      "prepareMediaUpload",
       "setAgencyDisabled",
       "setStaffDisabled",
+      "setTripStatus",
       "updateAgency",
+      "updateMediaCaption",
       "updateOwnProfile",
+      "updateTrip",
     ]);
   });
 

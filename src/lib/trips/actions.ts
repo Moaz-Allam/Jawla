@@ -1,0 +1,228 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { type ActionResult, fail, ok } from "@/lib/actions/result";
+import { firstIssueCode } from "@/lib/auth/schemas";
+import { requireAdmin } from "@/lib/auth/session";
+import { type DbError, dbErrorCode } from "@/lib/db/errors";
+import { logger } from "@/lib/observability/logger";
+import type { Database } from "@/lib/supabase/database.types";
+import { publishReadiness, type ReadinessItem } from "./readiness";
+import {
+  createTripSchema,
+  setTripStatusSchema,
+  tripIdSchema,
+  type UpdateTripInput,
+  updateTripSchema,
+} from "./schemas";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+// Trip actions (spec 0003 API surface). Each runs requireAdmin first, writes with the admin's own
+// session (RLS, guard triggers, and the audit log apply), and returns expected refusals as codes.
+
+type Client = SupabaseClient<Database>;
+
+export type TripActionResult<T = undefined> =
+  ActionResult<T> | { ok: false; code: "trip_incomplete"; missing: ReadinessItem[] };
+
+function refusal(error: DbError, operation: string): { ok: false; code: string } {
+  const code = dbErrorCode(error);
+  if (code) return fail(code);
+  throw new Error(`${operation} failed (${error.code ?? "unknown"}).`);
+}
+
+function field(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function revalidateAdmin() {
+  revalidatePath("/admin", "layout");
+}
+
+async function photoCount(supabase: Client, tripId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from("trip_media")
+    .select("id", { count: "exact", head: true })
+    .eq("trip_id", tripId)
+    .eq("kind", "photo");
+  if (error) throw new Error(`Counting photos failed (${error.code ?? "unknown"}).`);
+  return count ?? 0;
+}
+
+/** The items still missing, read after the database refused a publish (AC-6). */
+async function missingItems(supabase: Client, tripId: string): Promise<ReadinessItem[]> {
+  const { data, error } = await supabase
+    .from("trips")
+    .select(
+      "summary, description, price_per_person_piasters, duration_hours, duration_days, pickup_area",
+    )
+    .eq("id", tripId)
+    .maybeSingle();
+  if (error) throw new Error(`Reading trip readiness failed (${error.code ?? "unknown"}).`);
+  if (!data) return [];
+  return publishReadiness(data, await photoCount(supabase, tripId));
+}
+
+/** AC-2: a draft for an active agency; the agency never changes afterwards. */
+export async function createTrip(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<{ id: string }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = createTripSchema.safeParse({
+    agencyId: field(formData, "agencyId"),
+    destinationId: field(formData, "destinationId"),
+    title: field(formData, "title"),
+    slug: field(formData, "slug"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+
+  const { data, error } = await guard.supabase
+    .from("trips")
+    .insert({
+      agency_id: parsed.data.agencyId,
+      destination_id: parsed.data.destinationId,
+      title: parsed.data.title,
+      slug: parsed.data.slug,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    // 23503: the agency or destination row does not exist (or this admin cannot see it).
+    if (error.code === "23503") {
+      return fail(error.message.includes("destination") ? "invalid_destination" : "invalid_agency");
+    }
+    return refusal(error, "createTrip");
+  }
+
+  revalidateAdmin();
+  return ok({ id: data.id });
+}
+
+/**
+ * AC-3, AC-4: saves every field at once and takes effect immediately, published or not (last save
+ * wins). A save that would leave a published trip incomplete is refused with the missing items.
+ */
+export async function updateTrip(input: UpdateTripInput): Promise<TripActionResult> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = updateTripSchema.safeParse(input);
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  const { id, row } = parsed.data;
+
+  const { data: current, error: readError } = await guard.supabase
+    .from("trips")
+    .select("slug, status, first_published_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) return refusal(readError, "updateTrip read");
+  if (!current) return fail("not_found");
+  if (current.first_published_at && row.slug !== current.slug) return fail("slug_locked");
+  if (current.status === "published") {
+    const missing = publishReadiness(row, await photoCount(guard.supabase, id));
+    if (missing.length > 0) return { ok: false, code: "trip_incomplete", missing };
+  }
+
+  const { data, error } = await guard.supabase.from("trips").update(row).eq("id", id).select("id");
+  if (error) {
+    const result = refusal(error, "updateTrip");
+    if (result.code === "trip_incomplete") {
+      return {
+        ok: false,
+        code: "trip_incomplete",
+        missing: await missingItems(guard.supabase, id),
+      };
+    }
+    return result;
+  }
+  if (data.length === 0) return fail("not_found");
+
+  revalidateAdmin();
+  return ok(undefined);
+}
+
+/** AC-6: publish or unpublish; the database decides, the action names what is missing. */
+export async function setTripStatus(
+  _previous: unknown,
+  formData: FormData,
+): Promise<TripActionResult<{ status: "published" | "unpublished" }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = setTripStatusSchema.safeParse({
+    id: field(formData, "id"),
+    status: field(formData, "status"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+
+  const { data, error } = await guard.supabase
+    .from("trips")
+    .update({ status: parsed.data.status })
+    .eq("id", parsed.data.id)
+    .select("status");
+  if (error) {
+    const result = refusal(error, "setTripStatus");
+    if (result.code === "trip_incomplete") {
+      return {
+        ok: false,
+        code: "trip_incomplete",
+        missing: await missingItems(guard.supabase, parsed.data.id),
+      };
+    }
+    return result;
+  }
+  if (data.length === 0) return fail("not_found");
+
+  revalidateAdmin();
+  return ok({ status: parsed.data.status });
+}
+
+/**
+ * AC-7: only a trip that was never published. The row goes first (audited, media rows cascade), then
+ * every file in its folder through the Storage API; a failed file removal is logged and left as a
+ * harmless orphan.
+ */
+export async function deleteTrip(_previous: unknown, formData: FormData): Promise<ActionResult> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const id = tripIdSchema.safeParse(field(formData, "id"));
+  if (!id.success) return fail("not_found");
+  if (field(formData, "confirm") !== "yes") return fail("confirm_required");
+
+  const { data, error } = await guard.supabase
+    .from("trips")
+    .delete()
+    .eq("id", id.data)
+    .select("id");
+  if (error) return refusal(error, "deleteTrip");
+  if (data.length === 0) return fail("not_found");
+
+  await removeTripFolder(guard.supabase, id.data);
+  revalidateAdmin();
+  return ok(undefined);
+}
+
+async function removeTripFolder(supabase: Client, tripId: string): Promise<void> {
+  const folder = `trips/${tripId}`;
+  const bucket = supabase.storage.from("media");
+  const { data: files, error } = await bucket.list(folder, { limit: 1000 });
+  if (error) {
+    logger.error("deleteTrip: listing the trip's files failed", { tripId, code: error.name });
+    return;
+  }
+  const paths = files.filter((file) => file.id !== null).map((file) => `${folder}/${file.name}`);
+  if (paths.length === 0) return;
+  const { error: removeError } = await bucket.remove(paths);
+  if (removeError) {
+    logger.error("deleteTrip: removing the trip's files failed", {
+      tripId,
+      files: paths.length,
+      code: removeError.name,
+    });
+  }
+}

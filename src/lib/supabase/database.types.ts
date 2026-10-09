@@ -7,16 +7,35 @@ export type Database = {
           Tables: {
             "agencies": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"id": string,"name": string,"name_ar": string | null,"slug": string,"updated_at": string
+                    "about": string | null,"created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"founded_year": number | null,"id": string,"logo_path": string | null,"name": string,"name_ar": string | null,"office_area": string | null,"slug": string,"updated_at": string
                   }
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"id"?: string,"name": string,"name_ar"?: string | null,"slug": string,"updated_at"?: string
+                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name": string,"name_ar"?: string | null,"office_area"?: string | null,"slug": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"id"?: string,"name"?: string,"name_ar"?: string | null,"slug"?: string,"updated_at"?: string
+                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"name_ar"?: string | null,"office_area"?: string | null,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"agency_contacts": {
+                  Row: {
+                    "agency_id": string,"contact_person": string | null,"created_at": string,"created_by": string | null,"email": string | null,"notes": string | null,"phone": string | null,"updated_at": string,"whatsapp": string | null
+                  }
+                  Insert: {
+                    "agency_id": string,"contact_person"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"whatsapp"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"contact_person"?: string | null,"created_at"?: string,"created_by"?: string | null,"email"?: string | null,"notes"?: string | null,"phone"?: string | null,"updated_at"?: string,"whatsapp"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agency_contacts_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: true
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"audit_log": {
                   Row: {
@@ -27,6 +46,19 @@ export type Database = {
                   }
                   Update: {
                     "action"?: string,"actor_role"?: string,"actor_user_id"?: string | null,"entity_id"?: string,"entity_type"?: string,"id"?: never,"new_value"?: Json | null,"occurred_at"?: string,"old_value"?: Json | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"destinations": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"name": string,"slug": string,"updated_at": string
+                  }
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"slug": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -47,6 +79,50 @@ export type Database = {
       columns: ["agency_id"]
 isOneToOne: true
       referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_media": {
+                  Row: {
+                    "byte_size": number,"caption": string | null,"created_at": string,"created_by": string | null,"height": number,"id": string,"kind": string,"position": number,"poster_path": string | null,"storage_path": string,"trip_id": string,"width": number
+                  }
+                  Insert: {
+                    "byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height": number,"id"?: string,"kind": string,"position"?: number,"poster_path"?: string | null,"storage_path": string,"trip_id": string,"width": number
+                  }
+                  Update: {
+                    "byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height"?: number,"id"?: string,"kind"?: string,"position"?: number,"poster_path"?: string | null,"storage_path"?: string,"trip_id"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_media_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trips": {
+                  Row: {
+                    "agency_id": string,"created_at": string,"created_by": string | null,"description": string | null,"destination_id": string,"duration_days": number | null,"duration_hours": number | null,"duration_nights": number | null,"extra_costs": NonNullable<Json>,"first_published_at": string | null,"id": string,"incl_accommodation": string | null,"incl_entry_tickets": string | null,"incl_equipment": string | null,"incl_guide": string | null,"incl_meals": string | null,"incl_transport": string | null,"included_other": (string)[],"itinerary": NonNullable<Json>,"not_included_other": (string)[],"pickup_area": string | null,"pickup_instructions": string | null,"price_per_person_piasters": number | null,"published_at": string | null,"slug": string,"status": string,"summary": string | null,"title": string,"updated_at": string
+                  }
+                  Insert: {
+                    "agency_id": string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"destination_id": string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"itinerary"?: NonNullable<Json>,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug": string,"status"?: string,"summary"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"destination_id"?: string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"itinerary"?: NonNullable<Json>,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug"?: string,"status"?: string,"summary"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trips_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trips_destination_id_fkey"
+      columns: ["destination_id"]
+isOneToOne: false
+      referencedRelation: "destinations"
       referencedColumns: ["id"]
     }
                   ]

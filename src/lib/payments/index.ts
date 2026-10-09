@@ -33,7 +33,7 @@ export function getPaymentProvider(): PaymentProvider {
       provider = createFakeProvider();
       return provider;
     default:
-      // Paymob is added at position 05.
+      // XPay is added at position 05 (owner decision 2026-10-09).
       throw new Error(`Unknown PAYMENT_PROVIDER "${name}".`);
   }
 }

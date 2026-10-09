@@ -10,6 +10,14 @@ describe("dbErrorCode", () => {
       "last_admin",
       "agency_disabled",
       "already_disabled",
+      "not_found",
+      "slug_locked",
+      "invalid_transition",
+      "trip_incomplete",
+      "trip_was_published",
+      "media_limit",
+      "upload_missing",
+      "last_photo",
     ]) {
       expect(dbErrorCode({ code: "P0001", message: code })).toBe(code);
     }
@@ -34,6 +42,24 @@ describe("dbErrorCode", () => {
         message: 'duplicate key value violates unique constraint "staff_members_email_key"',
       }),
     ).toBe("email_in_use");
+    expect(
+      dbErrorCode({
+        code: "23505",
+        message: 'duplicate key value violates unique constraint "trips_slug_key"',
+      }),
+    ).toBe("slug_taken");
+    expect(
+      dbErrorCode({
+        code: "23505",
+        message: 'duplicate key value violates unique constraint "destinations_name_lower_key"',
+      }),
+    ).toBe("name_taken");
+    expect(
+      dbErrorCode({
+        code: "23505",
+        message: 'duplicate key value violates unique constraint "trip_media_storage_path_key"',
+      }),
+    ).toBe("already_added");
   });
 
   it("returns null for anything unexpected", () => {

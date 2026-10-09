@@ -1,0 +1,59 @@
+import { fileURLToPath } from "node:url";
+import { expect, type Page } from "@playwright/test";
+import { unique } from "./staff";
+
+// Helpers for the trip journeys (spec 0003). Trips are made through the real admin UI, so each
+// journey exercises the create form, the editor, the browser upload, and publishing.
+
+export const FIXTURE_PHOTO = fileURLToPath(new URL("../fixtures/trip-photo.jpg", import.meta.url));
+
+/** Creates a draft for the agency through /admin/trips/new and returns its title and slug. */
+export async function createDraft(page: Page, agencyName: string, label: string) {
+  const id = unique();
+  const title = `E2E ${label} trip ${id}`;
+  await page.goto("/admin/trips/new");
+  await expect(page.getByRole("button", { name: "Create draft" })).toBeEnabled();
+  await page.getByLabel("Agency").selectOption({ label: agencyName });
+  await page.getByLabel("Destination").selectOption({ label: "Dahab" });
+  await page.getByLabel("Trip title").fill(title);
+  const slug = `e2e-${label}-trip-${id}`;
+  await expect(page.getByLabel("Web address")).toHaveValue(slug);
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  return { title, slug, editorUrl: page.url() };
+}
+
+/** Fills every field publishing needs, uploads the fixture photo, saves, and publishes. */
+export async function completeAndPublish(page: Page) {
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  await page.locator('input[type="file"][accept*="image/jpeg"]').setInputFiles(FIXTURE_PHOTO);
+  await expect(page.getByText(/trip-photo\.jpg: Upload complete\./)).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await page.getByLabel("Summary").fill("Snorkel the reef and walk the canyon in one easy day.");
+  await page
+    .getByLabel("What to expect")
+    .fill("Morning on the reef with mask and fins.\n\nAfternoon walk in the canyon.");
+  await page.getByLabel("Price per person (EGP)").fill("1500");
+  // The duration choice is a styled label around a visually hidden radio: click it like a user.
+  await page.locator('label:has(input[name="durationMode"][value="hours"])').click();
+  await expect(page.getByRole("radio", { name: "Hours" })).toBeChecked();
+  await page.getByRole("spinbutton", { name: "Hours" }).fill("8");
+  await page.getByLabel("Pickup area").fill("Dahab Lighthouse");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+
+  await expect(page.getByText("Everything needed to publish is in place.")).toBeVisible();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Published. The public page is live." }),
+  ).toBeVisible();
+}
+
+/** Horizontal overflow of the current page in CSS pixels (0 when nothing scrolls sideways). */
+export function overflowX(page: Page) {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+}

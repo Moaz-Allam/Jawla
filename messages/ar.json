@@ -91,5 +91,120 @@
       "invalid_display_name": "أدخل اسمك (حتى 80 حرفًا).",
       "invalid_phone": "أدخل رقم هاتف من 8 إلى 20 رقمًا ومسافة، ويمكن أن يبدأ بعلامة +."
     }
+  },
+  "trip": {
+    "header": {
+      "homeLabel": "الصفحة الرئيسية لـ {brand}"
+    },
+    "breadcrumb": {
+      "label": "مسار التنقل",
+      "home": "الرئيسية"
+    },
+    "metaBy": "تنظيم <agency>{name}</agency>",
+    "duration": {
+      "hours": "{count, plural, zero {{hours} ساعة} one {ساعة واحدة} two {ساعتان} few {{hours} ساعات} many {{hours} ساعة} other {{hours} ساعة}}",
+      "daysNights": "{dayCount, plural, zero {{days} يوم} one {يوم واحد} two {يومان} few {{days} أيام} many {{days} يومًا} other {{days} يوم}}، {nightCount, plural, zero {{nights} ليلة} one {ليلة واحدة} two {ليلتان} few {{nights} ليالٍ} many {{nights} ليلة} other {{nights} ليلة}}"
+    },
+    "chips": {
+      "label": "الرحلة باختصار",
+      "pickup": "الالتقاء: <area>{name}</area>",
+      "freeCancellation": "إلغاء مجاني حتى {hours} ساعة قبل الموعد"
+    },
+    "inclusion": {
+      "transport": "المواصلات",
+      "guide": "مرشد",
+      "meals": "الوجبات",
+      "accommodation": "الإقامة",
+      "equipment": "المعدات",
+      "entry_tickets": "تذاكر الدخول"
+    },
+    "price": {
+      "label": "السعر للفرد",
+      "perPerson": "للفرد",
+      "mandatoryFees": "+ رسوم إلزامية تُدفع في الموقع",
+      "missing": "لم يُحدد السعر"
+    },
+    "sections": {
+      "tabsLabel": "أقسام الرحلة",
+      "overview": "نظرة عامة",
+      "dates": "المواعيد",
+      "details": "التفاصيل",
+      "expect": "ماذا تتوقع",
+      "agency": "الوكالة",
+      "itinerary": "برنامج الرحلة",
+      "included": "ما يشمله السعر",
+      "notIncluded": "ما لا يشمله السعر",
+      "extraCosts": "تكاليف إضافية",
+      "pickup": "مكان الالتقاء",
+      "cancellation": "سياسة الإلغاء",
+      "tripDetails": "تفاصيل الرحلة"
+    },
+    "dates": {
+      "comingSoon": "المواعيد قريبًا",
+      "body": "ستظهر هنا مواعيد الانطلاق والمقاعد المتاحة فور فتح الحجز.",
+      "hint": "الحجز يفتح قريبًا",
+      "reserve": "احجز الآن",
+      "compare": "قارن"
+    },
+    "itinerary": {
+      "day": "اليوم {day}",
+      "empty": "برنامج الرحلة يومًا بيوم قريبًا."
+    },
+    "lists": {
+      "includedEmpty": "لا شيء مدرج بعد.",
+      "notIncludedEmpty": "لا شيء مدرج بعد."
+    },
+    "extraCosts": {
+      "intro": "تُدفع التكاليف الإضافية للوكالة يوم الرحلة، ولا تُدفع عبر الإنترنت.",
+      "mandatory": "إلزامية، تُدفع في الموقع",
+      "optional": "اختيارية",
+      "perPerson": "{amount} للفرد",
+      "perBooking": "{amount} للحجز",
+      "varies": "يختلف",
+      "paidOnSite": "تُدفع للوكالة يوم الرحلة",
+      "none": "لا توجد تكاليف إضافية. السعر للفرد يغطي كل ما هو مدرج."
+    },
+    "pickup": {
+      "area": "منطقة الالتقاء",
+      "instructions": "طريقة الالتقاء",
+      "timeNote": "موعد الالتقاء هو موعد الانطلاق.",
+      "timeLabel": "موعد الالتقاء"
+    },
+    "cancellation": {
+      "free": "إلغاء مجاني حتى {hours} ساعة قبل موعد الانطلاق.",
+      "late": "لا استرداد خلال {hours} ساعة من موعد الانطلاق.",
+      "agency": "استرداد كامل إذا ألغت الوكالة الرحلة."
+    },
+    "agency": {
+      "title": "عن الوكالة",
+      "operatedBy": "تنظيم"
+    },
+    "support": "الدعم عبر واتساب قريبًا",
+    "gallery": {
+      "label": "صور الرحلة ومقاطع الفيديو",
+      "open": "المعرض",
+      "openLabel": "افتح المعرض ({count} عنصر)",
+      "counter": "{current} / {total}",
+      "photoAlt": "{title}، صورة {number}",
+      "videoLabel": "فيديو {number}: اضغط للتشغيل",
+      "openItem": "افتح العنصر {current} من {total}",
+      "viewer": "المعرض",
+      "close": "إغلاق المعرض",
+      "previous": "السابق",
+      "next": "التالي",
+      "thumbnails": "كل الصور ومقاطع الفيديو",
+      "showItem": "اعرض العنصر {current}",
+      "empty": "الصور قريبًا",
+      "videoUnsupported": "متصفحك لا يستطيع تشغيل هذا الفيديو."
+    },
+    "missing": {
+      "label": "ناقص: {field}",
+      "summary": "الملخص",
+      "description": "الوصف",
+      "price": "السعر",
+      "duration": "المدة",
+      "pickupArea": "منطقة الالتقاء",
+      "photo": "الصور"
+    }
   }
 }

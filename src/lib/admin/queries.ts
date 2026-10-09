@@ -140,7 +140,15 @@ export async function listStaff(supabase: Client, page: number) {
   return { rows, total: count ?? 0 };
 }
 
-export type AuditEntityFilter = "agency" | "staff";
+export const AUDIT_ENTITIES = [
+  "agency",
+  "staff",
+  "trip",
+  "trip_media",
+  "destination",
+  "agency_contact",
+] as const;
+export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 
 export type AuditRow = {
   id: number;
@@ -156,7 +164,46 @@ export type AuditRow = {
   newValue: Json;
 };
 
-/** AC-13: newest first, 50 per page, optional entity filter, actor and record names resolved. */
+function valueOf(row: { old_value: Json; new_value: Json }, key: string): string | null {
+  for (const side of [row.new_value, row.old_value]) {
+    if (side && typeof side === "object" && !Array.isArray(side)) {
+      const value = (side as Record<string, Json | undefined>)[key];
+      if (typeof value === "string") return value;
+    }
+  }
+  return null;
+}
+
+async function namesById(
+  supabase: Client,
+  table: "staff_members" | "agencies" | "trips" | "destinations",
+  ids: Set<string>,
+): Promise<Map<string, string>> {
+  if (ids.size === 0) return new Map();
+  const list = [...ids];
+  if (table === "staff_members") {
+    const { data, error } = await supabase
+      .from("staff_members")
+      .select("user_id, display_name")
+      .in("user_id", list);
+    if (error) failed("listAudit staff names", error);
+    return new Map(data.map((s) => [s.user_id, s.display_name]));
+  }
+  if (table === "trips") {
+    const { data, error } = await supabase.from("trips").select("id, title").in("id", list);
+    if (error) failed("listAudit trip titles", error);
+    return new Map(data.map((t) => [t.id, t.title]));
+  }
+  const { data, error } = await supabase.from(table).select("id, name").in("id", list);
+  if (error) failed(`listAudit ${table} names`, error);
+  return new Map(data.map((row) => [row.id, row.name]));
+}
+
+/**
+ * Newest first, 50 per page, optional entity filter, actor and subject names resolved (spec 0002
+ * AC-13, spec 0003 AC-16): the trip title, the parent trip's title for media, the destination name,
+ * and the agency name for contacts. A deleted subject falls back to the title it had in the entry.
+ */
 export async function listAudit(supabase: Client, page: number, entity: AuditEntityFilter | null) {
   const { from, to } = pageRange(page);
   let query = supabase
@@ -174,30 +221,71 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
 
   const staffIds = new Set<string>();
   const agencyIds = new Set<string>();
+  const tripIds = new Set<string>();
+  const destinationIds = new Set<string>();
   for (const row of data) {
     if (row.actor_user_id) staffIds.add(row.actor_user_id);
     if (row.entity_type === "staff") staffIds.add(row.entity_id);
-    if (row.entity_type === "agency") agencyIds.add(row.entity_id);
+    if (row.entity_type === "agency" || row.entity_type === "agency_contact") {
+      agencyIds.add(row.entity_id);
+    }
+    if (row.entity_type === "trip") tripIds.add(row.entity_id);
+    if (row.entity_type === "trip_media") {
+      const tripId = valueOf(row, "trip_id");
+      if (tripId) tripIds.add(tripId);
+    }
+    if (row.entity_type === "destination") destinationIds.add(row.entity_id);
+    const destinationId = valueOf(row, "destination_id");
+    if (destinationId) destinationIds.add(destinationId);
   }
 
-  const [staffNames, agencyNames] = await Promise.all([
-    staffIds.size
-      ? supabase
-          .from("staff_members")
-          .select("user_id, display_name")
-          .in("user_id", [...staffIds])
-      : Promise.resolve({ data: [], error: null }),
-    agencyIds.size
-      ? supabase
-          .from("agencies")
-          .select("id, name")
-          .in("id", [...agencyIds])
-      : Promise.resolve({ data: [], error: null }),
+  const [staffName, agencyName, tripTitle, destinationName] = await Promise.all([
+    namesById(supabase, "staff_members", staffIds),
+    namesById(supabase, "agencies", agencyIds),
+    namesById(supabase, "trips", tripIds),
+    namesById(supabase, "destinations", destinationIds),
   ]);
-  if (staffNames.error) failed("listAudit staff names", staffNames.error);
-  if (agencyNames.error) failed("listAudit agency names", agencyNames.error);
-  const staffName = new Map(staffNames.data.map((s) => [s.user_id, s.display_name]));
-  const agencyName = new Map(agencyNames.data.map((a) => [a.id, a.name]));
+
+  // Deleted drafts: take the title their own audit entries recorded.
+  const goneTrips = [...tripIds].filter((id) => !tripTitle.has(id));
+  if (goneTrips.length > 0) {
+    const { data: tripEntries, error: tripError } = await supabase
+      .from("audit_log")
+      .select("entity_id, old_value, new_value")
+      .eq("entity_type", "trip")
+      .in("entity_id", goneTrips)
+      .order("id", { ascending: false });
+    if (tripError) failed("listAudit deleted trip titles", tripError);
+    for (const entry of tripEntries) {
+      const title = valueOf(entry, "title");
+      if (title && !tripTitle.has(entry.entity_id)) tripTitle.set(entry.entity_id, title);
+    }
+  }
+
+  function subject(row: {
+    entity_type: string;
+    entity_id: string;
+    old_value: Json;
+    new_value: Json;
+  }): string | null {
+    switch (row.entity_type) {
+      case "agency":
+      case "agency_contact":
+        return agencyName.get(row.entity_id) ?? null;
+      case "staff":
+        return staffName.get(row.entity_id) ?? null;
+      case "trip":
+        return tripTitle.get(row.entity_id) ?? null;
+      case "trip_media": {
+        const tripId = valueOf(row, "trip_id");
+        return tripId ? (tripTitle.get(tripId) ?? null) : null;
+      }
+      case "destination":
+        return destinationName.get(row.entity_id) ?? valueOf(row, "name");
+      default:
+        return null;
+    }
+  }
 
   const rows: AuditRow[] = data.map((row) => ({
     id: row.id,
@@ -208,14 +296,9 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
     action: row.action,
     entityType: row.entity_type,
     entityId: row.entity_id,
-    entityName:
-      row.entity_type === "agency"
-        ? (agencyName.get(row.entity_id) ?? null)
-        : row.entity_type === "staff"
-          ? (staffName.get(row.entity_id) ?? null)
-          : null,
+    entityName: subject(row),
     oldValue: row.old_value,
     newValue: row.new_value,
   }));
-  return { rows, total: count ?? 0 };
+  return { rows, total: count ?? 0, names: { destinations: destinationName, trips: tripTitle } };
 }

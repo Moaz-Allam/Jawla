@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { brand } from "@/config/brand";
 import { localeDirection, routing } from "@/i18n/routing";
+import { siteUrl } from "@/lib/site";
 import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -21,7 +22,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: "home" });
-  return { title: brand.name[locale], description: t("tagline") };
+  // metadataBase makes page metadata URLs (canonical, alternates, Open Graph images) absolute.
+  return { metadataBase: siteUrl(), title: brand.name[locale], description: t("tagline") };
 }
 
 export default async function LocaleLayout({ children, params }: Props) {

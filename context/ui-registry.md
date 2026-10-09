@@ -18,3 +18,17 @@ near-duplicate of a listed component is a bug.*
 | `Pagination` | `src/components/admin/pagination.tsx` | Numbered admin list pages (50 per page) with range summary | — | 01 |
 | `AccessToggleForm` | `src/app/[locale]/(staff)/admin/access-toggle-form.tsx` | Disable (reason + confirm) / enable for agencies and staff | — | 01 |
 | `TemporaryPassword` | `src/app/[locale]/(staff)/admin/staff/temporary-password.tsx` | Shows a temporary password once, masked from replay and analytics, with copy | — | 01 |
+| Icons (`CheckIcon`, `CrossCircleIcon`, `CloseIcon`, `ChevronDownIcon`, `ChevronStartIcon`, `ChevronEndIcon`, `ArrowUpIcon`, `ArrowDownIcon`, `CalendarIcon`, `ClockIcon`, `PinIcon`, `ShieldIcon`, `GalleryIcon`, `PlayIcon`, `UploadIcon`, `ChatIcon`) | `src/components/ui/icons.tsx` | Single colour line icons drawn for the app (no icon dependency); decorative by default; start/end chevrons mirror in Arabic | — | 02 |
+| `PublicHeader` | `src/components/public/public-header.tsx` | Public page header: text logo and language switch | — | 02 |
+| `TripPageView` | `src/components/trips/trip-page-view.tsx` | The whole public trip page (phone order, desktop mosaic, price card, sidebar, sticky bottom bar); `preview` shows "Missing" placeholders | public, preview | 02 |
+| `TripGallery` | `src/components/trips/trip-gallery.tsx` | Phone swipe carousel with counter, desktop mosaic (1 to 5 tiles), full screen `<dialog>` viewer with thumbnails; video plays on tap only | — | 02 |
+| `SectionTabs` | `src/components/trips/section-tabs.tsx` | Desktop sticky section tabs that appear once a watched element scrolls away | — | 02 |
+| `Itinerary` | `src/components/trips/itinerary.tsx` | Timeline: undated steps, then collapsible day groups (`<details open>`) | — | 02 |
+| `TripViewed` | `src/components/trips/trip-viewed.tsx` | Sends one `trip_viewed` per page open (id, slug, locale) | — | 02 |
+| `TripStatusBadge` | `src/app/[locale]/(staff)/admin/trips/trip-status-badge.tsx` | Draft / Published / Unpublished badge | — | 02 |
+| `CreateTripForm` | `src/app/[locale]/(staff)/admin/trips/new/create-trip-form.tsx` | New draft: agency, destination, title, slug prefilled from the title | — | 02 |
+| `TripEditor` | `src/app/[locale]/(staff)/admin/trips/[id]/trip-editor.tsx` | Every trip field with list editors (items, itinerary, extra costs) and a sticky save bar | — | 02 |
+| `MediaManager` | `src/app/[locale]/(staff)/admin/trips/[id]/media-manager.tsx` | Photo and video upload (browser shrink, poster capture), captions, move, delete | — | 02 |
+| `StatusPanel` | `src/app/[locale]/(staff)/admin/trips/[id]/status-panel.tsx` | Readiness checklist and publish / unpublish / publish again | — | 02 |
+| `DeleteTripPanel` | `src/app/[locale]/(staff)/admin/trips/[id]/delete-trip-panel.tsx` | Delete a never published draft, with confirmation | — | 02 |
+| `EditorDirtyProvider`, `useEditorDirty` | `src/app/[locale]/(staff)/admin/trips/[id]/editor-dirty.tsx` | Shares "unsaved changes" between the editor and the publishing panel | — | 02 |

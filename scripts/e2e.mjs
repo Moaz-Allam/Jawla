@@ -12,13 +12,14 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { readLocalSupabase } from "./lib/local-supabase.mjs";
 
+// Storage stays on: the trip journeys upload photos to the `media` bucket (spec 0003).
 function localSupabase() {
   try {
     return readLocalSupabase();
   } catch {
     console.log("Starting local Supabase…");
     execSync(
-      "npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta,mailpit",
+      "npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta,mailpit",
       { stdio: "inherit" },
     );
     return readLocalSupabase();
