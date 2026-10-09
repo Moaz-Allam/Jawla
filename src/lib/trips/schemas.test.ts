@@ -132,6 +132,39 @@ describe("updateTripSchema (AC-3)", () => {
     });
   });
 
+  it("stores an optional child price with its age, both or neither (spec 0004 AC-8)", () => {
+    expect(updateTripSchema.parse(editor()).row).toMatchObject({
+      child_price_per_person_piasters: null,
+      child_max_age: null,
+    });
+    expect(
+      updateTripSchema.parse(
+        editor({ pricePerPersonEgp: "1,500", childPriceEgp: "900", childMaxAge: "11" }),
+      ).row,
+    ).toMatchObject({ child_price_per_person_piasters: 90000, child_max_age: 11 });
+    expect(code(updateTripSchema.safeParse(editor({ childPriceEgp: "900" })))).toBe(
+      "child_price_incomplete",
+    );
+    expect(code(updateTripSchema.safeParse(editor({ childMaxAge: 11 })))).toBe(
+      "child_price_incomplete",
+    );
+    expect(
+      code(
+        updateTripSchema.safeParse(
+          editor({ pricePerPersonEgp: "800", childPriceEgp: "900", childMaxAge: 11 }),
+        ),
+      ),
+    ).toBe("child_price_above_adult");
+    for (const age of ["0", "18", "2.5", "abc"]) {
+      expect(
+        code(updateTripSchema.safeParse(editor({ childPriceEgp: "900", childMaxAge: age }))),
+      ).toBe("invalid_child_age");
+    }
+    expect(code(updateTripSchema.safeParse(editor({ childPriceEgp: "0", childMaxAge: 11 })))).toBe(
+      "invalid_child_price",
+    );
+  });
+
   it("limits text lengths", () => {
     expect(code(updateTripSchema.safeParse(editor({ summary: "x".repeat(161) })))).toBe(
       "invalid_summary",

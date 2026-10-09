@@ -20,6 +20,7 @@ export const PICKUP_AREA_MAX = 120;
 export const PICKUP_INSTRUCTIONS_MAX = 1000;
 export const DURATION_DAYS_MAX = 30;
 export const CAPTION_MAX = 160;
+export const CHILD_AGE_MAX = 17;
 
 export const INCLUSION_KEYS = [
   "transport",
@@ -80,6 +81,22 @@ function optionalWholeEgp(code: string) {
       return egp;
     });
 }
+
+/** The oldest age that counts as a child (spec 0004 AC-8): a whole number 1 to 17; empty → null. */
+const optionalChildAge = z
+  .union([z.string(), z.number(), z.null()], { message: "invalid_child_age" })
+  .optional()
+  .transform((value, context) => {
+    if (value === null || value === undefined) return null;
+    const text = typeof value === "string" ? value.trim() : null;
+    if (text === "") return null;
+    const age = text === null ? (value as number) : Number(text);
+    if (!Number.isInteger(age) || age < 1 || age > CHILD_AGE_MAX) {
+      context.addIssue({ code: "custom", message: "invalid_child_age" });
+      return z.NEVER;
+    }
+    return age;
+  });
 
 export const tripTitleSchema = requiredText(TITLE_MAX, "invalid_title");
 
@@ -213,6 +230,8 @@ export const updateTripSchema = z
     summary: optionalText(SUMMARY_MAX, "invalid_summary"),
     description: optionalText(DESCRIPTION_MAX, "invalid_description"),
     pricePerPersonEgp: optionalWholeEgp("invalid_price"),
+    childPriceEgp: optionalWholeEgp("invalid_child_price"),
+    childMaxAge: optionalChildAge,
     duration: durationSchema,
     inclusions: z.object(
       Object.fromEntries(INCLUSION_KEYS.map((key) => [key, inclusionSchema])) as Record<
@@ -232,6 +251,18 @@ export const updateTripSchema = z
     pickupArea: optionalText(PICKUP_AREA_MAX, "invalid_pickup_area"),
     pickupInstructions: optionalText(PICKUP_INSTRUCTIONS_MAX, "invalid_pickup_instructions"),
   })
+  .superRefine((input, context) => {
+    // AC-8: the child price and the child age come together, and children never pay more.
+    if ((input.childPriceEgp === null) !== (input.childMaxAge === null)) {
+      context.addIssue({ code: "custom", message: "child_price_incomplete" });
+    } else if (
+      input.childPriceEgp !== null &&
+      input.pricePerPersonEgp !== null &&
+      input.childPriceEgp > input.pricePerPersonEgp
+    ) {
+      context.addIssue({ code: "custom", message: "child_price_above_adult" });
+    }
+  })
   .transform((input) => ({
     id: input.id,
     row: {
@@ -242,6 +273,9 @@ export const updateTripSchema = z
       description: input.description,
       price_per_person_piasters:
         input.pricePerPersonEgp === null ? null : egpToPiasters(input.pricePerPersonEgp),
+      child_price_per_person_piasters:
+        input.childPriceEgp === null ? null : egpToPiasters(input.childPriceEgp),
+      child_max_age: input.childMaxAge,
       ...input.duration,
       incl_transport: input.inclusions.transport,
       incl_guide: input.inclusions.guide,

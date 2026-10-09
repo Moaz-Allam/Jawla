@@ -45,6 +45,8 @@ type EditorState = {
   summary: string;
   description: string;
   price: string;
+  childPrice: string;
+  childMaxAge: string;
   durationMode: "none" | "hours" | "days";
   hours: string;
   days: string;
@@ -65,6 +67,8 @@ type FieldKey =
   | "summary"
   | "description"
   | "price"
+  | "childPrice"
+  | "childMaxAge"
   | "duration"
   | "includedOther"
   | "notIncludedOther"
@@ -82,6 +86,10 @@ const FIELD_CODES: Record<string, FieldKey> = {
   invalid_summary: "summary",
   invalid_description: "description",
   invalid_price: "price",
+  invalid_child_price: "childPrice",
+  child_price_incomplete: "childPrice",
+  child_price_above_adult: "childPrice",
+  invalid_child_age: "childMaxAge",
   invalid_duration: "duration",
   invalid_included_items: "includedOther",
   invalid_not_included_items: "notIncludedOther",
@@ -106,6 +114,8 @@ function initialState(trip: TripEditorData): EditorState {
     summary: trip.summary ?? "",
     description: trip.description ?? "",
     price: egp(trip.price_per_person_piasters),
+    childPrice: egp(trip.child_price_per_person_piasters),
+    childMaxAge: trip.child_max_age === null ? "" : String(trip.child_max_age),
     durationMode:
       trip.duration_hours !== null ? "hours" : trip.duration_days !== null ? "days" : "none",
     hours: trip.duration_hours === null ? "" : String(trip.duration_hours),
@@ -144,6 +154,8 @@ function toInput(id: string, state: EditorState): UpdateTripInput {
     summary: state.summary,
     description: state.description,
     pricePerPersonEgp: state.price,
+    childPriceEgp: state.childPrice,
+    childMaxAge: state.childMaxAge,
     duration: {
       mode: state.durationMode,
       hours: state.hours,
@@ -458,6 +470,28 @@ export function TripEditor({
               </div>
             )}
           </fieldset>
+          <Field
+            label={t("childPrice")}
+            hint={t("childPriceHint")}
+            name="childPrice"
+            value={state.childPrice}
+            inputMode="numeric"
+            dir="ltr"
+            autoComplete="off"
+            onChange={(event) => update({ childPrice: event.target.value })}
+            error={errorFor("childPrice")}
+          />
+          <Field
+            label={t("childMaxAge")}
+            hint={t("childMaxAgeHint")}
+            name="childMaxAge"
+            value={state.childMaxAge}
+            inputMode="numeric"
+            dir="ltr"
+            autoComplete="off"
+            onChange={(event) => update({ childMaxAge: event.target.value })}
+            error={errorFor("childMaxAge")}
+          />
         </div>
       </Section>
 

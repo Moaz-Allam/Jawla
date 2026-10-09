@@ -3,7 +3,10 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Notice } from "@/components/ui/notice";
 import { TripPageView } from "@/components/trips/trip-page-view";
 import { Link } from "@/i18n/navigation";
+import { platform } from "@/config/platform";
 import { requireStaffPage } from "@/lib/auth/session";
+import { adminTripDepartures } from "@/lib/departures/queries";
+import { salesCloseBefore } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { loadTripPage } from "@/lib/trips/queries";
 import { tripIdSchema } from "@/lib/trips/schemas";
@@ -17,8 +20,14 @@ export default async function TripPreviewPage({ params }: Props) {
   await requireStaffPage("admin", "en");
   const id = tripIdSchema.safeParse((await params).id);
   if (!id.success) notFound();
-  const trip = await loadTripPage(await createClient(), { id: id.data });
+  const supabase = await createClient();
+  const trip = await loadTripPage(supabase, { id: id.data });
   if (!trip) notFound();
+  // What tourists would see once published: scheduled departures beyond the sales cutoff.
+  const cutoff = salesCloseBefore(new Date(), platform.bookingCutoffHours).getTime();
+  const departures = (await adminTripDepartures(supabase, trip.id))
+    .filter((d) => d.status === "scheduled" && Date.parse(d.departsAt) > cutoff)
+    .map((d) => ({ id: d.id, departsAt: d.departsAt, available: d.available }));
   const t = await getTranslations({ locale: "en", namespace: "admin.trips" });
 
   return (
@@ -33,7 +42,7 @@ export default async function TripPreviewPage({ params }: Props) {
         </Link>
       </Notice>
       <div className="-mx-4 border-y border-ink-muted/20 md:mx-0 md:border">
-        <TripPageView trip={trip} locale="en" preview />
+        <TripPageView trip={trip} locale="en" departures={departures} preview />
       </div>
     </div>
   );

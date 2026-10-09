@@ -35,7 +35,7 @@ export async function completeAndPublish(page: Page) {
   await page
     .getByLabel("What to expect")
     .fill("Morning on the reef with mask and fins.\n\nAfternoon walk in the canyon.");
-  await page.getByLabel("Price per person (EGP)").fill("1500");
+  await page.getByLabel("Price per person (EGP)", { exact: true }).fill("1500");
   // The duration choice is a styled label around a visually hidden radio: click it like a user.
   await page.locator('label:has(input[name="durationMode"][value="hours"])').click();
   await expect(page.getByRole("radio", { name: "Hours" })).toBeChecked();

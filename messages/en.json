@@ -209,7 +209,8 @@
         "trip": "Trips",
         "trip_media": "Trip media",
         "destination": "Destinations",
-        "agency_contact": "Agency contacts"
+        "agency_contact": "Agency contacts",
+        "departure": "Departures"
       },
       "entity": {
         "agency": "Agency",
@@ -217,7 +218,8 @@
         "trip": "Trip",
         "trip_media": "Trip media",
         "destination": "Destination",
-        "agency_contact": "Agency contacts"
+        "agency_contact": "Agency contacts",
+        "departure": "Departure"
       },
       "apply": "Apply",
       "empty": "No changes recorded yet.",
@@ -257,7 +259,11 @@
         "office_area": "Office area",
         "founded_year": "Founded",
         "logo_path": "Logo",
-        "updated_at": "Changed at"
+        "updated_at": "Changed at",
+        "departs_at": "Departure time",
+        "allocated_seats": "Seats",
+        "child_price_per_person_piasters": "Child price",
+        "child_max_age": "Children up to age"
       }
     },
     "errors": {
@@ -314,7 +320,22 @@
       "upload_missing": "The upload didn't arrive in full. Try again.",
       "upload_failed": "The upload failed. Check your connection and try again.",
       "last_photo": "A published trip needs at least one photo. Add another before deleting this one, or unpublish first.",
-      "already_added": "That file is already on this trip."
+      "already_added": "That file is already on this trip.",
+      "invalid_child_price": "Child price: whole pounds, 1 to 1,000,000.",
+      "invalid_child_age": "Children up to age: a whole number from 1 to 17.",
+      "child_price_incomplete": "Set both the child price and the child age, or neither.",
+      "child_price_above_adult": "The child price can't be higher than the adult price.",
+      "invalid_date": "Enter a valid date.",
+      "invalid_time": "Enter a time like 07:00.",
+      "no_dates": "Add at least one date.",
+      "too_many_dates": "Add at most 30 dates at once.",
+      "invalid_seats": "Seats: a whole number from 1 to 500 (an existing departure can go down to 0).",
+      "departure_in_past": "{date}: this date is in the past.",
+      "departure_exists": "{date} at this time already exists.",
+      "invalid_local_time": "{date}: this time doesn't exist or repeats on a clock change in Egypt. Pick another time.",
+      "allocation_below_floor": "Seats can't go below {floor}: that many are already booked or held.",
+      "departure_has_bookings": "This departure has booked or held seats, so it can't be moved or cancelled.",
+      "departure_departed": "This departure has already left."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -432,7 +453,11 @@
         "pickupInstructionsHint": "Up to 1,000 characters. Never put agency phone numbers here.",
         "save": "Save changes",
         "saved": "Saved. Changes are live on the public page if the trip is published.",
-        "unsaved": "You have unsaved changes."
+        "unsaved": "You have unsaved changes.",
+        "childPrice": "Child price per person (EGP)",
+        "childPriceHint": "Optional. Leave both child fields empty if children pay the adult price.",
+        "childMaxAge": "Children up to age",
+        "childMaxAgeHint": "The oldest age that counts as a child, 1 to 17. Tourists see it with the child price."
       },
       "readiness": {
         "title": "Publishing",
@@ -496,6 +521,62 @@
       "preview": {
         "banner": "Preview: this is the page tourists see. Status: {status}.",
         "back": "Back to the editor"
+      },
+      "departures": {
+        "title": "Departures",
+        "intro": "Dates tourists can book, in Egypt time (Cairo). Online sales close {hours} hours before each departure. Seats never go below what is booked or held.",
+        "columns": {
+          "when": "Departure (Egypt time)",
+          "status": "Status",
+          "allocated": "Seats",
+          "confirmed": "Booked",
+          "held": "Held",
+          "available": "Available",
+          "actions": "Actions"
+        },
+        "status": {
+          "scheduled": "Scheduled",
+          "cancelled": "Cancelled",
+          "departed": "Departed",
+          "salesClosed": "Sales closed"
+        },
+        "empty": "No departures yet. Add the dates this trip runs.",
+        "showPast": "Show past and cancelled ({count})",
+        "hidePast": "Hide past and cancelled",
+        "add": {
+          "title": "Add departures",
+          "intro": "Pick one or more dates; each gets the same time and seat count.",
+          "date": "Date {number}",
+          "addDate": "Add another date",
+          "removeDate": "Remove date {number}",
+          "time": "Departure time (Egypt time)",
+          "timeHint": "24 hour clock, for example 07:00. This is also the pickup time.",
+          "seats": "Seats per departure",
+          "seatsHint": "1 to 500.",
+          "submit": "Add departures",
+          "added": "{count, plural, one {# departure added.} other {# departures added.}}"
+        },
+        "edit": {
+          "open": "Edit",
+          "title": "Edit departure on {when}",
+          "date": "Date",
+          "time": "Time (Egypt time)",
+          "seats": "Seats",
+          "seatsHint": "Can't go below {floor} (booked + held).",
+          "lockedHint": "Date and time can't change once seats are booked or held.",
+          "save": "Save changes",
+          "close": "Close",
+          "saved": "Saved."
+        },
+        "cancel": {
+          "open": "Cancel departure",
+          "confirm": "Cancel the departure on {when}? Tourists will no longer see it. This can't be undone.",
+          "yes": "Yes, cancel it",
+          "keep": "Keep it",
+          "done": "Departure cancelled.",
+          "lockedHint": "A departure with booked or held seats can't be cancelled yet."
+        },
+        "thisDate": "This date"
       }
     }
   },
@@ -529,7 +610,10 @@
       "label": "Price per person",
       "perPerson": "per person",
       "mandatoryFees": "+ mandatory fees paid on site",
-      "missing": "Price not set"
+      "missing": "Price not set",
+      "perAdult": "per adult",
+      "childLine": "{price} per child (up to age {age})",
+      "labelSplit": "Prices"
     },
     "sections": {
       "tabsLabel": "Trip sections",
@@ -547,11 +631,31 @@
       "tripDetails": "Trip details"
     },
     "dates": {
-      "comingSoon": "Dates coming soon",
-      "body": "Departure dates and live seat availability appear here once booking opens.",
       "hint": "Booking opens soon",
       "reserve": "Reserve Now",
-      "compare": "Compare"
+      "compare": "Compare",
+      "egyptTime": "Egypt time",
+      "chooseDate": "Choose a date",
+      "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",
+      "seatsLow": "{count, plural, one {Only {seats} seat left} other {Only {seats} seats left}}",
+      "soldOut": "Sold out",
+      "none": "No upcoming dates",
+      "noneBody": "New dates appear here as soon as the agency confirms them.",
+      "travelers": "Travelers",
+      "adults": "Adults",
+      "adultsHint": "Age {age} and over",
+      "children": "Children",
+      "childrenHint": "Up to age {age}",
+      "fewer": "Fewer {type}",
+      "more": "More {type}",
+      "count": "{type}: {count}",
+      "maxTravelers": "Up to {max} travelers per booking.",
+      "maxSeats": "{count, plural, one {Only {seats} seat is left on this date.} other {Only {seats} seats are left on this date.}}",
+      "total": "Total",
+      "totalFor": "{count, plural, one {for {travelers} traveler} other {for {travelers} travelers}}",
+      "feesOnSite": "+ <name>{label}</name>: {amount}, paid on site",
+      "selectedGone": "That date is no longer available. Please pick another one.",
+      "scrollToDates": "Choose a date"
     },
     "itinerary": {
       "day": "Day {day}",

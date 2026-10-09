@@ -122,7 +122,7 @@ XPay's hosted checkout with signed webhooks fits the "verified payment only" rul
 | Seat counting | Sum booking rows under a `for update` lock on the departure; nothing stored to drift | Counters on the departure row |
 | Expiry | Lazy, from `hold_expires_at`; correct with no job | pg_cron flipping rows each minute |
 | Public seat read | One `security definer` function returning only public departures and a number | Anonymous column grants on departures plus a view (views over bookings would need definer rights anyway) |
-| Where checkout functions live | `public` schema with execute for `service_role` only, since PostgREST exposes only `public`; pgTAP proves anon and authenticated cannot run them | An extra exposed schema |
+| Where checkout functions live | ~~`public` schema with execute for `service_role` only~~ Changed 2026-10-09 by the owner: a separate exposed `api` schema (see below) | An extra exposed schema (now the choice) |
 | Access tokens | Two HMACs of the booking id and a version with `APP_HMAC_SECRET`, labelled `checkout-cookie:v1:` (can act) and `booking-link:v1:` (can only view); recomputable by the webhook path for the email link; nothing stored | A random token stored hashed (the email could not carry it); one token for both (a shared link could pay or cancel) |
 | One secret | `APP_HMAC_SECRET` with labelled inputs for both tokens and address hashes; one less secret for the owner | Separate secrets |
 | Client address | `x-real-ip`, else the first `x-forwarded-for`, which Vercel sets from the connection | Next.js request helpers (removed in recent versions) |
@@ -147,6 +147,10 @@ XPay's hosted checkout with signed webhooks fits the "verified payment only" rul
 ### Data model refinements after the owner's review
 
 The owner confirmed the model on 2026-10-09. Writing the full value sourcing changed these details, recorded here so the change is visible: `access_token_hash` became `token_version` (tokens derived, see above); `analytics_id` was added (funnel linking, not personal data); `payments.last_checked_at` was added (throttles server lookups); the refund reason `departure_cancelled` became `departure_unavailable`. The cross check then added `bookings.departs_at`, `mandatory_fees`, `free_cancellation_hours`, and `refund_email_sent_at`, and `payments.checkout_url`, `paid_amount_piasters`, and `paid_currency` (owner approved applying all fixes, 2026-10-09).
+
+### Update during the slice 03 build (2026-10-09): the `api` schema
+
+Building slice 03 hit a check from position 01 that the design and the cross check both missed: pgTAP `010` requires that no `security definer` function lives in the exposed `public` schema ("privileged functions stay private"). Spec 0004 had put its definer functions in `public` because PostgREST exposed only `public`. The owner weighed three ways out: an exact allowlist inside that check, a separate exposed `api` schema, or invoker wrappers in `public` over private definer helpers (which would give anon usage on `private`). The owner chose the `api` schema: `public` keeps its simple rule, every function that runs with raised privileges and is reachable through the API sits in one place, and that place gets its own allowlist check. The cost is one more exposed schema to configure on every Supabase project (local config, the cloud dashboard, and `jawla-staging` at G3) and `schema("api")` on each call.
 
 ### Cross check (2026-10-09, read only pass on a different model)
 

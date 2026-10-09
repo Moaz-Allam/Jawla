@@ -74,12 +74,24 @@ in `project-overview.md` §6).*
   first; advisors: no database findings, only the known leaked password warning and unused index
   notes on the new tables). CI green on a clean runner. **PR #3 squash-merged to `main`
   (`2f27e52`). Position 02a done.**
-- **Next:** build spec 0004 slice by slice (`/develop`, slice 03 first); owner setups S1 (XPay), S5,
+- **2026-10-09:** Position 03 (spec 0004 slice 03) built on `pos/03-departures`: migration
+  `departures` (departures table, trip child price, guard, Cairo time conversion, the new exposed
+  `api` schema with `trip_departures` and `admin_trip_departures`), admin Departures panel (add several
+  dates, edit seats and time, cancel), child price fields, public Dates section (chips with real
+  seats, adult and child steppers, live total), departures on the audit page. pgTAP 329/329 (new 005
+  and 030), unit 285/285, e2e 14/14, typecheck/lint/lint:rtl/format clean. Checked in the browser at
+  375px (English and Arabic) and 1280px. Owner decision mid build: definer functions go in an `api`
+  schema (spec 0004 updated in place). **Not committed yet; the migration is not on the cloud.**
+- **Next:** owner adds `api` to the cloud project's exposed schemas, then 03 PR, apply the
+  `departures` migration to the cloud, merge. Then slice 04 (`/develop`); owner setups S1 (XPay), S5,
   S6, S7, S10 on 2026-10-10.
   Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
 
 ## Blockers
 
+- **Owner, before position 03 merges:** Supabase dashboard of the cloud project → Project Settings →
+  API (Data API) → exposed schemas: add `api`. Without it the production trip page fails to load
+  dates once 03 is deployed. Local and CI already expose it through `supabase/config.toml`.
 - **Owner steps for position 01 (cloud project):** ✅ both migrations applied. ✅ First admin created
   and signs in (AC-15). ✅ Public sign up off: probe on 2026-10-08 returned `422 signup_disabled`
   (AC-3). ☐ **Minimum password length 12**: Supabase dashboard → Authentication → Sign In /
@@ -120,6 +132,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-09 | **`api` schema:** security definer functions reachable through the API live in a separate exposed schema `api` (functions only, an allowlist pgTAP check); `public` keeps no definer function (position 01's check stays); invoker functions stay in `public`. Owner adds `api` to the cloud project's exposed schemas before slice 03 merges. Spec 0004 updated in place | Owner | spec 0004 (rationale), architecture (at task 20) |
 | 2026-10-09 | **Spec 0004 accepted.** Departures `scheduled`/`cancelled` only; sales close **24h before departure**; cancel or move a departure only with no seats sold or held; several dates at once; "Only N left" at ≤3; sold out dates shown disabled; child price with a per trip max age; every person takes a seat; 1–10 travelers with at least one adult; no price per date | Owner | spec 0004 |
 | 2026-10-09 | Holds: a hold is a booking row with `hold_expires_at`; **no EXPIRED state** (derived, rule 5 unchanged); one hold extension at pay start; retry a failed payment while the hold lasts (max 3 attempts); abandoned checkout details erased after 7 days (pg_cron); rate limits 5 per 10 min and 2 active holds per address; Turnstile managed via script tag, refuse when unverifiable; tourist writes only through the server with the secret key | Owner | spec 0004 |
 | 2026-10-09 | Payments: XPay hosted checkout, **cards and ValU only (no Fawry)**; paid but unconfirmable → `ADMIN_CANCELLED` by `system` + automatic full refund via XPay's API (alert on failure); recheck pending payments **every 10 minutes** (pg_cron + pg_net, secrets in Supabase Vault); booking reference `BK-` + 6 random characters; confirmation by secret link only (**Q7**); Resend via fetch, hand written templates, one ops email per booking (not in the brief, owner approved); WhatsApp support link when the number is set; settings in `src/config/platform.ts` | Owner | spec 0004 |

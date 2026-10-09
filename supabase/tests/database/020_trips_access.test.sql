@@ -80,7 +80,7 @@ select is(
     'trip_media.byte_size', 'trip_media.caption', 'trip_media.created_at', 'trip_media.height', 'trip_media.id',
     'trip_media.kind', 'trip_media.position', 'trip_media.poster_path', 'trip_media.storage_path',
     'trip_media.trip_id', 'trip_media.width',
-    'trips.agency_id', 'trips.created_at', 'trips.description', 'trips.destination_id', 'trips.duration_days',
+    'trips.agency_id', 'trips.child_max_age', 'trips.child_price_per_person_piasters', 'trips.created_at', 'trips.description', 'trips.destination_id', 'trips.duration_days',
     'trips.duration_hours', 'trips.duration_nights', 'trips.extra_costs', 'trips.first_published_at', 'trips.id',
     'trips.incl_accommodation', 'trips.incl_entry_tickets', 'trips.incl_equipment', 'trips.incl_guide',
     'trips.incl_meals', 'trips.incl_transport', 'trips.included_other', 'trips.itinerary',

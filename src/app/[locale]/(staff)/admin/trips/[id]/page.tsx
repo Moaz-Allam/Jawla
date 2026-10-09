@@ -1,10 +1,13 @@
 import { notFound } from "next/navigation";
+import { platform } from "@/config/platform";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Link } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
 import { requireStaffPage } from "@/lib/auth/session";
+import { adminTripDepartures } from "@/lib/departures/queries";
+import { cairoToday, salesCloseBefore } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { galleryOrder } from "@/lib/trips/content";
 import { getTripForEditor, listDestinations } from "@/lib/trips/queries";
@@ -12,6 +15,7 @@ import { publishReadiness } from "@/lib/trips/readiness";
 import { tripIdSchema } from "@/lib/trips/schemas";
 import { TripStatusBadge } from "../trip-status-badge";
 import { DeleteTripPanel } from "./delete-trip-panel";
+import { DeparturesPanel } from "./departures-panel";
 import { EditorDirtyProvider } from "./editor-dirty";
 import { MediaManager } from "./media-manager";
 import { StatusPanel } from "./status-panel";
@@ -28,11 +32,16 @@ export default async function TripEditorPage({ params }: Props) {
   if (!id.success) notFound();
 
   const supabase = await createClient();
-  const [trip, destinations] = await Promise.all([
+  const [trip, destinations, departures] = await Promise.all([
     getTripForEditor(supabase, id.data),
     listDestinations(supabase),
+    adminTripDepartures(supabase, id.data),
   ]);
   if (!trip) notFound();
+
+  // Server clock, so the "sales closed" marks and the earliest pickable date match the database.
+  const now = new Date();
+  const closeBefore = salesCloseBefore(now, platform.bookingCutoffHours).toISOString();
 
   const t = await getTranslations({ locale: "en", namespace: "admin.trips" });
   const media = [...trip.media].sort(
@@ -92,6 +101,13 @@ export default async function TripEditorPage({ params }: Props) {
               trip={trip}
               destinations={destinations}
               slugLocked={trip.first_published_at !== null}
+            />
+            <DeparturesPanel
+              tripId={trip.id}
+              departures={departures}
+              today={cairoToday(now)}
+              salesCloseBefore={closeBefore}
+              cutoffHours={platform.bookingCutoffHours}
             />
             <DeleteTripPanel tripId={trip.id} wasPublished={trip.first_published_at !== null} />
           </div>

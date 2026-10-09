@@ -43,13 +43,19 @@ const adminActions = await import("@/lib/admin/actions");
 const authActions = await import("@/lib/auth/actions");
 const tripActions = await import("@/lib/trips/actions");
 const mediaActions = await import("@/lib/trips/media-actions");
+const departureActions = await import("@/lib/departures/actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
   Object.entries(module).filter(([, value]) => typeof value === "function") as [string, Action][];
 
 // signOut needs no staff record: it only ends the caller's own session.
-const admin = [...exported(adminActions), ...exported(tripActions), ...exported(mediaActions)];
+const admin = [
+  ...exported(adminActions),
+  ...exported(tripActions),
+  ...exported(mediaActions),
+  ...exported(departureActions),
+];
 const staffActions = [...admin, ...exported(authActions)].filter(([name]) => name !== "signOut");
 
 const agencyUser = {
@@ -70,11 +76,13 @@ beforeEach(() => {
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers every staff action (positions 01 and 02)", () => {
+  it("covers every staff action (positions 01 to 03)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addTripMedia",
+      "cancelDeparture",
       "changeOwnPassword",
       "createAgency",
+      "createDepartures",
       "createStaffUser",
       "createTrip",
       "deleteTrip",
@@ -86,6 +94,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "setStaffDisabled",
       "setTripStatus",
       "updateAgency",
+      "updateDeparture",
       "updateMediaCaption",
       "updateOwnProfile",
       "updateTrip",

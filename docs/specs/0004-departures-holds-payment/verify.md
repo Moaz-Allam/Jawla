@@ -13,7 +13,7 @@ _Steps derived from spec 0004 acceptance criteria and its Value sourcing table. 
 - [ ] Price row and price card: "EGP 1,500 per adult" and "EGP 900 per child (up to age 11)"; a trip without a child price still says "per person" → AC-8
 - [ ] Pick a date, set 2 adults and 1 child → total "EGP 3,900" plus the on site fees line; the steppers stop at 10 travelers or the seats available; adults cannot go below 1; Reserve Now disabled with "Booking opens soon" → AC-9
 - [ ] `/ar/trips/<slug>`: chips right to left, Western digits, arrows mirrored, Egypt time label in Arabic → AC-7
-- [ ] Anonymous REST probe: `select` on `departures` refused; `rpc/trip_departures` for a draft trip returns nothing → AC-7
+- [ ] Anonymous REST probe: `select` on `departures` refused; `rpc/trip_departures` with header `Content-Profile: api` for a draft trip returns nothing; `rpc/create_departures` and `rpc/admin_trip_departures` refused → AC-7
 - [ ] Audit page, filter Departures: created, updated (seats 10 → 3), cancelled, each naming the trip and the Cairo time; `trip.updated` shows the child price → AC-8, AC-10
 
 ## Slice 04: checkout hold

@@ -2,7 +2,6 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import {
-  CalendarIcon,
   ChatIcon,
   CheckIcon,
   ChevronEndIcon,
@@ -21,10 +20,11 @@ import {
   paragraphs,
   sortExtraCosts,
 } from "@/lib/trips/content";
-import { durationMessage, formatEgp } from "@/lib/trips/format";
+import { durationMessage, formatEgp, formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
 import type { ExtraCost } from "@/lib/trips/schemas";
+import { DeparturePicker, type PickerDeparture } from "./departure-picker";
 import { Itinerary } from "./itinerary";
 import { SectionTabs } from "./section-tabs";
 import { type GalleryItemView, TripGallery } from "./trip-gallery";
@@ -59,10 +59,13 @@ function Chip({ children }: { children: ReactNode }) {
 export async function TripPageView({
   trip,
   locale,
+  departures,
   preview = false,
 }: {
   trip: TripPage;
   locale: AppLocale;
+  /** Spec 0004 AC-7: bookable departures with available seats, read from the database. */
+  departures: PickerDeparture[];
   preview?: boolean;
 }) {
   const t = await getTranslations({ locale, namespace: "trip" });
@@ -109,6 +112,15 @@ export async function TripPageView({
     trip.price_per_person_piasters === null
       ? null
       : formatEgp(trip.price_per_person_piasters, locale);
+  // Spec 0004 AC-8: with a child price the adult price reads "per adult" and the child line follows.
+  const childPrice =
+    trip.child_price_per_person_piasters === null || trip.child_max_age === null
+      ? null
+      : {
+          price: formatEgp(trip.child_price_per_person_piasters, locale),
+          age: formatNumber(trip.child_max_age, locale),
+        };
+  const perUnit = childPrice ? t("price.perAdult") : t("price.perPerson");
 
   const costAmount = (cost: ExtraCost) =>
     cost.amount_piasters === undefined
@@ -119,16 +131,23 @@ export async function TripPageView({
 
   const priceBlock = (
     <div className="flex flex-col gap-1">
-      <p className="text-small text-ink-muted">{t("price.label")}</p>
+      <p className="text-small text-ink-muted">
+        {childPrice ? t("price.labelSplit") : t("price.label")}
+      </p>
       {price ? (
         <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-h2 font-bold text-ink md:text-h2-lg" dir="ltr">
             {price}
           </span>
-          <span className="text-small text-ink-muted">{t("price.perPerson")}</span>
+          <span className="text-small text-ink-muted">{perUnit}</span>
         </p>
       ) : (
         (missing("price") ?? <p className="text-body text-ink-muted">{t("price.missing")}</p>)
+      )}
+      {price && childPrice && (
+        <p className="text-body text-ink" dir="auto">
+          {t("price.childLine", childPrice)}
+        </p>
       )}
       {feesLine && (
         <a
@@ -141,11 +160,17 @@ export async function TripPageView({
     </div>
   );
 
-  const reserveButton = (className = "") => (
-    <button type="button" disabled className={buttonClasses("primary", className)}>
-      {t("dates.reserve")}
-    </button>
-  );
+  // Until checkout opens (slice 04), Reserve Now outside the Dates section leads to the dates.
+  const reserveButton = (className = "") =>
+    departures.length > 0 ? (
+      <a href="#dates" className={buttonClasses("primary", className)}>
+        {t("dates.reserve")}
+      </a>
+    ) : (
+      <button type="button" disabled className={buttonClasses("primary", className)}>
+        {t("dates.reserve")}
+      </button>
+    );
 
   const itinerary = (
     <Itinerary
@@ -287,20 +312,19 @@ export async function TripPageView({
               className="scroll-mt-20 flex flex-col gap-4"
             >
               <SectionHeading id="dates-title">{t("sections.dates")}</SectionHeading>
-              <div className="flex flex-col gap-4 rounded-card bg-bg p-5">
-                <p className="flex items-center gap-3 text-body font-semibold text-ink">
-                  <CalendarIcon className="size-6 text-primary" />
-                  {t("dates.comingSoon")}
-                </p>
-                <p className="text-small text-ink-muted">{t("dates.body")}</p>
-                <div className="flex flex-wrap gap-3">
-                  {reserveButton()}
-                  <button type="button" disabled className={buttonClasses("secondary")}>
-                    {t("dates.compare")}
-                  </button>
-                </div>
-                <p className="text-small font-semibold text-ink-muted">{t("dates.hint")}</p>
-              </div>
+              <DeparturePicker
+                tripId={trip.id}
+                initialDepartures={departures}
+                locale={locale}
+                adultPiasters={trip.price_per_person_piasters}
+                childPiasters={childPrice ? trip.child_price_per_person_piasters : null}
+                childMaxAge={childPrice ? trip.child_max_age : null}
+                fees={costs.mandatory.map((cost) => ({
+                  label: cost.label,
+                  amount: costAmount(cost),
+                }))}
+                live={!preview}
+              />
             </section>
 
             <section aria-labelledby="itinerary-title" className="flex flex-col gap-4 lg:hidden">
@@ -541,7 +565,7 @@ export async function TripPageView({
                 <span className="text-body font-bold text-ink" dir="ltr">
                   {price}
                 </span>
-                <span className="text-small text-ink-muted">{t("price.perPerson")}</span>
+                <span className="text-small text-ink-muted">{perUnit}</span>
               </p>
             ) : (
               <p className="text-small text-ink-muted">{t("price.missing")}</p>
