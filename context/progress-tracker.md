@@ -81,17 +81,22 @@ in `project-overview.md` §6).*
   seats, adult and child steppers, live total), departures on the audit page. pgTAP 329/329 (new 005
   and 030), unit 285/285, e2e 14/14, typecheck/lint/lint:rtl/format clean. Checked in the browser at
   375px (English and Arabic) and 1280px. Owner decision mid build: definer functions go in an `api`
-  schema (spec 0004 updated in place). **Not committed yet; the migration is not on the cloud.**
-- **Next:** owner adds `api` to the cloud project's exposed schemas, then 03 PR, apply the
-  `departures` migration to the cloud, merge. Then slice 04 (`/develop`); owner setups S1 (XPay), S5,
-  S6, S7, S10 on 2026-10-10.
+  schema (spec 0004 updated in place).
+- **2026-10-09:** The Supabase CLI had been signed in to another account (403 on push); owner signed it
+  back in to Jawla. Migration `departures` applied to the cloud project (dry run first; advisors: only
+  the known leaked password warning). Owner exposed `api` in the cloud Data API settings; probes
+  confirmed `api` serves `trip_departures` to anon, refuses `admin_trip_departures` and the departures
+  table, and `private` stays unexposed. CI green. **PR #4 squash-merged to `main` (`8c68e44`). Position
+  03 done.**
+- **Next:** slice 04, the checkout hold (`/develop`, spec 0004 tasks 7 to 12; needs S10 Turnstile keys
+  before it deploys). Owner setups S1 (XPay), S5, S6, S7, S10 on 2026-10-10.
   Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
 
 ## Blockers
 
-- **Owner, before position 03 merges:** Supabase dashboard of the cloud project → Project Settings →
-  API (Data API) → exposed schemas: add `api`. Without it the production trip page fails to load
-  dates once 03 is deployed. Local and CI already expose it through `supabase/config.toml`.
+- ✅ `api` exposed on the cloud project (2026-10-09). `jawla-staging` must expose it too at G3.
+- **Supabase CLI account:** the CLI on this machine is shared with another project (alqafila); check
+  `npx supabase projects list` shows Jawla before any `db push`.
 - **Owner steps for position 01 (cloud project):** ✅ both migrations applied. ✅ First admin created
   and signs in (AC-15). ✅ Public sign up off: probe on 2026-10-08 returned `422 signup_disabled`
   (AC-3). ☐ **Minimum password length 12**: Supabase dashboard → Authentication → Sign In /
