@@ -100,11 +100,16 @@ in `project-overview.md` §6).*
   timed out under load), typecheck/lint/lint:rtl/format clean, `db lint` clean for the new functions.
   Checked in the browser at 375px in English and Arabic: hold, field errors, save, cancel, expiry,
   sold out refusal, 404 without the cookie, `noindex`, admin page with "Expired" and masked contacts.
-  **The migration is not on the cloud project.**
-- **Next:** owner: S10 Turnstile keys and `APP_HMAC_SECRET` in Vercel (until then deployments keep
-  Reserve Now closed with "Booking opens soon"); sign the Supabase CLI back in to Jawla before the push.
-  Then the 04 PR, `db push` of `checkout_holds` (dry run first), merge; then slice 05 (`/develop`,
-  tasks 13 to 20). Owner setups S1 (XPay), S5, S6, S7 still open.
+- **2026-10-10:** PR [#5](https://github.com/Moaz-Allam/Jawla/pull/5) open, CI green on a clean runner.
+  Owner signed the Supabase CLI back in to Jawla and added `APP_HMAC_SECRET` and the Turnstile keys in
+  Vercel (Production and Preview), then redeployed. Migration `checkout_holds` applied to the cloud
+  project (dry run first; pg_cron installed). Advisors: nothing new (expected `rate_limits` without a
+  policy, the known `api` definer notes from 03, the leaked password warning, unused indexes on empty
+  tables). Anonymous probes: `bookings`, `booking_travelers`, `rate_limits`, and the three reachable
+  checkout functions refused; `api.trip_departures` still public.
+- **Next:** merge #5, then slice 05 (`/clear`, then `/develop`, spec 0004 tasks 13 to 20). Owner
+  setups S1 (XPay), S5, S6, S7, and `CRON_SECRET` still open; each new preview branch needs its
+  hostname on the Turnstile widget (free plan: 10).
   Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
 
 ## Blockers
@@ -112,10 +117,10 @@ in `project-overview.md` §6).*
 - ✅ `api` exposed on the cloud project (2026-10-09). `jawla-staging` must expose it too at G3.
 - **Supabase CLI account:** the CLI on this machine is shared with another project (alqafila); check
   `npx supabase projects list` shows Jawla before any `db push`. On 2026-10-10 it listed only
-  alqafila again: the owner signs it in to Jawla before the `checkout_holds` push.
-- **Before slice 04 deploys (fail closed):** `APP_HMAC_SECRET` (32+ random characters),
-  `TURNSTILE_SECRET_KEY`, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel (all environments). Without
-  the site key a deployment shows Reserve Now closed; without the other two checkout throws.
+  alqafila again; the owner signed it back in the same day.
+- ✅ `APP_HMAC_SECRET`, `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel (Production and
+  Preview, 2026-10-10). Turnstile widget hostnames: `jawla-coral.vercel.app` plus each preview branch
+  hostname that needs Reserve Now.
 - **Owner steps for position 01 (cloud project):** ✅ both migrations applied. ✅ First admin created
   and signs in (AC-15). ✅ Public sign up off: probe on 2026-10-08 returned `422 signup_disabled`
   (AC-3). ☐ **Minimum password length 12**: Supabase dashboard → Authentication → Sign In /
