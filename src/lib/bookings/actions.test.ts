@@ -211,7 +211,7 @@ describe("startCheckout", () => {
       data: { reference: REFERENCE, holdExpiresAt: "2026-10-10T10:10:00Z" },
     });
     expect(setCookie).toHaveBeenCalledWith(
-      `jawla_ck_${REFERENCE}`,
+      `leal_ck_${REFERENCE}`,
       checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }),
       { httpOnly: true, secure: false, sameSite: "lax", path: "/", maxAge: 86400 },
     );
@@ -226,7 +226,7 @@ describe("saveCheckoutDetails", () => {
 
   it("is not found with another booking's token", async () => {
     cookieJar.set(
-      `jawla_ck_${REFERENCE}`,
+      `leal_ck_${REFERENCE}`,
       checkoutToken({ id: "b0000000-0000-4000-8000-000000000002", tokenVersion: 1 }),
     );
     expect(await saveCheckoutDetails(details)).toEqual({ ok: false, code: "not_found" });
@@ -234,7 +234,7 @@ describe("saveCheckoutDetails", () => {
   });
 
   it("returns every wrong field at once", async () => {
-    cookieJar.set(`jawla_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
     const result = await saveCheckoutDetails({ ...details, phone: "0100", nationality: "" });
     expect(result).toMatchObject({
       ok: false,
@@ -244,7 +244,7 @@ describe("saveCheckoutDetails", () => {
   });
 
   it("saves normalized details through the database function", async () => {
-    cookieJar.set(`jawla_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
     expect(await saveCheckoutDetails(details)).toEqual({ ok: true, data: undefined });
     expect(rpc).toHaveBeenCalledWith("checkout_save_details", {
       p_booking_id: BOOKING_ID,
@@ -259,7 +259,7 @@ describe("saveCheckoutDetails", () => {
   });
 
   it("passes on the database's hold_expired refusal (AC-15)", async () => {
-    cookieJar.set(`jawla_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
     rpcAnswers.checkout_save_details = { error: { code: "P0001", message: "hold_expired" } };
     expect(await saveCheckoutDetails(details)).toEqual({
       ok: false,
@@ -279,7 +279,7 @@ describe("cancelReservation", () => {
   });
 
   it("ends the hold with the cookie", async () => {
-    cookieJar.set(`jawla_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
     rpcAnswers.checkout_cancel_hold = { data: true };
     expect(await cancelReservation({ reference: REFERENCE })).toEqual({
       ok: true,

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
+**Leal** (`leal.world`): pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
 pay in EGP, instant confirmation. Launch **October 21, 2026** (moved from October 7 on 2026-10-07; cut
 list if at risk: positions 09, 08). Priority: working transactions > perfect design > advanced features.
 Product brief: `docs/brief/pilot-features.md`.
@@ -43,7 +43,7 @@ Never add a dependency without pinning its exact version and recording it here.
 | `npm run format` / `format:check` | Prettier (markdown excluded) |
 | `npm test` | Vitest unit tests |
 | `npm run test:e2e` | Starts local Supabase if needed, builds with LOCAL values, seeds random per run passwords, runs Playwright at 390px (EN + AR). `-- --skip-build` reuses the last build (only if it was made by this command) |
-| `npm run db:seed` | LOCAL only: admin `admin@jawla.local`, "Demo Agency" + its login; prints new passwords (or uses `SEED_ADMIN_PASSWORD` / `SEED_AGENCY_PASSWORD`) |
+| `npm run db:seed` | LOCAL only: admin `admin@leal.local`, "Demo Agency" + its login; prints new passwords (or uses `SEED_ADMIN_PASSWORD` / `SEED_AGENCY_PASSWORD`) |
 | `npm run admin:create -- --env <file> --email <e> --name <n> [--production]` | Owner: creates an admin (first one on a project). Prints the target host; needs `--production` for a cloud project; prints the temporary password once |
 | `npm run db:start` / `db:stop` | Local Supabase in Docker, ports **553xx** (careery's stack keeps 543xx) |
 | `npm run db:env` | Writes LOCAL Supabase URL/keys to `.env.development.local` (dev never hits prod) |

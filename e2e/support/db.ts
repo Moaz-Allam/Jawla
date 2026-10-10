@@ -7,7 +7,7 @@ import { join } from "node:path";
 // wrapper already refuses a non local Supabase, and `--local` never reaches a linked project.
 
 export function localSql(sql: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "jawla-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "leal-e2e-"));
   const file = join(dir, "step.sql");
   try {
     writeFileSync(file, sql);

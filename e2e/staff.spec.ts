@@ -20,7 +20,7 @@ test("a wrong password shows one generic message (AC-2)", async ({ page }) => {
   await expect(pageAlert(page)).toHaveText(
     "That email and password don't match. Check both and try again.",
   );
-  await signIn(page, `nobody-${unique()}@jawla.local`, "definitely-not-the-password");
+  await signIn(page, `nobody-${unique()}@leal.local`, "definitely-not-the-password");
   await expect(pageAlert(page)).toHaveText(
     "That email and password don't match. Check both and try again.",
   );
@@ -32,7 +32,7 @@ test("agency first sign in: temporary password, forced change, then the portal (
 }) => {
   const id = unique();
   const agencyName = `E2E First ${id}`;
-  const email = `e2e-first-${id}@jawla.local`;
+  const email = `e2e-first-${id}@leal.local`;
 
   // The admin creates the agency (slug prefilled from the name) and its login.
   await signIn(page, seeded.admin.email, seeded.admin.password());

@@ -10,7 +10,7 @@ import { isDeployment } from "@/lib/site";
 type Env = Record<string, string | undefined>;
 
 /** Used only on local machines and CI, where every booking is test data. */
-const LOCAL_HMAC_SECRET = "jawla-local-hmac-secret-for-dev-and-ci-only-never-deployed";
+const LOCAL_HMAC_SECRET = "leal-local-hmac-secret-for-dev-and-ci-only-never-deployed";
 
 /**
  * APP_HMAC_SECRET: derives the access tokens and address hashes. Required on deployments (throws on
@@ -38,7 +38,7 @@ function derive(label: string, subject: TokenSubject, secret: string): string {
     .digest("base64url");
 }
 
-/** The token in the `jawla_ck_<reference>` cookie: save details, pay, cancel, read the status. */
+/** The token in the `leal_ck_<reference>` cookie: save details, pay, cancel, read the status. */
 export function checkoutToken(subject: TokenSubject, secret: string = appHmacSecret()): string {
   return derive("checkout-cookie", subject, secret);
 }
@@ -62,5 +62,5 @@ export function tokenMatches(expected: string, given: string | null | undefined)
 
 /** One cookie per booking, so two reservations in one browser never overwrite each other. */
 export function checkoutCookieName(reference: string): string {
-  return `jawla_ck_${reference}`;
+  return `leal_ck_${reference}`;
 }

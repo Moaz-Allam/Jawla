@@ -29,9 +29,9 @@ Never copy Klook's brand, logo, orange palette, icons, illustrations, photos, or
 | `Screenshot 2026-09-26 174303.jpg` | Listing: filter chips, sort, trip cards | 06 |
 | `screencapture-klook-wishlist-….jpg` | Wishlist and account | Not in scope (brief §40) |
 
-## Color and type mapping (Klook → Jawla)
+## Color and type mapping (Klook → Leal)
 
-| Klook | Jawla token |
+| Klook | Leal token |
 |---|---|
 | Orange primary buttons ("Book now", "Select options") | `primary` background, white text (brief §30) |
 | Amber "Add to cart" | Not used |

@@ -107,6 +107,9 @@ in `project-overview.md` §6).*
   policy, the known `api` definer notes from 03, the leaked password warning, unused indexes on empty
   tables). Anonymous probes: `bookings`, `booking_travelers`, `rate_limits`, and the three reachable
   checkout functions refused; `api.trip_departures` still public.
+- **2026-10-10:** Owner bought `leal.world`; app renamed Jawla → **Leal** across code and docs (tool
+  names unchanged, decision log). Local Supabase logins become `admin@leal.local` / `agency@leal.local`
+  at the next `npm run db:seed`; open checkout cookies from before the rename stop working (test data).
 - **Next:** merge #5, then slice 05 (`/clear`, then `/develop`, spec 0004 tasks 13 to 20). Owner
   setups S1 (XPay), S5, S6, S7, and `CRON_SECRET` still open; each new preview branch needs its
   hostname on the Turnstile widget (free plan: 10).
@@ -119,7 +122,7 @@ in `project-overview.md` §6).*
   `npx supabase projects list` shows Jawla before any `db push`. On 2026-10-10 it listed only
   alqafila again; the owner signed it back in the same day.
 - ✅ `APP_HMAC_SECRET`, `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel (Production and
-  Preview, 2026-10-10). Turnstile widget hostnames: `jawla-coral.vercel.app` plus each preview branch
+  Preview, 2026-10-10). Turnstile widget hostnames: `jawla-coral.vercel.app` (and `leal.world` once attached) plus each preview branch
   hostname that needs Reserve Now.
 - **Owner steps for position 01 (cloud project):** ✅ both migrations applied. ✅ First admin created
   and signs in (AC-15). ✅ Public sign up off: probe on 2026-10-08 returned `422 signup_disabled`
@@ -161,6 +164,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-10 | **App renamed to Leal** (domain `leal.world`, bought by the owner); Arabic pages use the same Latin name. Tool and account names keep `jawla` (Vercel project and `jawla-coral.vercel.app`, Supabase "Jawla" and `jawla-staging`, Sentry `jawla-i1`, GitHub `Moaz-Allam/Jawla`, PostHog org, local `project_id`, the `jawla-dev` preview). Code identifiers follow the app: cookie `leal_ck_<reference>`, OTel `leal-web`, local logins `@leal.local`. Supersedes the 2026-09-26 placeholder brand | Owner | brand.ts, project-overview, ui-tokens |
 | 2026-10-10 | Position 04 build choices: off deployments a Turnstile test key result (`result_with_testing_key`) is accepted without the action and hostname checks, on deployments never; a deployment without the site key keeps Reserve Now closed instead of erroring; Turnstile is checked before the rate limit (bots never write to it); `api.checkout_create_hold` takes the settings from `platform.ts` with `p_analytics_id` optional and last; the booking guard refuses a snapshot that differs from the trip and departure (`invalid_snapshot`); `invalid_settings` and `invalid_client_hash` mean a server bug; Cancel reservation shows a "cancelled" state in place; "Expired" is computed in app code with the server clock on the admin page | Default | spec 0004 (in place where it matters), code |
 | 2026-10-10 | Skill review (spec 0004 task 7): Resend vendored as markdown only (no SDK, per the spec); Turnstile vendored as one reference file (its wizard creates widgets and handles secrets, owner steps); PostHog instrumentation declined (generic, and its `identify` example sends email, rule 3). Owner may override | Default (owner picked them "after review") | AGENTS.md skills |
 | 2026-10-10 | E2E: every visitor context sends its own documentation range `x-real-ip` (Vercel overwrites it in deployments), so per address limits never mix parallel or repeated runs; time passing is one SQL statement through `npx supabase db query --local` | Default | e2e/support |
@@ -218,7 +222,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 | 2026-09-26 | Extras: Sentry (new EU org), PostHog + masked session replay, Cloudflare Turnstile + rate limit on start-checkout, uptime alerts | Owner | build-plan |
 | 2026-09-26 | Accounts: Vercel **Pro team** (Hobby is non-commercial per Vercel terms; Pro $20/mo) + new Supabase **Pro org** (Free pauses after 1 week idle, has no backups, org "Moaz" at its 2-project cap; plans can't mix in one org; Pro $25/mo incl. one Micro). Prod in `eu-central-1`, Vercel functions `fra1` | Default, pending owner action | Owner setup checklist |
 | 2026-09-26 | **Bilingual: English (default) + Arabic RTL** from day one, via next-intl; logical CSS only. Goes beyond brief §40 ("only if trivial"); owner accepts the cost | Owner | spec 0001, ui-rules |
-| 2026-09-26 | Placeholder brand: "Jawla" (en) / "جولة" (ar), in `src/config/brand.ts` | Owner (ar form: Default) | spec 0001 |
+| 2026-09-26 | ~~Placeholder brand: "Jawla" (en) / "جولة" (ar), in `src/config/brand.ts`~~ superseded 2026-10-10 by **Leal** | Owner (ar form: Default) | spec 0001 |
 | 2026-09-26 | Hosting: Vercel (staging + PR previews) + Supabase cloud | Owner | spec 0001 |
 | 2026-09-26 | Git: GitHub remote, GitHub Actions CI | Owner | spec 0001 |
 | 2026-09-26 | Build order proposed from brief §41/§42, sliced into 14 tracer-bullet positions (00–13) | Default | build-plan |
@@ -246,7 +250,7 @@ they block soonest.
 | # | Question | Blocks |
 |---|---|---|
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
-| Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay) | 05 live |
+| Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10) | 05 live |
 | Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | XPay live review |
 | Q7 | ~~Resolved for 05 (owner 2026-10-09): secret link only.~~ Reference + email/phone lookup comes with 10 | 10 |
 | Q14 | Refund execution for customer cancellations (10): manual in the XPay dashboard or via the API? (System refunds in spec 0004 already use the API, with a manual fallback) | 10 |
@@ -261,11 +265,11 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 
 | # | Action (owner) | Then Claude | Blocks |
 |---|---|---|---|
-| S1 | **XPay** (2026-10-10): sign up at app.xpay.app (test mode), register the webhook endpoint `https://jawla-coral.vercel.app/api/webhooks/xpay` with the six events listed in spec 0004, add the test secret key, the webhook signing secret, and `PAYMENT_PROVIDER=xpay` to Vercel env (key and secret also in `.env.local`); check the open XPay facts in spec 0004 Follow-up; then submit the Individual live application. Ask XPay Q24. Also generate `APP_HMAC_SECRET` and `CRON_SECRET` in Vercel, and after slice 05 merges add Supabase Vault secrets `reconcile_url` and `reconcile_secret` | XPay adapter in test mode at 05 | 05 |
+| S1 | **XPay** (2026-10-10): sign up at app.xpay.app (test mode), register the webhook endpoint `https://leal.world/api/webhooks/xpay` (after S5 attaches the domain; else `jawla-coral.vercel.app`) with the six events listed in spec 0004, add the test secret key, the webhook signing secret, and `PAYMENT_PROVIDER=xpay` to Vercel env (key and secret also in `.env.local`); check the open XPay facts in spec 0004 Follow-up; then submit the Individual live application. Ask XPay Q24. Also generate `APP_HMAC_SECRET` and `CRON_SECRET` in Vercel, and after slice 05 merges add Supabase Vault secrets `reconcile_url` and `reconcile_secret` | XPay adapter in test mode at 05 | 05 |
 | S2 | ✅ Vercel project `jawla` on **Hobby** (owner: free for now), GitHub connected, CLI linked. Reconnect the Vercel connector to the personal scope `moaz-allam-4163s-projects` (still 403 on 2026-10-07). Production alias is `jawla-coral.vercel.app`; `jawla.vercel.app` belongs to someone else | ✅ previews deploy; `fra1` pinned | — |
 | S3 | ✅ Org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**, CLI logged in + linked, connector sees it. Staging deferred to launch (decision log) | At G3: create `jawla-staging`, repoint Vercel Preview env | G3 |
 | S4 | Confirm GitHub repo name + private + personal/org | Create repo via `gh`, branch protection requiring CI | 00 (AC-13) |
-| S5 | Domain (placeholder OK): free via paid Vercel Pro, or `.com` via Cloudflare Registrar | DNS for Vercel + Resend (SPF/DKIM/DMARC) | 05 email, launch |
+| S5 | ✅ Domain **`leal.world`** bought (2026-10-10). Still to do: add it to the Vercel project `jawla` as the production domain (Settings → Domains; then `VERCEL_PROJECT_PRODUCTION_URL` becomes `leal.world`, redeploy), add `leal.world` to the Turnstile widget hostnames, verify it in Resend (S6: SPF, DKIM, DMARC records at the registrar) | Production URLs, emails from `bookings@leal.world`, Vault `reconcile_url` = `https://leal.world/api/cron/reconcile-payments` | 05 email, launch |
 | S6 | Create Resend account, verify domain, add API key to Vercel env | Email door + Supabase Auth SMTP | 05 |
 | S7 | WhatsApp Business number | Support links (position 12) | 12 |
 | S8 | ✅ Sentry EU org `jawla-i1` / project `jawla`; Vercel integration added DSN + auth token; connector reads `jawla-i1` (2026-10-07). **Revoke the wizard token printed in chat** (Sentry → Settings → Auth Tokens), unconfirmed | ✅ `@sentry/nextjs` wired 2026-09-27 (PII-safe, DSN from env, error-only replay) | — |

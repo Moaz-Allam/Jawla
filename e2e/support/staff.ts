@@ -31,7 +31,7 @@ export async function freshAgencyLogin(label: string) {
   const login = {
     slug: `e2e-${label}-${id}`,
     name: `E2E ${label} ${id}`,
-    email: `e2e-${label}-${id}@jawla.local`,
+    email: `e2e-${label}-${id}@leal.local`,
     displayName: `E2E ${label} staff`,
     password: `e2e-${id}-passphrase`,
   };

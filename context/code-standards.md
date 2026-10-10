@@ -143,7 +143,7 @@ Set at position 00 (2026-09-27):
 ## Checkout and tourist access (position 04)
 
 - Tourists have no database access. A checkout action proves what it must first (Turnstile and the
-  address limits for a new hold; the `jawla_ck_<reference>` cookie token for anything on an existing
+  address limits for a new hold; the `leal_ck_<reference>` cookie token for anything on an existing
   booking), then calls one `api.checkout_*` function through `createAdminClient()`. Never give the
   browser a booking id or a token it could replay elsewhere.
 - Tokens are HMACs from `src/lib/bookings/tokens.ts` (`checkoutToken`, `linkToken`), compared with

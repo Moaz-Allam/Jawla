@@ -32,7 +32,7 @@ function emit(level: Level, message: string, attributes: Attributes = {}) {
     return;
   }
 
-  provider.getLogger("jawla-web").emit({
+  provider.getLogger("leal-web").emit({
     severityNumber: severity[level],
     severityText: level.toUpperCase(),
     body,

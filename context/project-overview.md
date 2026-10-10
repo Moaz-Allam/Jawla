@@ -17,8 +17,9 @@ operate the booking, or learn from real customers (brief, Project goal).
 - Platform commission **0% in the pilot, but configurable**, never hard-coded.
 - Tourist cancels > 24h before departure → 100% refund; within 24h → 0%. Agency cancels → 100%.
 - Agency settlement becomes eligible 24h before departure; payout is **manual** (admin marks it).
-- Brand name and logo are **placeholders** ("Jawla" / "جولة"), stored in one config so they can change
-  in a day.
+- Brand name **Leal** (owner 2026-10-10, domain `leal.world`), the same Latin name on Arabic pages; the
+  logo is still a placeholder. Both live in one config so they can change in a day. Tool and account
+  names (Vercel `jawla`, Supabase "Jawla", Sentry `jawla-i1`, GitHub `Moaz-Allam/Jawla`) keep the old name.
 - **Bilingual: English (default) and Arabic (RTL)** on every public page (owner decision; beyond brief
   §40's "only if trivial"). Trip and agency *content* is English only in the pilot; only the UI
   chrome is bilingual (owner, Q20, 2026-10-07). Exception: the agency name keeps the optional Arabic

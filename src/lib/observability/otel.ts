@@ -5,7 +5,7 @@ import { BatchLogRecordProcessor, LoggerProvider } from "@opentelemetry/sdk-logs
 // Server logs → PostHog Logs over OTLP (spec 0001, AC-20). Registered once from instrumentation.ts.
 // Stored on globalThis because instrumentation and route code can be separate module instances.
 
-const KEY = Symbol.for("jawla.otel.loggerProvider");
+const KEY = Symbol.for("leal.otel.loggerProvider");
 type Holder = { [KEY]?: LoggerProvider };
 
 export function initLogProvider(): void {
@@ -21,7 +21,7 @@ export function initLogProvider(): void {
 
   holder[KEY] = new LoggerProvider({
     resource: resourceFromAttributes({
-      "service.name": "jawla-web",
+      "service.name": "leal-web",
       "deployment.environment": process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "unknown",
     }),
     // Batched, then flushed after each request (logger.ts) so serverless freeze doesn't drop logs.

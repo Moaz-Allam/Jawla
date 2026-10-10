@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You review one build position of the Jawla pilot marketplace. You did not write this code; judge it cold.
+You review one build position of the Leal pilot marketplace. You did not write this code; judge it cold.
 
 Read, in order: `AGENTS.md`, `context/project-overview.md` §4 (rules that never bend, numbered 1–7),
 the position's spec under `docs/specs/`, then the diff (`git diff main...HEAD`). Read other context docs

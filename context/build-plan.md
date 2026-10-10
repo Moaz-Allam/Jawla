@@ -100,7 +100,7 @@ Run alongside the build; each blocks only the positions listed.
 |---|---|---|
 | Payment provider contract + legal structure for EGP | Owner | 05 (fallback path lets the build proceed) |
 | Recruit agencies; collect trip content, real photos/videos, departures | Owner/team | 13 (real data at launch) |
-| Final brand name + logo | Owner | Nothing (placeholder is config) |
+| Final logo (name decided 2026-10-10: Leal, `leal.world`) | Owner | Nothing (placeholder is config) |
 | Arabic UI copy review by a native speaker | Owner | 13 (launch quality) |
 | Agency verification requirements (legal research) | Owner | 08 field list (fields are configurable) |
 | WhatsApp Business number | Owner | 12 |
