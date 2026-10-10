@@ -1,0 +1,104 @@
+import { z } from "zod";
+import { platform } from "@/config/platform";
+import { routing } from "@/i18n/routing";
+import { isCountryCode } from "./countries";
+
+// Tourist input for checkout (spec 0004 AC-13, AC-15). The database checks everything again; these
+// give specific messages per field. Issue messages are the result codes in messages/*.json.
+
+export const REFERENCE_PATTERN = /^BK-[0-9A-HJKMNP-TV-Z]{6}$/;
+export const NAME_MAX = 120;
+const EMAIL_MAX = 254;
+const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+// Control characters (C0, DEL, C1) never belong in a name.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+
+export const referenceSchema = z.string().regex(REFERENCE_PATTERN, "not_found");
+
+/** Reserve Now: the chosen departure and travelers, the Turnstile token, and the page language. */
+export const startCheckoutSchema = z.object({
+  departureId: z.uuid("departure_closed"),
+  adults: z
+    .int("invalid_travelers")
+    .min(1, "invalid_travelers")
+    .max(platform.maxTravelersPerBooking, "invalid_travelers"),
+  children: z
+    .int("invalid_travelers")
+    .min(0, "invalid_travelers")
+    .max(platform.maxTravelersPerBooking, "invalid_travelers"),
+  turnstileToken: z
+    .string("bot_check_failed")
+    .min(1, "bot_check_failed")
+    .max(2048, "bot_check_failed"),
+  locale: z.enum(routing.locales, "invalid_input"),
+  // The anonymous PostHog id is optional; a malformed one is dropped, never an error.
+  analyticsId: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .catch(undefined)
+    .transform((value) => value || undefined),
+});
+
+export type StartCheckoutInput = z.input<typeof startCheckoutSchema>;
+
+/** A full name in any script: trimmed, 1 to 120 characters, no control characters. */
+export const fullNameSchema = z
+  .string("invalid_name")
+  .trim()
+  .min(1, "invalid_name")
+  .max(NAME_MAX, "invalid_name")
+  .refine((value) => !CONTROL.test(value), "invalid_name");
+
+const emailSchema = z
+  .string("invalid_email")
+  .trim()
+  .toLowerCase()
+  .max(EMAIL_MAX, "invalid_email")
+  .pipe(z.email("invalid_email"));
+
+/** `+` and the country code; spaces are ignored ("+20 100 123 4567" is fine). */
+const phoneSchema = z
+  .string("invalid_phone")
+  .transform((value) => value.replace(/\s+/g, ""))
+  .pipe(z.string().regex(PHONE_PATTERN, "invalid_phone"));
+
+const nationalitySchema = z
+  .string("invalid_nationality")
+  .trim()
+  .toUpperCase()
+  .refine(isCountryCode, "invalid_nationality");
+
+export const travelerSchema = z.object({
+  fullName: fullNameSchema,
+  type: z.enum(["adult", "child"], "invalid_travelers"),
+});
+
+/** The checkout form: the lead traveler's contact, then every traveler, lead first. */
+export const checkoutDetailsSchema = z.object({
+  reference: referenceSchema,
+  email: emailSchema,
+  phone: phoneSchema,
+  nationality: nationalitySchema,
+  travelers: z
+    .array(travelerSchema, "invalid_travelers")
+    .min(1, "invalid_travelers")
+    .max(platform.maxTravelersPerBooking, "invalid_travelers"),
+});
+
+export type CheckoutDetailsInput = z.input<typeof checkoutDetailsSchema>;
+export type CheckoutDetails = z.output<typeof checkoutDetailsSchema>;
+
+/**
+ * Field errors keyed by form field (`email`, `phone`, `nationality`, `travelers.0.fullName`, ...),
+ * one code each, so the form marks every wrong field at once.
+ */
+export function fieldErrors(error: z.ZodError): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.join(".");
+    if (!(key in fields)) fields[key] = issue.message;
+  }
+  return fields;
+}

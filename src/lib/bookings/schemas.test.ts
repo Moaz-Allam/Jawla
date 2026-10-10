@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { countryOptions, isCountryCode } from "./countries";
+import { checkoutDetailsSchema, fieldErrors, startCheckoutSchema } from "./schemas";
+import { displayStatus, isHoldActive } from "./status";
+
+// Spec 0004 AC-13, AC-15, AC-16: tourist input rules (the database checks again) and the derived
+// "Expired" label.
+
+const departureId = "f0000000-0000-4000-8000-000000000011";
+const reserve = { departureId, adults: 2, children: 1, turnstileToken: "tok", locale: "en" };
+
+describe("startCheckoutSchema", () => {
+  it("accepts 1 to 10 travelers with at least one adult", () => {
+    expect(startCheckoutSchema.safeParse(reserve).success).toBe(true);
+    expect(startCheckoutSchema.safeParse({ ...reserve, adults: 10, children: 0 }).success).toBe(
+      true,
+    );
+  });
+
+  it("refuses no adult, fractions, and more than 10 per type", () => {
+    for (const change of [{ adults: 0 }, { adults: 1.5 }, { children: -1 }, { adults: 11 }]) {
+      const result = startCheckoutSchema.safeParse({ ...reserve, ...change });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.message).toBe("invalid_travelers");
+    }
+  });
+
+  it("refuses a missing Turnstile token as a failed bot check", () => {
+    const result = startCheckoutSchema.safeParse({ ...reserve, turnstileToken: "" });
+    expect(result.error?.issues[0]?.message).toBe("bot_check_failed");
+  });
+
+  it("drops a malformed analytics id instead of refusing", () => {
+    const result = startCheckoutSchema.parse({ ...reserve, analyticsId: "x".repeat(500) });
+    expect(result.analyticsId).toBeUndefined();
+    expect(startCheckoutSchema.parse({ ...reserve, analyticsId: " ph-1 " }).analyticsId).toBe(
+      "ph-1",
+    );
+  });
+});
+
+const details = {
+  reference: "BK-7KQ2MX",
+  email: " Mona@Example.COM ",
+  phone: "+20 100 123 4567",
+  nationality: "eg",
+  travelers: [
+    { fullName: "  Mona Adel ", type: "adult" },
+    { fullName: "يوسف", type: "child" },
+  ],
+};
+
+describe("checkoutDetailsSchema", () => {
+  it("normalizes the email, phone, nationality, and names", () => {
+    const parsed = checkoutDetailsSchema.parse(details);
+    expect(parsed.email).toBe("mona@example.com");
+    expect(parsed.phone).toBe("+201001234567");
+    expect(parsed.nationality).toBe("EG");
+    expect(parsed.travelers.map((t) => t.fullName)).toEqual(["Mona Adel", "يوسف"]);
+  });
+
+  it.each([
+    ["phone without the country code", { phone: "01001234567" }, "phone", "invalid_phone"],
+    ["phone with a leading 0 country code", { phone: "+0201001234" }, "phone", "invalid_phone"],
+    ["phone too short", { phone: "+2010012" }, "phone", "invalid_phone"],
+    ["phone too long", { phone: "+2010012345678901" }, "phone", "invalid_phone"],
+    ["email without @", { email: "mona.example.com" }, "email", "invalid_email"],
+    ["unknown country", { nationality: "XX" }, "nationality", "invalid_nationality"],
+  ])("refuses a %s", (_label, change, field, code) => {
+    const result = checkoutDetailsSchema.safeParse({ ...details, ...change });
+    expect(result.success).toBe(false);
+    expect(fieldErrors(result.error!)[field]).toBe(code);
+  });
+
+  it("marks every bad traveler name by position", () => {
+    const result = checkoutDetailsSchema.safeParse({
+      ...details,
+      travelers: [
+        { fullName: "   ", type: "adult" },
+        { fullName: "x".repeat(121), type: "child" },
+      ],
+    });
+    expect(fieldErrors(result.error!)).toEqual({
+      "travelers.0.fullName": "invalid_name",
+      "travelers.1.fullName": "invalid_name",
+    });
+  });
+
+  it("refuses control characters in a name", () => {
+    const result = checkoutDetailsSchema.safeParse({
+      ...details,
+      travelers: [{ fullName: "Mona\u0000Adel", type: "adult" }],
+    });
+    expect(fieldErrors(result.error!)["travelers.0.fullName"]).toBe("invalid_name");
+  });
+
+  it("accepts 120 characters exactly", () => {
+    const result = checkoutDetailsSchema.safeParse({
+      ...details,
+      travelers: [{ fullName: "x".repeat(120), type: "adult" }],
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe("countries", () => {
+  it("lists every code once, named and sorted in the page language", () => {
+    const english = countryOptions("en");
+    expect(new Set(english.map((c) => c.code)).size).toBe(english.length);
+    expect(english.find((c) => c.code === "EG")?.name).toBe("Egypt");
+    expect(countryOptions("ar").find((c) => c.code === "EG")?.name).toBe("مصر");
+    const names = english.map((c) => c.name);
+    expect(names).toEqual([...names].sort(new Intl.Collator("en").compare));
+  });
+
+  it("knows real codes only", () => {
+    expect(isCountryCode("EG")).toBe(true);
+    expect(isCountryCode("XX")).toBe(false);
+    expect(isCountryCode("eg")).toBe(false);
+  });
+});
+
+describe("displayStatus", () => {
+  const now = new Date("2026-10-10T10:00:00Z");
+
+  it("labels a hold or open payment past its time as Expired, never storing it", () => {
+    expect(displayStatus("CHECKOUT_HOLD", "2026-10-10T09:59:59Z", now)).toBe("EXPIRED");
+    expect(displayStatus("PAYMENT_PENDING", "2026-10-10T10:00:00Z", now)).toBe("EXPIRED");
+    expect(displayStatus("CHECKOUT_HOLD", "2026-10-10T10:05:00Z", now)).toBe("CHECKOUT_HOLD");
+  });
+
+  it("never labels a confirmed booking Expired", () => {
+    expect(displayStatus("CONFIRMED", "2026-10-01T00:00:00Z", now)).toBe("CONFIRMED");
+    expect(isHoldActive("CONFIRMED", "2026-10-11T00:00:00Z", now)).toBe(false);
+  });
+});

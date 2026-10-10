@@ -1,0 +1,111 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { type BookingStatus, BOOKING_STATUSES } from "./status";
+import { REFERENCE_PATTERN } from "./schemas";
+import { checkoutToken, tokenMatches } from "./tokens";
+
+// The checkout loader (spec 0004 AC-14). Tourists have no database access at all (AC-18), so the
+// server reads the booking with the secret key, and only after the checkout cookie proved this is
+// the browser that made the hold. Nothing here is cached: every read is the live state.
+
+export type MandatoryFee = { label: string; per: "person" | "booking"; amountPiasters: number };
+
+export type CheckoutBooking = {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  holdExpiresAt: string;
+  adults: number;
+  children: number;
+  adultPricePiasters: number;
+  childPricePiasters: number;
+  totalPiasters: number;
+  departsAt: string;
+  mandatoryFees: MandatoryFee[];
+  freeCancellationHours: number;
+  locale: "en" | "ar";
+  tripId: string;
+  departureId: string;
+  trip: { title: string; slug: string; childMaxAge: number | null };
+  agencyName: string;
+  lead: { email: string | null; phone: string | null; nationality: string | null };
+  travelers: { position: number; fullName: string; type: "adult" | "child" }[];
+};
+
+const COLUMNS = `id, reference, status, hold_expires_at, adults, children, adult_price_piasters,
+  child_price_piasters, total_piasters, departs_at, mandatory_fees, free_cancellation_hours, locale,
+  token_version, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
+  trip:trips(title, slug, child_max_age), agency:agencies(name),
+  travelers:booking_travelers(position, full_name, type)`;
+
+function fees(value: unknown): MandatoryFee[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (!item || typeof item !== "object") return [];
+    const fee = item as Record<string, unknown>;
+    if (
+      typeof fee.label !== "string" ||
+      (fee.per !== "person" && fee.per !== "booking") ||
+      typeof fee.amount_piasters !== "number"
+    ) {
+      return [];
+    }
+    return [{ label: fee.label, per: fee.per, amountPiasters: fee.amount_piasters }];
+  });
+}
+
+/**
+ * The booking behind `/checkout/<reference>`, or null when the reference is unknown or the cookie
+ * token does not match (the page then renders the 404 page, so a reference alone reveals nothing).
+ */
+export async function loadCheckoutBooking(
+  reference: string,
+  cookieToken: string | undefined,
+): Promise<CheckoutBooking | null> {
+  if (!REFERENCE_PATTERN.test(reference) || !cookieToken) return null;
+
+  const { data, error } = await createAdminClient()
+    .from("bookings")
+    .select(COLUMNS)
+    .eq("reference", reference)
+    .maybeSingle();
+  if (error) throw new Error(`loadCheckoutBooking failed (${error.code ?? "unknown"}).`);
+  if (!data) return null;
+  if (
+    !tokenMatches(checkoutToken({ id: data.id, tokenVersion: data.token_version }), cookieToken)
+  ) {
+    return null;
+  }
+  if (!data.trip || !data.agency)
+    throw new Error("loadCheckoutBooking: booking without trip or agency.");
+
+  return {
+    id: data.id,
+    reference: data.reference,
+    status: (BOOKING_STATUSES as readonly string[]).includes(data.status)
+      ? (data.status as BookingStatus)
+      : "CHECKOUT_HOLD",
+    holdExpiresAt: data.hold_expires_at,
+    adults: data.adults,
+    children: data.children,
+    adultPricePiasters: data.adult_price_piasters,
+    childPricePiasters: data.child_price_piasters,
+    totalPiasters: data.total_piasters,
+    departsAt: data.departs_at,
+    mandatoryFees: fees(data.mandatory_fees),
+    freeCancellationHours: data.free_cancellation_hours,
+    locale: data.locale === "ar" ? "ar" : "en",
+    tripId: data.trip_id,
+    departureId: data.departure_id,
+    trip: { title: data.trip.title, slug: data.trip.slug, childMaxAge: data.trip.child_max_age },
+    agencyName: data.agency.name,
+    lead: { email: data.lead_email, phone: data.lead_phone, nationality: data.lead_nationality },
+    travelers: [...data.travelers]
+      .sort((a, b) => a.position - b.position)
+      .map((traveler) => ({
+        position: traveler.position,
+        fullName: traveler.full_name,
+        type: traveler.type === "child" ? "child" : "adult",
+      })),
+  };
+}

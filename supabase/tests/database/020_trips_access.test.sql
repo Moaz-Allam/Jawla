@@ -354,11 +354,14 @@ select results_eq(
 -- ---------------------------------------------------------------- the secret key holds nothing it did not earn
 reset role;
 select set_config('request.jwt.claims', '', true);
+-- Slice 04 (spec 0004) earned read access to trips and destinations for the checkout page; writes
+-- and the other tables stay closed.
 select is_empty(
-  $$ select t from unnest(array['public.destinations', 'public.trips', 'public.trip_media', 'public.agency_contacts']) t
-     where has_table_privilege('service_role', t, 'SELECT') or has_table_privilege('service_role', t, 'INSERT')
-        or has_table_privilege('service_role', t, 'UPDATE') or has_table_privilege('service_role', t, 'DELETE') $$,
-  'the secret key has no rights on the new tables (no slice earned them yet)'
+  $$ select t || ':' || p from unnest(array['public.destinations', 'public.trips', 'public.trip_media', 'public.agency_contacts']) t
+     cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
+     where has_table_privilege('service_role', t, p)
+       and (t || ':' || p) not in ('public.destinations:SELECT', 'public.trips:SELECT') $$,
+  'the secret key holds only the rights a slice earned (checkout reads trips and destinations)'
 );
 
 select * from finish();

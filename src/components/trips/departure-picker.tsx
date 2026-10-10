@@ -1,20 +1,27 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { buttonClasses } from "@/components/ui/button";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { TurnstileWidget } from "@/components/checkout/turnstile-widget";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { CalendarIcon, ClockIcon, MinusIcon, PlusIcon } from "@/components/ui/icons";
+import { Notice } from "@/components/ui/notice";
+import { useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { startCheckout } from "@/lib/bookings/actions";
+import { type ReserveError, reserveErrorMessage } from "@/lib/bookings/messages";
 import { bookingTotal } from "@/lib/bookings/pricing";
 import { maxTravelers, seatState } from "@/lib/departures/seats";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
+import { anonymousId, track } from "@/lib/observability/analytics";
 import { formatEgp, formatNumber } from "@/lib/trips/format";
 import { platform } from "@/config/platform";
 
-// Spec 0004 AC-7, AC-9: the trip page's Dates section. Seat numbers come from the database
-// (`api.trip_departures`) on page load and again when the tourist picks a date, changes travelers,
-// or comes back to the tab; nothing here is trusted later (the hold checks again, rule 1). The total
-// is display only (rule 2). Times are always Egypt (Cairo) time.
+// Spec 0004 AC-7, AC-9, AC-11 to AC-13: the trip page's Dates section. Seat numbers come from the
+// database (`api.trip_departures`) on page load and again when the tourist picks a date, changes
+// travelers, or comes back to the tab; nothing here is trusted later (the hold checks again, rule 1).
+// The total is display only (rule 2). Times are always Egypt (Cairo) time. Reserve Now runs the
+// Turnstile check, the server makes the hold, and the browser opens the checkout page.
 
 export type PickerDeparture = { id: string; departsAt: string; available: number };
 
@@ -29,6 +36,8 @@ type Props = {
   fees: { label: string; amount: string }[];
   /** False in the admin preview: no fetching, the numbers stay as rendered. */
   live: boolean;
+  /** The Turnstile site key while booking is open; null keeps Reserve Now closed ("Booking opens soon"). */
+  checkout: { siteKey: string } | null;
 };
 
 const chip =
@@ -43,8 +52,15 @@ export function DeparturePicker({
   childMaxAge,
   fees,
   live,
+  checkout,
 }: Props) {
   const t = useTranslations("trip.dates");
+  const tc = useTranslations("checkout");
+  const router = useRouter();
+  const [token, setToken] = useState("");
+  const [resetKey, setResetKey] = useState(0);
+  const [error, setError] = useState<ReserveError | null>(null);
+  const [pending, startReserve] = useTransition();
   const [departures, setDepartures] = useState(initialDepartures);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adults, setAdults] = useState(1);
@@ -93,12 +109,53 @@ export function DeparturePicker({
 
   function choose(id: string) {
     setSelectedId(id);
+    setError(null);
     void refresh();
   }
 
   function change(setter: (value: number) => void, value: number) {
     setter(value);
+    setError(null);
     void refresh();
+  }
+
+  const bookingOpen = live && checkout !== null;
+  const canReserve = bookingOpen && active !== null && !overLimit && token !== "" && !pending;
+
+  function reserve() {
+    if (!active || !canReserve) return;
+    const departureId = active.id;
+    setError(null);
+    startReserve(async () => {
+      let result: Awaited<ReturnType<typeof startCheckout>>;
+      try {
+        result = await startCheckout({
+          departureId,
+          adults,
+          children,
+          turnstileToken: token,
+          locale,
+          analyticsId: anonymousId(),
+        });
+      } catch {
+        result = { ok: false, code: "unexpected" };
+      }
+      if (result.ok) {
+        track("checkout_started", {
+          booking_reference: result.data.reference,
+          trip_id: tripId,
+          departure_id: departureId,
+          adults,
+          children,
+        });
+        router.push(`/checkout/${result.data.reference}`);
+        return;
+      }
+      // A Turnstile token works once: get a fresh one for the next try.
+      setResetKey((key) => key + 1);
+      setError(result);
+      void refresh();
+    });
   }
 
   if (departures.length === 0) {
@@ -180,7 +237,7 @@ export function DeparturePicker({
             );
           })}
         </ul>
-        {selectionGone && (
+        {selectionGone && !error && (
           <p role="status" className="text-small font-semibold text-danger">
             {t("selectedGone")}
           </p>
@@ -259,15 +316,41 @@ export function DeparturePicker({
         </div>
       )}
 
+      {bookingOpen && checkout && active && (
+        <TurnstileWidget
+          siteKey={checkout.siteKey}
+          action="reserve"
+          locale={locale}
+          onToken={setToken}
+          resetKey={resetKey}
+        />
+      )}
+
+      {error && <Notice tone="error">{reserveErrorMessage(tc, error, locale)}</Notice>}
+
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled className={buttonClasses("primary")}>
+        <Button
+          variant="primary"
+          disabled={!canReserve}
+          pending={pending}
+          pendingLabel={t("reserving")}
+          onClick={reserve}
+        >
           {t("reserve")}
-        </button>
+        </Button>
         <button type="button" disabled className={buttonClasses("secondary")}>
           {t("compare")}
         </button>
       </div>
-      <p className="text-small font-semibold text-ink-muted">{t("hint")}</p>
+      <p className="text-small text-ink-muted">
+        {!bookingOpen
+          ? t("hint")
+          : !active
+            ? t("pickDate")
+            : token === "" && !pending
+              ? t("checkingBrowser")
+              : t("holdHint", { minutes: formatNumber(platform.holdTtlMinutes, locale) })}
+      </p>
     </div>
   );
 }

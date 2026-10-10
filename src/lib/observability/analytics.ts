@@ -24,3 +24,9 @@ export function track(event: AnalyticsEvent, properties: Properties = {}) {
   if (!posthog.__loaded) return;
   posthog.capture(event, scrubPii(properties));
 }
+
+/** The visitor's anonymous PostHog id, so server events join their funnel (spec 0004 AC-33). */
+export function anonymousId(): string | undefined {
+  if (!posthog.__loaded) return undefined;
+  return posthog.get_distinct_id() || undefined;
+}

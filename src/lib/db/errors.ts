@@ -28,6 +28,17 @@ const GUARD_CODES = new Set([
   "departure_has_bookings",
   "allocation_below_floor",
   "departure_departed",
+  // spec 0004 slice 04 (checkout holds)
+  "departure_closed",
+  "invalid_travelers",
+  "too_many_holds",
+  "seats_unavailable",
+  "hold_expired",
+  "invalid_state",
+  "invalid_email",
+  "invalid_phone",
+  "invalid_nationality",
+  "invalid_name",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {
