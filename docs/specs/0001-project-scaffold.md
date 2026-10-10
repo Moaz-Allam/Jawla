@@ -88,7 +88,7 @@ Forces:
 - **AC-20**: Server logs: `instrumentation.ts` (stable in Next 16; **no** `experimental.instrumentationHook`
   flag) registers an OpenTelemetry `LoggerProvider` exporting to PostHog's OTLP logs endpoint, only
   when `NEXT_RUNTIME === 'nodejs'` and the key is set. Uses a **batch** processor with an explicit
-  flush after each request (`after()`), so logs survive serverless freeze. `service.name` = `jawla-web`,
+  flush after each request (`after()`), so logs survive serverless freeze. `service.name` = `leal-web`,
   plus `deployment.environment`. App code logs only through `src/lib/observability/logger.ts`.
 - **AC-21**: A test proves the logger and analytics helpers strip or reject tourist PII (name, email,
   phone, nationality) from log attributes and event properties (rule 3).
@@ -233,7 +233,7 @@ Deviations from the plan above, found while building; each is reflected in `AGEN
   `SUPABASE_SERVICE_ROLE_KEY` outside `admin.ts`.
 - **Session refresh** lives in `src/proxy.ts` (Next 16's replacement for `middleware.ts`), composed
   with next-intl's locale routing; `getClaims()` validates/refreshes.
-- **Local Supabase ports 553xx** so jawla runs alongside the owner's other local stack (543xx).
+- **Local Supabase ports 553xx** so Leal runs alongside the owner's other local stack (543xx).
 - **Local env**: `npm run db:env` writes the local stack's values to `.env.development.local`, so
   `next dev` never points at production.
 - **AC-9 (payments)**: `PaymentProvider` + HMAC-signed fake provider; the fake is refused when

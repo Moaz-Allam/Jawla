@@ -13,9 +13,9 @@ import { generateTemporaryPassword } from "../src/lib/auth/temporary-password.ts
 import { readLocalSupabase } from "./lib/local-supabase.mjs";
 
 export const SEED = {
-  admin: { email: "admin@jawla.local", displayName: "Local Admin" },
+  admin: { email: "admin@leal.local", displayName: "Local Admin" },
   agency: { slug: "demo-agency", name: "Demo Agency", nameAr: "وكالة تجريبية" },
-  agencyUser: { email: "agency@jawla.local", displayName: "Demo Agency Staff" },
+  agencyUser: { email: "agency@leal.local", displayName: "Demo Agency Staff" },
 };
 
 async function findUserId(admin, email) {

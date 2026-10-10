@@ -70,14 +70,14 @@ describe("scrubPii", () => {
 describe("stripSensitiveParams", () => {
   it("removes token/email/phone/code query params from absolute and relative URLs", () => {
     expect(
-      stripSensitiveParams("https://jawla.app/ar/booking?ref=BK-1&token=abc&email=a%40b.co"),
-    ).toBe("https://jawla.app/ar/booking?ref=BK-1");
+      stripSensitiveParams("https://leal.world/ar/booking?ref=BK-1&token=abc&email=a%40b.co"),
+    ).toBe("https://leal.world/ar/booking?ref=BK-1");
     expect(stripSensitiveParams("/booking?code=123456&ref=BK-1")).toBe("/booking?ref=BK-1");
   });
 
   it("leaves other values untouched", () => {
-    expect(stripSensitiveParams("https://jawla.app/trips/siwa?ref=BK-1")).toBe(
-      "https://jawla.app/trips/siwa?ref=BK-1",
+    expect(stripSensitiveParams("https://leal.world/trips/siwa?ref=BK-1")).toBe(
+      "https://leal.world/trips/siwa?ref=BK-1",
     );
     expect(stripSensitiveParams("not a url")).toBe("not a url");
   });

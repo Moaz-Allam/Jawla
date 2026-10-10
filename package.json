@@ -53,7 +53,7 @@
     "db:seed": "node scripts/db-seed.mjs",
     "admin:create": "node scripts/admin-create.mjs"
   },
-  "name": "jawla",
+  "name": "leal",
   "version": "0.1.0",
   "private": true,
   "engines": {

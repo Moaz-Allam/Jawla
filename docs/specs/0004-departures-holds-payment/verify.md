@@ -1,6 +1,6 @@
 # Verify: Departures, checkout holds, and XPay payment · spec 0004 · written 2026-10-09
 
-_Steps derived from spec 0004 acceptance criteria and its Value sourcing table. `/check verify` runs these per slice; `/test` locks the durable ones. Run locally: `npm run db:start`, `npm run db:env`, `npm run db:seed`, `npm run dev` with `PAYMENT_PROVIDER=fake`, `EMAIL_PROVIDER=outbox`, and Cloudflare's always passing Turnstile test keys; sign in as `admin@jawla.local`. Use a published trip with a child price for the steps below._
+_Steps derived from spec 0004 acceptance criteria and its Value sourcing table. `/check verify` runs these per slice; `/test` locks the durable ones. Run locally: `npm run db:start`, `npm run db:env`, `npm run db:seed`, `npm run dev` with `PAYMENT_PROVIDER=fake`, `EMAIL_PROVIDER=outbox`, and Cloudflare's always passing Turnstile test keys; sign in as `admin@leal.local`. Use a published trip with a child price for the steps below._
 
 ## Slice 03: departures and live seats
 

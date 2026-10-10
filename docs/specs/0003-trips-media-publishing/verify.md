@@ -1,6 +1,6 @@
 # Verify: Trips, media, and the public trip page (slice 02a) · spec 0003 · updated 2026-10-08
 
-_Steps derived from spec 0003 acceptance criteria (slice 02a) and its Value sourcing table. `/check verify` runs these; `/test` locks the durable ones. Run locally: `npm run db:start`, `npm run db:env`, `npm run db:seed`, `npm run dev`; sign in as `admin@jawla.local`._
+_Steps derived from spec 0003 acceptance criteria (slice 02a) and its Value sourcing table. `/check verify` runs these; `/test` locks the durable ones. Run locally: `npm run db:start`, `npm run db:env`, `npm run db:seed`, `npm run dev`; sign in as `admin@leal.local`._
 
 ## UI / manual
 
@@ -36,7 +36,7 @@ _Steps derived from spec 0003 acceptance criteria (slice 02a) and its Value sour
 - [ ] Duration: 1.5 hours → "1.5 hours"; 3 days 2 nights → "3 days, 2 nights" (Arabic plural forms on `/ar`) → value sourcing (duration)
 - [ ] Cover and order: move a different photo to first → it becomes the cover and the Open Graph image; videos never become the cover → value sourcing (cover, gallery order)
 - [ ] Image URLs go through `/_next/image?url=<supabase>/storage/v1/object/public/media/...` → value sourcing (image URL)
-- [ ] Page metadata: title "<trip title> | Jawla" (Arabic "| جولة"), description = summary, canonical to its own language, `en` / `ar` / `x-default` alternates, `og:image` with `w=1200` → AC-13
+- [ ] Page metadata: title "<trip title> | Leal" (Arabic pages too), description = summary, canonical to its own language, `en` / `ar` / `x-default` alternates, `og:image` with `w=1200` → AC-13
 - [ ] Cancellation wording and chip use `platform.freeCancellationHoursBeforeDeparture` (24) → value sourcing (cancellation)
 - [ ] With PostHog configured, one `trip_viewed` per public page open with `trip_id`, `trip_slug`, `locale` and nothing else → AC-14
 - [ ] Missing items list after a refused publish comes from `publishReadiness` and matches the database refusal → value sourcing (missing items)

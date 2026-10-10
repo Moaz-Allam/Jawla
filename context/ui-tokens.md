@@ -71,5 +71,6 @@ Motion stays minimal (brief §28: no excessive animation).
 
 ## Brand
 
-Brand name and logo are placeholders (brief §26): **"Jawla" / "جولة"**, read from one config module,
-never hardcoded in components. Text logo until final.
+Brand name **"Leal"** (owner 2026-10-10, domain `leal.world`; Arabic pages use the same Latin name), read
+from one config module (`src/config/brand.ts`), never hardcoded in components. The logo is still a
+placeholder (brief §26): text logo until final.

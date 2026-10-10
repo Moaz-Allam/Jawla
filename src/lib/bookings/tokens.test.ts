@@ -73,6 +73,6 @@ describe("tokenMatches", () => {
 
 describe("checkoutCookieName", () => {
   it("is one cookie per reference", () => {
-    expect(checkoutCookieName("BK-7KQ2MX")).toBe("jawla_ck_BK-7KQ2MX");
+    expect(checkoutCookieName("BK-7KQ2MX")).toBe("leal_ck_BK-7KQ2MX");
   });
 });

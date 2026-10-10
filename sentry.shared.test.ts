@@ -18,13 +18,13 @@ describe("sentryDataCollection", () => {
 
 // Spec 0004 AC-28: booking links carry an access token that must never reach Sentry.
 describe("scrubEvent and scrubBreadcrumb", () => {
-  const link = "https://jawla-coral.vercel.app/ar/bookings/BK-7KQ2MX?token=secret-token&lang=ar";
+  const link = "https://leal.world/ar/bookings/BK-7KQ2MX?token=secret-token&lang=ar";
 
   it("strips the token from the request URL and query string", () => {
     const event = scrubEvent({
       request: { url: link, query_string: "token=secret-token&lang=ar" },
     });
-    expect(event.request?.url).toBe("https://jawla-coral.vercel.app/ar/bookings/BK-7KQ2MX?lang=ar");
+    expect(event.request?.url).toBe("https://leal.world/ar/bookings/BK-7KQ2MX?lang=ar");
     expect(event.request?.query_string).toBe("lang=ar");
   });
 

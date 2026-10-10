@@ -182,13 +182,13 @@ describe("tripMetadata (AC-13)", () => {
     title: "Blue Hole snorkel",
     summary: "Snorkel the reef",
     slug: "blue-hole",
-    brandName: "Jawla",
+    brandName: "Leal",
     ogImage: { url: "/_next/image?url=x&w=1200&q=75", height: 800 },
   };
 
   it("builds the title, description, canonical, alternates, and Open Graph", () => {
     expect(tripMetadata({ ...input, locale: "en" })).toEqual({
-      title: { absolute: "Blue Hole snorkel | Jawla" },
+      title: { absolute: "Blue Hole snorkel | Leal" },
       description: "Snorkel the reef",
       alternates: {
         canonical: "/trips/blue-hole",
@@ -201,7 +201,7 @@ describe("tripMetadata (AC-13)", () => {
       openGraph: {
         type: "website",
         url: "/trips/blue-hole",
-        siteName: "Jawla",
+        siteName: "Leal",
         title: "Blue Hole snorkel",
         description: "Snorkel the reef",
         locale: "en_US",
@@ -212,9 +212,9 @@ describe("tripMetadata (AC-13)", () => {
   });
 
   it("points the Arabic page's canonical at itself", () => {
-    const metadata = tripMetadata({ ...input, locale: "ar", brandName: "جولة" });
+    const metadata = tripMetadata({ ...input, locale: "ar", brandName: "Leal" });
     expect(metadata.alternates?.canonical).toBe("/ar/trips/blue-hole");
-    expect(metadata.title).toEqual({ absolute: "Blue Hole snorkel | جولة" });
+    expect(metadata.title).toEqual({ absolute: "Blue Hole snorkel | Leal" });
   });
 
   it("takes the 1x candidate of a srcSet", () => {
