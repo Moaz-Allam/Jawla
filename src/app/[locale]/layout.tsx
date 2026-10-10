@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { brand } from "@/config/brand";
 import { localeDirection, routing } from "@/i18n/routing";
 import { siteUrl } from "@/lib/site";
@@ -39,6 +40,7 @@ export default async function LocaleLayout({ children, params }: Props) {
     >
       <body className="min-h-dvh font-sans text-body antialiased">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <Analytics />
       </body>
     </html>
   );
