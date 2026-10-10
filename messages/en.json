@@ -578,6 +578,41 @@
         },
         "thisDate": "This date"
       }
+    },
+    "departure": {
+      "back": "Back to the trip",
+      "title": "Departure on {when}",
+      "seats": {
+        "allocated": "Seats",
+        "confirmed": "Booked",
+        "held": "Held",
+        "available": "Available"
+      },
+      "bookings": {
+        "title": "Bookings",
+        "empty": "No bookings or holds yet.",
+        "reference": "Reference",
+        "status": "Status",
+        "travelers": "Travelers",
+        "total": "Total",
+        "lead": "Lead traveler",
+        "contact": "Email and phone",
+        "nationality": "Nationality",
+        "created": "Created (Egypt time)",
+        "counts": "{adults, plural, one {# adult} other {# adults}}{children, plural, =0 {} one {, # child} other {, # children}}",
+        "erased": "Erased",
+        "expiredNote": "Expired: a hold whose {minutes} minutes ran out without payment. Its seats are free again. Details of abandoned checkouts are erased {days} days after the hold ended.",
+        "statuses": {
+          "CHECKOUT_HOLD": "Hold",
+          "PAYMENT_PENDING": "Payment pending",
+          "EXPIRED": "Expired",
+          "CONFIRMED": "Confirmed",
+          "COMPLETED": "Completed",
+          "CUSTOMER_CANCELLED": "Cancelled by tourist",
+          "AGENCY_CANCELLED": "Cancelled by agency",
+          "ADMIN_CANCELLED": "Cancelled by us"
+        }
+      }
     }
   },
   "trip": {
@@ -655,7 +690,11 @@
       "totalFor": "{count, plural, one {for {travelers} traveler} other {for {travelers} travelers}}",
       "feesOnSite": "+ <name>{label}</name>: {amount}, paid on site",
       "selectedGone": "That date is no longer available. Please pick another one.",
-      "scrollToDates": "Choose a date"
+      "scrollToDates": "Choose a date",
+      "reserving": "Reserving…",
+      "pickDate": "Pick a date to reserve.",
+      "checkingBrowser": "Checking your browser…",
+      "holdHint": "We hold your seats for {minutes} minutes while you enter your details."
     },
     "itinerary": {
       "day": "Day {day}",
@@ -717,5 +756,86 @@
       "pickupArea": "pickup area",
       "photo": "photos"
     }
+  },
+  "checkout": {
+    "metaTitle": "Your reservation {reference}",
+    "title": "Enter your details",
+    "reference": "Reservation {reference}",
+    "timer": "Seats held for {time}",
+    "timerHint": "We hold your seats for {minutes} minutes. After that they go back to other travelers.",
+    "summary": {
+      "title": "Order summary",
+      "show": "Show order summary",
+      "by": "by {agency}",
+      "date": "Date",
+      "egyptTime": "Egypt time",
+      "travelers": "Travelers",
+      "adults": "{count, plural, one {{number} adult} other {{number} adults}}",
+      "children": "{count, plural, one {{number} child} other {{number} children}}",
+      "line": "{travelers} × {price}",
+      "total": "Total",
+      "totalNote": "Paid online in EGP. Nothing is added at payment.",
+      "feesTitle": "Paid on site",
+      "feesIntro": "Paid to the agency on the day, never online."
+    },
+    "cancellation": {
+      "title": "Cancellation policy",
+      "accept": "By paying you accept the cancellation policy."
+    },
+    "form": {
+      "leadTitle": "Lead traveler",
+      "leadIntro": "We send your booking confirmation here and contact you only about this booking.",
+      "fullName": "Full name",
+      "email": "Email",
+      "phone": "Phone or WhatsApp",
+      "phoneHint": "With + and the country code, for example +20 100 123 4567",
+      "nationality": "Nationality",
+      "nationalityPlaceholder": "Choose a nationality",
+      "othersTitle": "Other travelers",
+      "othersIntro": "Full names only, as on their ID.",
+      "traveler": "Traveler {number}, {type}",
+      "adult": "adult",
+      "child": "child",
+      "save": "Save details",
+      "saving": "Saving…",
+      "saved": "Details saved. Payment opens soon."
+    },
+    "cancel": {
+      "button": "Cancel reservation",
+      "confirm": "Cancel this reservation? Your seats go back to other travelers.",
+      "yes": "Yes, cancel",
+      "keep": "Keep my seats",
+      "cancelling": "Cancelling…",
+      "done": "Your reservation is cancelled and the seats are released.",
+      "back": "Back to the trip"
+    },
+    "expired": {
+      "title": "Your seat reservation expired",
+      "body": "Your seat reservation expired. Please check availability again.",
+      "action": "Check availability"
+    },
+    "support": {
+      "contact": "Contact support",
+      "soon": "WhatsApp support coming soon",
+      "message": "Hi, I need help with booking {reference}."
+    },
+    "errors": {
+      "bot_check_failed": "We couldn't verify your browser. Please try again.",
+      "rate_limited": "{count, plural, one {Too many attempts. Please try again in {minutes} minute.} other {Too many attempts. Please try again in {minutes} minutes.}}",
+      "too_many_holds": "You already have 2 reservations in progress. Finish or cancel one, or try again at {time}.",
+      "too_many_holds_later": "You already have 2 reservations in progress. Finish or cancel one, or try again later.",
+      "departure_closed": "This date is no longer available. Please pick another one.",
+      "invalid_travelers": "Choose 1 to 10 travelers, with at least one adult.",
+      "seats_unavailable": "{count, plural, one {Only {available} seat is still available for this departure.} other {Only {available} seats are still available for this departure.}}",
+      "sold_out": "This date just sold out.",
+      "hold_expired": "Your seat reservation expired. Please check availability again.",
+      "invalid_state": "This reservation can't be changed anymore.",
+      "invalid_name": "Enter the full name.",
+      "invalid_email": "Enter a valid email address.",
+      "invalid_phone": "Enter the number with + and the country code, for example +20 100 123 4567.",
+      "invalid_nationality": "Choose a nationality.",
+      "unexpected": "Something went wrong. Please try again."
+    },
+    "timerWarning": "One minute left to finish your details."
   }
 }

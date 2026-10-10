@@ -18,6 +18,10 @@ select is(
   ),
   array[
     'admin_trip_departures(p_trip_id uuid): authenticated',
+    'checkout_cancel_hold(p_booking_id uuid): service_role',
+    'checkout_create_hold(p_departure_id uuid, p_adults integer, p_children integer, p_client_hash text, p_locale text, p_hold_minutes integer, p_cutoff_hours integer, p_max_travelers integer, p_max_active_holds integer, p_commission_bps integer, p_free_cancellation_hours integer, p_analytics_id text): service_role',
+    'checkout_save_details(p_booking_id uuid, p_email text, p_phone text, p_nationality text, p_travelers jsonb): service_role',
+    'consume_rate_limit(p_key text, p_max integer, p_window_seconds integer): service_role',
     'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated'
   ],
   'every api function and who may execute it is on the reviewed list'

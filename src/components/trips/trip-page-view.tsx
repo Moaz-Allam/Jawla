@@ -61,12 +61,15 @@ export async function TripPageView({
   locale,
   departures,
   preview = false,
+  checkout = null,
 }: {
   trip: TripPage;
   locale: AppLocale;
   /** Spec 0004 AC-7: bookable departures with available seats, read from the database. */
   departures: PickerDeparture[];
   preview?: boolean;
+  /** Spec 0004 AC-11: the Turnstile site key while booking is open (never in the admin preview). */
+  checkout?: { siteKey: string } | null;
 }) {
   const t = await getTranslations({ locale, namespace: "trip" });
   const hours = platform.freeCancellationHoursBeforeDeparture;
@@ -299,7 +302,9 @@ export async function TripPageView({
             {priceBlock}
             <div className="hidden flex-col gap-2 lg:flex">
               {reserveButton("w-full")}
-              <p className="text-center text-small text-ink-muted">{t("dates.hint")}</p>
+              <p className="text-center text-small text-ink-muted">
+                {checkout && !preview ? t("dates.pickDate") : t("dates.hint")}
+              </p>
             </div>
           </div>
         </div>
@@ -324,6 +329,7 @@ export async function TripPageView({
                   amount: costAmount(cost),
                 }))}
                 live={!preview}
+                checkout={preview ? null : checkout}
               />
             </section>
 

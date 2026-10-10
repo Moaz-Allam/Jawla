@@ -11,7 +11,7 @@ _Steps derived from spec 0004 acceptance criteria and its Value sourcing table. 
 - [ ] Change the time of an empty departure → saved; cancel it with confirmation → status Cancelled, read only → AC-4, AC-5
 - [ ] `/trips/<slug>` at 390px: Dates shows chips "Fri 16 Oct · 07:00 Egypt time" style, "10 seats available", the one with 3 seats says "Only 3 seats left", the cancelled one is gone, a departure 20 hours away never appears → AC-7
 - [ ] Price row and price card: "EGP 1,500 per adult" and "EGP 900 per child (up to age 11)"; a trip without a child price still says "per person" → AC-8
-- [ ] Pick a date, set 2 adults and 1 child → total "EGP 3,900" plus the on site fees line; the steppers stop at 10 travelers or the seats available; adults cannot go below 1; Reserve Now disabled with "Booking opens soon" → AC-9
+- [ ] Pick a date, set 2 adults and 1 child → total "EGP 3,900" plus the on site fees line; the steppers stop at 10 travelers or the seats available; adults cannot go below 1; Reserve Now enabled once the Turnstile check passes (slice 03 alone showed "Booking opens soon") → AC-9
 - [ ] `/ar/trips/<slug>`: chips right to left, Western digits, arrows mirrored, Egypt time label in Arabic → AC-7
 - [ ] Anonymous REST probe: `select` on `departures` refused; `rpc/trip_departures` with header `Content-Profile: api` for a draft trip returns nothing; `rpc/create_departures` and `rpc/admin_trip_departures` refused → AC-7
 - [ ] Audit page, filter Departures: created, updated (seats 10 → 3), cancelled, each naming the trip and the Cairo time; `trip.updated` shows the child price → AC-8, AC-10
@@ -28,7 +28,7 @@ _Steps derived from spec 0004 acceptance criteria and its Value sourcing table. 
 - [ ] Switch to Cloudflare's always failing test secret → Reserve Now says "We couldn't verify your browser. Please try again." and no booking row appears → AC-11
 - [ ] Try 4 seats on a date with 3 available → "Only 3 seats are still available for this departure." → AC-13
 - [ ] Admin departure page: the booking shows with reference, status, counts, total, lead details masked from recording; an ended hold says "Expired" → AC-19
-- [ ] Run `select private.purge_abandoned_checkouts()` after moving an unpaid hold's end to 8 days ago → travelers and contacts gone, row kept, `details_erased_at` set; a 6 day old one untouched → AC-17
+- [ ] Run `select private.purge_abandoned_checkouts(7)` after moving an unpaid hold's end to 8 days ago → travelers and contacts gone, row kept, `details_erased_at` set; a 6 day old one untouched → AC-17
 - [ ] Anonymous and agency REST probes on `bookings`, `booking_travelers`, `rate_limits`, and `rpc/checkout_create_hold` → all refused → AC-18
 
 ## Slice 05: payment and confirmation

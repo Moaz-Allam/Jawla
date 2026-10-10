@@ -8,7 +8,7 @@ import { CloseIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useHydrated } from "@/components/ui/use-hydrated";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import {
   cancelDeparture,
   createDepartures,
@@ -112,6 +112,7 @@ export function DeparturesPanel({
         </p>
       ) : (
         <DepartureTable
+          tripId={tripId}
           rows={upcoming}
           salesCloseBefore={salesCloseBefore}
           actions={(departure) => (
@@ -202,7 +203,9 @@ export function DeparturesPanel({
               {showPast ? t("hidePast") : t("showPast", { count: past.length })}
             </Button>
           </div>
-          {showPast && <DepartureTable rows={past} salesCloseBefore={salesCloseBefore} />}
+          {showPast && (
+            <DepartureTable tripId={tripId} rows={past} salesCloseBefore={salesCloseBefore} />
+          )}
         </div>
       )}
 
@@ -237,11 +240,13 @@ function StatusCell({
 }
 
 function DepartureTable({
+  tripId,
   rows,
   salesCloseBefore,
   actions,
   below,
 }: {
+  tripId: string;
   rows: AdminDeparture[];
   salesCloseBefore: string;
   actions?: (departure: AdminDeparture) => ReactNode;
@@ -284,9 +289,15 @@ function DepartureTable({
             return (
               <DepartureRows key={departure.id} extra={extra} columns={actions ? 7 : 6}>
                 <td className={`${cell} font-semibold whitespace-nowrap`}>
-                  <time dateTime={departure.departsAt}>
-                    {formatDepartureDateTime(departure.departsAt)}
-                  </time>
+                  {/* Spec 0004 AC-19: each departure's bookings live on its own page. */}
+                  <Link
+                    href={`/admin/trips/${tripId}/departures/${departure.id}`}
+                    className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <time dateTime={departure.departsAt}>
+                      {formatDepartureDateTime(departure.departsAt)}
+                    </time>
+                  </Link>
                 </td>
                 <td className={cell}>
                   <StatusCell departure={departure} salesCloseBefore={salesCloseBefore} />

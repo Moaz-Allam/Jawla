@@ -57,3 +57,38 @@ export function overflowX(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
 }
+
+/** The Cairo calendar date `days` from now, `YYYY-MM-DD` (departures are always Cairo time). */
+export function cairoDate(days: number): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Cairo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(new Date(Date.now() + days * 86_400_000))
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** Adds one departure through the editor's Departures panel (spec 0004 AC-2). */
+export async function addDeparture(page: Page, date: string, seats: number) {
+  const panel = page.getByRole("region", { name: "Departures" });
+  await panel.getByLabel("Date 1", { exact: true }).fill(date);
+  await panel.getByLabel("Departure time (Egypt time)").fill("07:00");
+  await panel.getByLabel("Seats per departure").fill(String(seats));
+  await panel.getByRole("button", { name: "Add departures" }).click();
+  await expect(panel.getByRole("status").filter({ hasText: "1 departure added." })).toBeVisible();
+}
+
+/**
+ * A visitor's own network address from the IPv6 documentation range, one /64 per context, so the
+ * per address Reserve Now limits (spec 0004 AC-12) never mix parallel or repeated runs. Locally the
+ * app reads `x-real-ip`; on Vercel the platform overwrites it with the real address.
+ */
+export function visitorAddress(): Record<string, string> {
+  const group = () => Math.floor(Math.random() * 0xffff).toString(16);
+  return { "x-real-ip": `2001:db8:${group()}:${group()}::1` };
+}

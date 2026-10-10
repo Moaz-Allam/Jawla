@@ -1,6 +1,12 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
-import { sentryDataCollection, sentryDsn, sentryEnvironment } from "../sentry.shared";
+import {
+  scrubBreadcrumb,
+  scrubEvent,
+  sentryDataCollection,
+  sentryDsn,
+  sentryEnvironment,
+} from "../sentry.shared";
 import { isStaffPath } from "./lib/auth/paths";
 import { stripSensitiveParams } from "./lib/observability/pii";
 
@@ -35,6 +41,9 @@ Sentry.init({
   replaysOnErrorSampleRate: onStaffPage ? 0 : 1.0,
 
   dataCollection: sentryDataCollection,
+  beforeSend: scrubEvent,
+  beforeSendTransaction: scrubEvent,
+  beforeBreadcrumb: scrubBreadcrumb,
 });
 
 // Runs before a client navigation renders: stop recorders before a staff page's first snapshot,

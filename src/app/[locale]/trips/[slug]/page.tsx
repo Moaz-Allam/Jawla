@@ -9,6 +9,7 @@ import { PublicHeader } from "@/components/public/public-header";
 import { TripPageView } from "@/components/trips/trip-page-view";
 import { TripViewed } from "@/components/trips/trip-viewed";
 import { brand } from "@/config/brand";
+import { turnstileSiteKey } from "@/lib/bookings/turnstile";
 import { publicTripDepartures } from "@/lib/departures/queries";
 import { routing } from "@/i18n/routing";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/admin/schemas";
@@ -63,12 +64,19 @@ export default async function TripPage({ params }: Props) {
   const trip = await loadPublicTrip(slug);
   if (!trip) notFound();
   const departures = await publicTripDepartures(trip.id);
+  // A deployment without Turnstile keys keeps Reserve Now closed (spec 0004 AC-35, owner step S10).
+  const siteKey = turnstileSiteKey();
 
   return (
     <>
       <PublicHeader locale={locale} />
       <main>
-        <TripPageView trip={trip} locale={locale} departures={departures} />
+        <TripPageView
+          trip={trip}
+          locale={locale}
+          departures={departures}
+          checkout={siteKey ? { siteKey } : null}
+        />
       </main>
       <TripViewed tripId={trip.id} slug={trip.slug} locale={locale} />
     </>

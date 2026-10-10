@@ -4,7 +4,13 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
-import { sentryDataCollection, sentryDsn, sentryEnvironment } from "./sentry.shared";
+import {
+  scrubBreadcrumb,
+  scrubEvent,
+  sentryDataCollection,
+  sentryDsn,
+  sentryEnvironment,
+} from "./sentry.shared";
 
 Sentry.init({
   dsn: sentryDsn,
@@ -14,4 +20,7 @@ Sentry.init({
   tracesSampleRate: 1,
 
   dataCollection: sentryDataCollection,
+  beforeSend: scrubEvent,
+  beforeSendTransaction: scrubEvent,
+  beforeBreadcrumb: scrubBreadcrumb,
 });

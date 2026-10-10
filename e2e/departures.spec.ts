@@ -95,8 +95,10 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
   await expect(visitor.getByText("for 3 travelers")).toBeVisible();
   await expect(visitor.getByText("Age 12 and over")).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Fewer Adults" })).toBeEnabled();
-  // Checkout opens with slice 04.
-  await expect(visitor.locator("#dates").getByText("Booking opens soon")).toBeVisible();
+  // Slice 04: Reserve Now opens once the Turnstile check (test keys locally) gives a token.
+  await expect(visitor.locator("#dates").getByRole("button", { name: "Reserve Now" })).toBeEnabled({
+    timeout: 20_000,
+  });
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // Arabic: right to left, Western digits, Arabic plural forms.

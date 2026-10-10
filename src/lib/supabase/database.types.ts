@@ -16,6 +16,20 @@ export type Database = {
               "allocated_seats": number,"available_seats": number,"cancelled_at": string,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
             }[]
                            },
+"checkout_cancel_hold":
+{ Args: { "p_booking_id": string }; Returns: boolean
+                           },
+"checkout_create_hold":
+{ Args: { "p_adults": number,"p_analytics_id"?: string,"p_children": number,"p_client_hash": string,"p_commission_bps": number,"p_cutoff_hours": number,"p_departure_id": string,"p_free_cancellation_hours": number,"p_hold_minutes": number,"p_locale": string,"p_max_active_holds": number,"p_max_travelers": number }; Returns: {
+              "booking_id": string,"booking_reference": string,"expires_at": string
+            }[]
+                           },
+"checkout_save_details":
+{ Args: { "p_booking_id": string,"p_email": string,"p_nationality": string,"p_phone": string,"p_travelers": Json }; Returns: undefined
+                           },
+"consume_rate_limit":
+{ Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
+                           },
 "trip_departures":
 { Args: { "p_cutoff_hours": number,"p_trip_id": string }; Returns: {
               "available_seats": number,"departs_at": string,"id": string
@@ -75,6 +89,56 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"booking_travelers": {
+                  Row: {
+                    "booking_id": string,"created_at": string,"full_name": string,"id": string,"position": number,"type": string
+                  }
+                  Insert: {
+                    "booking_id": string,"created_at"?: string,"full_name": string,"id"?: string,"position": number,"type": string
+                  }
+                  Update: {
+                    "booking_id"?: string,"created_at"?: string,"full_name"?: string,"id"?: string,"position"?: number,"type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_travelers_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bookings": {
+                  Row: {
+                    "adult_price_piasters": number,"adults": number,"agency_id": string,"analytics_id": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"child_price_piasters": number,"children": number,"client_hash": string | null,"commission_bps": number,"confirmation_email_sent_at": string | null,"confirmed_at": string | null,"created_at": string,"currency": string,"departs_at": string,"departure_id": string,"details_erased_at": string | null,"free_cancellation_hours": number,"hold_expires_at": string,"hold_extended": boolean,"id": string,"lead_email": string | null,"lead_nationality": string | null,"lead_phone": string | null,"locale": string,"mandatory_fees": NonNullable<Json>,"ops_email_sent_at": string | null,"reference": string,"refund_email_sent_at": string | null,"seats": number | null,"status": string,"token_version": number,"total_piasters": number,"trip_id": string,"updated_at": string
+                  }
+                  Insert: {
+                    "adult_price_piasters": number,"adults": number,"agency_id": string,"analytics_id"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"child_price_piasters": number,"children": number,"client_hash"?: string | null,"commission_bps": number,"confirmation_email_sent_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"departs_at": string,"departure_id": string,"details_erased_at"?: string | null,"free_cancellation_hours": number,"hold_expires_at": string,"hold_extended"?: boolean,"id"?: string,"lead_email"?: string | null,"lead_nationality"?: string | null,"lead_phone"?: string | null,"locale": string,"mandatory_fees"?: NonNullable<Json>,"ops_email_sent_at"?: string | null,"reference": string,"refund_email_sent_at"?: string | null,"seats"?: never,"status": string,"token_version"?: number,"total_piasters": number,"trip_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "adult_price_piasters"?: number,"adults"?: number,"agency_id"?: string,"analytics_id"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"child_price_piasters"?: number,"children"?: number,"client_hash"?: string | null,"commission_bps"?: number,"confirmation_email_sent_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"departs_at"?: string,"departure_id"?: string,"details_erased_at"?: string | null,"free_cancellation_hours"?: number,"hold_expires_at"?: string,"hold_extended"?: boolean,"id"?: string,"lead_email"?: string | null,"lead_nationality"?: string | null,"lead_phone"?: string | null,"locale"?: string,"mandatory_fees"?: NonNullable<Json>,"ops_email_sent_at"?: string | null,"reference"?: string,"refund_email_sent_at"?: string | null,"seats"?: never,"status"?: string,"token_version"?: number,"total_piasters"?: number,"trip_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bookings_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_departure_id_fkey"
+      columns: ["departure_id"]
+isOneToOne: false
+      referencedRelation: "departures"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bookings_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"departures": {
                   Row: {
                     "allocated_seats": number,"cancelled_at": string | null,"created_at": string,"created_by": string | null,"departs_at": string,"id": string,"status": string,"trip_id": string,"updated_at": string
@@ -103,6 +167,19 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"slug"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"rate_limits": {
+                  Row: {
+                    "count": number,"key": string,"window_start": string
+                  }
+                  Insert: {
+                    "count"?: number,"key": string,"window_start": string
+                  }
+                  Update: {
+                    "count"?: number,"key"?: string,"window_start"?: string
                   }
                   Relationships: [
                     

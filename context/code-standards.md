@@ -140,6 +140,21 @@ Set at position 00 (2026-09-27):
 - Departure times: Cairo wall clock in, `private.cairo_instant` converts; display with the helpers in `src/lib/departures/time.ts`. Compare instants with `Date.parse`, never as strings (Postgres and JavaScript format them differently).
 - Refusals that need values (a date, a floor) carry JSON in the error detail; read it with `dbError()` and pass it to the message.
 
+## Checkout and tourist access (position 04)
+
+- Tourists have no database access. A checkout action proves what it must first (Turnstile and the
+  address limits for a new hold; the `jawla_ck_<reference>` cookie token for anything on an existing
+  booking), then calls one `api.checkout_*` function through `createAdminClient()`. Never give the
+  browser a booking id or a token it could replay elsewhere.
+- Tokens are HMACs from `src/lib/bookings/tokens.ts` (`checkoutToken`, `linkToken`), compared with
+  `tokenMatches` (constant time), never stored. A missing or wrong token renders the normal 404.
+- Addresses are stored only as `clientHash(addressKey(raw))` (IPv6 by its /64). Settings for holds
+  come from `platform.ts`, passed into the database function, never from the browser.
+- `isDeployment()` and `appOrigin()` in `src/lib/site.ts`: secrets fail closed on deployments, test
+  keys and local fallbacks only off them. Never build a URL from the request's Host header.
+- E2E visitors that reserve use `visitorAddress()` (their own `x-real-ip`) so the per address
+  limits never mix runs.
+
 ## Error handling
 
 - Expected failures (seats no longer available, hold expired, invalid input) are return values:

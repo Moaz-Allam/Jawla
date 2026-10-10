@@ -88,15 +88,34 @@ in `project-overview.md` §6).*
   confirmed `api` serves `trip_departures` to anon, refuses `admin_trip_departures` and the departures
   table, and `private` stays unexposed. CI green. **PR #4 squash-merged to `main` (`8c68e44`). Position
   03 done.**
-- **Next:** slice 04, the checkout hold (`/develop`, spec 0004 tasks 7 to 12; needs S10 Turnstile keys
-  before it deploys). Owner setups S1 (XPay), S5, S6, S7, S10 on 2026-10-10.
+- **2026-10-10:** Position 04 (spec 0004 slice 04, tasks 7 to 12) built on `pos/04-checkout-hold`, not
+  committed: skills reviewed (Resend vendored markdown only, Turnstile's Next.js reference only,
+  PostHog's declined; AGENTS.md updated), migration `checkout_holds` (bookings as holds, travelers,
+  rate limits, the real seat counter, `api.checkout_create_hold` / `checkout_save_details` /
+  `checkout_cancel_hold` / `consume_rate_limit`, the booking guard, the daily purge on pg_cron), server
+  pieces (HMAC tokens, address hash with IPv6 /64, Turnstile siteverify, rate limit, loader, actions,
+  Sentry token scrubbing), Reserve Now with the managed Turnstile widget, the checkout page (countdown,
+  summary, fees, policy, details form, cancel, expired), the admin departure bookings page.
+  pgTAP 456/456 (new 040 and the 041 races), unit 352/352, e2e 15/15 (with 2 workers; 4 local workers
+  timed out under load), typecheck/lint/lint:rtl/format clean, `db lint` clean for the new functions.
+  Checked in the browser at 375px in English and Arabic: hold, field errors, save, cancel, expiry,
+  sold out refusal, 404 without the cookie, `noindex`, admin page with "Expired" and masked contacts.
+  **The migration is not on the cloud project.**
+- **Next:** owner: S10 Turnstile keys and `APP_HMAC_SECRET` in Vercel (until then deployments keep
+  Reserve Now closed with "Booking opens soon"); sign the Supabase CLI back in to Jawla before the push.
+  Then the 04 PR, `db push` of `checkout_holds` (dry run first), merge; then slice 05 (`/develop`,
+  tasks 13 to 20). Owner setups S1 (XPay), S5, S6, S7 still open.
   Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
 
 ## Blockers
 
 - ✅ `api` exposed on the cloud project (2026-10-09). `jawla-staging` must expose it too at G3.
 - **Supabase CLI account:** the CLI on this machine is shared with another project (alqafila); check
-  `npx supabase projects list` shows Jawla before any `db push`.
+  `npx supabase projects list` shows Jawla before any `db push`. On 2026-10-10 it listed only
+  alqafila again: the owner signs it in to Jawla before the `checkout_holds` push.
+- **Before slice 04 deploys (fail closed):** `APP_HMAC_SECRET` (32+ random characters),
+  `TURNSTILE_SECRET_KEY`, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel (all environments). Without
+  the site key a deployment shows Reserve Now closed; without the other two checkout throws.
 - **Owner steps for position 01 (cloud project):** ✅ both migrations applied. ✅ First admin created
   and signs in (AC-15). ✅ Public sign up off: probe on 2026-10-08 returned `422 signup_disabled`
   (AC-3). ☐ **Minimum password length 12**: Supabase dashboard → Authentication → Sign In /
@@ -137,6 +156,10 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-10 | Position 04 build choices: off deployments a Turnstile test key result (`result_with_testing_key`) is accepted without the action and hostname checks, on deployments never; a deployment without the site key keeps Reserve Now closed instead of erroring; Turnstile is checked before the rate limit (bots never write to it); `api.checkout_create_hold` takes the settings from `platform.ts` with `p_analytics_id` optional and last; the booking guard refuses a snapshot that differs from the trip and departure (`invalid_snapshot`); `invalid_settings` and `invalid_client_hash` mean a server bug; Cancel reservation shows a "cancelled" state in place; "Expired" is computed in app code with the server clock on the admin page | Default | spec 0004 (in place where it matters), code |
+| 2026-10-10 | Skill review (spec 0004 task 7): Resend vendored as markdown only (no SDK, per the spec); Turnstile vendored as one reference file (its wizard creates widgets and handles secrets, owner steps); PostHog instrumentation declined (generic, and its `identify` example sends email, rule 3). Owner may override | Default (owner picked them "after review") | AGENTS.md skills |
+| 2026-10-10 | E2E: every visitor context sends its own documentation range `x-real-ip` (Vercel overwrites it in deployments), so per address limits never mix parallel or repeated runs; time passing is one SQL statement through `npx supabase db query --local` | Default | e2e/support |
+| 2026-10-10 | AC-19's payment and refund columns join the admin departure page with slice 05 (task 18): no payments exist in slice 04 | Default | spec 0004 task 18 |
 | 2026-10-09 | **`api` schema:** security definer functions reachable through the API live in a separate exposed schema `api` (functions only, an allowlist pgTAP check); `public` keeps no definer function (position 01's check stays); invoker functions stay in `public`. Owner adds `api` to the cloud project's exposed schemas before slice 03 merges. Spec 0004 updated in place | Owner | spec 0004 (rationale), architecture (at task 20) |
 | 2026-10-09 | **Spec 0004 accepted.** Departures `scheduled`/`cancelled` only; sales close **24h before departure**; cancel or move a departure only with no seats sold or held; several dates at once; "Only N left" at ≤3; sold out dates shown disabled; child price with a per trip max age; every person takes a seat; 1–10 travelers with at least one adult; no price per date | Owner | spec 0004 |
 | 2026-10-09 | Holds: a hold is a booking row with `hold_expires_at`; **no EXPIRED state** (derived, rule 5 unchanged); one hold extension at pay start; retry a failed payment while the hold lasts (max 3 attempts); abandoned checkout details erased after 7 days (pg_cron); rate limits 5 per 10 min and 2 active holds per address; Turnstile managed via script tag, refuse when unverifiable; tourist writes only through the server with the secret key | Owner | spec 0004 |
