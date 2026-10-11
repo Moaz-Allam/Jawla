@@ -20,6 +20,8 @@ const SIMPLE = new Set([
   "invalid_email",
   "invalid_phone",
   "invalid_nationality",
+  "payment_window_too_short",
+  "payment_unavailable",
 ]);
 
 export function reserveErrorMessage(t: CheckoutT, error: ReserveError, locale: AppLocale): string {
@@ -49,6 +51,10 @@ export function reserveErrorMessage(t: CheckoutT, error: ReserveError, locale: A
             available: formatNumber(available, locale),
           })
         : t("errors.sold_out");
+    }
+    case "payment_attempts_exhausted": {
+      const max = Number(detail.max ?? 3);
+      return t("errors.payment_attempts_exhausted", { max: formatNumber(max, locale) });
     }
     default:
       return t("errors.unexpected");

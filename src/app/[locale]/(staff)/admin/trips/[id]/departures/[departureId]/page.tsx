@@ -5,7 +5,7 @@ import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
 import { requireStaffPage } from "@/lib/auth/session";
-import { departureBookings } from "@/lib/bookings/admin-queries";
+import { type AdminBooking, departureBookings } from "@/lib/bookings/admin-queries";
 import { type DisplayStatus, displayStatus } from "@/lib/bookings/status";
 import { ABANDONED_DETAILS_RETENTION_DAYS } from "@/lib/bookings/timing";
 import { adminTripDepartures } from "@/lib/departures/queries";
@@ -17,9 +17,11 @@ import { tripIdSchema } from "@/lib/trips/schemas";
 
 type Props = { params: Promise<{ id: string; departureId: string }> };
 
-// Spec 0004 AC-19: one departure's seats and its bookings, newest first, for admins. "Expired" is
-// derived from the hold time, never stored. Contacts are masked from recording and analytics.
-// Payment attempts and refunds join this page with slice 05 (AC-36).
+// Spec 0004 AC-19, AC-36: one departure's seats and its bookings, newest first, for admins, with
+// every payment attempt (status and time) and any refund (status, amount, reason), so an admin can
+// answer a tourist. "Expired" is derived from the hold time, never stored. A payment may read
+// "not completed" and later "paid" (a verified payment after an expire): each attempt shows its
+// latest state. Contacts are masked from recording and analytics.
 
 const STATUS_TONES: Record<DisplayStatus, StatusTone> = {
   CHECKOUT_HOLD: "warning",
@@ -33,6 +35,74 @@ const STATUS_TONES: Record<DisplayStatus, StatusTone> = {
 };
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "code" });
+
+type DepartureT = Awaited<ReturnType<typeof getTranslations<"admin.departure">>>;
+
+function money(amount: { amountPiasters: number; currency: string }): string {
+  if (amount.currency === "EGP") return formatEgp(amount.amountPiasters, "en");
+  return new Intl.NumberFormat("en", { style: "currency", currency: amount.currency }).format(
+    amount.amountPiasters / 100,
+  );
+}
+
+/** AC-36: every attempt with its state, its time, and why it failed. */
+function PaymentsCell({ booking, t }: { booking: AdminBooking; t: DepartureT }) {
+  if (booking.payments.length === 0) {
+    return <span className="text-ink-muted">{t("bookings.noPayment")}</span>;
+  }
+  return (
+    <ol className="flex flex-col gap-1 text-small">
+      {booking.payments.map((payment) => {
+        const time = payment.paidAt ?? payment.failedAt ?? payment.createdAt;
+        const status = t(`bookings.paymentStatuses.${payment.status}` as Parameters<DepartureT>[0]);
+        return (
+          <li key={payment.id} className="whitespace-nowrap">
+            {t("bookings.paymentLine", { status, time: formatCairo(time) })}
+            {payment.failureReason && payment.status === "FAILED" && (
+              <span className="block text-ink-muted">
+                {t(`bookings.failureReasons.${payment.failureReason}` as Parameters<DepartureT>[0])}
+              </span>
+            )}
+            {payment.paid && payment.status !== "PAID" && (
+              <span className="block text-ink-muted">
+                {t("bookings.paidAmount", { amount: money(payment.paid) })}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** AC-36: any refund with its state, amount, and reason. */
+function RefundCell({ booking, t }: { booking: AdminBooking; t: DepartureT }) {
+  if (booking.refunds.length === 0) return <span className="text-ink-muted">—</span>;
+  return (
+    <ul className="flex flex-col gap-1 text-small">
+      {booking.refunds.map((refund) => (
+        <li key={refund.id}>
+          <span className="whitespace-nowrap">
+            {t("bookings.refundLine", {
+              status: t(`bookings.refundStatuses.${refund.status}` as Parameters<DepartureT>[0]),
+              amount: money({ amountPiasters: refund.amountPiasters, currency: refund.currency }),
+            })}
+          </span>
+          <span className="block text-ink-muted">
+            {refund.reason
+              ? t(`bookings.refundReasons.${refund.reason}` as Parameters<DepartureT>[0])
+              : refund.manual
+                ? t("bookings.refundManual")
+                : null}
+          </span>
+          <span className="block text-ink-muted">
+            {formatCairo(refund.refundedAt ?? refund.createdAt)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 const PII = { "data-ph-mask": true, className: "ph-no-capture" } as const;
 
 export default async function DepartureBookingsPage({ params }: Props) {
@@ -100,7 +170,7 @@ export default async function DepartureBookingsPage({ params }: Props) {
           </p>
         ) : (
           <div className="overflow-x-auto rounded-card border border-ink-muted/20">
-            <table className="w-full min-w-[60rem] border-collapse text-body">
+            <table className="w-full min-w-[78rem] border-collapse text-body">
               <thead className="border-b border-ink-muted/20 text-small text-ink-muted">
                 <tr>
                   <th scope="col" className={headerCell}>
@@ -114,6 +184,12 @@ export default async function DepartureBookingsPage({ params }: Props) {
                   </th>
                   <th scope="col" className={`${headerCell} text-end`}>
                     {t("bookings.total")}
+                  </th>
+                  <th scope="col" className={headerCell}>
+                    {t("bookings.payments")}
+                  </th>
+                  <th scope="col" className={headerCell}>
+                    {t("bookings.refund")}
                   </th>
                   <th scope="col" className={headerCell}>
                     {t("bookings.lead")}
@@ -142,6 +218,15 @@ export default async function DepartureBookingsPage({ params }: Props) {
                         <StatusBadge tone={STATUS_TONES[status]}>
                           {t(`bookings.statuses.${status}`)}
                         </StatusBadge>
+                        {booking.cancellationReason && (
+                          <span className="mt-1 block text-small text-ink-muted">
+                            {t("bookings.cancellationReason", {
+                              reason: t(
+                                `bookings.refundReasons.${booking.cancellationReason}` as Parameters<DepartureT>[0],
+                              ),
+                            })}
+                          </span>
+                        )}
                       </td>
                       <td className={`${cell} whitespace-nowrap`}>
                         {t("bookings.counts", {
@@ -151,6 +236,12 @@ export default async function DepartureBookingsPage({ params }: Props) {
                       </td>
                       <td className={`${cell} text-end whitespace-nowrap tabular-nums`}>
                         {formatEgp(booking.totalPiasters, "en")}
+                      </td>
+                      <td className={cell}>
+                        <PaymentsCell booking={booking} t={t} />
+                      </td>
+                      <td className={cell}>
+                        <RefundCell booking={booking} t={t} />
                       </td>
                       <td className={cell}>
                         <span {...PII} dir="auto">

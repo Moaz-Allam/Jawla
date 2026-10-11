@@ -19,10 +19,21 @@ export type AnalyticsEvent =
 
 type Properties = Record<string, string | number | boolean | null | undefined>;
 
-/** Capture an event without PII (rule 3). No-op when PostHog isn't configured. */
-export function track(event: AnalyticsEvent, properties: Properties = {}) {
+/**
+ * Capture an event without PII (rule 3). No-op when PostHog isn't configured. `beacon` sends it with
+ * `sendBeacon`, so a navigation right after (to the payment page) does not drop it (spec 0004 AC-33).
+ */
+export function track(
+  event: AnalyticsEvent,
+  properties: Properties = {},
+  options: { beacon?: boolean } = {},
+) {
   if (!posthog.__loaded) return;
-  posthog.capture(event, scrubPii(properties));
+  posthog.capture(
+    event,
+    scrubPii(properties),
+    options.beacon ? { transport: "sendBeacon" } : undefined,
+  );
 }
 
 /** The visitor's anonymous PostHog id, so server events join their funnel (spec 0004 AC-33). */

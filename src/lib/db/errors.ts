@@ -39,6 +39,9 @@ const GUARD_CODES = new Set([
   "invalid_phone",
   "invalid_nationality",
   "invalid_name",
+  // spec 0004 slice 05 (payment)
+  "payment_window_too_short",
+  "payment_attempts_exhausted",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

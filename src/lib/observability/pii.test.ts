@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REDACTED, redactText, scrubPii, stripSensitiveParams } from "./pii";
+import { REDACTED, redactText, scrubPii, scrubRecordingEvent, stripSensitiveParams } from "./pii";
 
 // Rule 3 / spec 0001 AC-21: tourist PII never reaches logs or analytics.
 describe("scrubPii", () => {
@@ -93,5 +93,27 @@ describe("redactText", () => {
     expect(redactText("Hold expired for BK-00231 after 10 minutes")).toBe(
       "Hold expired for BK-00231 after 10 minutes",
     );
+  });
+});
+
+describe("scrubRecordingEvent (G1 review 2026-10-11)", () => {
+  it("strips access tokens from the page address in replay meta events (PostHog and Sentry)", () => {
+    const meta = {
+      type: 4,
+      data: { href: "https://leal.world/bookings/BK-7KQ2MX?token=secret&x=1", width: 390 },
+      timestamp: 1,
+    };
+    expect(scrubRecordingEvent(meta)).toEqual({
+      type: 4,
+      data: { href: "https://leal.world/bookings/BK-7KQ2MX?x=1", width: 390 },
+      timestamp: 1,
+    });
+  });
+
+  it("leaves other events and odd shapes alone", () => {
+    const incremental = { type: 3, data: { source: 2 } };
+    expect(scrubRecordingEvent(incremental)).toBe(incremental);
+    expect(scrubRecordingEvent(null)).toBeNull();
+    expect(scrubRecordingEvent("compressed")).toBe("compressed");
   });
 });

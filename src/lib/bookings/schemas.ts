@@ -32,10 +32,12 @@ export const startCheckoutSchema = z.object({
     .max(2048, "bot_check_failed"),
   locale: z.enum(routing.locales, "invalid_input"),
   // The anonymous PostHog id is optional; a malformed one is dropped, never an error.
+  // PostHog's anonymous ids are UUIDs; anything else is dropped (G1 review 2026-10-11). A caller can
+  // still name another visitor's id, which only skews analytics, never money or access.
   analyticsId: z
     .string()
     .trim()
-    .max(200)
+    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
     .optional()
     .catch(undefined)
     .transform((value) => value || undefined),

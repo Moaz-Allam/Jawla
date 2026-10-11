@@ -3,17 +3,29 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 // Rule 4 (project-overview §4): one door per risky system. These rules make a second door a lint error.
-const secretKeyNames = ["SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"];
 
-// Any mention of a secret key name: process.env.X, process.env["X"], `X`, const { X } = process.env.
-const secretKeySyntax = secretKeyNames.flatMap((name) => {
-  const message = `${name} may only be read in src/lib/supabase/admin.ts (rule 4).`;
-  return [
-    { selector: `Identifier[name='${name}']`, message },
-    { selector: `Literal[value='${name}']`, message },
-    { selector: `TemplateElement[value.raw='${name}']`, message },
-  ];
-});
+// Any mention of a guarded setting name: process.env.X, process.env["X"], `X`, const { X } = process.env.
+function settingSyntax(names, place) {
+  return names.flatMap((name) => {
+    const message = `${name} may only be read in ${place} (rule 4).`;
+    return [
+      { selector: `Identifier[name='${name}']`, message },
+      { selector: `Literal[value='${name}']`, message },
+      { selector: `TemplateElement[value.raw='${name}']`, message },
+    ];
+  });
+}
+
+const secretKeySyntax = settingSyntax(
+  ["SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"],
+  "src/lib/supabase/admin.ts",
+);
+// Spec 0004 security model: XPay settings stay in the payments door, the Resend key in the email door.
+const xpaySyntax = settingSyntax(
+  ["XPAY_SECRET_KEY", "XPAY_WEBHOOK_SECRET", "XPAY_API_BASE"],
+  "src/lib/payments/",
+);
+const resendSyntax = settingSyntax(["RESEND_API_KEY"], "src/lib/email/");
 
 // Door internals: anything under payments/ or email/ except the door itself (index).
 const doorInternals = String.raw`(^|/)(payments|email)/(?!index$)[^/]+$`;
@@ -41,7 +53,13 @@ export default defineConfig([
   {
     files: ["**/*.{ts,tsx,js,jsx,mjs}"],
     rules: {
-      "no-restricted-syntax": ["error", ...secretKeySyntax, doorImportSyntax],
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        doorImportSyntax,
+      ],
       "no-restricted-imports": [
         "error",
         { patterns: doorImportPatterns, paths: [supabaseClientPath] },
@@ -51,19 +69,28 @@ export default defineConfig([
   // admin.ts is the one place the secret key is read.
   {
     files: ["src/lib/supabase/admin.ts"],
-    rules: { "no-restricted-syntax": ["error", doorImportSyntax] },
+    rules: {
+      "no-restricted-syntax": ["error", ...xpaySyntax, ...resendSyntax, doorImportSyntax],
+    },
   },
   // src/lib/supabase/ may create Supabase clients, but still may not reach into other doors.
   {
     files: ["src/lib/supabase/**"],
     rules: { "no-restricted-imports": ["error", { patterns: doorImportPatterns }] },
   },
-  // Inside a door, its own internals are allowed.
+  // Inside a door, its own internals and its own settings are allowed.
   {
-    files: ["src/lib/payments/**", "src/lib/email/**"],
+    files: ["src/lib/payments/**"],
     rules: {
       "no-restricted-imports": ["error", { paths: [supabaseClientPath] }],
-      "no-restricted-syntax": ["error", ...secretKeySyntax],
+      "no-restricted-syntax": ["error", ...secretKeySyntax, ...resendSyntax],
+    },
+  },
+  {
+    files: ["src/lib/email/**"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [supabaseClientPath] }],
+      "no-restricted-syntax": ["error", ...secretKeySyntax, ...xpaySyntax],
     },
   },
   // Files that name the keys without reading them: this config, the local-env generator.
@@ -78,13 +105,15 @@ export default defineConfig([
   {
     files: ["scripts/db-seed.mjs", "scripts/admin-create.mjs"],
     rules: {
-      "no-restricted-syntax": ["error", doorImportSyntax],
+      "no-restricted-syntax": ["error", ...xpaySyntax, ...resendSyntax, doorImportSyntax],
       "no-restricted-imports": ["error", { patterns: doorImportPatterns }],
     },
   },
   {
     files: ["scripts/e2e.mjs"],
-    rules: { "no-restricted-syntax": ["error", doorImportSyntax] },
+    rules: {
+      "no-restricted-syntax": ["error", ...xpaySyntax, ...resendSyntax, doorImportSyntax],
+    },
   },
   globalIgnores([
     ".next/**",

@@ -1,0 +1,421 @@
+import { createTranslator } from "next-intl";
+import { brand } from "@/config/brand";
+import {
+  CAIRO_TIME_ZONE,
+  formatDepartureDateTime,
+  formatDepartureTime,
+} from "@/lib/departures/time";
+import { groupItinerary } from "@/lib/trips/content";
+import { formatEgp, localeTag } from "@/lib/trips/format";
+import type { ItineraryStep } from "@/lib/trips/schemas";
+import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
+import { button, content, escapeHtml, heading, layout, list, paragraph, row, table } from "./html";
+
+// The four emails of spec 0004 (AC-24, AC-29, AC-34): tourist confirmation and refund notice in the
+// booking's language, ops booking and ops alert in English. Pure functions of their data: the caller
+// loads it. The ops emails take no tourist name, email, phone, or nationality (rule 3).
+
+type Locale = "en" | "ar";
+
+export type RenderedEmail = { subject: string; html: string; text: string };
+
+export type MandatoryFee = { label: string; per: "person" | "booking"; amountPiasters: number };
+
+export type ConfirmationEmailData = {
+  locale: Locale;
+  reference: string;
+  tripTitle: string;
+  agencyName: string;
+  departsAt: string;
+  adults: number;
+  children: number;
+  totalPiasters: number;
+  pickupArea: string | null;
+  pickupInstructions: string | null;
+  itinerary: readonly ItineraryStep[];
+  mandatoryFees: readonly MandatoryFee[];
+  freeCancellationHours: number;
+  bookingUrl: string;
+  supportUrl: string | null;
+};
+
+export type RefundEmailData = {
+  /** `unconfirmed`: the booking could not be confirmed (AC-24); `duplicate`: a second payment for a
+   * confirmed booking (AC-26), the booking stays confirmed. */
+  kind?: "unconfirmed" | "duplicate";
+  locale: Locale;
+  reference: string;
+  tripTitle: string;
+  departsAt: string;
+  refund: { amountPiasters: number; currency: string };
+  bookingUrl: string;
+  supportUrl: string | null;
+};
+
+export type OpsBookingEmailData = {
+  reference: string;
+  tripTitle: string;
+  departsAt: string;
+  adults: number;
+  children: number;
+  totalPiasters: number;
+  tripHidden: boolean;
+  adminUrl: string;
+};
+
+export type OpsAlertReason =
+  "refund_started" | "refund_failed" | "refund_stuck" | "paid_without_amount";
+
+export type OpsAlertEmailData = {
+  reason: OpsAlertReason;
+  reference: string;
+  /** A code such as `seats_unavailable` or a provider error code; never personal data. */
+  detail: string | null;
+  amount: { amountPiasters: number; currency: string } | null;
+  adminUrl: string | null;
+};
+
+function translator(locale: Locale) {
+  return createTranslator({ locale, messages: locale === "ar" ? ar : en, namespace: "email" });
+}
+
+const opsT = createTranslator({ locale: "en", messages: en, namespace: "admin.emails" });
+
+/** Minor units in any currency, for the page language (EGP has no decimals shown, like the pages). */
+function formatMoney(amount: { amountPiasters: number; currency: string }, locale: Locale): string {
+  if (amount.currency === "EGP") return formatEgp(amount.amountPiasters, locale);
+  return new Intl.NumberFormat(localeTag(locale), {
+    style: "currency",
+    currency: amount.currency,
+  }).format(amount.amountPiasters / 100);
+}
+
+/** "Fri 16 Oct 2026" in Cairo, for subjects and the date line. */
+function departureDate(instant: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(localeTag(locale), {
+    timeZone: CAIRO_TIME_ZONE,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(instant));
+}
+
+function travelersLine(
+  t: ReturnType<typeof translator>,
+  locale: Locale,
+  adults: number,
+  children: number,
+) {
+  const number = (value: number) => new Intl.NumberFormat(localeTag(locale)).format(value);
+  const parts = [t("adults", { count: adults, number: number(adults) })];
+  if (children > 0) parts.push(t("children", { count: children, number: number(children) }));
+  return parts.join(locale === "ar" ? "، " : ", ");
+}
+
+function supportLine(t: ReturnType<typeof translator>, supportUrl: string | null) {
+  return supportUrl ? t("support", { url: supportUrl }) : t("supportSoon");
+}
+
+export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
+  const t = translator(data.locale);
+  const date = departureDate(data.departsAt, data.locale);
+  const when = t("dateTime", { date, time: formatDepartureTime(data.departsAt, data.locale) });
+  const travelers = travelersLine(t, data.locale, data.adults, data.children);
+  const total = formatEgp(data.totalPiasters, data.locale);
+  const subject = t("confirmation.subject", {
+    trip: data.tripTitle,
+    date,
+    reference: data.reference,
+  });
+
+  const fees = data.mandatoryFees.map((fee) => {
+    const amount = formatEgp(fee.amountPiasters, data.locale);
+    const unit =
+      fee.per === "person"
+        ? t("confirmation.perPerson", { amount })
+        : t("confirmation.perBooking", { amount });
+    return { label: fee.label, unit };
+  });
+
+  const itinerary = groupItinerary(data.itinerary);
+  const stepText = (step: ItineraryStep) => [step.time, step.title].filter(Boolean).join(" · ");
+  const itineraryText: string[] = [];
+  const itineraryHtml: string[] = [];
+  if (itinerary.undated.length > 0) {
+    itineraryText.push(
+      ...itinerary.undated.map((s) => `- ${stepText(s)}${s.details ? `: ${s.details}` : ""}`),
+    );
+    itineraryHtml.push(
+      list(
+        itinerary.undated.map(
+          (s) => `${content(stepText(s))}${s.details ? `<br>${content(s.details)}` : ""}`,
+        ),
+      ),
+    );
+  }
+  for (const day of itinerary.days) {
+    const label = t("confirmation.day", { day: day.day });
+    itineraryText.push(
+      label,
+      ...day.steps.map((s) => `- ${stepText(s)}${s.details ? `: ${s.details}` : ""}`),
+    );
+    itineraryHtml.push(
+      paragraph(label),
+      list(
+        day.steps.map(
+          (s) => `${content(stepText(s))}${s.details ? `<br>${content(s.details)}` : ""}`,
+        ),
+      ),
+    );
+  }
+
+  const cancellation = [
+    t("confirmation.cancellationFree", { hours: data.freeCancellationHours }),
+    t("confirmation.cancellationLate", { hours: data.freeCancellationHours }),
+    t("confirmation.cancellationAgency"),
+  ];
+  const support = supportLine(t, data.supportUrl);
+
+  const bodyHtml = [
+    `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(t("confirmation.title"))}</h1>`,
+    paragraph(t("confirmation.intro")),
+    table([
+      row(t("reference"), `<strong>${escapeHtml(data.reference)}</strong>`),
+      row(t("trip"), content(data.tripTitle)),
+      row(t("agency"), content(data.agencyName)),
+      row(t("date"), escapeHtml(when)),
+      row(t("travelers"), escapeHtml(travelers)),
+      row(t("confirmation.totalPaid"), `<strong>${escapeHtml(total)}</strong>`),
+    ]),
+    button(t("viewBooking"), data.bookingUrl),
+    paragraph(t("confirmation.linkNote"), true),
+    heading(t("confirmation.pickupTitle")),
+    table([
+      ...(data.pickupArea ? [row(t("confirmation.pickupArea"), content(data.pickupArea))] : []),
+      ...(data.pickupInstructions
+        ? [row(t("confirmation.pickupInstructions"), content(data.pickupInstructions))]
+        : []),
+    ]),
+    paragraph(t("confirmation.pickupTime")),
+    ...(itineraryHtml.length > 0
+      ? [heading(t("confirmation.itineraryTitle")), ...itineraryHtml]
+      : []),
+    ...(fees.length > 0
+      ? [
+          heading(t("confirmation.feesTitle")),
+          paragraph(t("confirmation.feesIntro"), true),
+          list(fees.map((fee) => `${content(fee.label)}: ${escapeHtml(fee.unit)}`)),
+        ]
+      : []),
+    heading(t("confirmation.cancellationTitle")),
+    list(cancellation.map(escapeHtml)),
+    paragraph(support),
+  ].join("");
+
+  const text = [
+    t("confirmation.title"),
+    t("confirmation.intro"),
+    "",
+    `${t("reference")}: ${data.reference}`,
+    `${t("trip")}: ${data.tripTitle}`,
+    `${t("agency")}: ${data.agencyName}`,
+    `${t("date")}: ${when}`,
+    `${t("travelers")}: ${travelers}`,
+    `${t("confirmation.totalPaid")}: ${total}`,
+    "",
+    `${t("viewBooking")}: ${data.bookingUrl}`,
+    t("confirmation.linkNote"),
+    "",
+    t("confirmation.pickupTitle"),
+    ...(data.pickupArea ? [`${t("confirmation.pickupArea")}: ${data.pickupArea}`] : []),
+    ...(data.pickupInstructions
+      ? [`${t("confirmation.pickupInstructions")}: ${data.pickupInstructions}`]
+      : []),
+    t("confirmation.pickupTime"),
+    ...(itineraryText.length > 0 ? ["", t("confirmation.itineraryTitle"), ...itineraryText] : []),
+    ...(fees.length > 0
+      ? [
+          "",
+          t("confirmation.feesTitle"),
+          t("confirmation.feesIntro"),
+          ...fees.map((f) => `- ${f.label}: ${f.unit}`),
+        ]
+      : []),
+    "",
+    t("confirmation.cancellationTitle"),
+    ...cancellation.map((line) => `- ${line}`),
+    "",
+    support,
+    "",
+    t("footer", { brand: brand.name[data.locale] }),
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({
+      locale: data.locale,
+      title: subject,
+      brand: brand.name[data.locale],
+      bodyHtml,
+      footer: t("footer", { brand: brand.name[data.locale] }),
+    }),
+    text,
+  };
+}
+
+export function refundEmail(data: RefundEmailData): RenderedEmail {
+  const t = translator(data.locale);
+  const amount = formatMoney(data.refund, data.locale);
+  const duplicate = data.kind === "duplicate";
+  const subject = duplicate
+    ? t("duplicateRefund.subject", { reference: data.reference })
+    : t("refund.subject", { reference: data.reference });
+  const title = duplicate ? t("duplicateRefund.title") : t("refund.title");
+  const body = duplicate
+    ? t("duplicateRefund.body", { reference: data.reference, amount })
+    : t("refund.body", { amount });
+  const closing = duplicate ? null : t("refund.sorry");
+  const when = t("dateTime", {
+    date: departureDate(data.departsAt, data.locale),
+    time: formatDepartureTime(data.departsAt, data.locale),
+  });
+  const support = supportLine(t, data.supportUrl);
+
+  const bodyHtml = [
+    `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(title)}</h1>`,
+    paragraph(body),
+    ...(closing ? [paragraph(closing)] : []),
+    table([
+      row(t("reference"), `<strong>${escapeHtml(data.reference)}</strong>`),
+      row(t("trip"), content(data.tripTitle)),
+      row(t("date"), escapeHtml(when)),
+    ]),
+    button(t("viewBooking"), data.bookingUrl),
+    paragraph(support),
+  ].join("");
+
+  const text = [
+    title,
+    body,
+    ...(closing ? [closing] : []),
+    "",
+    `${t("reference")}: ${data.reference}`,
+    `${t("trip")}: ${data.tripTitle}`,
+    `${t("date")}: ${when}`,
+    "",
+    `${t("viewBooking")}: ${data.bookingUrl}`,
+    support,
+    "",
+    t("footer", { brand: brand.name[data.locale] }),
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({
+      locale: data.locale,
+      title: subject,
+      brand: brand.name[data.locale],
+      bodyHtml,
+      footer: t("footer", { brand: brand.name[data.locale] }),
+    }),
+    text,
+  };
+}
+
+export function opsBookingEmail(data: OpsBookingEmailData): RenderedEmail {
+  const date = departureDate(data.departsAt, "en");
+  const departure = `${formatDepartureDateTime(data.departsAt)} (Egypt time)`;
+  const subject =
+    (data.tripHidden ? opsT("hiddenPrefix") : "") +
+    opsT("bookingSubject", { reference: data.reference, trip: data.tripTitle, date });
+  const travelers = opsT("travelersValue", { adults: data.adults, children: data.children });
+  const total = formatEgp(data.totalPiasters, "en");
+  const warning = data.tripHidden ? opsT("hiddenWarning", { reference: data.reference }) : null;
+  const footer = opsT("footer", { brand: brand.name.en });
+
+  const bodyHtml = [
+    ...(warning
+      ? [`<p style="margin:0 0 12px;color:#9b1c1c;font-weight:700">${escapeHtml(warning)}</p>`]
+      : []),
+    paragraph(opsT("bookingIntro")),
+    table([
+      row(opsT("reference"), `<strong>${escapeHtml(data.reference)}</strong>`),
+      row(opsT("trip"), content(data.tripTitle)),
+      row(opsT("departure"), escapeHtml(departure)),
+      row(opsT("travelers"), escapeHtml(travelers)),
+      row(opsT("total"), escapeHtml(total)),
+    ]),
+    button(opsT("openAdmin"), data.adminUrl),
+  ].join("");
+
+  const text = [
+    ...(warning ? [warning, ""] : []),
+    opsT("bookingIntro"),
+    `${opsT("reference")}: ${data.reference}`,
+    `${opsT("trip")}: ${data.tripTitle}`,
+    `${opsT("departure")}: ${departure}`,
+    `${opsT("travelers")}: ${travelers}`,
+    `${opsT("total")}: ${total}`,
+    "",
+    `${opsT("openAdmin")}: ${data.adminUrl}`,
+    "",
+    footer,
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({ locale: "en", title: subject, brand: brand.name.en, bodyHtml, footer }),
+    text,
+  };
+}
+
+/** AC-30: the recheck tells the team when it changed anything (counts only). */
+export function opsRecheckEmail(data: { changes: Record<string, number> }): RenderedEmail {
+  const entries = Object.entries(data.changes).filter(([, n]) => n > 0);
+  const count = entries.reduce((sum, [, n]) => sum + n, 0);
+  const details = entries.map(([kind, n]) => `${kind.replaceAll("_", " ")} ${n}`).join(", ");
+  const subject = opsT("recheckSubject", { count });
+  const body = opsT("recheckBody", { count, details });
+  const footer = opsT("footer", { brand: brand.name.en });
+  return {
+    subject,
+    html: layout({
+      locale: "en",
+      title: subject,
+      brand: brand.name.en,
+      bodyHtml: paragraph(body),
+      footer,
+    }),
+    text: [body, "", footer].join("\n"),
+  };
+}
+
+export function opsAlertEmail(data: OpsAlertEmailData): RenderedEmail {
+  const detail = data.detail ?? "unknown";
+  const amount = data.amount ? formatMoney(data.amount, "en") : "the captured amount";
+  const subject = opsT("alertSubject", {
+    reference: data.reference,
+    reason: opsT(`alertReason.${data.reason}`, { detail }),
+  });
+  const body = opsT(`alertBody.${data.reason}`, { reference: data.reference, detail, amount });
+  const footer = opsT("footer", { brand: brand.name.en });
+
+  const bodyHtml = [
+    paragraph(body),
+    ...(data.adminUrl ? [button(opsT("openAdmin"), data.adminUrl)] : []),
+  ].join("");
+  const text = [
+    body,
+    ...(data.adminUrl ? ["", `${opsT("openAdmin")}: ${data.adminUrl}`] : []),
+    "",
+    footer,
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({ locale: "en", title: subject, brand: brand.name.en, bodyHtml, footer }),
+    text,
+  };
+}

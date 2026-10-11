@@ -600,7 +600,7 @@ select throws_ok(
 );
 select throws_ok(
   $$ update public.bookings set status = 'CONFIRMED' where id = (select id from ids where name = 'main') $$,
-  'P0001', 'invalid_transition', 'slice 04 has no status changes'
+  'P0001', 'invalid_transition', 'a hold is confirmed only through a paid payment (050)'
 );
 set local session_replication_role = replica;
 select throws_ok(
@@ -668,8 +668,12 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------- audit (AC-32 shape, rule 7)
+-- Only this test's bookings (created at this transaction's time): a local database may also hold
+-- committed bookings from end to end runs, whose payments did write entries.
 select is(
-  (select count(*)::int from public.audit_log where entity_type = 'booking'),
+  (select count(*)::int from public.audit_log a
+   where a.entity_type = 'booking'
+     and a.entity_id in (select b.id::text from public.bookings b where b.created_at = now())),
   0,
   'holds, details, cancels, and the purge write no audit entries (nothing consequential yet)'
 );

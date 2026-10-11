@@ -4,7 +4,9 @@ import {
   checkoutCookieName,
   checkoutToken,
   linkToken,
+  paymentCancelToken,
   tokenMatches,
+  viewCookieName,
 } from "./tokens";
 
 // Spec 0004 access tokens (Q2 rule): two different HMACs per booking, never stored, compared in
@@ -74,5 +76,26 @@ describe("tokenMatches", () => {
 describe("checkoutCookieName", () => {
   it("is one cookie per reference", () => {
     expect(checkoutCookieName("BK-7KQ2MX")).toBe("leal_ck_BK-7KQ2MX");
+  });
+
+  it("carries the __Host- prefix on deployments, for both booking cookies (G1 review)", () => {
+    const deployed = { VERCEL_ENV: "production" };
+    expect(checkoutCookieName("BK-7KQ2MX", deployed)).toBe("__Host-leal_ck_BK-7KQ2MX");
+    expect(viewCookieName("BK-7KQ2MX", deployed)).toBe("__Host-leal_bv_BK-7KQ2MX");
+    expect(viewCookieName("BK-7KQ2MX", {})).toBe("leal_bv_BK-7KQ2MX");
+  });
+});
+
+describe("paymentCancelToken (G1 review 2026-10-11)", () => {
+  const secret = "s".repeat(40);
+  const paymentId = "a0000000-0000-4000-8000-000000000001";
+
+  it("is a stable 256 bit value per payment, different from the booking tokens", () => {
+    const token = paymentCancelToken(paymentId, secret);
+    expect(token).toBe(paymentCancelToken(paymentId, secret));
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(token).not.toBe(paymentCancelToken("a0000000-0000-4000-8000-000000000002", secret));
+    expect(token).not.toBe(checkoutToken({ id: paymentId, tokenVersion: 1 }, secret));
+    expect(token).not.toBe(linkToken({ id: paymentId, tokenVersion: 1 }, secret));
   });
 });

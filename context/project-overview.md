@@ -82,14 +82,19 @@ Refer to them by number everywhere else.
    disabled, settlement marked complete → who, when, old value, new value. Prefer DB triggers.
    *Why:* brief §36; the pilot exists to debug real operations.
 
-### Candidate rules (proposed, NOT in force until the owner approves)
+Rules 8 to 11 were candidates until the owner approved them on 2026-10-09 (Q2, spec 0004):
 
-- A booking reaches `PAID`/`CONFIRMED` only from a server-verified payment-provider confirmation
-  (signed webhook/callback, idempotent), never from the browser's return redirect.
-- Tourist booking access (manage/cancel) requires an unguessable token (magic link) or booking
-  reference **plus** the booking's email/phone; never a reference alone. Rate-limited.
-- Secrets never reach the client bundle; only publishable keys use `NEXT_PUBLIC_`.
-- Agency-written and admin-written content is rendered escaped, never as raw HTML.
+8. **Only verified payments confirm.** A booking reaches `CONFIRMED` (and a payment `PAID`) only
+   from a server verified provider result: a signed webhook (idempotent by event id and by state) or
+   a server to server lookup with our secret key that shows the paid amount. Never from the
+   browser's return redirect. *Why:* brief §16; a URL proves nothing.
+9. **Tourist booking access needs an unguessable token.** An HMAC token (checkout cookie to act, link
+   token to view only), or later a booking reference **plus** the booking's email or phone; never a
+   reference alone. Failed checks are rate limited. *Why:* brief §21, Q7; references are short.
+10. **Secrets never reach the client.** Only publishable values use `NEXT_PUBLIC_`; provider keys are
+    read only inside their door (rule 4, lint enforced). *Why:* one leaked key is everyone's data.
+11. **Content is rendered escaped.** Agency, admin, and tourist written text is never raw HTML,
+    including in emails. *Why:* stored XSS on a payments site.
 
 ## 5. When to stop and ask
 

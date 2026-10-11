@@ -28,3 +28,6 @@ next-env.d.ts
 
 # codegraph daemon (local tool)
 .codegraph/daemon.pid
+
+# local email outbox (spec 0004, EMAIL_PROVIDER=outbox)
+/.outbox/

@@ -33,9 +33,16 @@ describe("startCheckoutSchema", () => {
   it("drops a malformed analytics id instead of refusing", () => {
     const result = startCheckoutSchema.parse({ ...reserve, analyticsId: "x".repeat(500) });
     expect(result.analyticsId).toBeUndefined();
-    expect(startCheckoutSchema.parse({ ...reserve, analyticsId: " ph-1 " }).analyticsId).toBe(
-      "ph-1",
-    );
+    // PostHog anonymous ids are UUIDs; anything else is dropped (G1 review 2026-10-11).
+    expect(
+      startCheckoutSchema.parse({ ...reserve, analyticsId: " ph-1 " }).analyticsId,
+    ).toBeUndefined();
+    expect(
+      startCheckoutSchema.parse({
+        ...reserve,
+        analyticsId: " 0192f7a0-1c2b-7d3e-8f40-5a6b7c8d9e0f ",
+      }).analyticsId,
+    ).toBe("0192f7a0-1c2b-7d3e-8f40-5a6b7c8d9e0f");
   });
 });
 

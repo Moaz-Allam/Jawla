@@ -1,0 +1,103 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { expectPath } from "./staff";
+import { visitorAddress } from "./trips";
+
+// Helpers for the payment journeys (spec 0004 slice 05). Payments go through the fake provider's own
+// hosted page (`/api/payments/fake/<session>`), which signs XPay shaped webhooks to our real route;
+// emails land in the outbox (`EMAIL_PROVIDER=outbox`, set by scripts/e2e.mjs).
+
+export const PHONE = { width: 390, height: 844 };
+const OUTBOX = ".outbox";
+
+export type OutboxEmail = {
+  kind: string;
+  idempotencyKey: string;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+};
+
+/** Every outbox email whose subject names the reference (emails are sent after the response). */
+export function outboxFor(reference: string): OutboxEmail[] {
+  let files: string[];
+  try {
+    files = readdirSync(OUTBOX).filter((file) => file.endsWith(".json"));
+  } catch {
+    return [];
+  }
+  return files
+    .map((file) => JSON.parse(readFileSync(join(OUTBOX, file), "utf8")) as OutboxEmail)
+    .filter((email) => email.subject.includes(reference) || email.text.includes(reference));
+}
+
+/** Waits until the outbox holds an email of this kind for the reference, and returns it. */
+export async function outboxEmail(reference: string, kind: string): Promise<OutboxEmail> {
+  await expect
+    .poll(() => outboxFor(reference).filter((email) => email.kind === kind).length, {
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(0);
+  return outboxFor(reference).find((email) => email.kind === kind)!;
+}
+
+/** A tourist's own browser: phone sized, with its own network address (AC-12 limits per address). */
+export async function visitorPage(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ viewport: PHONE, extraHTTPHeaders: visitorAddress() });
+  return context.newPage();
+}
+
+/** Reserve Now on a trip page for `adults` adults on the first date; returns the reference. */
+export async function reserve(
+  page: Page,
+  slug: string,
+  options: { adults: number; locale?: "en" | "ar"; seatsLabel: RegExp },
+): Promise<string> {
+  const ar = options.locale === "ar";
+  expect((await page.goto(`${ar ? "/ar" : ""}/trips/${slug}`))?.status()).toBe(200);
+  const dates = page.getByRole("group", { name: ar ? "اختر موعدًا" : "Choose a date" });
+  await dates.getByRole("button", { name: options.seatsLabel }).click();
+  for (let i = 1; i < options.adults; i++) {
+    await page.getByRole("button", { name: ar ? "زيادة البالغون" : "More Adults" }).click();
+  }
+  const button = page
+    .locator("#dates")
+    .getByRole("button", { name: ar ? "احجز الآن" : "Reserve Now" });
+  await expect(button).toBeEnabled({ timeout: 20_000 });
+  await button.click();
+  await expectPath(
+    page,
+    ar ? /\/ar\/checkout\/BK-[0-9A-HJKMNP-TV-Z]{6}$/ : /\/checkout\/BK-[0-9A-HJKMNP-TV-Z]{6}$/,
+  );
+  return new URL(page.url()).pathname.split("/").pop() ?? "";
+}
+
+/** The checkout form, filled by field name so it works in both languages. */
+export async function fillDetails(page: Page, travelers: string[]): Promise<Locator> {
+  const form = page.locator("#checkout-form");
+  await form.locator('[name="traveler-0"]').fill(travelers[0] ?? "Mona Adel");
+  await form.locator('[name="email"]').fill("Mona@Example.com");
+  await form.locator('[name="phone"]').fill("+20 100 123 4567");
+  await form.locator('[name="nationality"]').selectOption("EG");
+  for (let i = 1; i < travelers.length; i++) {
+    await form.locator(`[name="traveler-${i}"]`).fill(travelers[i]!);
+  }
+  return form;
+}
+
+/** Pay from the checkout form; lands on the fake provider's hosted page and returns its session. */
+export async function payAndOpenProvider(page: Page): Promise<string> {
+  await page.locator("#checkout-form").locator('button[type="submit"]').click();
+  await page.waitForURL(/\/api\/payments\/fake\/cs_fake_[0-9a-f]+$/, { timeout: 30_000 });
+  return new URL(page.url()).pathname.split("/").pop() ?? "";
+}
+
+/** One of the fake hosted page's buttons. */
+export async function providerAction(
+  page: Page,
+  label: "Pay" | "Pay without webhook" | "Fail" | "Cancel" | "Deliver the last event again",
+) {
+  await page.getByRole("button", { name: label, exact: true }).click();
+}

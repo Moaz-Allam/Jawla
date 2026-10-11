@@ -42,6 +42,15 @@ const env = {
   SENTRY_AUTH_TOKEN: "",
   E2E_ADMIN_PASSWORD: randomBytes(18).toString("base64url"),
   E2E_AGENCY_PASSWORD: randomBytes(18).toString("base64url"),
+  // Spec 0004 slice 05: the fake payment provider and the email outbox (never XPay or Resend from a
+  // test run, whatever a developer's env files say), and return URLs on the test server's own host so
+  // the checkout cookie travels (cookies are per host).
+  PAYMENT_PROVIDER: "fake",
+  EMAIL_PROVIDER: "outbox",
+  EMAIL_OUTBOX_DIR: ".outbox",
+  LOCAL_APP_ORIGIN: `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`,
+  // A production build on this machine, not a deployment: local fallbacks are allowed (site.ts).
+  LEAL_LOCAL_RUN: "1",
 };
 
 function run(command, commandArgs) {

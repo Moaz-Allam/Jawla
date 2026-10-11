@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { platform } from "@/config/platform";
-import { checkoutToken } from "./tokens";
+import { checkoutToken, paymentCancelToken } from "./tokens";
 
 // Spec 0004 AC-11 to AC-16: the tourist checkout actions. Turnstile runs before anything touches the
 // database; the rate limit before the hold; every action on an existing booking needs the checkout
@@ -46,7 +46,19 @@ const createAdminClient = vi.fn(() => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient }));
 
-const { startCheckout, saveCheckoutDetails, cancelReservation } = await import("./actions");
+const settleOpenPayment = vi.fn(async () => "failed");
+vi.mock("./payment-flow", () => ({ settleOpenPayment }));
+const provider = {
+  name: "fake" as const,
+  createCheckout: vi.fn(async () => ({
+    sessionId: "cs_fake_1",
+    url: "http://127.0.0.1:3100/api/payments/fake/cs_fake_1",
+  })),
+  expireCheckout: vi.fn(async () => ({ expired: true })),
+};
+vi.mock("@/lib/payments", () => ({ getPaymentProvider: () => provider }));
+
+const { startCheckout, cancelReservation, payBooking } = await import("./actions");
 
 const BOOKING_ID = "b0000000-0000-4000-8000-000000000001";
 const REFERENCE = "BK-7KQ2MX";
@@ -56,7 +68,7 @@ const reserve = {
   children: 1,
   turnstileToken: "token",
   locale: "ar" as const,
-  analyticsId: "ph-anon-1",
+  analyticsId: "0192f7a0-1c2b-7d3e-8f40-5a6b7c8d9e0f",
 };
 
 function booking(): Record<string, unknown> {
@@ -83,8 +95,19 @@ function booking(): Record<string, unknown> {
     trip: { title: "Trip", slug: "trip", child_max_age: 11 },
     agency: { name: "Agency" },
     travelers: [],
+    payments: [],
   };
 }
+
+const PAYMENT_ID = "a0000000-0000-4000-8000-000000000001";
+const openPayment = {
+  id: PAYMENT_ID,
+  status: "PENDING",
+  provider_session_id: "cs_fake_0",
+  checkout_url: "http://127.0.0.1:3100/api/payments/fake/cs_fake_0",
+  failure_reason: null,
+  created_at: "2026-10-10T10:00:00Z",
+};
 
 const details = {
   reference: REFERENCE,
@@ -191,7 +214,7 @@ describe("startCheckout", () => {
       p_max_active_holds: platform.holdRateLimit.maxActive,
       p_commission_bps: platform.commissionBps,
       p_free_cancellation_hours: platform.freeCancellationHoursBeforeDeparture,
-      p_analytics_id: "ph-anon-1",
+      p_analytics_id: "0192f7a0-1c2b-7d3e-8f40-5a6b7c8d9e0f",
     });
   });
 
@@ -218,10 +241,30 @@ describe("startCheckout", () => {
   });
 });
 
-describe("saveCheckoutDetails", () => {
+describe("payBooking (AC-21)", () => {
+  const withCookie = () =>
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+
+  function startAnswers() {
+    rpcAnswers.checkout_save_details = { data: null };
+    rpcAnswers.consume_rate_limit = { data: 0 };
+    rpcAnswers.checkout_start_payment = {
+      data: [
+        {
+          payment_id: PAYMENT_ID,
+          amount_piasters: 240000,
+          currency: "EGP",
+          hold_expires_at: "2026-10-10T10:10:00Z",
+        },
+      ],
+    };
+    rpcAnswers.checkout_payment_session = { data: "PENDING" };
+  }
+
   it("is not found without the checkout cookie, and touches nothing (AC-14)", async () => {
-    expect(await saveCheckoutDetails(details)).toEqual({ ok: false, code: "not_found" });
+    expect(await payBooking(details)).toEqual({ ok: false, code: "not_found" });
     expect(rpc).not.toHaveBeenCalled();
+    expect(provider.createCheckout).not.toHaveBeenCalled();
   });
 
   it("is not found with another booking's token", async () => {
@@ -229,13 +272,13 @@ describe("saveCheckoutDetails", () => {
       `leal_ck_${REFERENCE}`,
       checkoutToken({ id: "b0000000-0000-4000-8000-000000000002", tokenVersion: 1 }),
     );
-    expect(await saveCheckoutDetails(details)).toEqual({ ok: false, code: "not_found" });
+    expect(await payBooking(details)).toEqual({ ok: false, code: "not_found" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("returns every wrong field at once", async () => {
-    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
-    const result = await saveCheckoutDetails({ ...details, phone: "0100", nationality: "" });
+  it("returns every wrong field at once (AC-15)", async () => {
+    withCookie();
+    const result = await payBooking({ ...details, phone: "0100", nationality: "" });
     expect(result).toMatchObject({
       ok: false,
       fields: { phone: "invalid_phone", nationality: "invalid_nationality" },
@@ -243,9 +286,10 @@ describe("saveCheckoutDetails", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("saves normalized details through the database function", async () => {
-    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
-    expect(await saveCheckoutDetails(details)).toEqual({ ok: true, data: undefined });
+  it("saves normalized details through the database function (AC-15)", async () => {
+    withCookie();
+    startAnswers();
+    await payBooking(details);
     expect(rpc).toHaveBeenCalledWith("checkout_save_details", {
       p_booking_id: BOOKING_ID,
       p_email: "mona@example.com",
@@ -259,12 +303,141 @@ describe("saveCheckoutDetails", () => {
   });
 
   it("passes on the database's hold_expired refusal (AC-15)", async () => {
-    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    withCookie();
     rpcAnswers.checkout_save_details = { error: { code: "P0001", message: "hold_expired" } };
-    expect(await saveCheckoutDetails(details)).toEqual({
+    expect(await payBooking(details)).toEqual({ ok: false, code: "hold_expired", detail: {} });
+    expect(provider.createCheckout).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors before anything else", async () => {
+    withCookie();
+    expect(await payBooking({ ...details, email: "nope" })).toMatchObject({
       ok: false,
-      code: "hold_expired",
-      detail: {},
+      fields: { email: "invalid_email" },
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("saves, starts one payment with the settings, and opens an XPay session for exactly the total", async () => {
+    withCookie();
+    startAnswers();
+    expect(await payBooking(details)).toEqual({
+      ok: true,
+      data: { redirectTo: "http://127.0.0.1:3100/api/payments/fake/cs_fake_1", external: true },
+    });
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual([
+      "checkout_save_details",
+      "consume_rate_limit",
+      "checkout_start_payment",
+      "checkout_payment_session",
+    ]);
+    // G1 review: at most 6 payment starts per address in 10 minutes, keyed by the address hash.
+    expect(rpc.mock.calls[1]?.[1]).toMatchObject({ p_max: 6, p_window_seconds: 600 });
+    expect(String(rpc.mock.calls[1]?.[1]?.p_key)).toMatch(/^pay:[0-9a-f]{64}$/);
+    expect(rpc.mock.calls[2]?.[1]).toEqual({
+      p_booking_id: BOOKING_ID,
+      p_provider: "fake",
+      p_max_attempts: platform.maxPaymentAttempts,
+      p_hold_minutes: platform.holdTtlMinutes,
+      p_min_window_minutes: platform.minPayWindowMinutes,
+    });
+    const [checkout] = provider.createCheckout.mock.calls[0] as unknown as [
+      Record<string, unknown>,
+    ];
+    expect(checkout).toMatchObject({
+      bookingReference: REFERENCE,
+      bookingId: BOOKING_ID,
+      paymentId: PAYMENT_ID,
+      amount: { amountPiasters: 240000, currency: "EGP" },
+      customerEmail: "mona@example.com",
+      locale: "en",
+      idempotencyKey: PAYMENT_ID,
+      returnUrl: `http://localhost:3000/checkout/${REFERENCE}/return?session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `http://localhost:3000/checkout/${REFERENCE}?payment=cancelled&ct=${paymentCancelToken(PAYMENT_ID)}`,
+    });
+    expect(checkout.lineItems).toEqual([
+      {
+        name: expect.stringMatching(/^Trip, .+ \(adult\)$/),
+        unitAmountPiasters: 150000,
+        quantity: 1,
+      },
+      {
+        name: expect.stringMatching(/^Trip, .+ \(child\)$/),
+        unitAmountPiasters: 90000,
+        quantity: 1,
+      },
+    ]);
+    expect(JSON.stringify(checkout.lineItems)).not.toContain("Mona");
+    expect(rpc.mock.calls[3]?.[1]).toEqual({
+      p_payment_id: PAYMENT_ID,
+      p_session_id: "cs_fake_1",
+      p_checkout_url: "http://127.0.0.1:3100/api/payments/fake/cs_fake_1",
+    });
+  });
+
+  it("fails the payment as provider_error when XPay is unreachable; the tourist was not charged", async () => {
+    withCookie();
+    startAnswers();
+    provider.createCheckout.mockRejectedValueOnce(
+      new Error("XPay session create failed: timed out."),
+    );
+    expect(await payBooking(details)).toEqual({ ok: false, code: "payment_unavailable" });
+    expect(rpc).toHaveBeenCalledWith("checkout_payment_failed", {
+      p_payment_id: PAYMENT_ID,
+      p_reason: "provider_error",
+    });
+    expect(rpc.mock.calls.map(([name]) => name)).not.toContain("checkout_payment_session");
+  });
+
+  it("passes on the attempts limit and the minimum window with their numbers", async () => {
+    withCookie();
+    rpcAnswers.checkout_save_details = { data: null };
+    rpcAnswers.consume_rate_limit = { data: 0 };
+    rpcAnswers.checkout_start_payment = {
+      error: { code: "P0001", message: "payment_attempts_exhausted", details: '{"max": 3}' },
+    };
+    expect(await payBooking(details)).toEqual({
+      ok: false,
+      code: "payment_attempts_exhausted",
+      detail: { max: 3 },
+    });
+    rpcAnswers.checkout_start_payment = {
+      error: { code: "P0001", message: "payment_window_too_short", details: '{"minutes": 3}' },
+    };
+    expect(await payBooking(details)).toMatchObject({
+      ok: false,
+      code: "payment_window_too_short",
+    });
+    expect(provider.createCheckout).not.toHaveBeenCalled();
+  });
+
+  it("settles an open payment first; money already taken goes to the booking page", async () => {
+    withCookie();
+    bookingRow = { ...booking(), status: "PAYMENT_PENDING", payments: [openPayment] };
+    settleOpenPayment.mockResolvedValueOnce("paid");
+    expect(await payBooking(details)).toEqual({
+      ok: true,
+      data: { redirectTo: `/bookings/${REFERENCE}`, external: false },
+    });
+    expect(settleOpenPayment).toHaveBeenCalledWith(BOOKING_ID, "replaced");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses to start while the open payment cannot be settled", async () => {
+    withCookie();
+    bookingRow = { ...booking(), status: "PAYMENT_PENDING", payments: [openPayment] };
+    settleOpenPayment.mockResolvedValueOnce("unavailable");
+    expect(await payBooking(details)).toEqual({ ok: false, code: "payment_unavailable" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("sends the tourist to the booking page when an early webhook already confirmed it", async () => {
+    withCookie();
+    startAnswers();
+    rpcAnswers.checkout_payment_session = { data: "PAID" };
+    expect(await payBooking(details)).toEqual({
+      ok: true,
+      data: { redirectTo: `/bookings/${REFERENCE}`, external: false },
     });
   });
 });
@@ -273,7 +446,7 @@ describe("cancelReservation", () => {
   it("does nothing without the cookie (AC-16)", async () => {
     expect(await cancelReservation({ reference: REFERENCE })).toEqual({
       ok: true,
-      data: undefined,
+      data: { redirectTo: null },
     });
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -283,8 +456,31 @@ describe("cancelReservation", () => {
     rpcAnswers.checkout_cancel_hold = { data: true };
     expect(await cancelReservation({ reference: REFERENCE })).toEqual({
       ok: true,
-      data: undefined,
+      data: { redirectTo: null },
     });
     expect(rpc).toHaveBeenCalledWith("checkout_cancel_hold", { p_booking_id: BOOKING_ID });
+    expect(settleOpenPayment).not.toHaveBeenCalled();
+  });
+
+  it("settles an open payment first, then ends the hold", async () => {
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    bookingRow = { ...booking(), status: "PAYMENT_PENDING", payments: [openPayment] };
+    expect(await cancelReservation({ reference: REFERENCE })).toEqual({
+      ok: true,
+      data: { redirectTo: null },
+    });
+    expect(settleOpenPayment).toHaveBeenCalledWith(BOOKING_ID, "cancelled");
+    expect(rpc).toHaveBeenCalledWith("checkout_cancel_hold", { p_booking_id: BOOKING_ID });
+  });
+
+  it("stops when XPay says it was already paid, and sends the tourist to the booking (AC-16)", async () => {
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    bookingRow = { ...booking(), status: "PAYMENT_PENDING", payments: [openPayment] };
+    settleOpenPayment.mockResolvedValueOnce("paid");
+    expect(await cancelReservation({ reference: REFERENCE })).toEqual({
+      ok: true,
+      data: { redirectTo: `/bookings/${REFERENCE}` },
+    });
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

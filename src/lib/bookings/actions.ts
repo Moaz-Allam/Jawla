@@ -1,13 +1,21 @@
 "use server";
 
+import { createTranslator } from "next-intl";
 import { cookies, headers } from "next/headers";
 import { platform } from "@/config/platform";
 import { type DbErrorDetail, dbError } from "@/lib/db/errors";
+import { CAIRO_TIME_ZONE } from "@/lib/departures/time";
 import { logger } from "@/lib/observability/logger";
+import { type CheckoutLineItem, getPaymentProvider } from "@/lib/payments";
 import { isDeployment } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { localeTag } from "@/lib/trips/format";
+import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
 import { addressKey, clientHash, rawClientAddress } from "./client-address";
-import { loadCheckoutBooking } from "./queries";
+import { bookingPagePath, checkoutCancelUrl, checkoutPagePath, checkoutReturnUrl } from "./links";
+import { settleOpenPayment } from "./payment-flow";
+import { type CheckoutBooking, loadCheckoutBooking } from "./queries";
 import { consumeRateLimit, retryMinutes } from "./rate-limit";
 import {
   type CheckoutDetailsInput,
@@ -17,10 +25,10 @@ import {
   type StartCheckoutInput,
   startCheckoutSchema,
 } from "./schemas";
-import { checkoutCookieName, checkoutToken } from "./tokens";
+import { checkoutCookieName, checkoutToken, paymentCancelToken } from "./tokens";
 import { verifyTurnstile } from "./turnstile";
 
-// Tourist checkout actions (spec 0004 AC-11 to AC-16). Tourists have no database access: each
+// Tourist checkout actions (spec 0004 AC-11 to AC-16, AC-21). Tourists have no database access: each
 // action proves what it must first (Turnstile and the address limits for a new hold, the checkout
 // cookie for anything on an existing one), then calls one `api.checkout_*` function with the
 // secret key. Refusals are `{ ok: false, code }` with the numbers the message needs.
@@ -114,11 +122,98 @@ async function cookieToken(reference: string): Promise<string | undefined> {
   return (await cookies()).get(checkoutCookieName(reference))?.value;
 }
 
-/** AC-15: the lead traveler's contact and every traveler's name, while the hold lasts. */
-export async function saveCheckoutDetails(input: CheckoutDetailsInput): Promise<CheckoutResult> {
+/**
+ * AC-16: Cancel reservation ends the hold at once and its seats return. With a payment open it first
+ * expires the XPay session, asks XPay for it, and applies the answer: when XPay says it was already
+ * paid, the cancel stops and the tourist goes to the booking page (`redirectTo`). Idempotent: an
+ * unknown, ended, or foreign reservation is simply "done" (the cookie decides whose it is).
+ */
+export async function cancelReservation(input: {
+  reference: string;
+}): Promise<CheckoutResult<{ redirectTo: string | null }>> {
+  const done = { ok: true as const, data: { redirectTo: null } };
+  const reference = referenceSchema.safeParse(input?.reference);
+  if (!reference.success) return done;
+  const booking = await loadCheckoutBooking(reference.data, await cookieToken(reference.data));
+  if (!booking) return done;
+
+  if (hasOpenPayment(booking)) {
+    const settled = await settleOpenPayment(booking.id, "cancelled");
+    if (settled === "paid") {
+      return { ok: true, data: { redirectTo: bookingPagePath(booking.reference, booking.locale) } };
+    }
+    if (settled === "unavailable") return { ok: false, code: "payment_unavailable" };
+  }
+
+  const { error } = await createAdminClient()
+    .schema("api")
+    .rpc("checkout_cancel_hold", { p_booking_id: booking.id });
+  if (error) throw new Error(`cancelReservation failed (${error.code ?? "unknown"}).`);
+  return done;
+}
+
+/**
+ * An `invalid_state` refusal because another request opened a payment for this booking a moment
+ * ago (two tabs, double submit): the tourist goes to that payment instead of an error.
+ */
+async function paymentOpenedMeanwhile(
+  error: { code?: string; message?: string },
+  reference: string,
+  token: string | undefined,
+): Promise<boolean> {
+  if (error.code !== "P0001" || error.message !== "invalid_state") return false;
+  const now = await loadCheckoutBooking(reference, token);
+  return Boolean(now && now.status === "PAYMENT_PENDING" && hasOpenPayment(now));
+}
+
+function hasOpenPayment(booking: CheckoutBooking): boolean {
+  return booking.payments.some((p) => p.status === "CREATED" || p.status === "PENDING");
+}
+
+/** XPay line items from the booking snapshot: one per traveler type, no personal data (AC-21). */
+function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
+  const t = createTranslator({
+    locale: booking.locale,
+    messages: booking.locale === "ar" ? ar : en,
+    namespace: "checkout.payment",
+  });
+  const date = new Intl.DateTimeFormat(localeTag(booking.locale), {
+    timeZone: CAIRO_TIME_ZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(booking.departsAt));
+  const items: CheckoutLineItem[] = [
+    {
+      name: t("lineAdult", { trip: booking.trip.title, date }),
+      unitAmountPiasters: booking.adultPricePiasters,
+      quantity: booking.adults,
+    },
+  ];
+  if (booking.children > 0) {
+    items.push({
+      name: t("lineChild", { trip: booking.trip.title, date }),
+      unitAmountPiasters: booking.childPricePiasters,
+      quantity: booking.children,
+    });
+  }
+  return items;
+}
+
+/**
+ * AC-21: Pay EGP X. Settles a previous open payment first (expire, look up, apply), then saves the
+ * details and starts one payment in the database (the one hold extension, the minimum window, the
+ * attempts limit), creates the XPay session for exactly the booking total, stores it, and returns
+ * where to send the browser. A provider failure fails the payment (`provider_error`, never counted
+ * as an attempt) and the tourist was not charged.
+ */
+export async function payBooking(
+  input: CheckoutDetailsInput,
+): Promise<CheckoutResult<{ redirectTo: string; external: boolean }>> {
   const reference = referenceSchema.safeParse(input?.reference);
   if (!reference.success) return { ok: false, code: "not_found" };
-  const booking = await loadCheckoutBooking(reference.data, await cookieToken(reference.data));
+  const token = await cookieToken(reference.data);
+  let booking = await loadCheckoutBooking(reference.data, token);
   if (!booking) return { ok: false, code: "not_found" };
 
   const parsed = checkoutDetailsSchema.safeParse(input);
@@ -126,36 +221,135 @@ export async function saveCheckoutDetails(input: CheckoutDetailsInput): Promise<
     const fields = fieldErrors(parsed.error);
     return { ok: false, code: Object.values(fields)[0] ?? "invalid_input", fields };
   }
+  // A second Pay in another tab while the first opened a payment: show the open payment.
+  const toCheckoutPage = (b: CheckoutBooking) => ({
+    ok: true as const,
+    data: { redirectTo: checkoutPagePath(b.reference, b.locale), external: false },
+  });
+  const toBookingPage = (b: CheckoutBooking) => ({
+    ok: true as const,
+    data: { redirectTo: bookingPagePath(b.reference, b.locale), external: false },
+  });
 
-  const { error } = await createAdminClient()
-    .schema("api")
-    .rpc("checkout_save_details", {
-      p_booking_id: booking.id,
-      p_email: parsed.data.email,
-      p_phone: parsed.data.phone,
-      p_nationality: parsed.data.nationality,
-      p_travelers: parsed.data.travelers.map((traveler) => ({
-        full_name: traveler.fullName,
-        type: traveler.type,
-      })),
+  // Fail closed before touching anything when the provider is not configured (AC-35).
+  const provider = getPaymentProvider();
+
+  if (hasOpenPayment(booking)) {
+    const settled = await settleOpenPayment(booking.id, "replaced");
+    if (settled === "paid") return toBookingPage(booking);
+    if (settled === "unavailable") return { ok: false, code: "payment_unavailable" };
+    booking = await loadCheckoutBooking(reference.data, token);
+    if (!booking) return { ok: false, code: "not_found" };
+  }
+  if (booking.status === "CONFIRMED" || booking.status.endsWith("_CANCELLED")) {
+    return toBookingPage(booking);
+  }
+
+  const supabase = createAdminClient();
+  const saved = await supabase.schema("api").rpc("checkout_save_details", {
+    p_booking_id: booking.id,
+    p_email: parsed.data.email,
+    p_phone: parsed.data.phone,
+    p_nationality: parsed.data.nationality,
+    p_travelers: parsed.data.travelers.map((traveler) => ({
+      full_name: traveler.fullName,
+      type: traveler.type,
+    })),
+  });
+  if (saved.error) {
+    if (await paymentOpenedMeanwhile(saved.error, reference.data, token)) {
+      return toCheckoutPage(booking);
+    }
+    return refusal(saved.error, "payBooking (details)");
+  }
+
+  // At most a few payment starts per address (card testing across bookings, G1 review 2026-10-11).
+  const payLimit = await consumeRateLimit(
+    supabase,
+    `pay:${clientHash(addressKey(rawClientAddress(await headers())))}`,
+    platform.paymentRateLimit,
+  );
+  if (!payLimit.ok) {
+    return {
+      ok: false,
+      code: "rate_limited",
+      detail: { minutes: retryMinutes(payLimit.retryAfterSeconds) },
+    };
+  }
+
+  const started = await supabase.schema("api").rpc("checkout_start_payment", {
+    p_booking_id: booking.id,
+    p_provider: provider.name,
+    p_max_attempts: platform.maxPaymentAttempts,
+    p_hold_minutes: platform.holdTtlMinutes,
+    p_min_window_minutes: platform.minPayWindowMinutes,
+  });
+  if (started.error) {
+    if (await paymentOpenedMeanwhile(started.error, reference.data, token)) {
+      return toCheckoutPage(booking);
+    }
+    return refusal(started.error, "payBooking (start)");
+  }
+  const payment = started.data[0];
+  if (!payment) throw new Error("payBooking: the start function returned no row.");
+
+  let session: { sessionId: string; url: string };
+  try {
+    session = await provider.createCheckout({
+      bookingReference: booking.reference,
+      bookingId: booking.id,
+      paymentId: payment.payment_id,
+      lineItems: lineItems(booking),
+      amount: { amountPiasters: payment.amount_piasters, currency: "EGP" },
+      customerEmail: parsed.data.email,
+      locale: booking.locale,
+      returnUrl: checkoutReturnUrl(booking.reference, booking.locale),
+      cancelUrl: checkoutCancelUrl(
+        booking.reference,
+        booking.locale,
+        paymentCancelToken(payment.payment_id),
+      ),
+      idempotencyKey: payment.payment_id,
     });
-  if (error) return refusal(error, "saveCheckoutDetails");
-  return { ok: true, data: undefined };
-}
+  } catch (error) {
+    const failed = await supabase.schema("api").rpc("checkout_payment_failed", {
+      p_payment_id: payment.payment_id,
+      p_reason: "provider_error",
+    });
+    if (failed.error) {
+      // The payment stays CREATED; the next Pay or Cancel fails it after 60 seconds (AC-21).
+      logger.error("checkout.payment_failed_not_recorded", {
+        reference: booking.reference,
+        code: failed.error.code ?? "unknown",
+      });
+    }
+    logger.warn("checkout.payment_unavailable", {
+      reference: booking.reference,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return { ok: false, code: "payment_unavailable" };
+  }
 
-/**
- * AC-16: Cancel reservation ends the hold at once and its seats return. Idempotent: an unknown,
- * ended, or foreign reservation is simply "done" (the cookie decides whose it is).
- */
-export async function cancelReservation(input: { reference: string }): Promise<CheckoutResult> {
-  const reference = referenceSchema.safeParse(input?.reference);
-  if (!reference.success) return { ok: true, data: undefined };
-  const booking = await loadCheckoutBooking(reference.data, await cookieToken(reference.data));
-  if (!booking) return { ok: true, data: undefined };
+  const stored = await supabase.schema("api").rpc("checkout_payment_session", {
+    p_payment_id: payment.payment_id,
+    p_session_id: session.sessionId,
+    p_checkout_url: session.url,
+  });
+  if (stored.error)
+    throw new Error(`payBooking (session) failed (${stored.error.code ?? "unknown"}).`);
 
-  const { error } = await createAdminClient()
-    .schema("api")
-    .rpc("checkout_cancel_hold", { p_booking_id: booking.id });
-  if (error) throw new Error(`cancelReservation failed (${error.code ?? "unknown"}).`);
-  return { ok: true, data: undefined };
+  if (stored.data === "PENDING") {
+    logger.info("checkout.payment_started", {
+      reference: booking.reference,
+      paymentId: payment.payment_id,
+    });
+    return { ok: true, data: { redirectTo: session.url, external: true } };
+  }
+  if (stored.data === "FAILED") {
+    // Cleaned up meanwhile: make sure the session can no longer be paid.
+    await provider.expireCheckout(session.sessionId).catch(() => undefined);
+    return { ok: false, code: "payment_unavailable" };
+  }
+  // An early webhook already applied it.
+  return toBookingPage(booking);
 }

@@ -57,21 +57,13 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   await expect(visitor.getByText("By paying you accept the cancellation policy.")).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
-  // AC-15: every wrong field is marked at once, then valid details save.
+  // AC-15: every wrong field is marked at once (paying is covered in payment.spec.ts).
   const form = visitor.locator("#checkout-form");
-  await form.getByRole("button", { name: "Save details" }).click();
+  await form.getByRole("button", { name: /^Pay EGP\s3,000$/ }).click();
   await expect(form.getByText("Enter the full name.").first()).toBeVisible();
   await expect(form.getByText("Enter a valid email address.")).toBeVisible();
   await expect(form.getByText("Choose a nationality.")).toBeVisible();
-  await form.getByLabel("Full name").fill("Mona Adel");
-  await form.getByLabel("Email").fill("Mona@Example.com");
-  await form.getByLabel("Phone or WhatsApp").fill("+20 100 123 4567");
-  await form.getByLabel("Nationality").selectOption("EG");
-  await form.getByLabel("Traveler 2, adult").fill("Karim Adel");
-  await form.getByRole("button", { name: "Save details" }).click();
-  await expect(
-    form.getByRole("status").filter({ hasText: "Details saved. Payment opens soon." }),
-  ).toBeVisible();
+  await expect(form.getByLabel("Traveler 2, adult")).toBeVisible();
 
   await visitor.goto(`/trips/${trip.slug}`);
   await expect(dates.getByRole("button", { name: /8 seats available/ })).toBeVisible();

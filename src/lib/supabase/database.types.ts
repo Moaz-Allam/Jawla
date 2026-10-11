@@ -16,19 +16,55 @@ export type Database = {
               "allocated_seats": number,"available_seats": number,"cancelled_at": string,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
             }[]
                            },
+"apply_payment_result":
+{ Args: { "p_amount_piasters": number,"p_currency": string,"p_event_id": string,"p_event_type": string,"p_failed_reason": string,"p_livemode": boolean,"p_paid": boolean,"p_payment_id": string,"p_payment_intent_id": string,"p_provider": string,"p_session_id": string }; Returns: {
+              "booking_id": string,"email_confirmation_due": boolean,"email_ops_due": boolean,"email_refund_due": boolean,"newly_confirmed": boolean,"outcome": string,"payment_id": string,"reason": string,"refund_id": string,"trip_hidden": boolean
+            }[]
+                           },
+"apply_refund_result":
+{ Args: { "p_event_id": string,"p_event_type": string,"p_livemode": boolean,"p_payment_intent_id": string,"p_provider": string,"p_provider_refund_id": string,"p_succeeded": boolean }; Returns: {
+              "booking_id": string,"outcome": string,"refund_id": string
+            }[]
+                           },
 "checkout_cancel_hold":
 { Args: { "p_booking_id": string }; Returns: boolean
+                           },
+"checkout_claim_lookup":
+{ Args: { "p_min_interval_seconds": number,"p_payment_id": string }; Returns: boolean
                            },
 "checkout_create_hold":
 { Args: { "p_adults": number,"p_analytics_id"?: string,"p_children": number,"p_client_hash": string,"p_commission_bps": number,"p_cutoff_hours": number,"p_departure_id": string,"p_free_cancellation_hours": number,"p_hold_minutes": number,"p_locale": string,"p_max_active_holds": number,"p_max_travelers": number }; Returns: {
               "booking_id": string,"booking_reference": string,"expires_at": string
             }[]
                            },
+"checkout_mark_email_sent":
+{ Args: { "p_booking_id": string,"p_kind": string }; Returns: undefined
+                           },
+"checkout_payment_failed":
+{ Args: { "p_payment_id": string,"p_reason": string }; Returns: boolean
+                           },
+"checkout_payment_session":
+{ Args: { "p_checkout_url": string,"p_payment_id": string,"p_session_id": string }; Returns: string
+                           },
 "checkout_save_details":
 { Args: { "p_booking_id": string,"p_email": string,"p_nationality": string,"p_phone": string,"p_travelers": Json }; Returns: undefined
                            },
+"checkout_start_payment":
+{ Args: { "p_booking_id": string,"p_hold_minutes": number,"p_max_attempts": number,"p_min_window_minutes": number,"p_provider": string }; Returns: {
+              "amount_piasters": number,"currency": string,"hold_expires_at": string,"payment_id": string
+            }[]
+                           },
 "consume_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
+                           },
+"rate_limit_retry_after":
+{ Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
+                           },
+"refund_request_failed":
+{ Args: { "p_refund_id": string }; Returns: string
+                           },
+"refund_requested":
+{ Args: { "p_provider_refund_id": string,"p_refund_id": string }; Returns: undefined
                            },
 "trip_departures":
 { Args: { "p_cutoff_hours": number,"p_trip_id": string }; Returns: {
@@ -171,6 +207,44 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"payment_events": {
+                  Row: {
+                    "event_id": string,"event_type": string,"id": string,"livemode": boolean,"outcome": string,"payment_id": string | null,"processed_at": string | null,"provider": string,"provider_session_id": string | null,"received_at": string
+                  }
+                  Insert: {
+                    "event_id": string,"event_type": string,"id"?: string,"livemode": boolean,"outcome": string,"payment_id"?: string | null,"processed_at"?: string | null,"provider": string,"provider_session_id"?: string | null,"received_at"?: string
+                  }
+                  Update: {
+                    "event_id"?: string,"event_type"?: string,"id"?: string,"livemode"?: boolean,"outcome"?: string,"payment_id"?: string | null,"processed_at"?: string | null,"provider"?: string,"provider_session_id"?: string | null,"received_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payment_events_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payments": {
+                  Row: {
+                    "amount_piasters": number,"booking_id": string,"checkout_url": string | null,"created_at": string,"currency": string,"failed_at": string | null,"failure_reason": string | null,"id": string,"last_checked_at": string | null,"paid_amount_piasters": number | null,"paid_at": string | null,"paid_currency": string | null,"provider": string,"provider_payment_id": string | null,"provider_session_id": string | null,"status": string,"updated_at": string
+                  }
+                  Insert: {
+                    "amount_piasters": number,"booking_id": string,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"failed_at"?: string | null,"failure_reason"?: string | null,"id"?: string,"last_checked_at"?: string | null,"paid_amount_piasters"?: number | null,"paid_at"?: string | null,"paid_currency"?: string | null,"provider": string,"provider_payment_id"?: string | null,"provider_session_id"?: string | null,"status": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_piasters"?: number,"booking_id"?: string,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"failed_at"?: string | null,"failure_reason"?: string | null,"id"?: string,"last_checked_at"?: string | null,"paid_amount_piasters"?: number | null,"paid_at"?: string | null,"paid_currency"?: string | null,"provider"?: string,"provider_payment_id"?: string | null,"provider_session_id"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rate_limits": {
                   Row: {
                     "count": number,"key": string,"window_start": string
@@ -183,6 +257,31 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"refunds": {
+                  Row: {
+                    "amount_piasters": number,"booking_id": string,"created_at": string,"created_by": string | null,"currency": string,"id": string,"last_error_at": string | null,"payment_id": string,"provider_refund_id": string | null,"reason": string | null,"refunded_at": string | null,"requested_at": string | null,"status": string,"updated_at": string
+                  }
+                  Insert: {
+                    "amount_piasters": number,"booking_id": string,"created_at"?: string,"created_by"?: string | null,"currency": string,"id"?: string,"last_error_at"?: string | null,"payment_id": string,"provider_refund_id"?: string | null,"reason"?: string | null,"refunded_at"?: string | null,"requested_at"?: string | null,"status": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_piasters"?: number,"booking_id"?: string,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"id"?: string,"last_error_at"?: string | null,"payment_id"?: string,"provider_refund_id"?: string | null,"reason"?: string | null,"refunded_at"?: string | null,"requested_at"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "refunds_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "refunds_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"staff_members": {
                   Row: {

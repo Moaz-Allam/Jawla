@@ -8,7 +8,7 @@ import {
   sentryEnvironment,
 } from "../sentry.shared";
 import { isStaffPath } from "./lib/auth/paths";
-import { stripSensitiveParams } from "./lib/observability/pii";
+import { scrubRecordingEvent, stripSensitiveParams } from "./lib/observability/pii";
 
 // Staff pages show temporary passwords, staff email, and phone: no recorder starts there (spec 0002
 // AC-16). StaffPrivacy stops one already running after client navigation from a public page.
@@ -30,7 +30,12 @@ Sentry.init({
   environment: sentryEnvironment,
 
   // Replay integration defaults mask all text and block all media.
-  integrations: [Sentry.replayIntegration()],
+  integrations: [
+    Sentry.replayIntegration({
+      // The page address in replay meta events loses access tokens like every other URL.
+      beforeAddRecordingEvent: (event) => scrubRecordingEvent(event),
+    }),
+  ],
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: 1,
@@ -80,6 +85,11 @@ if (projectToken) {
       for (const key of URL_PROPERTIES) {
         const value = event.properties[key];
         if (typeof value === "string") event.properties[key] = stripSensitiveParams(value);
+      }
+      // Replay snapshots carry the page address inside their meta events (G1 review 2026-10-11).
+      const snapshots: unknown = event.properties.$snapshot_data;
+      if (Array.isArray(snapshots)) {
+        event.properties.$snapshot_data = snapshots.map((item) => scrubRecordingEvent(item));
       }
       return event;
     },

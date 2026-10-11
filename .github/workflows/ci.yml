@@ -30,6 +30,8 @@ jobs:
         env:
           # Source maps upload only when the token secret is configured.
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          # A build check, not a deployment (src/lib/site.ts isDeployment).
+          LEAL_LOCAL_RUN: "1"
 
   database:
     name: Database tests (pgTAP)

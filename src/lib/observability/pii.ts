@@ -81,6 +81,20 @@ export function stripSensitiveParams(value: string): string {
   }
 }
 
+/**
+ * Session replay events carry the page address in their meta event (`data.href`): strip the same
+ * parameters there (G1 review 2026-10-11). Booking pages no longer carry tokens in their address; this
+ * is the second line.
+ */
+export function scrubRecordingEvent<T>(event: T): T {
+  if (!event || typeof event !== "object") return event;
+  const data = (event as { data?: unknown }).data;
+  if (!data || typeof data !== "object") return event;
+  const href = (data as { href?: unknown }).href;
+  if (typeof href !== "string") return event;
+  return { ...event, data: { ...data, href: stripSensitiveParams(href) } };
+}
+
 /** Drops PII-named keys and redacts email/phone-looking values. Shallow: attributes are flat. */
 export function scrubPii(attributes: Record<string, Attr>): Record<string, Attr> {
   const out: Record<string, Attr> = {};
