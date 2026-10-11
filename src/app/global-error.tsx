@@ -3,6 +3,8 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
 import { useEffect } from "react";
+import { Logo } from "@/components/brand/logo";
+import { brand } from "@/config/brand";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
 import "./globals.css";
@@ -33,6 +35,7 @@ export default function GlobalError({
     <html lang={isArabic ? "ar" : "en"} dir={isArabic ? "rtl" : "ltr"}>
       <body className="min-h-dvh font-sans text-body antialiased">
         <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-4 py-12">
+          <Logo label={brand.name.en} className="h-8 self-start text-primary" />
           <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t.somethingWentWrong}</h1>
           <div>
             <button

@@ -7,6 +7,10 @@ that never bends or with the brief, the rule wins (see "Deviations" below).
 
 Never copy Klook's brand, logo, orange palette, icons, illustrations, photos, or copy.
 
+**Leal brand files** (`brand/`, owner 2026-10-12): `source-wordmark.png` and `source-icon.png` as sent;
+`leal-wordmark.svg` (traced, matches the source within a quarter pixel) and `leal-icon.svg` (rebuilt as
+geometry) are the masters the app uses. Replace both with the designer's original vectors if they exist.
+
 ## Index
 
 | File | Shows | Used by |

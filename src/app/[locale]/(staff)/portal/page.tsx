@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Logo } from "@/components/brand/logo";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { SignOutButton } from "@/components/staff/sign-out-button";
 import { brand } from "@/config/brand";
@@ -33,8 +34,9 @@ export default async function PortalPage({ params }: Props) {
       <header className="border-b border-ink-muted/20 bg-surface">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2">
           <div className="flex min-w-0 flex-col">
-            <span className="text-small text-ink-muted">
-              {brandName} · {t("title")}
+            <span className="flex items-center gap-2 text-small text-ink-muted">
+              <Logo label={brandName} className="h-4 text-primary" />
+              <span>{t("title")}</span>
             </span>
             <span className="truncate text-body font-bold text-primary">{agencyName}</span>
           </div>

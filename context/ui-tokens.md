@@ -72,5 +72,17 @@ Motion stays minimal (brief §28: no excessive animation).
 ## Brand
 
 Brand name **"Leal"** (owner 2026-10-10, domain `leal.world`; Arabic pages use the same Latin name), read
-from one config module (`src/config/brand.ts`), never hardcoded in components. The logo is still a
-placeholder (brief §26): text logo until final.
+from one config module (`src/config/brand.ts`), never hardcoded in components.
+
+**Logo** (owner's files, 2026-10-12; masters and sources in `docs/design/brand/`):
+
+- Wordmark: `<Logo>` (`src/components/brand/logo.tsx`), traced from the owner's PNG to one SVG path in
+  `currentColor`. Use it wherever the brand name used to stand as a heading or header link: `text-primary`
+  on light surfaces, `text-surface` on the primary bar. Heights: `h-7` public header, `h-6` staff header,
+  `h-5` admin bar, `h-4` beside small text, `h-8` to `h-10` on standalone pages. Never stretch, recolour
+  beyond those two tokens, or mirror it in Arabic. In running text (titles, emails, sentences) the name stays
+  text from `brand.ts`.
+- App icon: the navy mark on a `#e0e2de` rounded tile, rebuilt as geometry. Next metadata files
+  `src/app/icon.svg` (tabs), `favicon.ico` (16, 32, 48), `apple-icon.png` (180, square; iOS rounds it).
+- Logo navy is `#113b5c`, a hair darker than `primary` `#163b5c`; the static icons keep `#113b5c`, the
+  inline wordmark follows `primary`.
