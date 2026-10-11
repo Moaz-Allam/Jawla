@@ -107,12 +107,113 @@ in `project-overview.md` §6).*
   policy, the known `api` definer notes from 03, the leaked password warning, unused indexes on empty
   tables). Anonymous probes: `bookings`, `booking_travelers`, `rate_limits`, and the three reachable
   checkout functions refused; `api.trip_departures` still public.
+- **2026-10-10:** PR #5 merged. Slice 05 started on `pos/05-payment` (not committed). Task 13 done:
+  migration `payments` (payments, refunds, payment_events, guards, the nine `api` payment functions,
+  purge skipping money in motion, `pg_net` + `reconcile_tick` every 10 minutes), applied locally;
+  pgTAP 573/573 (new 050, 051 race), `db lint` clean for new functions, types regenerated. Not on the
+  cloud project. XPay docs re-checked (2026-10-10), differences the adapter (task 14) must follow:
+  email goes in `customerDetails.email`; session `status` is `open | complete | expired` and
+  `paymentStatus` `paid | unpaid`; amount from nested `paymentIntent.amountReceived` (else
+  `amountTotal`); refunds are listed by `chargeId` only (from the session's
+  `paymentIntent.latestCharge.id`), refund statuses uppercase (`PENDING`, `SUCCEEDED`, `FAILED`...);
+  event `created` is ISO, `data.object` is the session or charge; **XPay does retry webhooks** (test: 5
+  tries over ~2.5 h; live: 13 over ~3 days, non-2xx or >30 s). Planned for tasks 14 to 19: fake
+  provider speaks XPay's event shape with a public secret and a local only hosted page
+  (`/api/payments/fake/<session>`: Pay, Pay without webhook, Fail, Cancel) state in `globalThis`;
+  `appOrigin()` honours `LOCAL_APP_ORIGIN` off deployments so e2e (port 3100) gets correct return URLs.
 - **2026-10-10:** Owner bought `leal.world`; app renamed Jawla → **Leal** across code and docs (tool
   names unchanged, decision log). Local Supabase logins become `admin@leal.local` / `agency@leal.local`
   at the next `npm run db:seed`; open checkout cookies from before the rename stop working (test data).
-- **Next:** merge #5, then slice 05 (`/clear`, then `/develop`, spec 0004 tasks 13 to 20). Owner
-  setups S1 (XPay), S5, S6, S7, and `CRON_SECRET` still open; each new preview branch needs its
-  hostname on the Turnstile widget (free plan: 10).
+- **2026-10-11:** PR [#6](https://github.com/Moaz-Allam/Jawla/pull/6) (rename to Leal) squash-merged to `main`
+  (`7202575`, CI green); `pos/05-payment` now sits on it with the slice 05 work uncommitted. Spec 0004
+  `listRefunds` amended (decision log).
+- **2026-10-11:** Vercel bot PRs [#7](https://github.com/Moaz-Allam/Jawla/pull/7) (Web Analytics,
+  `@vercel/analytics` 2.0.1) and [#8](https://github.com/Moaz-Allam/Jawla/pull/8) (Speed Insights,
+  `@vercel/speed-insights` 2.0.0) merged to `main` (`21dd46b`, CI green); owner keeps both (recorded in
+  AGENTS.md). The production deploy of `21dd46b` failed with `git_info_fail` (Vercel could not read git
+  info; no build ran, the alias stayed on the previous Ready deploy); redeployed with
+  `vercel redeploy --target production`, Ready, `leal.world` and `jawla-coral.vercel.app` aliased.
+  `pos/05-payment` fast forwarded to `21dd46b`. **Open:** the booking page URL carries `?token=` (link
+  token); the analytics script may report the full URL, so task 17 adds a client wrapper with
+  `beforeSend` that drops the query string, and the owner turns on Web Analytics and Speed Insights in
+  the Vercel project if not on yet. Local note: this network's Fortinet firewall re-signs `leal.world`
+  TLS (curl/node `UNTRUSTED_ROOT`); the Vercel certificates are fine.
+- **2026-10-11:** Slice 05 tasks 14 to 20 built on `pos/05-payment` (not committed): payment seam
+  (XPay adapter with fetch, idempotency keys, one retry, `XPay-Signature` with tolerance and mode, event
+  reader; XPay shaped fake provider with a local hosted page `/api/payments/fake/<session>`), email door
+  (Resend REST, `outbox` locally and in CI, four templates EN/AR), server flow (`payBooking`, settling
+  `cancelReservation` and cancel URL, webhooks, status route with throttled lookups, recheck route,
+  refunds after commit, `posthog-node` 5.54.1 server events, alerts), UI (Pay button, open payment
+  panel, not completed notice, return page, booking page with Share and print, Vercel Analytics without
+  query strings), admin departure page payments and refunds, audit filters for bookings, payments,
+  refunds; docs (architecture, rules 8 to 11 in project-overview §4, code-standards, ui-registry,
+  `.env.example`). XPay API re-read 2026-10-11 (objects, idempotency, event reference, retries).
+  Checks: typecheck, lint, lint:rtl, format clean; unit 462/462; pgTAP 573/573 (040's audit count now
+  scoped to its own bookings, so committed e2e data no longer breaks it locally); e2e 17/17 (new
+  `payment.spec.ts`: full journey, Back from the payment page, replay, link token limits, outbox
+  emails, admin row; Arabic brief test 4 and a late payment refunded). Checked in the browser pane on
+  the e2e build: Pay without webhook → return page → server lookup after 5 s → booking page, EN and
+  AR. Found and fixed: Next memoizes identical GET reads within one render, so the checkout page
+  redirects after settling `?payment=cancelled` instead of reading again.
+- **2026-10-11:** `/check review` on Sonnet (`docs/reviews/2026-10-11-pos-05-payment.md`): Changes
+  requested, 0 blockers, 2 majors, both fixed. (1) A late payment returning without a webhook was
+  bounced to "reservation expired": the status route, return page, checkout page, and booking page
+  now never treat a hold as expired while a payment is open (`isOpenPayment`,
+  `holdEndedWithoutPayment` in `src/lib/bookings/status.ts`); the checkout page says the seats are no
+  longer held and keeps "Continue to payment". (2) A payment left `CREATED` by a crash locked the
+  tourist out: settling now fails it as `provider_error` after 60 seconds, and the page shows the form
+  again. New tests: status helpers, stale `CREATED` settle, and the e2e late payment now returns with
+  "Pay without webhook" and waits for the server lookup. Unit 471/471, pgTAP 573/573, e2e 17/17. The
+  7 minor findings and 6 nits stay open for a decision (see the review file).
+- **2026-10-11:** All 7 review minors and 6 nits fixed (owner: "fix all of them"): failed booking
+  link checks now block an address at 30 per 10 minutes (new `api.rate_limit_retry_after` peek, the
+  page reads nothing once blocked); `checkout_start_payment` and `apply_payment_result` decide hold
+  expiry with `clock_timestamp()` after their locks, and a late result counts its own seats back
+  (pgTAP 052, three cases that fail on the old code); stuck or failed refunds alert once (marked with
+  `last_error_at`) and the recheck summary lists only real changes; email retries skip while email is
+  off, newest first, the ops column only when `OPS_EMAIL` is set; XPay readers accept case
+  differences; a refunded duplicate payment now emails the tourist; `appOrigin()` throws on a
+  deployment without its host; a production build must set `PAYMENT_PROVIDER`; the recheck adopts only
+  an XPay refund for the whole captured amount; a failed `checkout_payment_failed` is logged; a second
+  Pay in another tab goes to the open payment; Resend 409 is "sent" only for a used key, not one in
+  flight. New tests: booking page access (both tokens, old token version, no contact columns, the
+  limit), the status route, `appOrigin`, the duplicate notice; the ESLint rule test warms up once.
+  The migration changed again locally (`db:reset`), still not on the cloud project. Unit 500/500,
+  pgTAP 582/582, e2e 17/17.
+- **2026-10-11/12:** G1 security review (`docs/reviews/2026-10-11-g1-security-review.md`, Sonnet,
+  fresh context, slices 04 and 05): 1 confirmed medium, 7 likely issues, 7 missing guardrails. All
+  code side items fixed (owner: "Everything code side"). (1) The booking link token reached PostHog
+  and Sentry inside replay Meta events: the email link is now `/bookings/<ref>/open?token=`, a route
+  that checks it, sets the httpOnly view cookie `leal_bv_<ref>`, and redirects to the clean page (old
+  `?token=` links go through it); `scrubRecordingEvent` also strips `href` in both recorders (tested).
+  (2) `checkout_start_payment` now locks the departure before reading the clock (pgTAP 051 race case
+  BK-PAYR05). (3) The recheck also looks up payments failed as `cancelled`. (4) A refund without
+  `requested_at` uses `created_at` and always lists XPay's refunds first. (5) Refund events carry the
+  amount; a partial or unknown `charge.refunded` / `refund.created` is not recorded and alerts. (6)
+  The `?payment=cancelled` GET settles only with an HMAC `ct` bound to the payment (no CSRF expiry).
+  (7) Failed link checks are keyed by address and reference, and a request with no token counts
+  nothing (shared hotel addresses). Guardrails: full CSP plus `nosniff`, Permissions-Policy, HSTS
+  (`src/lib/security/headers.ts`); `isDeployment()` treats any production build as a deployment unless
+  `LEAL_LOCAL_RUN=1` (e2e wrapper, CI build); `__Host-` cookie prefix on deployments; XPay session URLs
+  must be `https://` on `xpay.app` or a subdomain; a per address Pay limit (6 in 10 minutes). Item 7
+  (client `analytics_id` as the server distinct id) accepted: it is a UUID and can only skew analytics.
+  Unit 518/518, pgTAP 584/584, e2e 17/17 on a fresh build (Turnstile, staff sign in, uploads fine
+  under the CSP). **Spec drift:** spec 0004's booking link format (AC-28, AC-29, value sourcing), the
+  recheck's failure reasons (AC-30), and the duplicate refund email (AC-26) now differ from its text;
+  update with `/architect` before the slice is marked Accepted.
+- **2026-10-12:** Logo added (owner sent the wordmark and app icon as PNGs). The wordmark is traced to one
+  SVG path (`<Logo>`, `currentColor`) and replaces the text name in every header and standalone page:
+  public header, staff frame, admin bar (white), agency portal, home, not found, global error. The icon
+  is rebuilt as geometry and served through Next metadata files (`src/app/icon.svg`, `favicon.ico`,
+  `apple-icon.png`); masters in `docs/design/brand/`. Checked in the browser pane at 390px, EN and AR
+  (start aligned, not mirrored, no overflow). The dev server CSP also allows Vercel Analytics and Speed
+  Insights debug scripts (`va.vercel-scripts.com`, development only; deployments load them from our
+  origin). Emails still show the name as text.
+- **Next:** owner review of slice 05 and the G1 fixes;
+  commit, PR, apply migration `payments` to the cloud project (dry run first), owner steps S1 and S6
+  below (S1 and S6 gained G1 items). `/sync` for AGENTS.md: services row (XPay adapter live, `posthog-node` 5.54.1 installed, the
+  two pg_cron jobs, the email and payment lint rules) and the rules summary gaining 8 to 11. Each new
+  preview branch needs its hostname on the Turnstile widget (free plan: 10).
   Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
 
 ## Blockers
@@ -139,7 +240,7 @@ in `project-overview.md` §6).*
   (Turnstile, S10) against sign in and OTP email enumeration; per IP limit shared by the current
   password check and audit flooding (both with Q23). Position 05: Auth SMTP opens `/recover` and
   magic links outside the app's flow. Position 10: `audit_actor_unknown` for signed in non staff.
-  From the 02a reviews: full CSP (`img-src`, `media-src`) on top of the anti framing headers; audit
+  From the 02a reviews: ~~full CSP (`img-src`, `media-src`) on top of the anti framing headers~~ done at G1 2026-10-11; audit
   edits to inclusions, itinerary, pickup, and texts of published trips (spec change, owner); cache or
   rate limit the public trip page; `moveTripMedia` deadlock between two admins; `nosniff` on the
   cloud Storage domain; pgTAP `013` cold start flake if it shows up in CI.
@@ -164,6 +265,13 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-12 | **Logo:** the owner's wordmark and app icon replace the text logo (brief §26 placeholder ends). Traced wordmark in `currentColor` (primary on light, surface on the admin bar), icon tile `#e0e2de` with the mark in `#113b5c`; favicon, SVG tab icon, and a square apple touch icon; emails keep the text name | Owner (files and "add those logos"); sizes and placement Default | ui-tokens, ui-registry, docs/design/brand |
+| 2026-10-11 | **G1 fixes, behavior beyond spec 0004's text:** the booking link is `/bookings/<ref>/open?token=`, which sets an httpOnly view cookie (`leal_bv_<ref>`, 60 days) and redirects to the token free `/bookings/<ref>` (old `?token=` links still work through it); the payment cancel URL carries an HMAC `ct` and a cancel without it changes nothing; failed link checks limited per address and reference (30 in 10 minutes); Pay limited to 6 per address in 10 minutes; the recheck also looks up payments failed as `cancelled`; a refund below the captured amount made outside the app is never recorded (alert); full CSP and hardening headers; any production build counts as a deployment unless `LEAL_LOCAL_RUN=1`; `__Host-` cookies on deployments; XPay pages only on `https://` `xpay.app` and its subdomains. Spec 0004 AC-26, AC-28 to AC-30 and value sourcing to be updated (`/architect`) | Owner (asked in chat: "Everything code side"); values Default | code, architecture, code-standards; spec 0004 pending |
+| 2026-10-11 | Slice 05 build choices: the fake provider speaks XPay's JSON, signs like XPay with a public secret, and serves a local hosted page (Pay, Pay without webhook, Fail, Cancel, Deliver again), state in `globalThis`; `appOrigin()` honours `LOCAL_APP_ORIGIN` off deployments; a session's `paymentStatus` decides "paid" whatever the event name; a partial `charge.refunded` is ignored (we only refund in full) and `refund.failed` alerts; a paid event without an amount asks XPay, else alerts and answers 500; `payBooking` returns the payment URL so the browser sends `payment_attempted` by beacon before leaving; the checkout page redirects after settling a cancel; failed booking link checks counted per address on failure; Resend 409 counts as sent; the outbox writes one file per idempotency key; local ops address `ops@leal.local`; refund retries list XPay's refunds first only when a request was made before; a stuck refund alerts under one key; Vercel Analytics and Speed Insights drop query strings; the share link uses the page language | Default | code, spec 0004 |
+| 2026-10-11 | Review minors fixed as recommended by the reviewer, including two behavior additions beyond spec 0004's text: a refunded duplicate payment (AC-26) emails the tourist ("Your extra payment for {reference} is being refunded", keyed by refund id); failed booking link checks block the address (no check at all) once 30 fail in 10 minutes. Spec 0004 AC-26/AC-29 text to be updated to match (`/architect` or the next spec touch) | Owner (asked in chat: "fix all of them") | code; spec 0004 pending |
+| 2026-10-11 | Review fixes: a hold never shows as expired while a payment is open (a late payment still confirms when seats are free, else it is refunded, so screens wait for the provider); the checkout page then says "Your seats are no longer held..." and keeps Continue to payment and Cancel; a `CREATED` payment older than 60 seconds is dead (failed as `provider_error` by the next Pay or Cancel, never shown as open) | Default | code, spec 0004 |
+| 2026-10-11 | Rules 8 to 11 (verified payments only, unguessable tourist access, no client secrets, escaped content) written into project-overview §4, as approved on 2026-10-09 (Q2) | Owner | project-overview §4 |
+| 2026-10-11 | **Spec 0004 amended in place (one interface line):** `listRefunds(sessionId)` instead of `listRefunds(paymentIntentId)`, because XPay lists refunds by charge only; the adapter reads the charge from the session. Value sourcing row and the follow up check updated to match | Owner (asked in chat) | spec 0004 |
 | 2026-10-10 | **App renamed to Leal** (domain `leal.world`, bought by the owner); Arabic pages use the same Latin name. Tool and account names keep `jawla` (Vercel project and `jawla-coral.vercel.app`, Supabase "Jawla" and `jawla-staging`, Sentry `jawla-i1`, GitHub `Moaz-Allam/Jawla`, PostHog org, local `project_id`, the `jawla-dev` preview). Code identifiers follow the app: cookie `leal_ck_<reference>`, OTel `leal-web`, local logins `@leal.local`. Supersedes the 2026-09-26 placeholder brand | Owner | brand.ts, project-overview, ui-tokens |
 | 2026-10-10 | Position 04 build choices: off deployments a Turnstile test key result (`result_with_testing_key`) is accepted without the action and hostname checks, on deployments never; a deployment without the site key keeps Reserve Now closed instead of erroring; Turnstile is checked before the rate limit (bots never write to it); `api.checkout_create_hold` takes the settings from `platform.ts` with `p_analytics_id` optional and last; the booking guard refuses a snapshot that differs from the trip and departure (`invalid_snapshot`); `invalid_settings` and `invalid_client_hash` mean a server bug; Cancel reservation shows a "cancelled" state in place; "Expired" is computed in app code with the server clock on the admin page | Default | spec 0004 (in place where it matters), code |
 | 2026-10-10 | Skill review (spec 0004 task 7): Resend vendored as markdown only (no SDK, per the spec); Turnstile vendored as one reference file (its wizard creates widgets and handles secrets, owner steps); PostHog instrumentation declined (generic, and its `identify` example sends email, rule 3). Owner may override | Default (owner picked them "after review") | AGENTS.md skills |
@@ -250,10 +358,11 @@ they block soonest.
 | # | Question | Blocks |
 |---|---|---|
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
+| Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
 | Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10) | 05 live |
 | Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | XPay live review |
 | Q7 | ~~Resolved for 05 (owner 2026-10-09): secret link only.~~ Reference + email/phone lookup comes with 10 | 10 |
-| Q14 | Refund execution for customer cancellations (10): manual in the XPay dashboard or via the API? (System refunds in spec 0004 already use the API, with a manual fallback) | 10 |
+| Q14 | Refund execution for customer cancellations (10): manual in the XPay dashboard or via the API? (System refunds go through the API since slice 05, with alerts and a manual fallback after 24 hours) | 10 |
 | Q17 | Admin cancels a whole departure that has bookings: auto-cancel them as `ADMIN_CANCELLED`/`AGENCY_CANCELLED` with full refund? (Spec 0004 refuses the cancel while seats are sold or held) | 10 |
 
 ## Owner setup checklist
@@ -265,12 +374,12 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 
 | # | Action (owner) | Then Claude | Blocks |
 |---|---|---|---|
-| S1 | **XPay** (2026-10-10): sign up at app.xpay.app (test mode), register the webhook endpoint `https://leal.world/api/webhooks/xpay` (after S5 attaches the domain; else `jawla-coral.vercel.app`) with the six events listed in spec 0004, add the test secret key, the webhook signing secret, and `PAYMENT_PROVIDER=xpay` to Vercel env (key and secret also in `.env.local`); check the open XPay facts in spec 0004 Follow-up; then submit the Individual live application. Ask XPay Q24. Also generate `APP_HMAC_SECRET` and `CRON_SECRET` in Vercel, and after slice 05 merges add Supabase Vault secrets `reconcile_url` and `reconcile_secret` | XPay adapter in test mode at 05 | 05 |
+| S1 | **XPay** (2026-10-10): sign up at app.xpay.app (test mode), register the webhook endpoint `https://leal.world/api/webhooks/xpay` (after S5 attaches the domain; else `jawla-coral.vercel.app`) with the six events listed in spec 0004, add the test secret key, the webhook signing secret, and `PAYMENT_PROVIDER=xpay` to Vercel env (key and secret also in `.env.local`); check the open XPay facts in spec 0004 Follow-up; then submit the Individual live application. Ask XPay Q24. Also generate `APP_HMAC_SECRET` and `CRON_SECRET` in Vercel, and after slice 05 merges add Supabase Vault secrets `reconcile_url` and `reconcile_secret`. **Slice 05 is built (2026-10-11):** deployments now need `PAYMENT_PROVIDER=xpay` in Production and Preview (a deployment refuses the fake), `XPAY_SECRET_KEY`, `XPAY_WEBHOOK_SECRET`, and `CRON_SECRET` (16 or more characters); without them checkout refuses to take payments. Locally the default is the fake; `PAYMENT_PROVIDER=xpay` in `.env.local` only to try XPay test mode on `next dev` (end to end tests always force the fake). **G1 (2026-10-11):** in test mode, check the hosted checkout page's address: the app only sends tourists to `https://xpay.app` or a subdomain of it (`isXpayPage` in `src/lib/payments/xpay.ts`); any other host makes Pay fail until that check is widened. Never set `LEAL_LOCAL_RUN` on Vercel; set `LEAL_LOCAL_RUN=1` only for a local `next start` | ✅ XPay adapter built (slice 05); test mode once the keys exist | 05 |
 | S2 | ✅ Vercel project `jawla` on **Hobby** (owner: free for now), GitHub connected, CLI linked. Reconnect the Vercel connector to the personal scope `moaz-allam-4163s-projects` (still 403 on 2026-10-07). Production alias is `jawla-coral.vercel.app`; `jawla.vercel.app` belongs to someone else | ✅ previews deploy; `fra1` pinned | — |
 | S3 | ✅ Org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**, CLI logged in + linked, connector sees it. Staging deferred to launch (decision log) | At G3: create `jawla-staging`, repoint Vercel Preview env | G3 |
 | S4 | Confirm GitHub repo name + private + personal/org | Create repo via `gh`, branch protection requiring CI | 00 (AC-13) |
-| S5 | ✅ Domain **`leal.world`** bought (2026-10-10). Still to do: add it to the Vercel project `jawla` as the production domain (Settings → Domains; then `VERCEL_PROJECT_PRODUCTION_URL` becomes `leal.world`, redeploy), add `leal.world` to the Turnstile widget hostnames, verify it in Resend (S6: SPF, DKIM, DMARC records at the registrar) | Production URLs, emails from `bookings@leal.world`, Vault `reconcile_url` = `https://leal.world/api/cron/reconcile-payments` | 05 email, launch |
-| S6 | Create Resend account, verify domain, add API key to Vercel env | Email door + Supabase Auth SMTP | 05 |
+| S5 | ✅ Domain **`leal.world`** bought (2026-10-10). Attached to the Vercel project 2026-10-10: `leal.world` is the production domain, `www.leal.world` redirects to it (308), certificates issued. Mail: Microsoft 365 mailbox `info@leal.world` works (MX, SPF, autodiscover added in Vercel DNS); Resend DKIM, SPF (`send.`) and DMARC records exist and a test email arrived. Still to do (owner): redeploy so `VERCEL_PROJECT_PRODUCTION_URL` becomes `leal.world`, add `leal.world` to the Turnstile widget hostnames, set `OPS_EMAIL=info@leal.world` and `EMAIL_PROVIDER=resend`, keep `EMAIL_FROM` on `@leal.world` | Production URLs, emails from `bookings@leal.world`, Vault `reconcile_url` = `https://leal.world/api/cron/reconcile-payments` | 05 email, launch |
+| S6 | Create Resend account, verify domain, add `RESEND_API_KEY`, `EMAIL_FROM` (`Leal <bookings@leal.world>`), `EMAIL_PROVIDER=resend`, and `OPS_EMAIL` to Vercel env. Without them booking emails are skipped with a Sentry warning and the booking page is the only confirmation. **G1 (2026-10-11):** keep Resend **click and open tracking off** for `leal.world` (the domain's settings in the Resend dashboard; API: update the domain with `click_tracking` and `open_tracking` false): click tracking rewrites the booking link through Resend's redirector, so the view token would pass through a third party | ✅ Email door built (slice 05); Supabase Auth SMTP still to do | 05 |
 | S7 | WhatsApp Business number | Support links (position 12) | 12 |
 | S8 | ✅ Sentry EU org `jawla-i1` / project `jawla`; Vercel integration added DSN + auth token; connector reads `jawla-i1` (2026-10-07). **Revoke the wizard token printed in chat** (Sentry → Settings → Auth Tokens), unconfirmed | ✅ `@sentry/nextjs` wired 2026-09-27 (PII-safe, DSN from env, error-only replay) | — |
 | S9 | ✅ PostHog project (US cloud), created by the Vercel integration: org **Jawla**, project 631004 (key `phc_twU…`). Connector reconnected to it 2026-10-08; production sends `$pageview`, `$exception`, `$rageclick`. Unused Nuxt/Vite/`PUBLIC_` copies in Vercel env may be deleted. **Consider:** project setting "Discard client IP data" is off (`anonymize_ips: false`), so tourist IPs are stored (rule 3) | Client init exists (wizard); proxy, masked replay, OTel logs at position 00 | 00 |

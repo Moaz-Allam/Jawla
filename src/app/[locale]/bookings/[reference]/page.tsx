@@ -1,0 +1,322 @@
+import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { hasLocale } from "next-intl";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import type { ReactNode } from "react";
+import { BookingActions } from "@/components/bookings/booking-actions";
+import { CheckoutPolicy } from "@/components/checkout/checkout-policy";
+import { PaymentReturn } from "@/components/checkout/payment-return";
+import { SupportLine } from "@/components/checkout/support-line";
+import { PublicHeader } from "@/components/public/public-header";
+import { Itinerary } from "@/components/trips/itinerary";
+import { buttonClasses } from "@/components/ui/button";
+import { CalendarIcon, ClockIcon } from "@/components/ui/icons";
+import { Link, redirect } from "@/i18n/navigation";
+import { type AppLocale, routing } from "@/i18n/routing";
+import { type BookingPageData, openBookingPage } from "@/lib/bookings/booking-page";
+import { rawClientAddress } from "@/lib/bookings/client-address";
+import { bookingLinkUrl } from "@/lib/bookings/links";
+import { REFERENCE_PATTERN } from "@/lib/bookings/schemas";
+import { isHoldActive, isHoldStatus, isOpenPayment } from "@/lib/bookings/status";
+import { checkoutCookieName, viewCookieName } from "@/lib/bookings/tokens";
+import { formatDepartureDateTime } from "@/lib/departures/time";
+import { localePath } from "@/lib/site";
+import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
+
+type Props = {
+  params: Promise<{ locale: string; reference: string }>;
+  searchParams: Promise<{ token?: string | string[] }>;
+};
+
+// The booking page (spec 0004 AC-28): `/bookings/<reference>?token=<link token>`, or the checkout
+// cookie in the browser that booked. Confirmed: everything the tourist needs on the day, with Share
+// and a print layout; no email, phone, or nationality anywhere, so the link is safe to share. Other
+// states: confirming, refunded, expired, cancelled; an active hold goes back to checkout. A wrong or
+// missing token renders the 404 page; 30 failed checks in 10 minutes block an address. Never indexed;
+// `Referrer-Policy: no-referrer` (next.config.ts); PostHog and Sentry strip `token` from URLs.
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, reference } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: "booking" });
+  return {
+    title: t("metaTitle", { reference }),
+    robots: { index: false, follow: false },
+    referrer: "no-referrer",
+  };
+}
+
+function money(amount: { amountPiasters: number; currency: string }, locale: AppLocale): string {
+  if (amount.currency === "EGP") return formatEgp(amount.amountPiasters, locale);
+  return new Intl.NumberFormat(localeTag(locale), {
+    style: "currency",
+    currency: amount.currency,
+  }).format(amount.amountPiasters / 100);
+}
+
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <section
+      className={`flex flex-col gap-4 rounded-card border border-ink-muted/20 bg-surface p-5 print:border-0 print:p-0 ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+export default async function BookingPage({ params, searchParams }: Props) {
+  const { locale, reference } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  setRequestLocale(locale);
+
+  // A link token in the address (older links): move it into the view cookie before anything renders,
+  // so no recorder ever sees it (G1 review 2026-10-11).
+  const tokenParam = (await searchParams).token;
+  if (typeof tokenParam === "string" && REFERENCE_PATTERN.test(reference)) {
+    redirect({
+      href: `/bookings/${reference}/open?token=${encodeURIComponent(tokenParam)}`,
+      locale,
+    });
+  }
+  const jar = await cookies();
+  const cookieToken = REFERENCE_PATTERN.test(reference)
+    ? jar.get(checkoutCookieName(reference))?.value
+    : undefined;
+  const viewToken = REFERENCE_PATTERN.test(reference)
+    ? jar.get(viewCookieName(reference))?.value
+    : undefined;
+  // AC-28: an address over its failed check limit gets no check; a failed check is counted.
+  const loaded = await openBookingPage(
+    reference,
+    { linkToken: viewToken ?? null, cookieToken },
+    rawClientAddress(await headers()),
+  );
+  if (!loaded) notFound();
+  const { booking, via } = loaded;
+  const t = await getTranslations({ locale, namespace: "booking" });
+
+  let content: ReactNode;
+  if (isHoldStatus(booking.status)) {
+    // A payment left CREATED by a crash is not open (AC-21): the hold or its end decides instead.
+    const paymentOpen = booking.latestPayment !== null && isOpenPayment(booking.latestPayment);
+    if (paymentOpen && via === "cookie") {
+      content = (
+        <PaymentReturn
+          reference={booking.reference}
+          bookingPath={localePath(locale, `/bookings/${booking.reference}`)}
+          checkoutPath={localePath(locale, `/checkout/${booking.reference}`)}
+          support={<SupportLine reference={booking.reference} locale={locale} />}
+        />
+      );
+    } else if (paymentOpen) {
+      content = (
+        <Card>
+          <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("confirmingTitle")}</h1>
+          <p role="status" className="text-body text-ink">
+            {t("confirmingBody")}
+          </p>
+          <SupportLine reference={booking.reference} locale={locale} />
+        </Card>
+      );
+    } else if (isHoldActive(booking.status, booking.holdExpiresAt)) {
+      redirect({ href: `/checkout/${booking.reference}`, locale });
+    } else {
+      content = (
+        <Card>
+          <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("expiredTitle")}</h1>
+          <p className="text-body text-ink">{t("expiredBody")}</p>
+          <div>
+            <Link href={`/trips/${booking.trip.slug}#dates`} className={buttonClasses("primary")}>
+              {t("backToTrip")}
+            </Link>
+          </div>
+          <SupportLine reference={booking.reference} locale={locale} />
+        </Card>
+      );
+    }
+  } else if (booking.status === "CONFIRMED" || booking.status === "COMPLETED") {
+    content = <Confirmed booking={booking} locale={locale} />;
+  } else if (booking.status === "ADMIN_CANCELLED" && booking.cancelledBy === "system") {
+    const amount = booking.refund ?? { amountPiasters: booking.totalPiasters, currency: "EGP" };
+    content = (
+      <Card>
+        <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("refundTitle")}</h1>
+        <p role="status" className="text-body text-ink">
+          <span dir="auto">{t("refundBody", { amount: money(amount, locale) })}</span>
+        </p>
+        <p className="text-small text-ink-muted" dir="auto">
+          {t("reference")}: {booking.reference}
+        </p>
+        <SupportLine reference={booking.reference} locale={locale} />
+      </Card>
+    );
+  } else {
+    content = (
+      <Card>
+        <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("cancelledTitle")}</h1>
+        <p className="text-small text-ink-muted" dir="auto">
+          {t("reference")}: {booking.reference}
+        </p>
+        <SupportLine reference={booking.reference} locale={locale} />
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <div className="print:hidden">
+        <PublicHeader locale={locale} />
+      </div>
+      <main className="mx-auto flex max-w-page flex-col gap-6 px-4 pt-6 pb-16 lg:px-6 print:max-w-none print:p-0">
+        {content}
+      </main>
+    </>
+  );
+}
+
+async function Confirmed({ booking, locale }: { booking: BookingPageData; locale: AppLocale }) {
+  const t = await getTranslations({ locale, namespace: "booking" });
+  const summary = await getTranslations({ locale, namespace: "checkout.summary" });
+  const costs = await getTranslations({ locale, namespace: "trip.extraCosts" });
+  const shareUrl = bookingLinkUrl({
+    id: booking.id,
+    tokenVersion: booking.tokenVersion,
+    reference: booking.reference,
+    locale,
+  });
+  const travelers = [
+    summary("adults", { count: booking.adults, number: formatNumber(booking.adults, locale) }),
+    ...(booking.children > 0
+      ? [
+          summary("children", {
+            count: booking.children,
+            number: formatNumber(booking.children, locale),
+          }),
+        ]
+      : []),
+  ].join(locale === "ar" ? "، " : ", ");
+
+  return (
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-10 print:block">
+      <div className="flex flex-col gap-6">
+        <Card className="border-success/40 print:border-0">
+          <h1 className="text-h2 font-bold text-success md:text-h2-lg">{t("confirmed")}</h1>
+          <p className="text-body text-ink">{t("confirmedIntro")}</p>
+          <dl className="flex flex-col gap-3 border-t border-ink-muted/20 pt-4 text-small">
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-ink-muted">{t("reference")}</dt>
+              <dd className="text-body font-bold text-ink" dir="ltr">
+                {booking.reference}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-ink-muted">{t("trip")}</dt>
+              <dd className="text-end font-semibold text-ink" lang="en" dir="auto">
+                {booking.trip.title}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-ink-muted">{t("agency")}</dt>
+              <dd className="text-end text-ink" lang="en" dir="auto">
+                {booking.agencyName}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="flex items-center gap-1.5 text-ink-muted">
+                <CalendarIcon className="size-4" />
+                {t("date")}
+              </dt>
+              <dd className="text-end text-ink">
+                <time dateTime={booking.departsAt} className="font-semibold">
+                  {formatDepartureDateTime(booking.departsAt, locale)}
+                </time>
+                <span className="flex items-center justify-end gap-1 text-ink-muted">
+                  <ClockIcon className="size-3.5" />
+                  {t("egyptTime")}
+                </span>
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <dt className="text-ink-muted">{t("travelers")}</dt>
+              <dd className="text-end text-ink">{travelers}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-ink-muted/20 pt-3">
+              <dt className="text-body font-semibold text-ink">{t("totalPaid")}</dt>
+              <dd className="text-h2 font-bold text-ink" dir="ltr">
+                {formatEgp(booking.totalPiasters, locale)}
+              </dd>
+            </div>
+          </dl>
+          <BookingActions url={shareUrl} reference={booking.reference} />
+          <p className="text-small text-ink-muted print:hidden">{t("linkNote")}</p>
+        </Card>
+
+        <Card>
+          <h2 className="text-body font-bold text-ink">{t("pickupTitle")}</h2>
+          <dl className="flex flex-col gap-3 text-small">
+            {booking.trip.pickupArea && (
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-ink-muted">{t("pickupArea")}</dt>
+                <dd className="text-body text-ink" lang="en" dir="auto">
+                  {booking.trip.pickupArea}
+                </dd>
+              </div>
+            )}
+            {booking.trip.pickupInstructions && (
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-ink-muted">{t("pickupInstructions")}</dt>
+                <dd className="text-body whitespace-pre-line text-ink" lang="en" dir="auto">
+                  {booking.trip.pickupInstructions}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <p className="text-small font-semibold text-ink">{t("pickupTime")}</p>
+        </Card>
+
+        <Card>
+          <h2 className="text-body font-bold text-ink">{t("itineraryTitle")}</h2>
+          <Itinerary
+            steps={booking.trip.itinerary}
+            dayLabel={(day) => t("day", { day: formatNumber(day, locale) })}
+            emptyLabel={t("itineraryEmpty")}
+          />
+        </Card>
+      </div>
+
+      <div className="flex flex-col gap-6 print:mt-6">
+        {booking.mandatoryFees.length > 0 && (
+          <Card>
+            <h2 className="text-body font-bold text-ink">{t("feesTitle")}</h2>
+            <ul className="flex flex-col gap-1.5 text-small">
+              {booking.mandatoryFees.map((fee) => (
+                <li key={fee.label} className="flex items-baseline justify-between gap-4">
+                  <span className="text-ink" lang="en" dir="auto">
+                    {fee.label}
+                  </span>
+                  <span className="shrink-0 text-ink">
+                    {costs(fee.per === "person" ? "perPerson" : "perBooking", {
+                      amount: formatEgp(fee.amountPiasters, locale),
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-small text-ink-muted">{t("feesIntro")}</p>
+          </Card>
+        )}
+        <Card>
+          <CheckoutPolicy
+            hours={booking.freeCancellationHours}
+            locale={locale}
+            showAcceptance={false}
+          />
+        </Card>
+        <div className="print:hidden">
+          <SupportLine reference={booking.reference} locale={locale} />
+        </div>
+      </div>
+    </div>
+  );
+}

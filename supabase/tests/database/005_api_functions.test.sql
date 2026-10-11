@@ -18,10 +18,20 @@ select is(
   ),
   array[
     'admin_trip_departures(p_trip_id uuid): authenticated',
+    'apply_payment_result(p_provider text, p_session_id text, p_payment_id uuid, p_paid boolean, p_failed_reason text, p_amount_piasters integer, p_currency text, p_payment_intent_id text, p_event_id text, p_event_type text, p_livemode boolean): service_role',
+    'apply_refund_result(p_provider text, p_provider_refund_id text, p_payment_intent_id text, p_succeeded boolean, p_event_id text, p_event_type text, p_livemode boolean): service_role',
     'checkout_cancel_hold(p_booking_id uuid): service_role',
+    'checkout_claim_lookup(p_payment_id uuid, p_min_interval_seconds integer): service_role',
     'checkout_create_hold(p_departure_id uuid, p_adults integer, p_children integer, p_client_hash text, p_locale text, p_hold_minutes integer, p_cutoff_hours integer, p_max_travelers integer, p_max_active_holds integer, p_commission_bps integer, p_free_cancellation_hours integer, p_analytics_id text): service_role',
+    'checkout_mark_email_sent(p_booking_id uuid, p_kind text): service_role',
+    'checkout_payment_failed(p_payment_id uuid, p_reason text): service_role',
+    'checkout_payment_session(p_payment_id uuid, p_session_id text, p_checkout_url text): service_role',
     'checkout_save_details(p_booking_id uuid, p_email text, p_phone text, p_nationality text, p_travelers jsonb): service_role',
+    'checkout_start_payment(p_booking_id uuid, p_provider text, p_max_attempts integer, p_hold_minutes integer, p_min_window_minutes integer): service_role',
     'consume_rate_limit(p_key text, p_max integer, p_window_seconds integer): service_role',
+    'rate_limit_retry_after(p_key text, p_max integer, p_window_seconds integer): service_role',
+    'refund_request_failed(p_refund_id uuid): service_role',
+    'refund_requested(p_refund_id uuid, p_provider_refund_id text): service_role',
     'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated'
   ],
   'every api function and who may execute it is on the reviewed list'

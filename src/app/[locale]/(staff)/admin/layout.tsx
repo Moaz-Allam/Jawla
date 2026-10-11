@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
+import { Logo } from "@/components/brand/logo";
 import { SignOutButton } from "@/components/staff/sign-out-button";
 import { brand } from "@/config/brand";
 import { redirect } from "@/i18n/navigation";
@@ -29,8 +30,8 @@ export default async function AdminLayout({ children, params }: Props) {
     <div className="flex min-h-dvh flex-col">
       <header className="bg-primary text-surface">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2">
-          <p className="flex items-baseline gap-2">
-            <span className="text-body font-bold">{brand.name.en}</span>
+          <p className="flex items-center gap-2">
+            <Logo label={brand.name.en} className="h-5" />
             <span className="text-small text-surface/80">{t("areaName")}</span>
           </p>
           <AdminNav />

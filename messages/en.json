@@ -200,7 +200,7 @@
     },
     "audit": {
       "title": "Audit log",
-      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, and agency contacts, newest first. Times are Cairo time; amounts are in EGP.",
+      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, departures, bookings, payments, and refunds, newest first. Times are Cairo time; amounts are in EGP.",
       "filter": "Show",
       "filterAll": "All changes",
       "entities": {
@@ -210,7 +210,10 @@
         "trip_media": "Trip media",
         "destination": "Destinations",
         "agency_contact": "Agency contacts",
-        "departure": "Departures"
+        "departure": "Departures",
+        "booking": "Bookings",
+        "payment": "Payments",
+        "refund": "Refunds"
       },
       "entity": {
         "agency": "Agency",
@@ -219,7 +222,10 @@
         "trip_media": "Trip media",
         "destination": "Destination",
         "agency_contact": "Agency contacts",
-        "departure": "Departure"
+        "departure": "Departure",
+        "booking": "Booking",
+        "payment": "Payment",
+        "refund": "Refund"
       },
       "apply": "Apply",
       "empty": "No changes recorded yet.",
@@ -263,7 +269,10 @@
         "departs_at": "Departure time",
         "allocated_seats": "Seats",
         "child_price_per_person_piasters": "Child price",
-        "child_max_age": "Children up to age"
+        "child_max_age": "Children up to age",
+        "amount_piasters": "Amount",
+        "reason": "Reason",
+        "cancellation_reason": "Cancellation reason"
       }
     },
     "errors": {
@@ -611,8 +620,70 @@
           "CUSTOMER_CANCELLED": "Cancelled by tourist",
           "AGENCY_CANCELLED": "Cancelled by agency",
           "ADMIN_CANCELLED": "Cancelled by us"
+        },
+        "payments": "Payments",
+        "refund": "Refund",
+        "noPayment": "None yet",
+        "paymentLine": "{status}, {time}",
+        "paidAmount": "captured {amount}",
+        "refundLine": "{status}: {amount}",
+        "refundManual": "made in the XPay dashboard",
+        "cancellationReason": "Reason: {reason}",
+        "paymentStatuses": {
+          "CREATED": "Starting",
+          "PENDING": "On payment page",
+          "PAID": "Paid",
+          "FAILED": "Not completed",
+          "REFUND_PENDING": "Refund pending",
+          "REFUNDED": "Refunded"
+        },
+        "failureReasons": {
+          "cancelled": "cancelled by the tourist",
+          "expired": "session expired",
+          "provider_failed": "declined",
+          "replaced": "replaced by a new attempt",
+          "provider_error": "XPay unreachable"
+        },
+        "refundStatuses": {
+          "REFUND_PENDING": "Refund pending",
+          "REFUNDED": "Refunded"
+        },
+        "refundReasons": {
+          "seats_unavailable": "seats were gone when the payment arrived",
+          "departure_unavailable": "departure cancelled, left, or moved",
+          "amount_mismatch": "paid amount differed from the total",
+          "duplicate_payment": "second payment for a confirmed booking"
         }
       }
+    },
+    "emails": {
+      "bookingSubject": "New booking {reference}: {trip}, {date}",
+      "hiddenPrefix": "ATTENTION trip hidden: ",
+      "hiddenWarning": "ATTENTION: booking {reference} was confirmed while its trip was hidden (unpublished, or its agency disabled). Sort it out with the agency.",
+      "bookingIntro": "A booking was confirmed and paid.",
+      "reference": "Reference",
+      "trip": "Trip",
+      "departure": "Departure",
+      "travelers": "Travelers",
+      "travelersValue": "{adults} adults, {children} children",
+      "total": "Total paid",
+      "openAdmin": "Open the departure in admin",
+      "alertSubject": "Action needed: {reference} {reason}",
+      "alertReason": {
+        "refund_started": "automatic refund ({detail})",
+        "refund_failed": "refund request failed",
+        "refund_stuck": "refund needs a manual refund",
+        "paid_without_amount": "paid without an amount"
+      },
+      "alertBody": {
+        "refund_started": "A payment for {reference} could not be confirmed ({detail}). An automatic full refund of {amount} was requested from XPay. The tourist was told by email.",
+        "refund_failed": "The automatic refund of {amount} for {reference} failed at XPay ({detail}). The recheck tries again for 24 hours; if this keeps failing, refund it by hand in the XPay dashboard.",
+        "refund_stuck": "The refund of {amount} for {reference} could not be requested for 24 hours. Refund it by hand in the XPay dashboard; the payment is recognized when XPay reports it.",
+        "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard."
+      },
+      "footer": "Sent to the {brand} team. No tourist contact details are included.",
+      "recheckSubject": "Payment recheck: {count} changes",
+      "recheckBody": "The 10 minute payment recheck changed {count} records: {details}."
     }
   },
   "trip": {
@@ -797,8 +868,7 @@
       "adult": "adult",
       "child": "child",
       "save": "Save details",
-      "saving": "Saving…",
-      "saved": "Details saved. Payment opens soon."
+      "saving": "Saving…"
     },
     "cancel": {
       "button": "Cancel reservation",
@@ -834,8 +904,114 @@
       "invalid_email": "Enter a valid email address.",
       "invalid_phone": "Enter the number with + and the country code, for example +20 100 123 4567.",
       "invalid_nationality": "Choose a nationality.",
-      "unexpected": "Something went wrong. Please try again."
+      "unexpected": "Something went wrong. Please try again.",
+      "payment_window_too_short": "Not enough time left to pay safely. Please start again.",
+      "payment_attempts_exhausted": "Payment didn't go through {max} times. Please contact support.",
+      "payment_unavailable": "Something went wrong. Your card was not charged. Please try again."
     },
-    "timerWarning": "One minute left to finish your details."
+    "timerWarning": "One minute left to finish your details.",
+    "payment": {
+      "lineAdult": "{trip}, {date} (adult)",
+      "lineChild": "{trip}, {date} (child)",
+      "pay": "Pay {amount}",
+      "paying": "Opening payment…",
+      "methods": "You pay by card or ValU on XPay's payment page.",
+      "notCompleted": "Payment was not completed. Your card was not charged.",
+      "attemptsLeft": "{count, plural, one {You can try {number} more time.} other {You can try {number} more times.}}",
+      "openTitle": "Your payment is still open",
+      "openBody": "Finish paying on the payment page, or cancel the reservation.",
+      "continue": "Continue to payment",
+      "holdEnded": "Your seats are no longer held. If you finish paying while seats are still free, your booking is confirmed. If they are gone, you get a full refund automatically."
+    },
+    "return": {
+      "metaTitle": "Confirming your payment",
+      "title": "Confirming your payment",
+      "body": "This takes a few seconds. Please keep this page open.",
+      "slowTitle": "This is taking longer than usual",
+      "slow": "Your payment is taking longer to confirm. We'll email you as soon as it's confirmed.",
+      "neutral": "We're confirming your payment. Check your email for your booking confirmation."
+    }
+  },
+  "email": {
+    "footer": "You get this email because you booked a trip on {brand}.",
+    "adults": "{count, plural, one {{number} adult} other {{number} adults}}",
+    "children": "{count, plural, one {{number} child} other {{number} children}}",
+    "dateTime": "{date}, {time} Egypt time",
+    "reference": "Booking reference",
+    "trip": "Trip",
+    "agency": "Operated by",
+    "date": "Date and time",
+    "travelers": "Travelers",
+    "viewBooking": "View your booking",
+    "support": "Need help? Contact us on WhatsApp: {url}",
+    "supportSoon": "WhatsApp support coming soon.",
+    "confirmation": {
+      "subject": "Booking confirmed: {trip} on {date} ({reference})",
+      "title": "Booking confirmed",
+      "intro": "Your trip is booked and paid.",
+      "totalPaid": "Total paid",
+      "pickupTitle": "Pickup",
+      "pickupArea": "Pickup area",
+      "pickupInstructions": "How to meet",
+      "pickupTime": "Pickup time is the departure time.",
+      "itineraryTitle": "Itinerary",
+      "day": "Day {day}",
+      "feesTitle": "Paid on site",
+      "feesIntro": "Paid to the agency on the day, never online.",
+      "perPerson": "{amount} per person",
+      "perBooking": "{amount} per booking",
+      "cancellationTitle": "Cancellation policy",
+      "cancellationFree": "Free cancellation until {hours} hours before departure.",
+      "cancellationLate": "No refund within {hours} hours of departure.",
+      "cancellationAgency": "Full refund if the agency cancels the trip.",
+      "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link."
+    },
+    "refund": {
+      "subject": "We couldn't confirm your booking {reference}: full refund on its way",
+      "title": "We couldn't confirm your booking",
+      "body": "We couldn't confirm your booking. A full refund of {amount} is on its way.",
+      "sorry": "We're sorry. No seats were booked for this payment."
+    },
+    "duplicateRefund": {
+      "subject": "Your extra payment for {reference} is being refunded",
+      "title": "Your extra payment is being refunded",
+      "body": "You paid twice for booking {reference}. Your booking stays confirmed, and the extra payment of {amount} is being refunded in full."
+    }
+  },
+  "booking": {
+    "metaTitle": "Booking {reference}",
+    "confirmed": "Booking confirmed",
+    "confirmedIntro": "Your trip is booked and paid. Save this page or share it with your group.",
+    "reference": "Booking reference",
+    "trip": "Trip",
+    "agency": "Operated by",
+    "date": "Date and time",
+    "egyptTime": "Egypt time",
+    "travelers": "Travelers",
+    "totalPaid": "Total paid",
+    "pickupTitle": "Pickup",
+    "pickupArea": "Pickup area",
+    "pickupInstructions": "How to meet",
+    "pickupTime": "Pickup time is the departure time.",
+    "itineraryTitle": "Itinerary",
+    "day": "Day {day}",
+    "itineraryEmpty": "The day by day plan is coming soon.",
+    "feesTitle": "Paid on site",
+    "feesIntro": "Paid to the agency on the day, never online.",
+    "cancellationTitle": "Cancellation policy",
+    "share": "Share",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "shareTitle": "My booking {reference}",
+    "print": "Save as PDF",
+    "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link.",
+    "confirmingTitle": "Confirming your payment",
+    "confirmingBody": "We're confirming your payment. Check your email for your booking confirmation.",
+    "refundTitle": "We couldn't confirm your booking",
+    "refundBody": "We couldn't confirm your booking. A full refund of {amount} is on its way.",
+    "expiredTitle": "This reservation expired",
+    "expiredBody": "No booking was made. You can check other dates on the trip page.",
+    "cancelledTitle": "This booking was cancelled",
+    "backToTrip": "Back to the trip"
   }
 }

@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { Logo } from "@/components/brand/logo";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
@@ -13,12 +14,12 @@ export async function StaffFrame({ locale, children }: { locale: AppLocale; chil
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-ink-muted/20 bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2">
-          <div className="flex items-baseline gap-3">
+          <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="rounded-control text-body font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex min-h-11 items-center rounded-control text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              {brand.name[locale]}
+              <Logo label={brand.name[locale]} className="h-6" />
             </Link>
             <span className="text-small text-ink-muted">{t("areaName")}</span>
           </div>

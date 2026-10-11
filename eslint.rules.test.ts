@@ -1,8 +1,14 @@
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 // Proves the rule-4 lint rules in eslint.config.mjs fire (spec 0001, AC-6).
 const eslint = new ESLint({ cwd: process.cwd() });
+
+// Loading the config and its plugins takes seconds the first time; do it once, outside the tests'
+// own time limit, so the first rule test never times out on a busy machine.
+beforeAll(async () => {
+  await eslint.lintText("export {};\n", { filePath: "src/warmup.ts" });
+}, 120_000);
 
 async function ruleIds(code: string, filePath: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });
@@ -31,6 +37,30 @@ describe("secret key: only src/lib/supabase/admin.ts may read it", () => {
   it("allows it in admin.ts", async () => {
     const code = "export const k = process.env.SUPABASE_SECRET_KEY;\n";
     expect(await ruleIds(code, "src/lib/supabase/admin.ts")).not.toContain(SYNTAX);
+  });
+});
+
+describe("provider settings stay in their door (spec 0004 security model)", () => {
+  // Built from parts: the bare names are themselves guarded literals.
+  it.each(["SECRET_KEY", "WEBHOOK_SECRET", "API_BASE"].map((part) => `XPAY_${part}`))(
+    "%s only in src/lib/payments/",
+    async (name) => {
+      const dot = `export const k = process.env.${name};\n`;
+      const bracket = `export const k = process.env["${name}"];\n`;
+      for (const code of [dot, bracket]) {
+        expect(await ruleIds(code, "src/app/api/webhooks/xpay/route.ts")).toContain(SYNTAX);
+        expect(await ruleIds(code, "src/lib/email/index.ts")).toContain(SYNTAX);
+        expect(await ruleIds(code, "src/lib/supabase/admin.ts")).toContain(SYNTAX);
+        expect(await ruleIds(code, "src/lib/payments/xpay.ts")).not.toContain(SYNTAX);
+      }
+    },
+  );
+
+  it("RESEND_API_KEY only in src/lib/email/", async () => {
+    const code = "export const k = process.env.RESEND_API_KEY;\n";
+    expect(await ruleIds(code, "src/lib/bookings/notify.ts")).toContain(SYNTAX);
+    expect(await ruleIds(code, "src/lib/payments/index.ts")).toContain(SYNTAX);
+    expect(await ruleIds(code, "src/lib/email/resend.ts")).not.toContain(SYNTAX);
   });
 });
 

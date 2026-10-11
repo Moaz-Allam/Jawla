@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { PaymentStatus } from "@/lib/payments";
 import { type BookingStatus, BOOKING_STATUSES } from "./status";
 import { REFERENCE_PATTERN } from "./schemas";
 import { checkoutToken, tokenMatches } from "./tokens";
@@ -10,8 +11,18 @@ import { checkoutToken, tokenMatches } from "./tokens";
 
 export type MandatoryFee = { label: string; per: "person" | "booking"; amountPiasters: number };
 
+export type CheckoutPayment = {
+  id: string;
+  status: PaymentStatus;
+  sessionId: string | null;
+  checkoutUrl: string | null;
+  failureReason: string | null;
+  createdAt: string;
+};
+
 export type CheckoutBooking = {
   id: string;
+  tokenVersion: number;
   reference: string;
   status: BookingStatus;
   holdExpiresAt: string;
@@ -30,15 +41,19 @@ export type CheckoutBooking = {
   agencyName: string;
   lead: { email: string | null; phone: string | null; nationality: string | null };
   travelers: { position: number; fullName: string; type: "adult" | "child" }[];
+  /** Every payment attempt, oldest first (no amounts or provider data beyond what the page needs). */
+  payments: CheckoutPayment[];
 };
 
 const COLUMNS = `id, reference, status, hold_expires_at, adults, children, adult_price_piasters,
   child_price_piasters, total_piasters, departs_at, mandatory_fees, free_cancellation_hours, locale,
   token_version, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
   trip:trips(title, slug, child_max_age), agency:agencies(name),
-  travelers:booking_travelers(position, full_name, type)`;
+  travelers:booking_travelers(position, full_name, type),
+  payments(id, status, provider_session_id, checkout_url, failure_reason, created_at)`;
 
-function fees(value: unknown): MandatoryFee[] {
+/** The mandatory on site fees snapshot of a booking (spec 0004 AC-13). */
+export function fees(value: unknown): MandatoryFee[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) => {
     if (!item || typeof item !== "object") return [];
@@ -81,6 +96,7 @@ export async function loadCheckoutBooking(
 
   return {
     id: data.id,
+    tokenVersion: data.token_version,
     reference: data.reference,
     status: (BOOKING_STATUSES as readonly string[]).includes(data.status)
       ? (data.status as BookingStatus)
@@ -106,6 +122,16 @@ export async function loadCheckoutBooking(
         position: traveler.position,
         fullName: traveler.full_name,
         type: traveler.type === "child" ? "child" : "adult",
+      })),
+    payments: [...(data.payments ?? [])]
+      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+      .map((payment) => ({
+        id: payment.id,
+        status: payment.status as PaymentStatus,
+        sessionId: payment.provider_session_id,
+        checkoutUrl: payment.checkout_url,
+        failureReason: payment.failure_reason,
+        createdAt: payment.created_at,
       })),
   };
 }

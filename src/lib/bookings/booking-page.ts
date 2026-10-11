@@ -1,0 +1,141 @@
+import "server-only";
+import { platform } from "@/config/platform";
+import { logger } from "@/lib/observability/logger";
+import type { PaymentStatus } from "@/lib/payments";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { ItineraryStep } from "@/lib/trips/schemas";
+import { addressKey, clientHash } from "./client-address";
+import { fees, type MandatoryFee } from "./queries";
+import { consumeRateLimit, rateLimitRetryAfter } from "./rate-limit";
+import { REFERENCE_PATTERN } from "./schemas";
+import { type BookingStatus, BOOKING_STATUSES } from "./status";
+import { checkoutToken, linkToken, tokenMatches } from "./tokens";
+
+// The booking page loader (spec 0004 AC-28). Opens with the link token (`?token=`, view only) or the
+// checkout cookie. It never selects the tourist's name, email, phone, or nationality, so sharing the
+// link is safe whatever the page renders. Trip content (pickup, itinerary) is read live; prices,
+// time, fees, and cancellation hours are the booking's snapshot (rule 2).
+
+export type BookingPageData = {
+  id: string;
+  reference: string;
+  status: BookingStatus;
+  tokenVersion: number;
+  locale: "en" | "ar";
+  holdExpiresAt: string;
+  adults: number;
+  children: number;
+  totalPiasters: number;
+  departsAt: string;
+  mandatoryFees: MandatoryFee[];
+  freeCancellationHours: number;
+  cancelledBy: string | null;
+  trip: {
+    title: string;
+    slug: string;
+    pickupArea: string | null;
+    pickupInstructions: string | null;
+    itinerary: ItineraryStep[];
+  };
+  agencyName: string;
+  latestPayment: { status: PaymentStatus; createdAt: string } | null;
+  refund: { amountPiasters: number; currency: string } | null;
+};
+
+const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
+  total_piasters, departs_at, mandatory_fees, free_cancellation_hours, cancelled_by,
+  trip:trips(title, slug, pickup_area, pickup_instructions, itinerary),
+  agency:agencies(name),
+  payments(status, created_at),
+  refunds(amount_piasters, currency, created_at)`;
+
+/** The booking when one of the two tokens matches, else null (the page renders the 404 page). */
+export async function loadBookingPage(
+  reference: string,
+  access: { linkToken?: string | null; cookieToken?: string | null },
+): Promise<{ booking: BookingPageData; via: "link" | "cookie" } | null> {
+  if (!REFERENCE_PATTERN.test(reference) || (!access.linkToken && !access.cookieToken)) return null;
+
+  const { data, error } = await createAdminClient()
+    .from("bookings")
+    .select(COLUMNS)
+    .eq("reference", reference)
+    .maybeSingle();
+  if (error) throw new Error(`loadBookingPage failed (${error.code ?? "unknown"}).`);
+  if (!data) return null;
+
+  const subject = { id: data.id, tokenVersion: data.token_version };
+  const via = tokenMatches(checkoutToken(subject), access.cookieToken)
+    ? "cookie"
+    : tokenMatches(linkToken(subject), access.linkToken)
+      ? "link"
+      : null;
+  if (!via) return null;
+  if (!data.trip || !data.agency)
+    throw new Error("loadBookingPage: booking without trip or agency.");
+
+  const newestFirst = <T extends { created_at: string }>(rows: T[] | null) =>
+    [...(rows ?? [])].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const refund = newestFirst(data.refunds)[0];
+  const latest = newestFirst(data.payments)[0];
+
+  return {
+    via,
+    booking: {
+      id: data.id,
+      reference: data.reference,
+      status: (BOOKING_STATUSES as readonly string[]).includes(data.status)
+        ? (data.status as BookingStatus)
+        : "CHECKOUT_HOLD",
+      tokenVersion: data.token_version,
+      locale: data.locale === "ar" ? "ar" : "en",
+      holdExpiresAt: data.hold_expires_at,
+      adults: data.adults,
+      children: data.children,
+      totalPiasters: data.total_piasters,
+      departsAt: data.departs_at,
+      mandatoryFees: fees(data.mandatory_fees),
+      freeCancellationHours: data.free_cancellation_hours,
+      cancelledBy: data.cancelled_by,
+      trip: {
+        title: data.trip.title,
+        slug: data.trip.slug,
+        pickupArea: data.trip.pickup_area,
+        pickupInstructions: data.trip.pickup_instructions,
+        itinerary: Array.isArray(data.trip.itinerary)
+          ? (data.trip.itinerary as unknown as ItineraryStep[])
+          : [],
+      },
+      agencyName: data.agency.name,
+      latestPayment: latest
+        ? { status: latest.status as PaymentStatus, createdAt: latest.created_at }
+        : null,
+      refund: refund ? { amountPiasters: refund.amount_piasters, currency: refund.currency } : null,
+    },
+  };
+}
+
+/**
+ * The booking page's door (AC-28, rule 9): an address that already failed 30 token checks for this
+ * booking in 10 minutes gets no check at all (null, the 404 page, without reading the booking);
+ * otherwise the booking is loaded, and a failed check is counted. Keyed by address and reference, so
+ * people behind one shared address (a hotel's Wi-Fi) never lock each other out (G1 review
+ * 2026-10-11); a request that presents no token at all is a plain 404 and counts nothing.
+ */
+export async function openBookingPage(
+  reference: string,
+  access: { linkToken?: string | null; cookieToken?: string | null },
+  rawAddress: string,
+): Promise<{ booking: BookingPageData; via: "link" | "cookie" } | null> {
+  const supabase = createAdminClient();
+  if (!access.linkToken && !access.cookieToken) return null;
+  const key = `link:${clientHash(addressKey(rawAddress))}:${reference}`;
+  const limit = await rateLimitRetryAfter(supabase, key, platform.bookingLinkFailureLimit);
+  if (!limit.ok) {
+    logger.warn("booking.link_checks_limited", { retryAfter: limit.retryAfterSeconds });
+    return null;
+  }
+  const loaded = await loadBookingPage(reference, access);
+  if (!loaded) await consumeRateLimit(supabase, key, platform.bookingLinkFailureLimit);
+  return loaded;
+}

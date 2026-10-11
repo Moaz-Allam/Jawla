@@ -48,6 +48,15 @@ export function linkToken(subject: TokenSubject, secret: string = appHmacSecret(
   return derive("booking-link", subject, secret);
 }
 
+/**
+ * The cancel URL's proof (G1 review 2026-10-11): only the payment's own cancel return, which XPay
+ * sends the tourist to, may make the server settle it from a page load. A link from another site
+ * cannot know it, so it cannot cancel someone's open payment.
+ */
+export function paymentCancelToken(paymentId: string, secret: string = appHmacSecret()): string {
+  return createHmac("sha256", secret).update(`payment-cancel:v1:${paymentId}`).digest("base64url");
+}
+
 /** Constant time comparison; a missing or wrong length value is simply false. */
 export function tokenMatches(expected: string, given: string | null | undefined): boolean {
   if (typeof given !== "string") return false;
@@ -60,7 +69,20 @@ export function tokenMatches(expected: string, given: string | null | undefined)
   return timingSafeEqual(a, b);
 }
 
-/** One cookie per booking, so two reservations in one browser never overwrite each other. */
-export function checkoutCookieName(reference: string): string {
-  return `leal_ck_${reference}`;
+/**
+ * One cookie per booking, so two reservations in one browser never overwrite each other. On
+ * deployments the `__Host-` prefix makes the browser refuse one set by any other host or path (G1
+ * review 2026-10-11); local http runs keep the plain name.
+ */
+export function checkoutCookieName(reference: string, env: Env = process.env): string {
+  return `${isDeployment(env) ? "__Host-" : ""}leal_ck_${reference}`;
+}
+
+/**
+ * The booking page's view cookie: the link token, moved out of the URL by
+ * `/bookings/<reference>/open` so no recorded page address ever carries it (G1 review 2026-10-11).
+ * It can only view, like the link it came from.
+ */
+export function viewCookieName(reference: string, env: Env = process.env): string {
+  return `${isDeployment(env) ? "__Host-" : ""}leal_bv_${reference}`;
 }

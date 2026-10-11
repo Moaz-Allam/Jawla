@@ -149,6 +149,9 @@ export const AUDIT_ENTITIES = [
   "destination",
   "agency_contact",
   "departure",
+  "booking",
+  "payment",
+  "refund",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 
@@ -215,11 +218,39 @@ async function departuresById(
   return new Map(data.map((d) => [d.id, { tripId: d.trip_id, departsAt: d.departs_at }]));
 }
 
+/** Booking references for booking, payment, and refund entries (spec 0004 AC-32). */
+async function bookingReferences(
+  supabase: Client,
+  ids: { booking: Set<string>; payment: Set<string>; refund: Set<string> },
+): Promise<Map<string, string>> {
+  const references = new Map<string, string>();
+  if (ids.booking.size > 0) {
+    const { data, error } = await supabase
+      .from("bookings")
+      .select("id, reference")
+      .in("id", [...ids.booking]);
+    if (error) failed("listAudit booking references", error);
+    for (const row of data) references.set(row.id, row.reference);
+  }
+  for (const table of ["payments", "refunds"] as const) {
+    const set = table === "payments" ? ids.payment : ids.refund;
+    if (set.size === 0) continue;
+    const { data, error } = await supabase
+      .from(table)
+      .select("id, booking:bookings(reference)")
+      .in("id", [...set]);
+    if (error) failed(`listAudit ${table} references`, error);
+    for (const row of data) if (row.booking) references.set(row.id, row.booking.reference);
+  }
+  return references;
+}
+
 /**
  * Newest first, 50 per page, optional entity filter, actor and subject names resolved (spec 0002
  * AC-13, spec 0003 AC-16, spec 0004 AC-10): the trip title, the parent trip's title for media, the
  * destination name, the agency name for contacts, and the trip title plus Cairo time for
- * departures. A deleted subject falls back to the title it had in the entry.
+ * departures, the booking reference for bookings, payments, and refunds. A deleted subject falls
+ * back to the title it had in the entry.
  */
 export async function listAudit(supabase: Client, page: number, entity: AuditEntityFilter | null) {
   const { from, to } = pageRange(page);
@@ -241,8 +272,20 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
   const tripIds = new Set<string>();
   const destinationIds = new Set<string>();
   const departureIds = new Set<string>();
+  const moneyIds = {
+    booking: new Set<string>(),
+    payment: new Set<string>(),
+    refund: new Set<string>(),
+  };
   for (const row of data) {
     if (row.entity_type === "departure") departureIds.add(row.entity_id);
+    if (
+      row.entity_type === "booking" ||
+      row.entity_type === "payment" ||
+      row.entity_type === "refund"
+    ) {
+      moneyIds[row.entity_type].add(row.entity_id);
+    }
     if (row.actor_user_id) staffIds.add(row.actor_user_id);
     if (row.entity_type === "staff") staffIds.add(row.entity_id);
     if (row.entity_type === "agency" || row.entity_type === "agency_contact") {
@@ -261,11 +304,12 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
   const departureInfo = await departuresById(supabase, departureIds);
   for (const info of departureInfo.values()) tripIds.add(info.tripId);
 
-  const [staffName, agencyName, tripTitle, destinationName] = await Promise.all([
+  const [staffName, agencyName, tripTitle, destinationName, references] = await Promise.all([
     namesById(supabase, "staff_members", staffIds),
     namesById(supabase, "agencies", agencyIds),
     namesById(supabase, "trips", tripIds),
     namesById(supabase, "destinations", destinationIds),
+    bookingReferences(supabase, moneyIds),
   ]);
 
   // Deleted drafts: take the title their own audit entries recorded.
@@ -311,6 +355,10 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
         const parts = [title, when ? formatDepartureDateTime(when) : null].filter(Boolean);
         return parts.length > 0 ? parts.join(", ") : null;
       }
+      case "booking":
+      case "payment":
+      case "refund":
+        return references.get(row.entity_id) ?? null;
       default:
         return null;
     }

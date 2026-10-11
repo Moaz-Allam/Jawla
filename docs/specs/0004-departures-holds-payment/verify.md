@@ -56,6 +56,38 @@ _Steps derived from spec 0004 acceptance criteria and its Value sourcing table. 
 - [ ] A preview deployment without `XPAY_SECRET_KEY` or with `PAYMENT_PROVIDER=fake` fails loudly instead of taking payments → AC-35
 - [ ] XPay test mode (owner account, preview): pay with test card `5123 4500 0000 0008` expiry `01/39` → confirmed through the return page lookup or webhook; expiry `05/39` → declined handled as AC-25 → AC-21, AC-22, AC-25
 
+### Added after the slice 05 build (2026-10-11)
+
+_Locally the fake provider's page `/api/payments/fake/<session>` has Pay, Pay without webhook, Fail, Cancel, and Deliver the last event again. `npm run test:e2e` already runs the first group in `e2e/payment.spec.ts`._
+
+- [ ] Pay → fake page → back to `/checkout/<ref>` → "Your payment is still open" with "Continue to payment" and no form; Continue opens the same session → AC-14
+- [ ] Pay without webhook → return page "Confirming your payment" → after about 5 seconds a `?lookup=1` status call → booking page "Booking confirmed" → AC-27
+- [ ] Cancel on the fake page → `/checkout/<ref>?payment=cancelled&ct=<cancel token>` redirects to `/checkout/<ref>` with "Payment was not completed. Your card was not charged." and the attempts left; the payment is `FAILED` with `cancelled` → AC-25
+- [ ] Fail on the fake page (expired event) → same notice; the payment is `FAILED` with `expired` → AC-25
+- [ ] Deliver the last event again → booking unchanged, one confirmation email in `.outbox/` → AC-22
+- [ ] Two payments, then expire the hold in the database, another tourist takes the seats, then Pay the older session → booking page and email say a full refund is on its way; ops alert "Action needed: <ref> automatic refund (seats_unavailable)" → AC-24
+- [ ] Admin departure page: Payments column lists each attempt ("Not completed", "Paid", with times and reasons), Refund column shows status, amount, and reason → AC-36
+- [ ] Pay, then let the hold end before paying (set `hold_expires_at` in the past), then "Pay without webhook" → return page waits (never "expired"), the server lookup confirms or refunds → booking page; the checkout page meanwhile says "Your seats are no longer held..." with Continue to payment → AC-24, AC-27
+- [ ] A payment left `CREATED` for over 60 seconds (set `created_at` back) → the checkout page shows the form; Pay or Cancel works → AC-21
+- [ ] 30 wrong tokens for one booking from one address in 10 minutes → the next request for that booking from there, even with the right token, is the 404 page until the window ends; another booking from the same address still opens → AC-28
+- [ ] Two paid sessions for one booking → the second is refunded and the tourist gets "Your extra payment for BK-... is being refunded" → AC-26
+- [ ] Unit: `npx vitest run src/lib/payments src/lib/email src/lib/bookings` (adapter payloads and signatures, templates, payment flow, webhook handler, recheck rules, notifications) → AC-21 to AC-30
+
+### Added after the G1 security review (2026-10-11)
+
+_Fixes from `docs/reviews/2026-10-11-g1-security-review.md`. `e2e/payment.spec.ts` covers the link flow._
+
+- [ ] The confirmation email's link is `/bookings/<ref>/open?token=...`; opening it in a fresh browser lands on `/bookings/<ref>` with no `token` in the address bar, `Referrer-Policy: no-referrer`, and an httpOnly `leal_bv_<ref>` cookie; that cookie cannot open the checkout page or the status route → AC-28, rule 9
+- [ ] An old link `/bookings/<ref>?token=...` goes through `/open` and ends on the clean address; `/open?token=wrong`, `?token=wrong`, and a bare `/bookings/<ref>` are the 404 page → AC-28
+- [ ] PostHog and Sentry replays of a booking page opened by link: no `token=` anywhere in the snapshot payloads (Meta event `href`) → AC-33
+- [ ] `/checkout/<ref>?payment=cancelled` without `ct`, or with a wrong one, redirects to the clean checkout page and leaves the open payment alone → AC-25
+- [ ] A seventh Pay from one address within 10 minutes → "Too many attempts. Please try again in N minutes."; nothing reaches the provider → AC-21
+- [ ] Response headers on any page: `Content-Security-Policy` (no `unsafe-eval` on a production build), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, `Strict-Transport-Security`; Turnstile, staff sign in, and media uploads still work with no CSP errors in the console
+- [ ] On a deployment (and `next start` without `LEAL_LOCAL_RUN=1`): the checkout and view cookies are named `__Host-leal_ck_<ref>` / `__Host-leal_bv_<ref>`; the fake provider, outbox, test keys, and the local HMAC secret are refused
+- [ ] A payment `FAILED` with `cancelled` in the last 48 hours that XPay reports paid → the recheck applies it (confirm or refund) → AC-30
+- [ ] A refund row with no `requested_at` → the recheck lists XPay's refunds first and adopts a matching full refund instead of asking again → AC-30
+- [ ] A partial refund made in the XPay dashboard (`refund.created` or `charge.refunded` below the captured amount) → nothing recorded, ops alert "Partial refund made outside the app: not recorded" → rule 5
+
 ## Value sourcing checks
 
 - [ ] A departure entered as 16 Oct 07:00 is stored as `2026-10-16 04:00:00+00` (Cairo UTC+3 in daylight saving) and shown as 07:00 in both languages → value sourcing (Cairo time)

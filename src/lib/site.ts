@@ -15,17 +15,22 @@ export function localePath(locale: AppLocale, path: string): string {
 }
 
 /**
- * Production and preview deployments on Vercel. Local machines and CI are neither, so only there may
- * test keys, the fake payment provider, and local fallbacks run (spec 0004 AC-35).
+ * Production and preview deployments on Vercel, and any other production build that does not say it
+ * runs locally (`LEAL_LOCAL_RUN=1`, set by the end to end wrapper and the CI build). Only off
+ * deployments may test keys, the fake payment provider, the outbox, and local fallbacks run (spec
+ * 0004 AC-35); an unknown host fails closed instead (G1 review 2026-10-11). Server side only: the
+ * browser bundle never decides this.
  */
 export function isDeployment(env: Env = process.env): boolean {
-  return env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview";
+  if (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview") return true;
+  return env.NODE_ENV === "production" && env.LEAL_LOCAL_RUN !== "1";
 }
 
 /**
  * The app's own origin for links and checks we control (spec 0004 value sourcing): production uses
  * its production host, a preview its branch URL, everything else the local server. Never the
- * request's Host header, which a caller can set.
+ * request's Host header, which a caller can set. Off deployments `LOCAL_APP_ORIGIN` may name another
+ * local origin (end to end tests serve on 127.0.0.1:3100, and cookies are per host).
  */
 export function appOrigin(env: Env = process.env): string {
   if (env.VERCEL_ENV === "production" && env.VERCEL_PROJECT_PRODUCTION_URL) {
@@ -33,6 +38,20 @@ export function appOrigin(env: Env = process.env): string {
   }
   if (env.VERCEL_ENV === "preview" && env.VERCEL_BRANCH_URL) {
     return `https://${env.VERCEL_BRANCH_URL}`;
+  }
+  // A deployment without its host would hand XPay a localhost return URL: fail loudly instead.
+  if (isDeployment(env)) {
+    const missing =
+      env.VERCEL_ENV === "production"
+        ? "VERCEL_PROJECT_PRODUCTION_URL"
+        : env.VERCEL_ENV === "preview"
+          ? "VERCEL_BRANCH_URL"
+          : "VERCEL_ENV (or LEAL_LOCAL_RUN=1 for a local production build)";
+    throw new Error(`Missing ${missing} on a deployment.`);
+  }
+  if (env.LOCAL_APP_ORIGIN) {
+    const local = new URL(env.LOCAL_APP_ORIGIN);
+    if (["localhost", "127.0.0.1"].includes(local.hostname)) return local.origin;
   }
   return "http://localhost:3000";
 }

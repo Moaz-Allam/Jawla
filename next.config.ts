@@ -2,23 +2,29 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { mediaImagesConfig } from "./src/lib/media/image-config";
+import { securityHeaders } from "./src/lib/security/headers";
 
 const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
   // Trip photos: resized from the public `media` bucket only (spec 0003 AC-17).
   images: mediaImagesConfig(process.env.NEXT_PUBLIC_SUPABASE_URL),
-  // No site may frame our pages: admin publish and delete buttons can't be clickjacked
-  // (security review 02a #6). A full CSP comes before gate G1.
+  // A full Content Security Policy and hardening headers on every response (security review 02a
+  // #6, G1 review 2026-10-11; see src/lib/security/headers.ts).
   async headers() {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-        ],
+        headers: securityHeaders({
+          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          dev: process.env.NODE_ENV !== "production",
+        }),
       },
+      // Booking links carry a view token: no other site ever learns it (spec 0004 AC-28).
+      ...["/bookings/:path*", "/ar/bookings/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
     ];
   },
   // PostHog first-party proxy (US cloud): /ingest → PostHog, so ad blockers don't drop events.

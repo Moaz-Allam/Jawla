@@ -22,6 +22,11 @@ export const platform = {
   maxPaymentAttempts: 3,
   /** A retry after the one hold extension needs at least this much hold left (AC-21). */
   minPayWindowMinutes: 3,
+  /**
+   * Payment starts per network address (G1 review 2026-10-11): on top of 3 per booking, this bounds
+   * card testing across many bookings from one place (2 holds × 3 attempts fit).
+   */
+  paymentRateLimit: { attempts: 6, windowMinutes: 10 },
   /** Failed booking link checks per network address (AC-28). */
   bookingLinkFailureLimit: { attempts: 30, windowMinutes: 10 },
 } as const;

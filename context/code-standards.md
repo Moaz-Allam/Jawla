@@ -51,7 +51,9 @@ Everything else: tests land with the code, in the same change.
   Use booking reference / internal IDs, and trip ids/slugs (keys containing `name`, `email`,
   `phone`, `contact`... are dropped by `scrubPii`). Session replay masks all inputs; any element that
   displays PII gets `data-ph-mask` (masks replay text) and class `ph-no-capture` (excluded from
-  autocapture). URL query params `token`, `email`, `phone`, `code` are stripped before sending.
+  autocapture). URL query params `token`, `email`, `phone`, `code` are stripped before sending,
+  including the page URL inside replay data (`scrubRecordingEvent` in Sentry's
+  `beforeAddRecordingEvent` and PostHog's `before_send` for `$snapshot`).
 
 ## Validation and errors
 
@@ -146,14 +148,55 @@ Set at position 00 (2026-09-27):
   address limits for a new hold; the `leal_ck_<reference>` cookie token for anything on an existing
   booking), then calls one `api.checkout_*` function through `createAdminClient()`. Never give the
   browser a booking id or a token it could replay elsewhere.
-- Tokens are HMACs from `src/lib/bookings/tokens.ts` (`checkoutToken`, `linkToken`), compared with
-  `tokenMatches` (constant time), never stored. A missing or wrong token renders the normal 404.
+- Tokens are HMACs from `src/lib/bookings/tokens.ts` (`checkoutToken`, `linkToken`,
+  `paymentCancelToken`), compared with `tokenMatches` (constant time), never stored. A missing or
+  wrong token renders the normal 404. Cookie names only from `checkoutCookieName` /
+  `viewCookieName` (they add `__Host-` on deployments).
+- A token never stays in a page address: a link carrying one goes to a route handler that checks it,
+  sets an httpOnly cookie, and redirects to the clean page (`/bookings/<ref>/open`). A GET never
+  changes state on a cookie alone; it needs a token bound to the URL (the cancel URL's `ct`).
 - Addresses are stored only as `clientHash(addressKey(raw))` (IPv6 by its /64). Settings for holds
   come from `platform.ts`, passed into the database function, never from the browser.
 - `isDeployment()` and `appOrigin()` in `src/lib/site.ts`: secrets fail closed on deployments, test
-  keys and local fallbacks only off them. Never build a URL from the request's Host header.
+  keys and local fallbacks only off them. Never build a URL from the request's Host header. Any
+  production build is a deployment unless `LEAL_LOCAL_RUN=1` (end to end wrapper, CI build, a local
+  `next start`); never set it on Vercel.
+- Response headers (CSP and hardening) come only from `src/lib/security/headers.ts`. A new third
+  party script, frame, or fetch target needs its origin added there, with a test.
 - E2E visitors that reserve use `visitorAddress()` (their own `x-real-ip`) so the per address
   limits never mix runs.
+
+## Payment, emails, and the booking page (position 05)
+
+- State moves only on verified facts (rule 8): a webhook the provider door verified, or
+  `getCheckout()` with a captured amount. Apply them only through `applyPaymentResult` /
+  `applyRefundResult` (`src/lib/bookings/payment-flow.ts`), which call one `api.*` function each.
+  Never branch on the return URL or `?payment=cancelled` beyond asking the server to settle.
+- Outside work (refund requests, emails, server events) runs after the database committed and
+  never throws back into the payment path: alert with `raiseAlert()` and let the next delivery,
+  return page check, or recheck retry. Webhook routes defer it with `after()`.
+- Before a new payment attempt or a cancel, settle the open payment (`settleOpenPayment`): expire,
+  look up, apply. "Unavailable" stops the action; the tourist is told nothing was charged.
+- Hold expiry decided inside a database function after it waited on locks uses `clock_timestamp()`,
+  not `now()` (the transaction start); seat counts still use `now()`, so a late result adds back its
+  own seats when the count still holds them.
+- Alerts that a retry loop can raise again (refund failures, stuck refunds) fire once per record,
+  marked in the database (`refunds.last_error_at`); the recheck summary reports only state changes.
+- "Open payment" and "expired hold" come only from `isOpenPayment` and `holdEndedWithoutPayment`
+  (`src/lib/bookings/status.ts`): a hold is never shown as expired while a payment is open, and a
+  `CREATED` payment older than `STALE_CREATED_SECONDS` is dead, not open.
+- Idempotency keys: payment id for XPay sessions, refund id for XPay refunds,
+  `<booking id>:<kind>` for booking emails. Mark an email sent only after the provider accepted it.
+- Provider and email settings are read only inside their doors (`XPAY_*` in `src/lib/payments/`,
+  `RESEND_API_KEY` in `src/lib/email/`; lint enforced). Payments, Turnstile, `APP_HMAC_SECRET`, and
+  `CRON_SECRET` fail closed on deployments; email degrades (skipped with a warning).
+- URLs given out (return, cancel, booking link, admin link) come from `src/lib/bookings/links.ts`,
+  built on `appOrigin()`; `LOCAL_APP_ORIGIN` only off deployments. XPay's `{CHECKOUT_SESSION_ID}`
+  placeholder must stay unencoded.
+- The booking page loader never selects tourist contact columns, so the shared link stays safe.
+  Ops emails take no tourist name, email, phone, or nationality (tests assert it).
+- Unit tests stub the secret key client with `supabase-mock.test-helper.ts`; end to end tests pay
+  through the fake provider's hosted page and read emails from `.outbox/` (`e2e/support/payments.ts`).
 
 ## Error handling
 

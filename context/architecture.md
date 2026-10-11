@@ -30,8 +30,8 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 | Browser | No | Re-validated server-side (Zod). Price, totals, availability from client ignored (rule 2) |
 | Server actions / route handlers | Partially | Use the user-scoped Supabase client; RLS still applies |
 | Postgres + RLS + DB functions | Yes: the enforcement layer | Rules 1, 3, 5, 7 live here and are proven by pgTAP |
-| Service-role client (`src/lib/supabase/admin.ts`) | Bypasses RLS | Server-only; only where a spec justifies it (payment callbacks, hold expiry job) |
-| Payment provider callbacks | No until verified | Signature/HMAC verified, idempotent, before any state change |
+| Service-role client (`src/lib/supabase/admin.ts`) | Bypasses RLS | Server-only; only where a spec justifies it: checkout actions, payment webhooks, the recheck route, the status route, the booking page (spec 0004), plus the staff auth cases of spec 0002. Writes to booking, payment, and refund tables only through `api.*` functions |
+| Payment provider callbacks | No until verified | `XPay-Signature` (HMAC-SHA256 over `<t>.<raw body>`, 5 minutes, mode must match) verified before parsing; idempotent by event id and by state; or a server lookup with our secret key |
 | Supabase Storage | Per bucket | Public bucket: published trip/agency media only. Private bucket: verification documents, admin-only |
 | Agency/admin-entered content | No | Rendered escaped |
 
@@ -41,7 +41,7 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 |---|---|---|
 | Payment provider (EGP) | `src/lib/payments/` (adapter interface + XPay impl; fake provider for tests) | **XPay** (owner 2026-10-09; test mode first, Individual track live); Paymob possible later behind the same adapter |
 | Supabase service role | `src/lib/supabase/admin.ts` | Position 00 |
-| Email provider | `src/lib/email/` | Resend |
+| Email provider | `src/lib/email/` | Resend REST API through `fetch` (no SDK) with `Idempotency-Key`; `outbox` mode (JSON files under `.outbox/`) on local machines and CI only (spec 0004 slice 05) |
 
 **Other services:** Sentry (errors, EU), PostHog (US cloud; analytics events + masked session replay via `posthog-js` through a `/ingest` proxy; server logs via OpenTelemetry from `instrumentation.ts`), Cloudflare
 Turnstile (bot check on start-checkout), uptime monitor.
@@ -69,13 +69,13 @@ commission rate at time of booking.
 
 ## Subsystems needing care
 
-- **Holds and concurrency** (rule 1): TBD at position 04. Expiry mechanism (lazy on read vs scheduled
-  job) decided in that spec.
-- **Hold abuse** (fake sell-outs by repeatedly holding seats): Turnstile + rate limit on
-  start-checkout, max seats per hold; store for the limiter per Q23. TBD at 04.
-- **Hold expiry vs late payment**: payment confirmed after hold expired (Q13). TBD at 05.
-- **Payment adapter + fallback**: TBD at 05.
-- **Tourist booking access**: TBD at 10 (Q7).
+- **Holds and concurrency** (rule 1): decided at 04, see "Checkout, payment, and booking" below
+  (lazy expiry, seats counted under the departure lock).
+- **Hold abuse**: Turnstile plus two limits per address (5 attempts in 10 minutes, 2 active holds),
+  limiter in Postgres (Q23). See below.
+- **Hold expiry vs late payment** (Q13): decided at 05, see below.
+- **Payment adapter**: XPay behind `src/lib/payments/` (05); no manual fallback (Q5).
+- **Tourist booking access**: two HMAC tokens, see below (Q7: secret link only until 10).
 - **Media pipeline**: decided at 02 (spec 0003, Q11 resolved); see "Trips and media" below.
 - **Audit logging** (rule 7): pattern set at 01, applied by every later position (see below).
 
@@ -178,3 +178,21 @@ commission rate at time of booking.
 - **Refusal details:** guards put JSON in the error detail when the message needs a value (`{"date": ...}`, `{"floor": n}`); `dbError()` in `src/lib/db/errors.ts` returns the code and that detail.
 - **Public page:** the Dates section (`DeparturePicker`) reads seats on every page load and fetches `GET /api/trips/<id>/departures` (no store) again on select, traveler change, and tab focus. Totals there are display only; the hold (04) recomputes everything in the database.
 - **Audit:** `departure.created`, `departure.updated` (time or seats, the brief's "inventory changed"), `departure.cancelled`; the audit page names a departure by its trip title and Cairo time.
+
+## Checkout, payment, and booking (positions 04 and 05, spec 0004 slices 04 and 05)
+
+- **Holds are bookings.** A hold is a `bookings` row in `CHECKOUT_HOLD` with `hold_expires_at` (10 minutes, `platform.holdTtlMinutes`). Expiry is lazy: a hold past its time simply stops counting, with no job, and is never stored as a state (screens label it "Expired"). Seats are counted from booking rows inside `private.departure_seat_counts` (confirmed = `CONFIRMED` + `COMPLETED`; held = `CHECKOUT_HOLD` + `PAYMENT_PENDING` with an unexpired hold). Every write that can break rule 1 (hold, confirm, late confirm, seat change) locks the departure row and checks in the same transaction.
+- **Tourists never touch the database.** Checkout actions prove what they must first (Turnstile and the address limits for a new hold; the `leal_ck_<reference>` cookie for anything on an existing booking), then call one `api.checkout_*` function with the secret key. Every booking, payment, and refund write goes through an `api.*` function (service role only); RLS gives admins read only access; agencies get theirs at 07.
+- **Snapshots (rule 2).** `checkout_create_hold` copies prices, total, commission, departure time, mandatory on site fees, and free cancellation hours onto the booking; checkout, booking page, and emails read only the snapshot. Trip content (itinerary, pickup) is read live.
+- **Lock order, every function:** booking → payment → departure, and booking → payment → refund. A function starting from a payment or a session reads the booking id without a lock, then locks in that order, so the webhook, the recheck, and checkout never deadlock.
+- **Payment seam** (`src/lib/payments/`, rule 4): `createCheckout`, `expireCheckout`, `getCheckout`, `refund`, `getRefund`, `listRefunds`, `verifyCallback`. XPay adapter: `fetch` to `https://api.xpay.app`, Bearer secret key, `Idempotency-Key` on creates (payment id for sessions, refund id for refunds), 10 second timeout, one retry for reads and keyed creates; cards and ValU only; 30 minute sessions; captured amount from the payment intent's `amountReceived`, else the session total; refunds listed by the session's latest charge. The fake provider speaks the same JSON and signs the same way with a public secret, serves a local hosted page (`/api/payments/fake/<session>`), and is refused on deployments. Only the payments door reads `XPAY_*` (lint rule).
+- **Payment flow** (`src/lib/bookings/payment-flow.ts`): Pay saves details and starts one payment (`checkout_start_payment`: one hold extension, 3 minute minimum window afterwards, 3 attempts that reached XPay, one open payment), creates the session, stores its URL, and redirects. Before a new attempt or a cancel, an open payment is settled: expire the session, look it up, apply the answer. Every verified result goes through `api.apply_payment_result` (confirm, fail, or refund for exactly what was captured: late with seats gone, departure cancelled, left, or moved, amount mismatch, duplicate payment). Work after the commit (refund request, emails, server analytics) never undoes the database; failures alert and are retried.
+- **Webhooks:** `/api/webhooks/xpay` (and `/api/webhooks/fake` locally): raw body verified first; 400 on a bad signature, stale time, or wrong mode; 200 once the database committed (outside work runs in `after()`); 500 when no payment matches or the database fails, so XPay delivers again (it retries: 5 times in test mode, 13 over 3 days live).
+- **Two scheduled jobs (pg_cron):** the daily purge of abandoned checkout details (7 days, skips money in motion) and `private.reconcile_tick()` every 10 minutes, which posts `/api/cron/reconcile-payments` through `pg_net` with `CRON_SECRET` when the Vault entries `reconcile_url` and `reconcile_secret` exist (cloud only). The recheck asks XPay about stale pending payments and payments we failed ourselves (reasons `provider_error`, `replaced`, `cancelled`, 48 hours back), completes or alerts on refunds (always listing XPay's refunds first, then same key retries only within XPay's 24 hours from `requested_at`, else `created_at`), sends emails still due, and emails ops a summary when it changed anything.
+- **Tourist access (Q2 rules approved 2026-10-09, hardened at G1 2026-10-11):** three 256 bit HMACs with `APP_HMAC_SECRET` and distinct labels, never stored. The checkout token (httpOnly cookie `leal_ck_<reference>`) can save, pay, cancel, and read the status route. The link token (booking id and `token_version`) is in the email as `/bookings/<ref>/open?token=`: that route checks it, sets the httpOnly view cookie `leal_bv_<reference>` (60 days), and answers 303 to the clean `/bookings/<ref>`, so the token never stays in the address bar, history, replay, or request logs; an old `?token=` link is sent through `/open` first. The view cookie can only view. A payment's cancel URL carries a third HMAC (`paymentCancelToken`, of the payment id) so a cross site GET cannot expire an open session. On deployments both cookies take the `__Host-` prefix. Wrong or missing token: the 404 page; 30 failed checks in 10 minutes for one address and reference block further checks there (`api.rate_limit_retry_after` peek, then `consume_rate_limit` on failure), so a shared address never locks others out of their own booking. Booking pages: `noindex`, `Referrer-Policy: no-referrer`; PostHog, Sentry, and Vercel Analytics drop the token from URLs and from replay Meta events (`scrubRecordingEvent`).
+- **Payment attempts:** besides 3 attempts per booking, at most 6 per address in 10 minutes (`platform.paymentRateLimit`, counted before `checkout_start_payment`) against card testing. The browser is sent only to `https://` XPay pages (`isXpayPage`: `xpay.app` or a subdomain; S1 confirms the host).
+- **Security headers** (`src/lib/security/headers.ts`, every response): a full Content Security Policy (self, Supabase, Turnstile, Vercel's toolbar; `'unsafe-inline'` scripts for Next's bootstrap, `'unsafe-eval'` only in dev; `frame-ancestors 'none'`, `form-action 'self'`, `object-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, a Permissions-Policy, HSTS.
+- **What counts as a deployment** (`isDeployment()`): `VERCEL_ENV` production or preview, or any `NODE_ENV=production` run unless `LEAL_LOCAL_RUN=1` (set by `scripts/e2e.mjs` and the CI build). Secrets, Turnstile test keys, the fake provider, and the outbox fail closed on a deployment.
+- **Email door** (`src/lib/email/`): four hand written templates (tourist confirmation and refund notice in the booking's language, ops booking and ops alert in English, no tourist contact details in ops emails). Sent with `Idempotency-Key` `<booking id>:<kind>` and marked sent (`*_email_sent_at`) only after Resend accepts. Without Resend settings on a deployment, email is skipped with a Sentry warning and the flow continues (the booking page is the confirmation).
+- **Return and booking pages:** the return page polls `/api/checkout/<reference>/status` every 2 seconds and from 5 seconds on lets the server look the payment up at XPay (at most every 5 seconds per payment). The booking page shows confirmed, confirming, refunded, expired, or cancelled; it never selects the tourist's contact columns.
+- **Audit:** booking status changes, payment and refund creation and status changes, actor `system` on tourist and webhook paths; the audit page names them by booking reference.

@@ -1,10 +1,11 @@
 import { getTranslations } from "next-intl/server";
+import { Logo } from "@/components/brand/logo";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 
-/** Public page header (spec 0003, design README): text logo and the language switch. */
+/** Public page header (spec 0003, design README): the logo and the language switch. */
 export async function PublicHeader({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "trip.header" });
 
@@ -14,9 +15,9 @@ export async function PublicHeader({ locale }: { locale: AppLocale }) {
         <Link
           href="/"
           aria-label={t("homeLabel", { brand: brand.name[locale] })}
-          className="inline-flex min-h-11 items-center rounded-control text-h2 font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="inline-flex min-h-11 items-center rounded-control text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          {brand.name[locale]}
+          <Logo className="h-7" />
         </Link>
         <LocaleSwitch />
       </div>

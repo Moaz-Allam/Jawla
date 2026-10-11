@@ -1,0 +1,283 @@
+import "server-only";
+import { createTranslator } from "next-intl";
+import {
+  confirmationEmail,
+  type OpsAlertEmailData,
+  opsAlertEmail,
+  opsBookingEmail,
+  opsRecheckEmail,
+  opsRecipient,
+  refundEmail,
+  sendEmail,
+} from "@/lib/email";
+import { raiseAlert } from "@/lib/observability/alerts";
+import { logger } from "@/lib/observability/logger";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { ItineraryStep } from "@/lib/trips/schemas";
+import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
+import { adminDepartureUrl, bookingLinkUrl } from "./links";
+import { fees } from "./queries";
+import { whatsAppSupportUrl } from "./support";
+
+// Booking emails (spec 0004 AC-24, AC-29, AC-34). Each email is sent under `<booking id>:<kind>` as
+// Resend's idempotency key and marked sent only after Resend accepts it, so a crash resends at most
+// a duplicate Resend drops. A failed send never undoes the booking: it raises an alert and is retried
+// on the next webhook delivery, return page check, or recheck. Ops emails carry no tourist name,
+// email, phone, or nationality (rule 3).
+
+export type EmailsDue = { confirmation: boolean; ops: boolean; refund: boolean };
+
+const COLUMNS = `id, reference, status, locale, adults, children, total_piasters, departs_at,
+  mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
+  cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
+  refund_email_sent_at,
+  trip:trips(title, status, pickup_area, pickup_instructions, itinerary),
+  agency:agencies(name, disabled_at),
+  refunds(amount_piasters, currency, created_at)`;
+
+/** What the server sees as due, from the row itself (a flag passed in may be stale). */
+function due(row: {
+  status: string;
+  cancelled_by: string | null;
+  lead_email: string | null;
+  confirmation_email_sent_at: string | null;
+  ops_email_sent_at: string | null;
+  refund_email_sent_at: string | null;
+}): EmailsDue {
+  const confirmed = row.status === "CONFIRMED";
+  const refunded = row.status === "ADMIN_CANCELLED" && row.cancelled_by === "system";
+  return {
+    confirmation: confirmed && !row.confirmation_email_sent_at && Boolean(row.lead_email),
+    ops: (confirmed || refunded) && !row.ops_email_sent_at,
+    refund: refunded && !row.refund_email_sent_at && Boolean(row.lead_email),
+  };
+}
+
+function supportUrl(reference: string, locale: "en" | "ar"): string | null {
+  const t = createTranslator({
+    locale,
+    messages: locale === "ar" ? ar : en,
+    namespace: "checkout.support",
+  });
+  return whatsAppSupportUrl(process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP, t("message", { reference }));
+}
+
+async function deliver(
+  bookingId: string,
+  kind: "confirmation" | "ops" | "refund",
+  reference: string,
+  to: string,
+  email: Parameters<typeof sendEmail>[0]["email"],
+): Promise<boolean> {
+  try {
+    const result = await sendEmail({ to, email, idempotencyKey: `${bookingId}:${kind}`, kind });
+    if (result.status !== "sent") return false;
+    const { error } = await createAdminClient()
+      .schema("api")
+      .rpc("checkout_mark_email_sent", { p_booking_id: bookingId, p_kind: kind });
+    if (error) throw new Error(`checkout_mark_email_sent failed (${error.code ?? "unknown"}).`);
+    return true;
+  } catch (error) {
+    raiseAlert("Booking email failed", {
+      reference,
+      kind,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return false;
+  }
+}
+
+/**
+ * Sends the booking's emails that are still due (confirmation, refund notice, ops). `hint` lets a
+ * caller that already knows nothing is due skip the read. Returns how many were sent; never throws.
+ */
+export async function sendBookingEmails(
+  bookingId: string,
+  hint: EmailsDue = { confirmation: true, ops: true, refund: true },
+): Promise<number> {
+  if (!hint.confirmation && !hint.ops && !hint.refund) return 0;
+  try {
+    const { data: row, error } = await createAdminClient()
+      .from("bookings")
+      .select(COLUMNS)
+      .eq("id", bookingId)
+      .maybeSingle();
+    if (error) throw new Error(`sendBookingEmails read failed (${error.code ?? "unknown"}).`);
+    if (!row || !row.trip || !row.agency) return 0;
+
+    const now = due(row);
+    if (!now.confirmation && !now.ops && !now.refund) return 0;
+
+    const locale = row.locale === "ar" ? "ar" : "en";
+    const bookingUrl = bookingLinkUrl({
+      id: row.id,
+      tokenVersion: row.token_version,
+      reference: row.reference,
+      locale,
+    });
+    const support = supportUrl(row.reference, locale);
+    const adminUrl = adminDepartureUrl(row.trip_id, row.departure_id);
+    const refund = [...(row.refunds ?? [])].sort(
+      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+    )[0];
+    const refundAmount = refund
+      ? { amountPiasters: refund.amount_piasters, currency: refund.currency }
+      : { amountPiasters: row.total_piasters, currency: "EGP" };
+    let sent = 0;
+
+    if (now.confirmation && row.lead_email) {
+      const email = confirmationEmail({
+        locale,
+        reference: row.reference,
+        tripTitle: row.trip.title,
+        agencyName: row.agency.name,
+        departsAt: row.departs_at,
+        adults: row.adults,
+        children: row.children,
+        totalPiasters: row.total_piasters,
+        pickupArea: row.trip.pickup_area,
+        pickupInstructions: row.trip.pickup_instructions,
+        itinerary: Array.isArray(row.trip.itinerary)
+          ? (row.trip.itinerary as unknown as ItineraryStep[])
+          : [],
+        mandatoryFees: fees(row.mandatory_fees),
+        freeCancellationHours: row.free_cancellation_hours,
+        bookingUrl,
+        supportUrl: support,
+      });
+      if (await deliver(row.id, "confirmation", row.reference, row.lead_email, email)) sent++;
+    }
+
+    if (now.refund && row.lead_email) {
+      const email = refundEmail({
+        locale,
+        reference: row.reference,
+        tripTitle: row.trip.title,
+        departsAt: row.departs_at,
+        refund: refundAmount,
+        bookingUrl,
+        supportUrl: support,
+      });
+      if (await deliver(row.id, "refund", row.reference, row.lead_email, email)) sent++;
+    }
+
+    const ops = now.ops ? opsRecipient() : null;
+    if (now.ops && ops) {
+      const email =
+        row.status === "CONFIRMED"
+          ? opsBookingEmail({
+              reference: row.reference,
+              tripTitle: row.trip.title,
+              departsAt: row.departs_at,
+              adults: row.adults,
+              children: row.children,
+              totalPiasters: row.total_piasters,
+              // AC-34: hidden now (unpublished, or its agency disabled) while a hold was paid.
+              tripHidden: row.trip.status !== "published" || row.agency.disabled_at !== null,
+              adminUrl,
+            })
+          : opsAlertEmail({
+              reason: "refund_started",
+              reference: row.reference,
+              detail: row.cancellation_reason,
+              amount: refundAmount,
+              adminUrl,
+            });
+      if (await deliver(row.id, "ops", row.reference, ops, email)) sent++;
+    }
+    return sent;
+  } catch (error) {
+    raiseAlert("Booking emails could not be prepared", {
+      bookingId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return 0;
+  }
+}
+
+/**
+ * An ops alert that no booking column tracks (a refund that failed or is stuck, a duplicate payment,
+ * a paid session without an amount). The key makes Resend drop repeats within its 24 hours.
+ */
+export async function sendOpsAlert(data: OpsAlertEmailData, key: string): Promise<void> {
+  const to = opsRecipient();
+  if (!to) return;
+  try {
+    await sendEmail({ to, email: opsAlertEmail(data), idempotencyKey: key, kind: "alert" });
+  } catch (error) {
+    logger.error("ops_alert_email_failed", {
+      reference: data.reference,
+      reason: data.reason,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
+/** AC-30: one summary to the team when the recheck changed anything. */
+export async function sendRecheckSummary(changes: Record<string, number>, runKey: string) {
+  const to = opsRecipient();
+  if (!to) return;
+  try {
+    await sendEmail({
+      to,
+      email: opsRecheckEmail({ changes }),
+      idempotencyKey: `recheck:${runKey}`,
+      kind: "recheck",
+    });
+  } catch (error) {
+    logger.error("recheck_summary_email_failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
+/**
+ * AC-26 with AC-29 (review 2026-10-11): a second payment for a confirmed booking is refunded, and the
+ * tourist is told so (the booking stays confirmed). No booking column tracks it: the refund id keys
+ * the email, so a repeat never sends it twice. Never throws.
+ */
+export async function sendDuplicateRefundNotice(
+  bookingId: string,
+  refundId: string,
+): Promise<void> {
+  try {
+    const supabase = createAdminClient();
+    const [{ data: booking }, { data: refund }] = await Promise.all([
+      supabase
+        .from("bookings")
+        .select("id, reference, locale, departs_at, token_version, lead_email, trip:trips(title)")
+        .eq("id", bookingId)
+        .maybeSingle(),
+      supabase.from("refunds").select("amount_piasters, currency").eq("id", refundId).maybeSingle(),
+    ]);
+    if (!booking?.lead_email || !booking.trip || !refund) return;
+    const locale = booking.locale === "ar" ? "ar" : "en";
+    const email = refundEmail({
+      kind: "duplicate",
+      locale,
+      reference: booking.reference,
+      tripTitle: booking.trip.title,
+      departsAt: booking.departs_at,
+      refund: { amountPiasters: refund.amount_piasters, currency: refund.currency },
+      bookingUrl: bookingLinkUrl({
+        id: booking.id,
+        tokenVersion: booking.token_version,
+        reference: booking.reference,
+        locale,
+      }),
+      supportUrl: supportUrl(booking.reference, locale),
+    });
+    await sendEmail({
+      to: booking.lead_email,
+      email,
+      idempotencyKey: `${refundId}:duplicate_refund`,
+      kind: "refund",
+    });
+  } catch (error) {
+    raiseAlert("Duplicate payment refund notice failed", {
+      refundId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}

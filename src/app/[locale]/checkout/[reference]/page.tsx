@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { cache } from "react";
-import { CheckoutHold } from "@/components/checkout/checkout-hold";
+import { CheckoutHold, type PaymentState } from "@/components/checkout/checkout-hold";
 import { CheckoutPolicy } from "@/components/checkout/checkout-policy";
 import { OrderSummaryCard, OrderSummaryCollapsible } from "@/components/checkout/order-summary";
 import { SupportLine } from "@/components/checkout/support-line";
@@ -13,23 +13,52 @@ import { platform } from "@/config/platform";
 import { redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { countryOptions } from "@/lib/bookings/countries";
-import { loadCheckoutBooking } from "@/lib/bookings/queries";
-import { isCancelledStatus, isHoldActive } from "@/lib/bookings/status";
-import { checkoutCookieName } from "@/lib/bookings/tokens";
+import { settleOpenPayment } from "@/lib/bookings/payment-flow";
+import { type CheckoutBooking, loadCheckoutBooking } from "@/lib/bookings/queries";
+import { holdEndedWithoutPayment, isCancelledStatus, isOpenPayment } from "@/lib/bookings/status";
+import { checkoutCookieName, paymentCancelToken, tokenMatches } from "@/lib/bookings/tokens";
 import { formatEgp } from "@/lib/trips/format";
 
-type Props = { params: Promise<{ locale: string; reference: string }> };
+type Props = {
+  params: Promise<{ locale: string; reference: string }>;
+  searchParams: Promise<{ payment?: string | string[]; ct?: string | string[] }>;
+};
 
-// The checkout page (spec 0004 AC-14 to AC-16). Opens only in the browser that made the hold: the
-// booking is read with the secret key and shown only when the checkout cookie matches, else the
-// normal 404 (a reference alone reveals nothing). Never indexed.
+// The checkout page (spec 0004 AC-14 to AC-16, AC-21, AC-25). Opens only in the browser that made
+// the hold: the booking is read with the secret key and shown only when the checkout cookie matches,
+// else the normal 404 (a reference alone reveals nothing). Never indexed. Back from XPay's page
+// (`?payment=cancelled`) the server settles the open payment (expire, look up, apply): the URL itself
+// proves nothing. Payment state comes from the database only.
+
+// Pay EGP X may settle a previous payment and create an XPay session (two calls with one retry each).
+export const maxDuration = 30;
+
+/**
+ * What the page offers, from the payments in the database (AC-21, AC-25). A payment left `CREATED` by
+ * a crash is not open: the form shows, and Pay fails it before starting a new one.
+ */
+function paymentState(booking: CheckoutBooking, now: number): PaymentState {
+  const live = booking.payments.filter((p) => p.status !== "CREATED" || isOpenPayment(p, now));
+  const latest = live.at(-1);
+  if (latest && isOpenPayment(latest, now)) {
+    return { kind: "open", checkoutUrl: latest.checkoutUrl };
+  }
+  // Only attempts that reached XPay count (an XPay outage never burns one).
+  const reached = booking.payments.filter((payment) => payment.sessionId !== null).length;
+  const attemptsLeft = Math.max(0, platform.maxPaymentAttempts - reached);
+  if (attemptsLeft === 0) return { kind: "exhausted", max: platform.maxPaymentAttempts };
+  if (latest?.status === "FAILED") return { kind: "failed", attemptsLeft };
+  return { kind: "none" };
+}
 
 // The server's clock at read time travels with the booking: the countdown corrects for the browser's.
-const loadForRequest = cache(async (reference: string) => {
+async function loadNow(reference: string) {
   const token = (await cookies()).get(checkoutCookieName(reference))?.value;
   const booking = await loadCheckoutBooking(reference, token);
   return booking ? { booking, now: Date.now() } : null;
-});
+}
+
+const loadForRequest = cache(loadNow);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, reference } = await params;
@@ -41,13 +70,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function CheckoutPage({ params }: Props) {
+export default async function CheckoutPage({ params, searchParams }: Props) {
   const { locale, reference } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
   const loaded = await loadForRequest(reference);
   if (!loaded) notFound();
+
+  const query = await searchParams;
+  if (query.payment === "cancelled") {
+    // AC-25: the tourist cancelled on XPay's page. Only the open payment's own cancel return (its
+    // cancel token) settles it from a page load; a link from anywhere else just shows the page (G1
+    // review 2026-10-11). A payment XPay already took is applied instead. Then a fresh request shows
+    // the result: within one render Next serves a repeated read from its request memo, and the clean
+    // URL never settles again on reload.
+    const open = loaded.booking.payments.find(
+      (p) => p.status === "CREATED" || p.status === "PENDING",
+    );
+    const given = typeof query.ct === "string" ? query.ct : undefined;
+    if (open && tokenMatches(paymentCancelToken(open.id), given)) {
+      await settleOpenPayment(loaded.booking.id, "cancelled");
+    }
+    redirect({ href: `/checkout/${reference}`, locale });
+  }
   const { booking, now } = loaded;
   // Paid or ended bookings live on the booking page (slice 05).
   if (
@@ -82,7 +128,12 @@ export default async function CheckoutPage({ params }: Props) {
           childCount={booking.children}
           holdExpiresAt={booking.holdExpiresAt}
           serverNow={now}
-          initiallyExpired={!isHoldActive(booking.status, booking.holdExpiresAt, new Date(now))}
+          initiallyExpired={holdEndedWithoutPayment(
+            booking.status,
+            booking.holdExpiresAt,
+            booking.payments.at(-1),
+            now,
+          )}
           holdMinutes={platform.holdTtlMinutes}
           total={formatEgp(booking.totalPiasters, locale)}
           slots={slots}
@@ -92,6 +143,7 @@ export default async function CheckoutPage({ params }: Props) {
             nationality: booking.lead.nationality ?? "",
           }}
           countries={countryOptions(locale)}
+          payment={paymentState(booking, now)}
           summaryPhone={<OrderSummaryCollapsible booking={booking} locale={locale} />}
           summaryDesktop={<OrderSummaryCard booking={booking} locale={locale} />}
           policy={<CheckoutPolicy hours={booking.freeCancellationHours} locale={locale} />}

@@ -1,49 +1,120 @@
-// Payment provider seam (brief §16: payment is modular and separate from booking, refund, settlement).
-// Status values are the brief's payment states (rule 5); no others.
+// Payment provider seam (brief §16: payment is modular and separate from booking, refund, settlement;
+// spec 0004 "Payment provider seam"). Status values are the brief's payment states (rule 5); no others.
 
 export type PaymentStatus =
   "CREATED" | "PENDING" | "PAID" | "FAILED" | "REFUND_PENDING" | "REFUNDED";
 
+export type ProviderName = "xpay" | "fake";
+
 /** Integer piasters (1 EGP = 100 piasters). Never floats. */
 export type Money = { amountPiasters: number; currency: "EGP" };
 
-export type CreatePaymentInput = {
-  /** Our booking reference, echoed back by the provider (no PII). */
+/**
+ * What the provider reports it captured, in whatever currency it says, so a mismatch is refunded for
+ * exactly what was taken (AC-24). Minor units.
+ */
+export type CapturedAmount = { amountPiasters: number; currency: string };
+
+/** One line on the hosted page: trip title and date, never personal data. */
+export type CheckoutLineItem = { name: string; unitAmountPiasters: number; quantity: number };
+
+export type CreateCheckoutInput = {
   bookingReference: string;
+  bookingId: string;
+  paymentId: string;
+  lineItems: CheckoutLineItem[];
+  /** Exactly the booking total; the line items must add up to it. */
   amount: Money;
-  /** Contact details the provider requires for card payments; never logged. */
-  payer: { fullName: string; email: string; phone: string };
-  /** Where the provider returns the browser. The browser return never changes payment state. */
+  /** Prefilled on the hosted page; never logged. */
+  customerEmail: string;
+  locale: "en" | "ar";
+  /** May contain `{CHECKOUT_SESSION_ID}`, which the provider replaces. The return proves nothing. */
   returnUrl: string;
+  cancelUrl: string;
+  /** Our payment id: a retried create returns the same session. */
+  idempotencyKey: string;
 };
 
-export type CreatePaymentResult = {
-  providerPaymentId: string;
-  /** Hosted checkout page to send the tourist to. */
-  redirectUrl: string;
+export type CheckoutSession = { sessionId: string; url: string };
+
+export type CheckoutLookup = {
+  sessionId: string;
+  status: "open" | "complete" | "expired";
+  paid: boolean;
+  /** Set only when paid and the provider shows the amount; a lookup without it never confirms. */
+  captured: CapturedAmount | null;
+  paymentIntentId: string | null;
+  /** The payment's latest charge, which refunds are listed by. */
+  chargeId: string | null;
+  /** Our payment id, echoed from the session metadata. */
+  paymentIdFromMetadata: string | null;
 };
 
-export type VerifiedCallback = {
-  providerPaymentId: string;
-  bookingReference: string;
-  status: Extract<PaymentStatus, "PENDING" | "PAID" | "FAILED">;
-  amount: Money;
+export type RefundState = "pending" | "succeeded" | "failed";
+
+export type RefundInfo = {
+  refundId: string;
+  status: RefundState;
+  paymentIntentId: string | null;
+  amount: CapturedAmount | null;
 };
 
-export type CallbackInput = {
-  headers: Record<string, string | undefined>;
-  query: Record<string, string | undefined>;
-  body: unknown;
-};
+/** A verified provider event, normalized. Anything we do not act on is `ignored`. */
+export type PaymentEvent = { eventId: string; eventType: string; livemode: boolean } & (
+  | {
+      kind: "checkout_paid";
+      sessionId: string;
+      paymentIdFromMetadata: string | null;
+      /** Null when the event shows no amount: never confirms, alert instead. */
+      captured: CapturedAmount | null;
+      paymentIntentId: string | null;
+    }
+  | {
+      kind: "checkout_failed";
+      sessionId: string;
+      paymentIdFromMetadata: string | null;
+      reason: "expired" | "provider_failed";
+    }
+  | {
+      kind: "refund_succeeded";
+      refundId: string | null;
+      paymentIntentId: string;
+      /** What was refunded, when the event says; a refund below the capture is not ours. */
+      amount: CapturedAmount | null;
+    }
+  | {
+      kind: "refund_created";
+      refundId: string;
+      paymentIntentId: string;
+      amount: CapturedAmount | null;
+    }
+  | { kind: "refund_failed"; refundId: string; paymentIntentId: string | null }
+  | { kind: "ignored" }
+);
+
+export type CallbackHeaders = { get(name: string): string | null };
 
 export interface PaymentProvider {
-  readonly name: string;
-  createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
-  /** Returns null when the signature/HMAC doesn't verify. Callers must ignore unverified callbacks. */
-  verifyCallback(input: CallbackInput): Promise<VerifiedCallback | null>;
-  getStatus(providerPaymentId: string): Promise<PaymentStatus>;
+  readonly name: ProviderName;
+  createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession>;
+  /** `expired: false` when the session is no longer open (paid, or already expired). */
+  expireCheckout(sessionId: string): Promise<{ expired: boolean }>;
+  getCheckout(sessionId: string): Promise<CheckoutLookup>;
+  /** Refunds a captured payment; the idempotency key is our refund id. */
   refund(input: {
-    providerPaymentId: string;
-    amount: Money;
-  }): Promise<{ status: Extract<PaymentStatus, "REFUND_PENDING" | "REFUNDED"> }>;
+    paymentIntentId: string;
+    amountPiasters: number;
+    idempotencyKey: string;
+  }): Promise<RefundInfo>;
+  getRefund(refundId: string): Promise<RefundInfo>;
+  /** Every refund of the payment made on this session (found through its charge). */
+  listRefunds(sessionId: string): Promise<RefundInfo[]>;
+  /**
+   * Verifies the signature over the raw body, the timestamp, and the mode. Null when verification
+   * fails (answer 400). Throws when a verified body cannot be read (answer 500, the provider retries).
+   */
+  verifyCallback(input: {
+    headers: CallbackHeaders;
+    rawBody: string;
+  }): Promise<PaymentEvent | null>;
 }

@@ -9,22 +9,27 @@ import { Notice } from "@/components/ui/notice";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import {
-  type CheckoutResult,
-  cancelReservation,
-  saveCheckoutDetails,
-} from "@/lib/bookings/actions";
+import { type CheckoutResult, cancelReservation, payBooking } from "@/lib/bookings/actions";
 import { reserveErrorMessage } from "@/lib/bookings/messages";
 import { track } from "@/lib/observability/analytics";
 import { formatNumber } from "@/lib/trips/format";
 
-// The live part of the checkout page (spec 0004 AC-14 to AC-16, AC-20): the countdown to the end of
-// the hold (corrected for the browser's clock with the server's time), the traveler details form,
-// Cancel reservation, and the expired and cancelled states. The server decides expiry; the countdown
-// only tells the tourist. Inputs are masked from session replay (maskAllInputs) and the form is
+// The live part of the checkout page (spec 0004 AC-14 to AC-16, AC-20, AC-21, AC-25, AC-33): the
+// countdown to the end of the hold (corrected for the browser's clock with the server's time), the
+// traveler details form whose Pay button saves and opens XPay's page in one step, the "Continue to
+// payment" panel while a payment is open, the "not completed" notice read from the database, Cancel
+// reservation, and the expired and cancelled states. The server decides expiry and payment state;
+// this only shows them. Inputs are masked from session replay (maskAllInputs) and the form is
 // excluded from autocapture.
 
 type Slot = { type: "adult" | "child"; savedName: string };
+
+/** What the database says about payments, decided on the server for this page load. */
+export type PaymentState =
+  | { kind: "none" }
+  | { kind: "open"; checkoutUrl: string | null }
+  | { kind: "failed"; attemptsLeft: number }
+  | { kind: "exhausted"; max: number };
 
 type Props = {
   locale: AppLocale;
@@ -42,6 +47,7 @@ type Props = {
   slots: Slot[];
   saved: { email: string; phone: string; nationality: string };
   countries: { code: string; name: string }[];
+  payment: PaymentState;
   summaryPhone: ReactNode;
   summaryDesktop: ReactNode;
   policy: ReactNode;
@@ -60,7 +66,7 @@ function clock(ms: number, locale: AppLocale): string {
 }
 
 export function CheckoutHold(props: Props) {
-  const { locale, reference, holdExpiresAt, serverNow } = props;
+  const { locale, reference, holdExpiresAt, serverNow, payment } = props;
   const t = useTranslations("checkout");
   const expiresAt = Date.parse(holdExpiresAt);
   const [phase, setPhase] = useState<Phase>(props.initiallyExpired ? "expired" : "active");
@@ -76,6 +82,9 @@ export function CheckoutHold(props: Props) {
     children: props.childCount,
   };
   const analyticsRef = useRef(analytics);
+  // With a payment open the hold may end while the tourist pays: the provider decides then (a late
+  // payment confirms when seats are still free, else it is refunded, AC-24), so no expired screen.
+  const paymentOpen = payment.kind === "open";
 
   useEffect(() => {
     if (phase !== "active") return;
@@ -84,7 +93,7 @@ export function CheckoutHold(props: Props) {
     const tick = () => {
       const left = expiresAt - (Date.now() + offset);
       setRemaining(left);
-      if (left <= 0) {
+      if (left <= 0 && !paymentOpen) {
         setPhase("expired");
         if (!abandoned.current) {
           abandoned.current = true;
@@ -95,7 +104,7 @@ export function CheckoutHold(props: Props) {
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [phase, expiresAt, serverNow]);
+  }, [phase, expiresAt, serverNow, paymentOpen]);
 
   function onCancelled() {
     if (!abandoned.current) {
@@ -131,27 +140,39 @@ export function CheckoutHold(props: Props) {
   }
 
   const urgent = remaining <= WARNING_MS;
+  const holdEnded = paymentOpen && remaining <= 0;
+  // Paying is possible unless a payment is still open or the attempts are used up.
+  const canPay = payment.kind === "none" || payment.kind === "failed";
 
   return (
     <>
-      <div
-        className={`flex flex-col gap-1 rounded-card border px-4 py-3 ${
-          urgent ? "border-danger/40 bg-danger/5" : "border-primary/20 bg-primary/5"
-        }`}
-      >
-        <p className="flex items-center gap-2 text-body font-semibold text-ink">
-          <ClockIcon className={`size-5 ${urgent ? "text-danger" : "text-primary"}`} />
-          <span role="timer" aria-live="off">
-            {t("timer", { time: clock(remaining, locale) })}
-          </span>
+      {holdEnded ? (
+        <p
+          role="status"
+          className="rounded-card border border-primary/20 bg-primary/5 px-4 py-3 text-body text-ink"
+        >
+          {t("payment.holdEnded")}
         </p>
-        <p className="text-small text-ink-muted">
-          {t("timerHint", { minutes: formatNumber(props.holdMinutes, locale) })}
-        </p>
-        <p role="status" className="sr-only">
-          {urgent ? t("timerWarning") : ""}
-        </p>
-      </div>
+      ) : (
+        <div
+          className={`flex flex-col gap-1 rounded-card border px-4 py-3 ${
+            urgent ? "border-danger/40 bg-danger/5" : "border-primary/20 bg-primary/5"
+          }`}
+        >
+          <p className="flex items-center gap-2 text-body font-semibold text-ink">
+            <ClockIcon className={`size-5 ${urgent ? "text-danger" : "text-primary"}`} />
+            <span role="timer" aria-live="off">
+              {t("timer", { time: clock(remaining, locale) })}
+            </span>
+          </p>
+          <p className="text-small text-ink-muted">
+            {t("timerHint", { minutes: formatNumber(props.holdMinutes, locale) })}
+          </p>
+          <p role="status" className="sr-only">
+            {urgent ? t("timerWarning") : ""}
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-col gap-1">
         <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("title")}</h1>
@@ -164,7 +185,28 @@ export function CheckoutHold(props: Props) {
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-10">
         <div className="flex flex-col gap-6">
-          <DetailsForm {...props} onExpired={() => setPhase("expired")} />
+          {payment.kind === "failed" && (
+            <Notice tone="error">
+              {t("payment.notCompleted")}{" "}
+              {t("payment.attemptsLeft", {
+                count: payment.attemptsLeft,
+                number: formatNumber(payment.attemptsLeft, locale),
+              })}
+            </Notice>
+          )}
+          {payment.kind === "exhausted" && (
+            <Notice tone="error">
+              {reserveErrorMessage(
+                t,
+                { ok: false, code: "payment_attempts_exhausted", detail: { max: payment.max } },
+                locale,
+              )}
+            </Notice>
+          )}
+          {payment.kind === "open" && <OpenPayment checkoutUrl={payment.checkoutUrl} />}
+          {canPay && (
+            <DetailsForm {...props} analytics={analytics} onExpired={() => setPhase("expired")} />
+          )}
           <div className="flex flex-col gap-6 rounded-card border border-ink-muted/20 bg-surface p-5">
             {props.policy}
             <CancelReservation reference={reference} onCancelled={onCancelled} />
@@ -174,29 +216,61 @@ export function CheckoutHold(props: Props) {
         <div className="hidden lg:sticky lg:top-6 lg:block">{props.summaryDesktop}</div>
       </div>
 
-      {/* Phones: total and the form's submit button within thumb reach (175326 pattern). */}
+      {/* Phones: total and the form's Pay button within thumb reach (175326 pattern). */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink-muted/20 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-bar lg:hidden">
         <div className="mx-auto flex max-w-page items-center justify-between gap-4">
           <div className="flex min-w-0 flex-col">
             <span className="text-body font-bold text-ink" dir="ltr">
               {props.total}
             </span>
-            <span className={`text-small ${urgent ? "text-danger" : "text-ink-muted"}`}>
-              {t("timer", { time: clock(remaining, locale) })}
-            </span>
+            {!holdEnded && (
+              <span className={`text-small ${urgent ? "text-danger" : "text-ink-muted"}`}>
+                {t("timer", { time: clock(remaining, locale) })}
+              </span>
+            )}
           </div>
-          <button
-            type="submit"
-            form="checkout-form"
-            className={buttonClasses("primary", "shrink-0")}
-          >
-            {t("form.save")}
-          </button>
+          {canPay && (
+            <button
+              type="submit"
+              form="checkout-form"
+              className={buttonClasses("primary", "shrink-0")}
+            >
+              <span dir="auto">{t("payment.pay", { amount: props.total })}</span>
+            </button>
+          )}
+          {payment.kind === "open" && payment.checkoutUrl && (
+            <a href={payment.checkoutUrl} className={buttonClasses("primary", "shrink-0")}>
+              {t("payment.continue")}
+            </a>
+          )}
         </div>
       </div>
     </>
   );
 }
+
+/** AC-14: Back from XPay's page while the payment is open: resume it, or cancel below. */
+function OpenPayment({ checkoutUrl }: { checkoutUrl: string | null }) {
+  const t = useTranslations("checkout.payment");
+  return (
+    <section className="flex flex-col gap-3 rounded-card border border-primary/20 bg-primary/5 p-5">
+      <h2 className="text-body font-bold text-ink">{t("openTitle")}</h2>
+      <p className="text-small text-ink">{t("openBody")}</p>
+      {checkoutUrl && (
+        <div>
+          <a href={checkoutUrl} className={buttonClasses("primary")}>
+            {t("continue")}
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
+
+type PayState =
+  | CheckoutResult<{ redirectTo: string; external: boolean }>
+  | { ok: true; redirecting: true }
+  | null;
 
 function DetailsForm({
   locale,
@@ -204,12 +278,14 @@ function DetailsForm({
   slots,
   saved,
   countries,
+  total,
+  analytics,
   onExpired,
-}: Props & { onExpired: () => void }) {
+}: Props & { analytics: Record<string, string | number>; onExpired: () => void }) {
   const t = useTranslations("checkout");
-  const { state, pending, onSubmit, ready } = useFormAction<CheckoutResult | null>(
-    async (_previous, formData) =>
-      saveCheckoutDetails({
+  const { state, pending, onSubmit, ready } = useFormAction<PayState>(
+    async (_previous, formData) => {
+      const result = await payBooking({
         reference,
         email: String(formData.get("email") ?? ""),
         phone: String(formData.get("phone") ?? ""),
@@ -218,7 +294,13 @@ function DetailsForm({
           fullName: String(formData.get(`traveler-${index}`) ?? ""),
           type: slot.type,
         })),
-      }).catch(() => ({ ok: false as const, code: "unexpected" })),
+      }).catch(() => ({ ok: false as const, code: "payment_unavailable" }));
+      if (!result.ok) return result;
+      // Sent with sendBeacon so the navigation to the payment page does not drop it (AC-33).
+      if (result.data.external) track("payment_attempted", analytics, { beacon: true });
+      window.location.assign(result.data.redirectTo);
+      return { ok: true, redirecting: true };
+    },
     null,
   );
 
@@ -236,6 +318,7 @@ function DetailsForm({
     state && !state.ok && Object.keys(fields).length === 0
       ? reserveErrorMessage(t, state, locale)
       : null;
+  const redirecting = Boolean(state?.ok);
   const typeLabel = (type: Slot["type"]) => (type === "adult" ? t("form.adult") : t("form.child"));
 
   return (
@@ -328,18 +411,18 @@ function DetailsForm({
       )}
 
       {formError && <Notice tone="error">{formError}</Notice>}
-      {state?.ok && <Notice tone="success">{t("form.saved")}</Notice>}
 
-      <div>
+      <div className="flex flex-col gap-2">
         <Button
           type="submit"
           variant="primary"
-          disabled={!ready}
-          pending={pending}
-          pendingLabel={t("form.saving")}
+          disabled={!ready || redirecting}
+          pending={pending || redirecting}
+          pendingLabel={t("payment.paying")}
         >
-          {t("form.save")}
+          <span dir="auto">{t("payment.pay", { amount: total })}</span>
         </Button>
+        <p className="text-small text-ink-muted">{t("payment.methods")}</p>
       </div>
     </form>
   );
@@ -352,13 +435,24 @@ function CancelReservation({
   reference: string;
   onCancelled: () => void;
 }) {
-  const t = useTranslations("checkout.cancel");
+  const t = useTranslations("checkout");
   const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState(false);
   const [pending, startCancel] = useTransition();
 
   function cancel() {
+    setError(false);
     startCancel(async () => {
-      await cancelReservation({ reference });
+      const result = await cancelReservation({ reference }).catch(() => null);
+      if (!result || !result.ok) {
+        setError(true);
+        return;
+      }
+      // XPay already took the money: the booking is decided, show it instead.
+      if (result.data.redirectTo) {
+        window.location.assign(result.data.redirectTo);
+        return;
+      }
       onCancelled();
     });
   }
@@ -371,7 +465,7 @@ function CancelReservation({
           onClick={() => setConfirming(true)}
           className="inline-flex min-h-11 items-center text-small font-semibold text-danger underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
         >
-          {t("button")}
+          {t("cancel.button")}
         </button>
       </div>
     );
@@ -379,18 +473,19 @@ function CancelReservation({
 
   return (
     <div className="flex flex-col gap-3 rounded-card border border-danger/30 bg-danger/5 p-4">
-      <p className="text-small font-semibold text-ink">{t("confirm")}</p>
+      <p className="text-small font-semibold text-ink">{t("cancel.confirm")}</p>
+      {error && <Notice tone="error">{t("errors.payment_unavailable")}</Notice>}
       <div className="flex flex-wrap gap-3">
         <Button
           variant="destructive"
           pending={pending}
-          pendingLabel={t("cancelling")}
+          pendingLabel={t("cancel.cancelling")}
           onClick={cancel}
         >
-          {t("yes")}
+          {t("cancel.yes")}
         </Button>
         <Button variant="secondary" disabled={pending} onClick={() => setConfirming(false)}>
-          {t("keep")}
+          {t("cancel.keep")}
         </Button>
       </div>
     </div>

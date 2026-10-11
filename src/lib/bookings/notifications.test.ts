@@ -1,0 +1,216 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createSupabaseMock } from "./supabase-mock.test-helper";
+
+// Spec 0004 AC-29 and AC-34: booking emails are sent under `<booking id>:<kind>`, marked sent only
+// after the provider accepted them, never undo the booking when they fail, and the ops email carries
+// no tourist contact details.
+
+const db = createSupabaseMock();
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => db.client }));
+const raiseAlert = vi.fn();
+vi.mock("@/lib/observability/alerts", () => ({ raiseAlert }));
+vi.mock("@/lib/observability/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+type SendResult = { status: "sent" } | { status: "skipped"; reason: string };
+const sendEmail = vi.fn(async (input: unknown): Promise<SendResult> => {
+  void input;
+  return { status: "sent" };
+});
+const opsRecipient = vi.fn(() => "ops@leal.local" as string | null);
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  sendEmail,
+  opsRecipient,
+}));
+
+const { sendBookingEmails, sendDuplicateRefundNotice } = await import("./notifications");
+
+const BOOKING_ID = "b0000000-0000-4000-8000-000000000001";
+
+function row(overrides: Record<string, unknown> = {}) {
+  return {
+    id: BOOKING_ID,
+    reference: "BK-7KQ2MX",
+    status: "CONFIRMED",
+    locale: "ar",
+    adults: 2,
+    children: 0,
+    total_piasters: 600_000,
+    departs_at: "2026-10-16T03:00:00Z",
+    mandatory_fees: [{ label: "Park entry", per: "person", amount_piasters: 30_000 }],
+    free_cancellation_hours: 24,
+    token_version: 1,
+    trip_id: "c0000000-0000-4000-8000-000000000001",
+    departure_id: "d0000000-0000-4000-8000-000000000001",
+    lead_email: "mona@example.com",
+    cancelled_by: null,
+    cancellation_reason: null,
+    confirmation_email_sent_at: null,
+    ops_email_sent_at: null,
+    refund_email_sent_at: null,
+    trip: {
+      title: "Sunrise Balloon",
+      status: "published",
+      pickup_area: "Luxor",
+      pickup_instructions: null,
+      itinerary: [],
+    },
+    agency: { name: "Nile Tours", disabled_at: null },
+    refunds: [],
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  db.reset();
+  opsRecipient.mockReturnValue("ops@leal.local");
+});
+
+describe("sendBookingEmails", () => {
+  it("sends the confirmation in the booking's language and the ops email, each marked after acceptance", async () => {
+    db.queue("bookings", row());
+    expect(await sendBookingEmails(BOOKING_ID)).toBe(2);
+
+    const [tourist, ops] = sendEmail.mock.calls.map(
+      ([input]) =>
+        input as unknown as {
+          to: string;
+          idempotencyKey: string;
+          kind: string;
+          email: { subject: string; html: string; text: string };
+        },
+    );
+    expect(tourist).toMatchObject({
+      to: "mona@example.com",
+      idempotencyKey: `${BOOKING_ID}:confirmation`,
+    });
+    expect(tourist!.email.html).toContain('dir="rtl"');
+    expect(tourist!.email.text).toContain("?token=");
+    expect(ops).toMatchObject({ to: "ops@leal.local", idempotencyKey: `${BOOKING_ID}:ops` });
+    expect(ops!.email.text).toContain(
+      "/admin/trips/c0000000-0000-4000-8000-000000000001/departures/",
+    );
+    expect(ops!.email.text + ops!.email.subject).not.toContain("mona@example.com");
+    expect(db.calls("checkout_mark_email_sent")).toEqual([
+      { p_booking_id: BOOKING_ID, p_kind: "confirmation" },
+      { p_booking_id: BOOKING_ID, p_kind: "ops" },
+    ]);
+  });
+
+  it("warns the team when the trip was hidden while the hold was paid (AC-34)", async () => {
+    db.queue(
+      "bookings",
+      row({
+        confirmation_email_sent_at: "2026-10-11T10:00:00Z",
+        trip: { ...row().trip, status: "draft" },
+      }),
+    );
+    await sendBookingEmails(BOOKING_ID);
+    const [ops] = sendEmail.mock.calls.map(
+      ([input]) => input as unknown as { email: { subject: string } },
+    );
+    expect(ops!.email.subject).toMatch(/^ATTENTION trip hidden: /);
+  });
+
+  it("sends the refund notice and the ops alert for a booking the system cancelled (AC-24)", async () => {
+    db.queue(
+      "bookings",
+      row({
+        status: "ADMIN_CANCELLED",
+        cancelled_by: "system",
+        cancellation_reason: "seats_unavailable",
+        refunds: [
+          { amount_piasters: 600_000, currency: "EGP", created_at: "2026-10-11T10:00:00Z" },
+        ],
+        locale: "en",
+      }),
+    );
+    expect(await sendBookingEmails(BOOKING_ID)).toBe(2);
+    const kinds = sendEmail.mock.calls.map(
+      ([input]) => (input as unknown as { kind: string }).kind,
+    );
+    expect(kinds).toEqual(["refund", "ops"]);
+    const [refund, ops] = sendEmail.mock.calls.map(
+      ([input]) => input as unknown as { email: { text: string; subject: string } },
+    );
+    expect(refund!.email.text.replace(/ /g, " ")).toContain(
+      "A full refund of EGP 6,000 is on its way.",
+    );
+    expect(ops!.email.subject).toBe(
+      "Action needed: BK-7KQ2MX automatic refund (seats_unavailable)",
+    );
+  });
+
+  it("marks nothing when email is off (skipped), and nothing already sent is sent again", async () => {
+    sendEmail.mockResolvedValue({ status: "skipped", reason: "not_configured" });
+    db.queue("bookings", row({ ops_email_sent_at: "2026-10-11T10:00:00Z" }));
+    expect(await sendBookingEmails(BOOKING_ID)).toBe(0);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(db.calls("checkout_mark_email_sent")).toHaveLength(0);
+  });
+
+  it("alerts and carries on when a send fails; the booking is never touched", async () => {
+    sendEmail.mockRejectedValueOnce(new Error("Resend refused a confirmation email (500)."));
+    sendEmail.mockResolvedValueOnce({ status: "sent" });
+    db.queue("bookings", row());
+    expect(await sendBookingEmails(BOOKING_ID)).toBe(1);
+    expect(raiseAlert).toHaveBeenCalledWith(
+      "Booking email failed",
+      expect.objectContaining({ kind: "confirmation" }),
+    );
+    expect(db.calls("checkout_mark_email_sent")).toEqual([
+      { p_booking_id: BOOKING_ID, p_kind: "ops" },
+    ]);
+  });
+
+  it("skips the ops email without a team address", async () => {
+    opsRecipient.mockReturnValue(null);
+    db.queue("bookings", row({ confirmation_email_sent_at: "2026-10-11T10:00:00Z" }));
+    expect(await sendBookingEmails(BOOKING_ID)).toBe(0);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing when the caller knows nothing is due", async () => {
+    expect(
+      await sendBookingEmails(BOOKING_ID, { confirmation: false, ops: false, refund: false }),
+    ).toBe(0);
+    expect(db.from).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendDuplicateRefundNotice (AC-26)", () => {
+  it("tells the tourist the extra payment is refunded and the booking stays confirmed", async () => {
+    db.queue("bookings", {
+      id: BOOKING_ID,
+      reference: "BK-7KQ2MX",
+      locale: "en",
+      departs_at: "2026-10-16T03:00:00Z",
+      token_version: 1,
+      lead_email: "mona@example.com",
+      trip: { title: "Sunrise Balloon" },
+    });
+    db.queue("refunds", { amount_piasters: 600_000, currency: "EGP" });
+    await sendDuplicateRefundNotice(BOOKING_ID, "r0000000-0000-4000-8000-000000000001");
+
+    const [input] = sendEmail.mock.calls.map(
+      ([call]) =>
+        call as unknown as {
+          to: string;
+          idempotencyKey: string;
+          kind: string;
+          email: { subject: string; text: string };
+        },
+    );
+    expect(input).toMatchObject({
+      to: "mona@example.com",
+      idempotencyKey: "r0000000-0000-4000-8000-000000000001:duplicate_refund",
+      kind: "refund",
+    });
+    expect(input!.email.subject).toBe("Your extra payment for BK-7KQ2MX is being refunded");
+    expect(input!.email.text.replace(/ /g, " ")).toContain(
+      "Your booking stays confirmed, and the extra payment of EGP 6,000 is being refunded in full.",
+    );
+  });
+});
