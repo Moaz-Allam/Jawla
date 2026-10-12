@@ -9,9 +9,12 @@ Product brief: `docs/brief/pilot-features.md`.
 
 Position 00 (scaffold) merged 2026-09-27, gate G0 passed. Position 01 (staff auth, roles, agencies,
 audit log; spec 0002) merged 2026-10-08 after fresh security and slice reviews (`docs/reviews/`).
-Spec 0003 (position 02, split 02a/02b) accepted 2026-10-08; 02a built on `pos/02a-trips` (in review,
-migration not yet on the cloud project). Auth model and the reusable audit pattern:
-`context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media.
+Positions 02 to 04 merged. Position 05 (XPay payment, confirmation, emails; spec 0004 slice 05, with
+the G1 security fixes and the Leal logo) merged 2026-10-12 (PR #9); its migration `payments` is on the
+cloud project. The owner reported the XPay, `CRON_SECRET`, Resend, and Vault steps (S1, S6) done on
+2026-10-12; XPay test mode end to end is not checked yet. Position 06 (discovery pages, search, display currency; spec 0005 in two slices, 06a and
+06b) has an accepted spec (2026-10-12) and is not built. Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth;
+trips, media, and public reads → Trips and media; payments → Checkout, payment, and booking.
 Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
@@ -26,8 +29,9 @@ Current state and open questions: `context/progress-tracker.md`.
 | Hosting / CI | Vercel project `jawla` on **Hobby** (connected to GitHub; functions pinned to `fra1` in `vercel.json`) + Supabase project "Jawla" (`ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**; both free by owner decision 2026-09-27, revisit before launch. GitHub Actions CI. **Pre-launch, PR previews share the production DB** (all data is test data; gate G3 wipes it and adds staging). Never put real data in it before G3 |
 | Tests | vitest 5.0.2, pgTAP (`supabase test db`), @playwright/test 1.63.0 |
 | Quality | eslint **9.39.5** (not 10: eslint-config-next 16.3.6's bundled eslint-plugin-react breaks on 10), eslint-config-next 16.3.6 (brings typescript-eslint), prettier 3.9.9, husky 9.1.7 + lint-staged 17.6.0 (pre-commit) |
-| Services | XPay (EGP; owner decision 2026-10-09; test mode first, Individual track live; Paymob possible later behind the adapter), Resend (email + Supabase Auth SMTP), Sentry (EU; @sentry/nextjs 11.0.0), PostHog (US cloud: posthog-js 1.434.15; posthog-node 5.54.1 installed at position 05 for server events; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor, Vercel Web Analytics + Speed Insights (@vercel/analytics 2.0.1, @vercel/speed-insights 2.0.0; added by Vercel bot PRs #7/#8, kept by owner 2026-10-11; mounted in `src/app/[locale]/layout.tsx`). Other SDK versions pinned at the position that adds them |
+| Services | XPay (EGP; owner decision 2026-10-09; test mode first, Individual track live; Paymob possible later behind the adapter), Resend (email + Supabase Auth SMTP), Sentry (EU; @sentry/nextjs 11.0.0), PostHog (US cloud: posthog-js 1.434.15; posthog-node 5.54.1 installed at position 05 for server events; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor, Vercel Web Analytics + Speed Insights (@vercel/analytics 2.0.1, @vercel/speed-insights 2.0.0; added by Vercel bot PRs #7/#8, kept by owner 2026-10-11; mounted in `src/app/[locale]/layout.tsx`). Database jobs (Supabase pg_cron + pg_net, secrets in Vault, cloud project only): `purge-abandoned-checkouts` daily and `reconcile-payments` every 10 minutes (calls `/api/cron/reconcile-payments` with `CRON_SECRET`; owner step S6). Other SDK versions pinned at the position that adds them |
 | Decided 2026-10-09 | XPay as provider (no manual fallback), rate limits in a Postgres table. Open: XPay marketplace terms (Q24), legal pages (Q22) |
+| Decided 2026-10-12 | Position 06 (spec 0005): destination routes, featured flag, admin hero and destination images, listing filtered in TypeScript. **Guest display currency** (an estimate under the EGP price; EGP is always charged and shown; overrides brief §40) from ExchangeRate-API Open Access, no key, refreshed hourly by pg_cron (slice 06b) |
 
 Never add a dependency without pinning its exact version and recording it here.
 
@@ -36,7 +40,7 @@ Never add a dependency without pinning its exact version and recording it here.
 | Command | Does |
 |---|---|
 | `npm run dev` | Dev server on :3000. Needs local env first (`db:start`, `db:env`) |
-| `npm run build` / `npm run start` | Production build (uploads Sentry source maps if `SENTRY_AUTH_TOKEN` set) / serve it |
+| `npm run build` / `npm run start` | Production build (uploads Sentry source maps if `SENTRY_AUTH_TOKEN` set) / serve it. Any production build outside Vercel counts as a deployment (fake payments refused, `__Host-` cookies) unless `LEAL_LOCAL_RUN=1`: set it only for a local `next start`, never on Vercel |
 | `npm run typecheck` | `tsc --noEmit` (strict) |
 | `npm run lint` | ESLint, incl. rule-4 single-door rules |
 | `npm run lint:rtl` | Fails on physical-direction Tailwind classes (`ml-`, `text-left`...) in `src/` |
@@ -72,6 +76,10 @@ Canonical text and reasons: `context/project-overview.md` §4 (it wins if this s
 5. **Booking, payment, refund, settlement are separate records with the brief's state sets only.**
 6. **No automatic payouts; commission is config**, never a literal `0`.
 7. **Consequential operations are audit-logged** (who, when, old, new) in the same transaction.
+8. **Only verified payments confirm.** `CONFIRMED` and `PAID` come only from a signed webhook or a server to server lookup that shows the paid amount, never from the browser's return redirect.
+9. **Tourist booking access needs an unguessable token** (HMAC cookie to act, link token to view), never a reference alone; failed checks are rate limited.
+10. **Secrets never reach the client.** Only publishable values use `NEXT_PUBLIC_`; provider keys are read only inside their door (lint enforced).
+11. **Content is rendered escaped**, emails included: agency, admin, and tourist text is never raw HTML.
 
 **Scope rule:** anything not in the brief → ask before building (brief §40).
 
@@ -99,7 +107,7 @@ Canonical text and reasons: `context/project-overview.md` §4 (it wins if this s
   command, so a commit message that *mentions* a blocked phrase is blocked too: write the message to a
   file and use `git commit -F <file>`.
 - `hooks/format-on-write.mjs` (PostToolUse, Edit/Write) runs Prettier on edited code files.
-- `agents/slice-reviewer.md`: fresh-context check of a position against its spec ACs and rules 1–7.
+- `agents/slice-reviewer.md`: fresh-context check of a position against its spec ACs and every rule in `project-overview.md` §4.
   `agents/security-reviewer.md`: adversarial review (RLS, overselling, payments, PII). Both read-only, Opus.
 - `launch.json`: `jawla-dev` preview config.
 
@@ -141,6 +149,8 @@ To update a vendored skill: re-review the diff between the pinned commit and the
 
 **Declined:**
 - `posthog/posthog-for-claude` `posthog-instrumentation` (2026-10-09, spec 0004 task 7 review): 70 generic lines, and its example `posthog.identify(userId, { email })` breaks rule 3. Our events go through `src/lib/observability/analytics.ts` (and the server helper at 05) with no personal data.
+- `@exchangerateapi/mcp-server` MCP (2026-10-12, spec 0005): its listing asks for a key from `exchange-rateapi.com`, not the rates provider's own `exchangerate-api.com`, so its publisher is unconfirmed; the app fetches the feed itself, so there is nothing to connect.
+- `mvanhorn/printing-press-library` skill `pp-exchangerate-api` (2026-10-12, spec 0005, offered and not installed): the owner asked to install it, the assistant did not run the installer because it downloads and runs binaries (skills.sh audit MEDIUM). If the owner installs it, review its `SKILL.md` line by line and add it to the project skills table above.
 - `vercel/vercel-plugin` (2026-09-27): adds 3 SessionStart hooks (one injects its own CLAUDE.md content), a PostToolUse **telemetry** hook on every Skill call, plus 3 agents and 4 commands. That's heavy context and data sent out, for a project that only uses Vercel for hosting and env (the CLI covers that).
 
 ## MCP servers (account-level connectors, not project config)

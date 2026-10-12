@@ -176,7 +176,29 @@ A fresh review of the first draft found 13 completeness gaps and 13 soundness is
 - `Idempotency-Key` header (up to 255 characters, kept 24 hours per account and environment); a replayed request returns `Idempotent-Replayed: true`.
 - Fawry is asynchronous (the customer pays later at an outlet); cards and ValU are synchronous.
 - Test mode: test cards such as `5123 4500 0000 0008`; the expiry date chooses the outcome (`01/39` success, `05/39` declined, `01/27` insufficient funds, `08/28` timeout).
-- Not found in the docs: the webhook retry schedule, whether refunds complete in test mode, payment method availability per account. The owner's test account (S1) confirms these before slice 05 relies on them.
+- Not found in the docs on 2026-10-09: the webhook retry schedule, whether refunds complete in test mode, payment method availability per account. The retry schedule has since been documented (see the update below); the other two are checked on the owner's test account (S1).
+
+### Update 2026-10-12: XPay facts read again, and what changed after the build
+
+XPay's documentation now publishes more than it did on 2026-10-09. The full answer table per question is in `docs/xpay-support-brief.md` section 9. The facts that touch this design:
+
+- Webhook retries are documented: any non 2xx, a 30 second timeout, or a connection error fails an attempt. Live mode retries 13 times over about 3 days, test mode 5 times over about 2 hours 35 minutes. The same event can still arrive twice and order is not guaranteed, so idempotency by event id stays. The 10 minute recheck stays as the safety net.
+- `refund.failed` exists and fires when a bank rejects a refund; the endpoint registers seven events, not six.
+- The hosted page has no Cancel or Back button. `cancelUrl` fires only when an attempt fails. The tourist who leaves returns through the browser, and the checkout page shows the open payment.
+- A refund debits the available balance at once and the dashboard can refuse it for lack of balance, so money should stay in the XPay balance until trips depart.
+- `paymentMethodTypes` must name types that are enabled on the account, or session creation fails. ValU needs a total of at least EGP 50 to be shown.
+- There is no list endpoint for sessions or payments, only for refunds, which confirms the recheck by stored session id.
+- Still unknown and to be asked: whether an Individual account may collect money for agencies, fees, the payout schedule, limits, disputes, and legal page requirements.
+
+Changes after the build, found by the fresh G1 security review and fixed with the owner's approval ("Everything code side", 2026-10-11). None changes a design decision; they tighten what the criteria already promised:
+
+- The booking link carried its token in the address, which session replay would have sent to PostHog and Sentry (AC-28, AC-33). The link now passes through `/open`, which keeps the token out of the address and sets a view cookie.
+- A hold extension could race a new hold on the same departure (rule 1): `checkout_start_payment` now takes the departure lock before it reads the clock.
+- The recheck now also covers payments we failed as `cancelled`, uses `created_at` when a refund has no `requested_at`, and lists XPay's refunds first (AC-30).
+- A refund below the captured amount made in the XPay dashboard is no longer recorded as a full refund (AC-24).
+- A GET could expire an open payment on a cookie alone: the cancel URL now needs its signed value (AC-25).
+- Per address limits were shared by everyone on one network: failed link checks now count per address and booking (AC-28), and Pay is limited to 6 per 10 minutes per address (AC-21).
+- Headers, deployment detection, cookie names, and the XPay page host are tightened (AC-35). A refunded duplicate payment now emails the tourist (AC-26).
 
 ## References
 

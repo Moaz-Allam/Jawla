@@ -58,7 +58,7 @@ message and submit the live application as early as they allow, in parallel with
 | 0 | Gather what a gateway asks for: national ID, payout bank account (IBAN, name must match the ID), phone, email, a short business description, expected monthly volume and average booking value, the site URL | Owner | Expect to be asked for it (ask) |
 | 1 | Sign up at app.xpay.app, stay in test mode | Owner | S1 |
 | 2 | Send the opening message and the section 4 questions; get the answers in writing | Owner | Do this before step 5 |
-| 3 | Register the webhook endpoint `https://leal.world/api/webhooks/xpay` with the six events in spec 0004; copy the `whsec_` secret straight into Vercel and `.env.local`, never into chat | Owner | After slice 05 merges the route exists; XPay may check it answers |
+| 3 | Register the webhook endpoint `https://leal.world/api/webhooks/xpay` with the seven events in section 9.2; copy the `whsec_` secret straight into Vercel and `.env.local`, never into chat | Owner | After slice 05 merges the route exists; XPay may check it answers |
 | 4 | Put `XPAY_SECRET_KEY` (test), `XPAY_WEBHOOK_SECRET`, `PAYMENT_PROVIDER=xpay` in Vercel | Owner | Also `CRON_SECRET` |
 | 5 | Run the test mode checks in section 5 | Claude, with the owner | Settles what the docs leave open |
 | 6 | Publish the legal pages XPay asks for (terms, privacy, refund and cancellation policy, contact; Q22) | Owner decides who writes them | Not in the brief; gateways usually require them (ask) |
@@ -165,7 +165,7 @@ message and submit the live application as early as they allow, in parallel with
 
 ### If you only have time for eight questions
 
-A1, A2, A6, B3, C1, E2, F1, G1.
+A1, A2, A6, B1, B3, C3, E2, G1 (the public docs answered F1 and most of C1: see section 9).
 
 ## 5. Checked on the test account (do not ask support)
 
@@ -209,6 +209,10 @@ keys; you put them in Vercel and `.env.local`.
 
 ## 8. Answer log
 
+The public docs already answer F1 (webhook retries) and part of C1 (refunds in live); see section 9.
+
+**2026-10-12:** the owner emailed XPay support. No reply yet. Fill the table below as written answers arrive, and keep Q24 open until A1 and A2 are answered in writing.
+
 | # | Date | Who at XPay | Channel, ticket | Answer (short) | Confirmed in writing |
 |---|---|---|---|---|---|
 | A1 | | | | | ☐ |
@@ -219,3 +223,90 @@ keys; you put them in Vercel and `.env.local`.
 | E2 | | | | | ☐ |
 | F1 | | | | | ☐ |
 | G1 | | | | | ☐ |
+
+## 9. Answered by XPay's public documentation (read 2026-10-12)
+
+Source: `https://docs.xpay.app/llms-full.txt` (61 guide pages) and `https://docs.xpay.app/openapi.json`
+(16 endpoint paths), both public. Key: ✅ answered by the docs, ◐ answered in part (the gap is named),
+❓ the docs say nothing, so it still goes to XPay. Account terms, fees, and limits are not in the public
+docs, so the money questions stay open.
+
+### 9.1 Answers per question
+
+| # | Status | What the docs say | What it means for Leal |
+|---|---|---|---|
+| A1 ★ | ❓ | Nothing about collecting money that belongs to others. The Individual track is for "a person, freelancer, or sole owner"; Business asks for a commercial registry and tax card | Still the top risk. Ask in writing |
+| A2 ★ | ❓ | Not covered | Ask |
+| A3 | ◐ | No split payment, connected account, or transfer endpoint exists in the API (only account, checkout sessions, customers, payment links, products, prices, webhook endpoints, refunds). A "direct settlement" setting routes some methods straight to the merchant's bank, set by XPay for the account | Assume no marketplace feature; confirm |
+| A4 ★ | ◐ | Account limits are not published. Each payment method has amount limits that the session response lists, and `GET /account` returns chargeable currencies and live status | Read the per method limits in test mode; ask for account limits |
+| A5 | ❓ | Nothing on the cardholder statement name or merchant of record. Display name and logo show on the hosted page, receipts, and invoices | Ask |
+| A6 ★ | ◐ | "Reserve hold" and "reserve release" ledger entries exist for "a risk review or rolling reserve"; XPay says it contacts you before applying one | Ask whether travel triggers one |
+| B1 ★ | ❓ | No fee schedule. By default the fee is taken from the payout; passing fees to the customer needs XPay's approval; an international card fee tier exists | We keep the default, so the tourist's total never grows (rule 2). Ask for the numbers |
+| B2 | ◐ | Fees are deducted per payout batch (the batch shows charges, refunds, charge fees, payout fee, net) | Invoices for fees: ask |
+| B3 ★ | ◐ | The schedule is set per merchant by XPay operations and cannot be edited in the dashboard: Manual (a "Pay out funds" button) or automatic on set weekdays or month days. Each pending entry shows an "Available on" date. A payout fee applies "when applicable". One currency per settlement method; changes to the bank account go through review | Ask for our actual schedule and payout fee |
+| B4 | ✅ | The fee on the original payment is not returned on refund, and XPay adds no fee on the refund itself | Refunds cost the original fee |
+| B5 | ◐ | Every charge, refund, fee, and payout is a balance transaction; a payout batch lists its charges and refunds; our `metadata` is copied to the payment intent and every charge | A CSV export is not mentioned |
+| C1 ★ | ◐ | `POST /refunds` is the same API in test and live; full refunds, and several partial ones up to the captured amount. Whether a method can be refunded is per method: the session response carries "refund support" for each, and the dashboard hides Refund when a method refunds out of band | Check card and ValU refund support in test; ask only whether live differs |
+| C2 | ◐ | The refund hits the XPay ledger at once; card refunds take 7 to 14 days to show on the cardholder's statement. The API answer is normally `succeeded` in the same call | Maximum days after payment, and ValU timing: not stated. The refund email should say 7 to 14 days |
+| C3 ★ | ◐ | A refund debits the available balance immediately. The dashboard can refuse with "Insufficient merchant balance to process this refund" | Treat refunds as needing available balance. Keep money in the XPay balance until trips depart, then pay agencies. Ask whether pending balance counts |
+| C4 | ✅ | `refund.created` fires for both API and dashboard refunds; `charge.refunded` fires too | Already handled |
+| C5 | ✅ | A rejected refund returns `status: "failed"`, leaves the balance untouched, and fires `refund.failed` | We alert on it (add this event to the endpoint, see 9.2) |
+| C6 | ✅ | `GET /refunds` filters by `chargeId` only, with `limit` (max 100) and `offset` | Spec already amended to list by the session's charge |
+| C7 | ✅ | Same key and same request replays the first answer (`Idempotent-Replayed: true`). Same key with a different request is `400 idempotency_key_in_use`. A request still running gives `409` with `Retry-After`. Keys last 24 hours; only definitive results are stored | Matches the adapter and the 24 hour retry rule |
+| D1 ★ | ◐ | Disputes are "not yet self serve". When a customer disputes with the bank, XPay "reaches out directly". An "adjustment" ledger entry covers chargeback handling. There is no dispute event or endpoint | Deadline, evidence, fee, and who bears the cost: ask |
+| D2 | ◐ | 3D Secure 2 runs inside the hosted checkout. The dashboard shows customer signals (retries, several cards, cross border). Card testing throttles on XPay's side are not described | Our own Pay limit and Turnstile stay |
+| D3 | ❓ | No risk score or block list endpoint | Not needed |
+| E1 ★ | ✅ | `paymentMethodTypes: ["card","valu"]` limits one session. Every type must already be enabled on the account or the create call fails with `parameter_invalid`. Fawry is "available on every account", so the restriction is what keeps it off. Cards and ValU complete with `paymentStatus: "paid"` | ValU must be enabled on our account, or checkout creation fails. Check Settings, Payment methods, and ask XPay |
+| E2 ★ | ◐ | The card flow runs 3D Secure 2; an international fee tier and an international test card (USD) exist; settlement is in EGP | Whether foreign cards work on our live account, and the fee: ask |
+| E3 | ✅ | Apple Pay works on hosted checkout once XPay turns it on (contact support, no domain setup for hosted). Google Pay and Meeza are not listed (the type list is `card`, `fawry`, `valu`, `apple_pay`) | Later option |
+| E4 | ◐ | ValU needs a session total of at least EGP 50 or it is not shown; it completes as `paid` in the same completed event (not asynchronous); test number `01222728511`, code `123456` | Maximum amount, approval time, and settlement timing: not stated |
+| E5 | ✅ | The hosted page is English or Arabic (`locale`), shows line items, and takes the logo, display name, and colours from Branding or per session. XPay also sends customers email receipts with that logo | Turning receipts off is not documented: ask, since we send our own |
+| E6 | ✅ | A price can be in another currency; the session locks an exchange rate and settles in EGP. One currency per session | Not needed now |
+| F1 ★ | ✅ | A delivery fails on any non 2xx, a timeout of 30 seconds, or a connection error. Live: 13 attempts over about 3 days (1 min, 5 min, 30 min, 1 h, 2 h, 4 h, 8 h, then 12 h each). Test: 5 attempts over about 2 h 35 min. After the last failure XPay emails owners (live only) and a fully dark endpoint is disabled | Confirms the plan: answer 200 only once the database committed; the 10 minute recheck stays as the net |
+| F2 | ✅ | The same event can arrive again and order is not guaranteed. The Workbench Events tab keeps 90 days and has a Resend button; every retry has the same `event.id` and a fresh signature time | Matches idempotency by event id |
+| F3 | ❓ | No source IP list | Ask, or skip the allowlist |
+| F4 ★ | ◐ | Test and live endpoints are separate lists with separate `whsec_` secrets; one endpoint per URL; no count limit stated; the secret cannot be rotated (delete and recreate) | Register previews only when needed; keep one production endpoint |
+| F5 | ✅ | `GET /checkout/sessions/{id}` returns `status` and `paymentStatus` (`paid`, `unpaid`, `no_payment_required`); fulfil only on `paid` | Matches the adapter |
+| F6 ★ | ◐ | Expiring a completed session is refused with 409 (`resource_invalid_state`). Paying again while the last attempt is confirming gives 409 `payment_still_confirming`, and `payment_already_completed` when it succeeded. Nothing describes an expire racing a 3D Secure step | Our design (expire, then look up, and a FAILED payment may still become PAID) stays. Prove it in test mode |
+| F7 | ◐ | `metadata` is a free map kept as is, copied to the payment intent and every charge and present in `checkout.session.completed`; strings are advised; key and length limits are not stated | We send three short strings |
+| F8 | ◐ | Rate limit answer is `429` `rate_limit_error` with exponential backoff advised; no numbers | Our lookups are throttled to one per 5 seconds per payment |
+| F9 | ◐ | Events carry `api_version` (3.1.0 in the sample). No changelog or deprecation policy found | Ask |
+| F10 ★ | ✅ | `expiresAfterMinutes` has a minimum of 30 and a default of 1440; it is locked at creation | Sessions last 30 minutes, longer than the 10 minute hold, which is why late payments are handled |
+| F11 | ✅ | The return URL must be https on a domain we control (`localhost` only in test mode). `{CHECKOUT_SESSION_ID}` is replaced and nothing else is appended | Matches `links.ts` |
+| F12 | ✅ | There is no list endpoint for sessions or payments, only for refunds | The recheck by stored session id is the right net |
+| G1 ★ | ◐ | Individual track steps: Type, Representative, Payout, Review. Needed: national ID front and back, the representative's details, a payout bank account (holder, bank, account number, IBAN, SWIFT) or a card. Review "usually a few business days"; states: Under review, Changes requested, Activated, Suspended. No selfie or proof of address is listed | Submit now, in parallel with the build. Get the review time in writing |
+| G2 ★ | ◐ | No domain step for hosted checkout. A website is asked for only on the Business track | Whether the site must be public during review: ask |
+| G3 ★ | ❓ | No legal page requirement stated | Ask (Q22) |
+| G4 | ❓ | Not covered | Ask |
+| G5 | ❓ | Only "Suspended: rare, contact support" | Ask for the contract |
+| G6 | ❓ | Not covered | Ask an accountant too |
+| G7 | ◐ | Card details are entered on XPay's hosted page or iframe. No PCI level is named. Event bodies carry the customer's email and phone | We store no event body (already so) |
+| H1 | ❓ | Notifications go by email and WhatsApp per role; support hours not stated | Ask |
+| H2 | ❓ | No status page mentioned | Ask |
+| H3 | ✅ | Seven roles: Super Administrator, Administrator, Accountant, Support Agent, Developer, Sales Representative, View Only; invited by phone | Use Developer and Accountant roles for helpers |
+| H4 | ✅ | A key can be rolled in one click and the old value stops at once; restricted keys have None, Read, or Write per resource; the webhook secret is replaced by deleting and recreating the endpoint | Use a restricted key limited to checkout sessions and refunds |
+| H5 | ◐ | Test mirrors live: same API, payloads, dashboard. Differences: separate keys and data, 5 retries not 13, no failure emails, simulated payouts, Fawry and ValU run on their providers' test systems | Run the section 5 checks in test mode |
+| H6 | ❓ | A CSV export is not mentioned | Ask |
+
+### 9.2 What changes for Leal
+
+1. **Register seven webhook events, not six.** Add `refund.failed` to the six in spec 0004
+   (`checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `charge.refunded`, `refund.created`). The adapter reads it and
+   raises an alert.
+2. **ValU must be enabled on the XPay account**, or session creation fails with `parameter_invalid`
+   because we send `paymentMethodTypes: ["card","valu"]`. Check it before the first test payment.
+3. **A trip total under EGP 50 hides ValU** (a card still works).
+4. **Refunds need available balance.** Do not pay agencies before departure, and do one real refund early
+   (step 10 of the procedure).
+5. **The hosted page has no Cancel or Back button.** `cancelUrl` fires only when an attempt fails, not when the
+   tourist closes the tab. The Cancel button on the local fake page is only a convenience; a real abandoned
+   payment ends when the session expires or the tourist returns to our checkout page and it settles.
+6. **A bank verification can take over the whole tab.** The tourist then comes back to the return URL whatever
+   the result, so the return page must say "confirming", never "failed". It already does.
+7. **Email receipts from XPay** may reach tourists in addition to ours. Ask whether they can be turned off.
+
+### 9.3 Still to ask XPay
+
+The eight questions to send first are now: A1, A2, A6, B1, B3, C3, E2, G1 (F1 and C1 are answered or
+mostly answered above). After those: A4, A5, D1, E5 (receipts), F3, F9, G2 to G6, H1, H2, H6.
