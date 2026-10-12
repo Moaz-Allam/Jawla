@@ -211,6 +211,8 @@ keys; you put them in Vercel and `.env.local`.
 
 The public docs already answer F1 (webhook retries) and part of C1 (refunds in live); see section 9.
 
+**2026-10-12:** the owner emailed XPay support. No reply yet. Fill the table below as written answers arrive, and keep Q24 open until A1 and A2 are answered in writing.
+
 | # | Date | Who at XPay | Channel, ticket | Answer (short) | Confirmed in writing |
 |---|---|---|---|---|---|
 | A1 | | | | | ☐ |

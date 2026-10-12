@@ -1,7 +1,7 @@
 # 0004. Departures, checkout holds, and XPay payment
 
 **Date**: 2026-10-09
-**Status**: In Progress
+**Status**: Accepted
 **Amended**: 2026-10-12, in place, to match the built slice 05 and its G1 security review (the booking link, the recheck, the duplicate refund email, the Pay limit, headers). No design decision changed. XPay facts were read again from docs.xpay.app (see `docs/xpay-support-brief.md` section 9).
 
 > Decision history (context, options considered, rationale, XPay facts): [rationale.md](rationale.md). Check steps: [verify.md](verify.md).
@@ -433,4 +433,4 @@ Tracer bullet, in three lettered slices that match build plan positions 03, 04, 
 - [x] Gate G1 fresh security review (2026-10-11, `docs/reviews/2026-10-11-g1-security-review.md`): the service role checkout path, token derivation, webhook verification, refund paths, rate limits, grants on the new tables and functions; the code side findings were fixed on 2026-10-12
 - [ ] `/sync`: `posthog-node` 5.54.1 moves from planned to installed; vendored skills with commits; Resend and Cloudflare MCP; the email and payment lint rules; `pg_net` and the two pg_cron jobs
 - [ ] Q25 (owner): limits for shared addresses (hotel Wi-Fi, mobile carriers): keep 5 Reserve Now attempts, 2 active holds, and 6 Pay starts per address in 10 minutes for the pilot, or loosen them
-- [ ] Owner: send XPay the questions that the public docs left open (`docs/xpay-support-brief.md` section 9.3), starting with A1, A2, A6, B1, B3, C3, E2, G1
+- [x] Owner: sent XPay the questions on 2026-10-12, no reply yet (Q24 stays open; record answers in `docs/xpay-support-brief.md` section 8). The questions are the ones that the public docs left open (`docs/xpay-support-brief.md` section 9.3), starting with A1, A2, A6, B1, B3, C3, E2, G1
