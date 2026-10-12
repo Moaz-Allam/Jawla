@@ -9,9 +9,11 @@ Product brief: `docs/brief/pilot-features.md`.
 
 Position 00 (scaffold) merged 2026-09-27, gate G0 passed. Position 01 (staff auth, roles, agencies,
 audit log; spec 0002) merged 2026-10-08 after fresh security and slice reviews (`docs/reviews/`).
-Spec 0003 (position 02, split 02a/02b) accepted 2026-10-08; 02a built on `pos/02a-trips` (in review,
-migration not yet on the cloud project). Auth model and the reusable audit pattern:
-`context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media.
+Positions 02 to 04 merged. Position 05 (XPay payment, confirmation, emails; spec 0004 slice 05, with
+the G1 security fixes and the Leal logo) merged 2026-10-12 (PR #9); its migration `payments` is on the
+cloud project. Production takes no payments until the XPay, `CRON_SECRET`, and Vault owner steps (S1,
+S6) are done. Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth;
+trips, media, and public reads → Trips and media; payments → Checkout, payment, and booking.
 Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)

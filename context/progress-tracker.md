@@ -178,7 +178,7 @@ in `project-overview.md` §6).*
   Pay in another tab goes to the open payment; Resend 409 is "sent" only for a used key, not one in
   flight. New tests: booking page access (both tokens, old token version, no contact columns, the
   limit), the status route, `appOrigin`, the duplicate notice; the ESLint rule test warms up once.
-  The migration changed again locally (`db:reset`), still not on the cloud project. Unit 500/500,
+  The migration changed again locally (`db:reset`); applied to the cloud project 2026-10-12. Unit 500/500,
   pgTAP 582/582, e2e 17/17.
 - **2026-10-11/12:** G1 security review (`docs/reviews/2026-10-11-g1-security-review.md`, Sonnet,
   fresh context, slices 04 and 05): 1 confirmed medium, 7 likely issues, 7 missing guardrails. All
@@ -198,9 +198,16 @@ in `project-overview.md` §6).*
   must be `https://` on `xpay.app` or a subdomain; a per address Pay limit (6 in 10 minutes). Item 7
   (client `analytics_id` as the server distinct id) accepted: it is a UUID and can only skew analytics.
   Unit 518/518, pgTAP 584/584, e2e 17/17 on a fresh build (Turnstile, staff sign in, uploads fine
-  under the CSP). **Spec drift:** spec 0004's booking link format (AC-28, AC-29, value sourcing), the
-  recheck's failure reasons (AC-30), and the duplicate refund email (AC-26) now differ from its text;
-  update with `/architect` before the slice is marked Accepted.
+  under the CSP). **Spec drift:** closed on 2026-10-12 (spec 0004 amended in place, see below).
+- **2026-10-12:** XPay documentation read (`docs.xpay.app`, 61 guide pages and the OpenAPI file) against
+  the question log: `docs/xpay-support-brief.md` section 9 answers or part answers 29 of 58 questions,
+  and names the 14 the docs say nothing about (money terms, limits, disputes, legal pages, source IPs,
+  support). New facts that change the plan: register **seven** webhook events (add `refund.failed`);
+  **ValU must be enabled** on the account or session creation fails; refunds need available balance;
+  the hosted page has no Cancel button (`cancelUrl` fires only on a failed attempt); webhook retries
+  are documented (live 13 over about 3 days, test 5). Spec 0004 amended in place to match the built
+  code and these facts (AC-21, AC-24 to AC-26, AC-28 to AC-30, AC-35, routes, value sourcing,
+  follow-up; `rationale.md` has the dated update). Q24 stays open.
 - **2026-10-12:** Logo added (owner sent the wordmark and app icon as PNGs). The wordmark is traced to one
   SVG path (`<Logo>`, `currentColor`) and replaces the text name in every header and standalone page:
   public header, staff frame, admin bar (white), agency portal, home, not found, global error. The icon
@@ -209,9 +216,16 @@ in `project-overview.md` §6).*
   (start aligned, not mirrored, no overflow). The dev server CSP also allows Vercel Analytics and Speed
   Insights debug scripts (`va.vercel-scripts.com`, development only; deployments load them from our
   origin). Emails still show the name as text.
-- **Next:** owner review of slice 05 and the G1 fixes;
-  commit, PR, apply migration `payments` to the cloud project (dry run first), owner steps S1 and S6
-  below (S1 and S6 gained G1 items). `/sync` for AGENTS.md: services row (XPay adapter live, `posthog-node` 5.54.1 installed, the
+- **2026-10-12:** Slice 05 merged (PR #9, squash `c88fcf8`), 5 of 5 CI checks green. Migration
+  `payments` applied to the cloud project (CLI re-logged in to the Jawla account and linked; dry run
+  listed only that migration; `list_migrations` shows version `20261010140524`, tables empty). Vercel
+  deployed `main`; `jawla-coral.vercel.app` serves the new headers and icon. Production still takes no
+  payments: it needs S1 and S6 (below). `leal.world` showed an untrusted certificate chain from this
+  machine only; check it from another network.
+- **Next:** owner steps S1 and S6 (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
+  Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
+  production. Spec 0004 is amended and stays In Progress until the XPay test mode run (S1) confirms the open facts; then mark it Accepted.
+  `/sync` for AGENTS.md: services row (XPay adapter live, `posthog-node` 5.54.1 installed, the
   two pg_cron jobs, the email and payment lint rules) and the rules summary gaining 8 to 11. Each new
   preview branch needs its hostname on the Turnstile widget (free plan: 10).
   Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
@@ -359,7 +373,7 @@ they block soonest.
 |---|---|---|
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
-| Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10) | 05 live |
+| Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10; the public docs do not answer it, section 9 lists what is still open) | 05 live |
 | Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | XPay live review |
 | Q7 | ~~Resolved for 05 (owner 2026-10-09): secret link only.~~ Reference + email/phone lookup comes with 10 | 10 |
 | Q14 | Refund execution for customer cancellations (10): manual in the XPay dashboard or via the API? (System refunds go through the API since slice 05, with alerts and a manual fallback after 24 hours) | 10 |
@@ -374,7 +388,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 
 | # | Action (owner) | Then Claude | Blocks |
 |---|---|---|---|
-| S1 | **XPay** (2026-10-10): sign up at app.xpay.app (test mode), register the webhook endpoint `https://leal.world/api/webhooks/xpay` (after S5 attaches the domain; else `jawla-coral.vercel.app`) with the six events listed in spec 0004, add the test secret key, the webhook signing secret, and `PAYMENT_PROVIDER=xpay` to Vercel env (key and secret also in `.env.local`); check the open XPay facts in spec 0004 Follow-up; then submit the Individual live application. Ask XPay Q24. Also generate `APP_HMAC_SECRET` and `CRON_SECRET` in Vercel, and after slice 05 merges add Supabase Vault secrets `reconcile_url` and `reconcile_secret`. **Slice 05 is built (2026-10-11):** deployments now need `PAYMENT_PROVIDER=xpay` in Production and Preview (a deployment refuses the fake), `XPAY_SECRET_KEY`, `XPAY_WEBHOOK_SECRET`, and `CRON_SECRET` (16 or more characters); without them checkout refuses to take payments. Locally the default is the fake; `PAYMENT_PROVIDER=xpay` in `.env.local` only to try XPay test mode on `next dev` (end to end tests always force the fake). **G1 (2026-10-11):** in test mode, check the hosted checkout page's address: the app only sends tourists to `https://xpay.app` or a subdomain of it (`isXpayPage` in `src/lib/payments/xpay.ts`); any other host makes Pay fail until that check is widened. Never set `LEAL_LOCAL_RUN` on Vercel; set `LEAL_LOCAL_RUN=1` only for a local `next start` | ✅ XPay adapter built (slice 05); test mode once the keys exist | 05 |
+| S1 | **XPay** (2026-10-10): sign up at app.xpay.app (test mode), register the webhook endpoint `https://leal.world/api/webhooks/xpay` (after S5 attaches the domain; else `jawla-coral.vercel.app`) with the seven events listed in spec 0004 (the six plus `refund.failed`), make sure ValU is enabled under Settings, Payment methods, add the test secret key, the webhook signing secret, and `PAYMENT_PROVIDER=xpay` to Vercel env (key and secret also in `.env.local`); check the open XPay facts in spec 0004 Follow-up; then submit the Individual live application. Ask XPay Q24. Also generate `APP_HMAC_SECRET` and `CRON_SECRET` in Vercel, and after slice 05 merges add Supabase Vault secrets `reconcile_url` and `reconcile_secret`. **Slice 05 is built (2026-10-11):** deployments now need `PAYMENT_PROVIDER=xpay` in Production and Preview (a deployment refuses the fake), `XPAY_SECRET_KEY`, `XPAY_WEBHOOK_SECRET`, and `CRON_SECRET` (16 or more characters); without them checkout refuses to take payments. Locally the default is the fake; `PAYMENT_PROVIDER=xpay` in `.env.local` only to try XPay test mode on `next dev` (end to end tests always force the fake). **G1 (2026-10-11):** in test mode, check the hosted checkout page's address: the app only sends tourists to `https://xpay.app` or a subdomain of it (`isXpayPage` in `src/lib/payments/xpay.ts`); any other host makes Pay fail until that check is widened. Never set `LEAL_LOCAL_RUN` on Vercel; set `LEAL_LOCAL_RUN=1` only for a local `next start` | ✅ XPay adapter built (slice 05); test mode once the keys exist | 05 |
 | S2 | ✅ Vercel project `jawla` on **Hobby** (owner: free for now), GitHub connected, CLI linked. Reconnect the Vercel connector to the personal scope `moaz-allam-4163s-projects` (still 403 on 2026-10-07). Production alias is `jawla-coral.vercel.app`; `jawla.vercel.app` belongs to someone else | ✅ previews deploy; `fra1` pinned | — |
 | S3 | ✅ Org + project "Jawla" (ref `ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**, CLI logged in + linked, connector sees it. Staging deferred to launch (decision log) | At G3: create `jawla-staging`, repoint Vercel Preview env | G3 |
 | S4 | Confirm GitHub repo name + private + personal/org | Create repo via `gh`, branch protection requiring CI | 00 (AC-13) |
