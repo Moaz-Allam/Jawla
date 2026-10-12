@@ -11,8 +11,8 @@ Position 00 (scaffold) merged 2026-09-27, gate G0 passed. Position 01 (staff aut
 audit log; spec 0002) merged 2026-10-08 after fresh security and slice reviews (`docs/reviews/`).
 Positions 02 to 04 merged. Position 05 (XPay payment, confirmation, emails; spec 0004 slice 05, with
 the G1 security fixes and the Leal logo) merged 2026-10-12 (PR #9); its migration `payments` is on the
-cloud project. Production takes no payments until the XPay, `CRON_SECRET`, and Vault owner steps (S1,
-S6) are done. Position 06 (discovery pages, search, display currency; spec 0005 in two slices, 06a and
+cloud project. The owner reported the XPay, `CRON_SECRET`, Resend, and Vault steps (S1, S6) done on
+2026-10-12; XPay test mode end to end is not checked yet. Position 06 (discovery pages, search, display currency; spec 0005 in two slices, 06a and
 06b) has an accepted spec (2026-10-12) and is not built. Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth;
 trips, media, and public reads → Trips and media; payments → Checkout, payment, and booking.
 Current state and open questions: `context/progress-tracker.md`.

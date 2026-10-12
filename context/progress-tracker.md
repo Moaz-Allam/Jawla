@@ -231,7 +231,13 @@ in `project-overview.md` §6).*
   listing is filtered in TypeScript, and rates refresh by an hourly job). **Accepted by the owner.**
   26 acceptance criteria and 18 tasks in two slices, 06a core and 06b currency, one migration each.
   06b needs the owner's Vault secret `fx_refresh_url` (S15). Not built yet.
-- **Next:** owner steps S1 and S6 (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
+- **2026-10-12 (owner report in chat, not checked by Claude):** S1 done (XPay test keys, webhook with the
+  seven events, ValU enabled, `PAYMENT_PROVIDER=xpay`, `XPAY_SECRET_KEY`, `XPAY_WEBHOOK_SECRET`,
+  `CRON_SECRET`), S6 done (Resend key and sender, Vault `reconcile_url` and `reconcile_secret`, click and
+  open tracking off), `leal.world` added to the Turnstile hostnames, production redeployed, XPay chased on
+  Q24 (no answer recorded yet). Still open: S7 WhatsApp number, S11 uptime monitor, S15 after 06b.
+  **Next check:** XPay test mode end to end (one real test payment, webhook, confirmation email).
+- **Next:** owner steps S1 and S6 (done, see the line above) (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
   Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
   production. Spec 0004 is amended and **Accepted** (owner, 2026-10-12). XPay support email sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet, Q24 stays open**.
   `/sync` for AGENTS.md: services row (XPay adapter live, `posthog-node` 5.54.1 installed, the
