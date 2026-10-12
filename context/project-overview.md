@@ -13,7 +13,9 @@ A feature is in scope only if it directly helps sell a trip, manage availability
 operate the booking, or learn from real customers (brief, Project goal).
 
 **Pilot business rules** (brief §1, §16, §19):
-- Currency **EGP only**. Tourist pays agency's listed price × number of travelers.
+- Currency **EGP only** for everything charged. Once position 06b ships, visitors may also see an
+  estimate in USD, EUR, or GBP (spec 0005, owner decision 2026-10-12). Tourist pays agency's listed
+  price × number of travelers.
 - Platform commission **0% in the pilot, but configurable**, never hard-coded.
 - Tourist cancels > 24h before departure → 100% refund; within 24h → 0%. Agency cancels → 100%.
 - Agency settlement becomes eligible 24h before departure; payout is **manual** (admin marks it).

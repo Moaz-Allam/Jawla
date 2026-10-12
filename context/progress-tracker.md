@@ -222,6 +222,15 @@ in `project-overview.md` §6).*
   deployed `main`; `jawla-coral.vercel.app` serves the new headers and icon. Production still takes no
   payments: it needs S1 and S6 (below). `leal.world` showed an untrusted certificate chain from this
   machine only; check it from another network.
+- **2026-10-12:** Spec 0005 (position 06: home page, listing with search, filters, and sort, destination
+  pages, featured trips, admin hero and destination images, agency title and partner agencies row,
+  sitemap, and a guest display currency) written with `/architect`
+  (`docs/specs/0005-discovery-pages-and-currency/`). The ExchangeRate-API Open Access feed was checked
+  live (EGP, USD, EUR, GBP present; terms read: commercial use allowed, credit link required, no uptime
+  promise). Cross checked on Opus (25 gaps, 13 soundness issues, all applied; two shape changes: the
+  listing is filtered in TypeScript, and rates refresh by an hourly job). **Accepted by the owner.**
+  26 acceptance criteria and 18 tasks in two slices, 06a core and 06b currency, one migration each.
+  06b needs the owner's Vault secret `fx_refresh_url` (S15). Not built yet.
 - **Next:** owner steps S1 and S6 (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
   Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
   production. Spec 0004 is amended and **Accepted** (owner, 2026-10-12). XPay support email sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet, Q24 stays open**.
@@ -279,6 +288,9 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-12 | **Spec 0005 Accepted** (positions 06a and 06b). The listing is one anonymous read of visible trips filtered in TypeScript (500 trip cap, then it moves into SQL) plus one definer function `api.trips_next_departures`; `/destinations/<slug>` routes; featured flag on trips (flagged first, newest fills to 6) with a "Featured" mark (owner exception to the design reference's no badges); hero and destination images uploaded by admins (brand colour and the newest trip cover as fallbacks); agency "Title" field and a partner agencies row; search over title, summary, destination, and agency; sort newest or price; sitemap and robots and the destinations admin (add, rename, image) pulled in from 02b; no Compare control on cards until 09, and the hero line drops "Compare trips" until 09 | Owner (asked in chat) | spec 0005 |
+| 2026-10-12 | **Guest display currency**, overriding brief §40 (multi currency out of scope) and §15 (no accounts): visitors choose EGP, USD, EUR, or GBP in a header picker (cookie, no account); "about USD 29" shows under the EGP amount on home, listing, destination pages, and the trip page price; checkout, payment, booking, and emails stay EGP only. Rates: ExchangeRate-API Open Access (no key, credit link required), refreshed hourly by a pg_cron job calling `/api/cron/refresh-rates`, hidden after 3 days without a refresh. Built as slice 06b so it can slip. Project overview §1 ("Currency EGP only") to be reworded via `/sync` | Owner (asked in chat: "guest display currency, no account", feed "daily automatic") | spec 0005 |
+| 2026-10-12 | Tool offers for the rates feed: MCP `@exchangerateapi/mcp-server` declined (publisher unconfirmed, a different domain from the provider); Agent Skill `pp-exchangerate-api` (third party CLI wrapper, audit rated MEDIUM): the owner asked to install it, the assistant did not run the third party installer; the owner may install it after reading its `SKILL.md` | Owner / Default | spec 0005 follow up |
 | 2026-10-12 | **Spec 0004 Accepted.** Slices 03 to 05 are built, merged, security reviewed (G1), and the spec text matches the code. XPay facts still to confirm on live (account terms, fees, limits, marketplace use) are tracked in Q24 and `docs/xpay-support-brief.md`, not in the spec | Owner (asked in chat) | spec 0004 |
 | 2026-10-12 | **Logo:** the owner's wordmark and app icon replace the text logo (brief §26 placeholder ends). Traced wordmark in `currentColor` (primary on light, surface on the admin bar), icon tile `#e0e2de` with the mark in `#113b5c`; favicon, SVG tab icon, and a square apple touch icon; emails keep the text name | Owner (files and "add those logos"); sizes and placement Default | ui-tokens, ui-registry, docs/design/brand |
 | 2026-10-11 | **G1 fixes, behavior beyond spec 0004's text:** the booking link is `/bookings/<ref>/open?token=`, which sets an httpOnly view cookie (`leal_bv_<ref>`, 60 days) and redirects to the token free `/bookings/<ref>` (old `?token=` links still work through it); the payment cancel URL carries an HMAC `ct` and a cancel without it changes nothing; failed link checks limited per address and reference (30 in 10 minutes); Pay limited to 6 per address in 10 minutes; the recheck also looks up payments failed as `cancelled`; a refund below the captured amount made outside the app is never recorded (alert); full CSP and hardening headers; any production build counts as a deployment unless `LEAL_LOCAL_RUN=1`; `__Host-` cookies on deployments; XPay pages only on `https://` `xpay.app` and its subdomains. Spec 0004 AC-26, AC-28 to AC-30 and value sourcing to be updated (`/architect`) | Owner (asked in chat: "Everything code side"); values Default | code, architecture, code-standards; spec 0004 pending |
@@ -403,6 +415,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S12 | After launch: Google Search Console, verify domain via DNS, submit sitemap | Sitemap route | Post-launch |
 | S13 | ✅ Design screenshots shared in `docs/design/` (Klook references, 2026-10-08) | ✅ Mapped in `docs/design/README.md` | — |
 | S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
+| S15 | After 06b merges: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 
