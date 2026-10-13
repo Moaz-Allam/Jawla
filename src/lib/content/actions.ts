@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
@@ -14,7 +15,6 @@ import {
   setDestinationImageSchema,
   setHeroImageSchema,
 } from "./schemas";
-import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Admin content actions (spec 0005 API surface, AC-13): destinations (add, rename, image) and the
 // home hero image. Each runs requireAdmin first, writes with the admin's own session (RLS, guards,

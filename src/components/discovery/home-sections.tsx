@@ -155,7 +155,7 @@ export async function FeaturedTrips({
 }: {
   locale: AppLocale;
   trips: readonly ListingTrip[];
-  nextByTrip: ReadonlyMap<string, NextDeparture>;
+  nextByTrip: ReadonlyMap<string, NextDeparture> | null;
 }) {
   if (trips.length === 0) return null;
   const t = await getTranslations({ locale, namespace: "discovery.home" });
@@ -196,6 +196,7 @@ export async function HowBookingWorks({
     {
       title: t("steps.holdTitle"),
       body: t("steps.holdBody", {
+        count: platform.holdTtlMinutes,
         minutes: formatNumber(platform.holdTtlMinutes, locale),
       }),
     },

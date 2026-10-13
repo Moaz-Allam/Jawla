@@ -292,6 +292,17 @@ in `project-overview.md` §6).*
   object keys). Minors: `site_settings.updated_by` readable by any signed in user (new migration, narrow
   the grant), a failed next dates call is a 500 on the front door, no unit tests for the content schemas
   and the language switch allowlist. Fix before merge.
+- **2026-10-14:** All 11 review findings fixed on PR #11 (owner: "everything"; table in the review file):
+  `Referer` denied and scrubbed in Sentry, PostHog heatmaps off and address keys rewritten, new migration
+  `site_settings_read_grants` (signed in users read `id` and `hero_image_path` only), a failed dates call
+  renders cards without a date line, content schemas and image action cleanup and the language switch
+  allowlist tested, strict page parsing, Arabic hold plural, shared `slug` and `pagination` modules.
+  Unit 615, pgTAP 657. The new migration is on the cloud project as `20261013220509` (the CLI was signed
+  in to `alqafila` again, 403 on Jawla, so it went through the Supabase connector with the same SQL and
+  the local file was renamed to the version the cloud recorded; the owner signs the CLI back in to Jawla
+  before the next `db push`). **G1 agenda addition:** `api.trips_next_departures` takes up to 48 ids (2,880 seat
+  counts in one anonymous call); no page asks for more than 12, so keep it, but rate limit or lower it
+  at the same time as the other public read limits.
 - **Next:** owner steps S1 and S6 (done, see the line above) (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
   Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
   production. Spec 0004 is amended and **Accepted** (owner, 2026-10-12). XPay support email sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet, Q24 stays open**.

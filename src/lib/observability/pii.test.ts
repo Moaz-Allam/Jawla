@@ -207,6 +207,30 @@ describe("scrubAnalyticsEvent (spec 0005 AC-16)", () => {
     expect(JSON.stringify(event)).not.toContain("anna");
   });
 
+  // Review 06a: heatmap events key their data by the page address, which a value only scrub skips.
+  it("strips the page address used as an object key, and merges keys that collapse", () => {
+    const event = scrubAnalyticsEvent({
+      event: "$$heatmap",
+      properties: {
+        $heatmap_data: {
+          "https://leal.world/trips?q=anna&sort=newest": [{ x: 1, y: 2, type: "click" }],
+          "https://leal.world/trips?sort=newest": [{ x: 3, y: 4, type: "click" }],
+          "https://leal.world/bookings/BK-7KQ2MX?token=secret-token": [
+            { x: 5, y: 6, type: "click" },
+          ],
+        },
+      },
+    });
+    expect(JSON.stringify(event)).not.toContain("anna");
+    expect(JSON.stringify(event)).not.toContain("secret-token");
+    const data = event.properties.$heatmap_data;
+    expect(Object.keys(data)).toEqual([
+      "https://leal.world/trips?sort=newest",
+      "https://leal.world/bookings/BK-7KQ2MX",
+    ]);
+    expect(data["https://leal.world/trips?sort=newest"]).toHaveLength(2);
+  });
+
   it("returns an event without addresses unchanged", () => {
     const event = { event: "homepage_viewed", properties: { locale: "en" } };
     expect(scrubAnalyticsEvent(event)).toEqual(event);

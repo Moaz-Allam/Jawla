@@ -5,7 +5,7 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { createPublicClient } from "@/lib/supabase/public";
 import { hasMandatoryCosts } from "@/lib/trips/content";
 import type { ExtraCost } from "@/lib/trips/schemas";
-import type { NextDeparture } from "./cards";
+import { type NextDeparture, nextByTrip } from "./cards";
 import type { ListingTrip } from "./listing";
 
 // Discovery reads (spec 0005 AC-14, AC-17). Every read uses the publishable key and no session, so
@@ -162,4 +162,22 @@ export async function loadNextDepartures(tripIds: readonly string[]): Promise<Ne
     }
   }
   return rows;
+}
+
+/**
+ * The dates for one page's cards, by trip id. Browsing must survive a failed dates call (a decoration
+ * of the card, spec 0005 AC-3): it alerts and returns null, and the cards then show no date line.
+ * "No dates available yet" would be a false statement here (rule 2).
+ */
+export async function loadCardDepartures(
+  tripIds: readonly string[],
+): Promise<Map<string, NextDeparture> | null> {
+  try {
+    return nextByTrip(await loadNextDepartures(tripIds));
+  } catch (error) {
+    raiseAlert("Discovery: the next dates call failed, cards show no date line", {
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
 }

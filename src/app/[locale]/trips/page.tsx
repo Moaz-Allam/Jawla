@@ -10,11 +10,10 @@ import { PublicHeader } from "@/components/public/public-header";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { routing } from "@/i18n/routing";
-import { nextByTrip } from "@/lib/discovery/cards";
 import { destinationsWithTrips } from "@/lib/discovery/home";
 import { egpBounds, filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
 import { listingQuery, parseListingParams, type SearchParams } from "@/lib/discovery/params";
-import { loadNextDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
+import { loadCardDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
 import { listingIndexable, pageMetadata } from "@/lib/discovery/seo";
 import { localePath } from "@/lib/site";
 
@@ -59,7 +58,7 @@ export default async function TripsPage({ params, searchParams }: Props) {
   if (page.outOfRange) {
     redirect(`${localePath(locale, "/trips")}${listingQuery({ ...state, page: page.lastPage })}`);
   }
-  const next = nextByTrip(await loadNextDepartures(page.items.map((trip) => trip.id)));
+  const next = await loadCardDepartures(page.items.map((trip) => trip.id));
 
   return (
     <>

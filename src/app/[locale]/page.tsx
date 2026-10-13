@@ -17,9 +17,8 @@ import { PublicHeader } from "@/components/public/public-header";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { routing } from "@/i18n/routing";
-import { nextByTrip } from "@/lib/discovery/cards";
 import { destinationsWithTrips, featuredRow, partnerAgencies } from "@/lib/discovery/home";
-import { loadHeroImagePath, loadNextDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
+import { loadCardDepartures, loadHeroImagePath, loadVisibleTrips } from "@/lib/discovery/queries";
 import { pageMetadata } from "@/lib/discovery/seo";
 import { emailStatus } from "@/lib/email";
 import { mediaUrl } from "@/lib/trips/media-url";
@@ -57,7 +56,7 @@ export default async function HomePage({ params }: Props) {
 
   const [trips, heroImagePath] = await Promise.all([loadVisibleTrips(), loadHeroImagePath()]);
   const featured = featuredRow(trips, platform.homeFeaturedCount);
-  const next = nextByTrip(await loadNextDepartures(featured.map((trip) => trip.id)));
+  const next = await loadCardDepartures(featured.map((trip) => trip.id));
   const destinations = destinationsWithTrips(trips).slice(0, platform.homeDestinationsMax);
   const emailOn = emailStatus().on;
 

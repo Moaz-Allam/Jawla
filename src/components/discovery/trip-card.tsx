@@ -20,6 +20,8 @@ const CONTENT = { lang: "en", dir: "auto" } as const;
 export type TripCardProps = {
   trip: ListingTrip;
   next: NextDeparture | undefined;
+  /** The dates call failed: show no date line instead of a false "No dates available yet". */
+  datesUnavailable?: boolean;
   locale: AppLocale;
   /** `sizes` for the cover, matching the column the card sits in. */
   sizes: string;
@@ -34,6 +36,7 @@ export type TripCardProps = {
 export async function TripCard({
   trip,
   next,
+  datesUnavailable = false,
   locale,
   sizes,
   loading,
@@ -108,27 +111,32 @@ export async function TripCard({
             <span className="text-small text-ink-muted">{t(priceUnit(trip))}</span>
           </p>
           {trip.hasMandatoryFees && <p className="text-small text-ink-muted">{t("fees")}</p>}
-          <p className="flex items-center gap-1.5 text-small">
-            <CalendarIcon className="size-4 text-ink-muted" />
-            {line.kind === "next" ? (
-              <span className="text-ink">
-                {t("nextDate", { date: formatCardDate(line.departsAt, locale) })}
-                <span aria-hidden="true"> · </span>
-                <span className={line.low ? "font-semibold text-danger" : "text-ink-muted"}>
-                  {line.low
-                    ? t("seatsLow", { count: line.seats, seats: formatNumber(line.seats, locale) })
-                    : t("seatsAvailable", {
-                        count: line.seats,
-                        seats: formatNumber(line.seats, locale),
-                      })}
+          {!datesUnavailable && (
+            <p className="flex items-center gap-1.5 text-small">
+              <CalendarIcon className="size-4 text-ink-muted" />
+              {line.kind === "next" ? (
+                <span className="text-ink">
+                  {t("nextDate", { date: formatCardDate(line.departsAt, locale) })}
+                  <span aria-hidden="true"> · </span>
+                  <span className={line.low ? "font-semibold text-danger" : "text-ink-muted"}>
+                    {line.low
+                      ? t("seatsLow", {
+                          count: line.seats,
+                          seats: formatNumber(line.seats, locale),
+                        })
+                      : t("seatsAvailable", {
+                          count: line.seats,
+                          seats: formatNumber(line.seats, locale),
+                        })}
+                  </span>
                 </span>
-              </span>
-            ) : (
-              <span className="text-ink-muted">
-                {line.kind === "soldOut" ? t("soldOut") : t("noDates")}
-              </span>
-            )}
-          </p>
+              ) : (
+                <span className="text-ink-muted">
+                  {line.kind === "soldOut" ? t("soldOut") : t("noDates")}
+                </span>
+              )}
+            </p>
+          )}
           <span
             aria-hidden="true"
             className="mt-2 inline-flex items-center gap-1 text-small font-semibold text-primary"

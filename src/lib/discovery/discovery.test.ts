@@ -22,6 +22,7 @@ import {
   DEFAULT_LINK,
   hasFilters,
   isFaceted,
+  languageSwitchQuery,
   listingQuery,
   normalizeQuery,
   PAGE_MAX,
@@ -464,5 +465,43 @@ describe("search engine metadata (AC-15)", () => {
     );
     expect(rule?.allow).toBe("/");
     expect(robots.sitemap).toBe("https://leal.world/sitemap.xml");
+  });
+});
+
+// AC-1: anything that is not a whole number above 0 is page 1; `Number()` alone would read these.
+describe("page number strictness (AC-1)", () => {
+  it("counts only plain digits", () => {
+    for (const raw of ["1e3", "0x10", " 5 ", "+5", "-2", "1.5", "5.0", "", "abc"]) {
+      expect(parseListingParams({ page: raw }).page, raw).toBe(1);
+    }
+    expect(parseListingParams({ page: "7" }).page).toBe(7);
+    expect(parseListingParams({ page: "007" }).page).toBe(7);
+    expect(parseListingParams({ page: "0" }).page).toBe(1);
+    expect(parseListingParams({ page: "99999" }).page).toBe(PAGE_MAX + 1);
+  });
+});
+
+// AC-19, rule 9: the language switch is an allowlist, so a token never crosses to the other language.
+describe("languageSwitchQuery (AC-19)", () => {
+  it("keeps the listing parameters, repeated keys included", () => {
+    expect(
+      languageSwitchQuery("?q=safari&dur=half&dur=multi&min=100&max=900&sort=price_asc&page=2"),
+    ).toEqual({
+      q: "safari",
+      dur: ["half", "multi"],
+      min: "100",
+      max: "900",
+      sort: "price_asc",
+      page: "2",
+    });
+    expect(languageSwitchQuery("cur=USD")).toEqual({ cur: "USD" });
+  });
+
+  it("drops tokens, signed values, contact details, and anything unknown", () => {
+    expect(
+      languageSwitchQuery("?q=anna&token=secret&ct=signed&email=a%40b.c&phone=0100&code=1&x=1"),
+    ).toEqual({ q: "anna" });
+    expect(languageSwitchQuery("?token=secret")).toEqual({});
+    expect(languageSwitchQuery("")).toEqual({});
   });
 });

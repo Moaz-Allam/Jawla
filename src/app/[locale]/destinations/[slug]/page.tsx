@@ -14,12 +14,11 @@ import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { SLUG_MAX, SLUG_PATTERN } from "@/lib/admin/schemas";
-import { nextByTrip } from "@/lib/discovery/cards";
+import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 import { destinationsWithTrips } from "@/lib/discovery/home";
 import { egpBounds, filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
 import { listingQuery, parseListingParams, type SearchParams } from "@/lib/discovery/params";
-import { loadDestinations, loadNextDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
+import { loadCardDepartures, loadDestinations, loadVisibleTrips } from "@/lib/discovery/queries";
 import { listingIndexable, pageMetadata } from "@/lib/discovery/seo";
 import { localePath } from "@/lib/site";
 import { formatNumber } from "@/lib/trips/format";
@@ -80,7 +79,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
   if (page.outOfRange) {
     redirect(`${localePath(locale, basePath)}${listingQuery({ ...state, page: page.lastPage })}`);
   }
-  const next = nextByTrip(await loadNextDepartures(page.items.map((trip) => trip.id)));
+  const next = await loadCardDepartures(page.items.map((trip) => trip.id));
 
   return (
     <>

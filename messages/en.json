@@ -102,7 +102,7 @@
         "dateTitle": "Pick a date",
         "dateBody": "See the real seats left on each date and choose how many travelers.",
         "holdTitle": "Hold your seats",
-        "holdBody": "Your seats are held for {minutes} minutes while you pay in EGP.",
+        "holdBody": "Your seats are held for {count, plural, one {{minutes} minute} other {{minutes} minutes}} while you pay in EGP.",
         "confirmTitle": "Get confirmed",
         "confirmBody": "Your confirmation shows on screen straight after payment.",
         "confirmBodyEmail": "Your confirmation shows on screen straight after payment, and arrives by email."

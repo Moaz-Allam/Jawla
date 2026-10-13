@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { ChevronEndIcon, ChevronStartIcon } from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { pageWindow } from "@/lib/admin/paging";
+import { pageWindow } from "@/lib/pagination";
 import { type ListingLink, listingQuery, withChanges } from "@/lib/discovery/params";
 import { formatNumber } from "@/lib/trips/format";
 

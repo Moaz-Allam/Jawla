@@ -8,7 +8,6 @@ import { UploadIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { useHydrated } from "@/components/ui/use-hydrated";
 import { useRouter } from "@/i18n/navigation";
-import { useActionError } from "./use-action-error";
 import type { ActionResult } from "@/lib/actions/result";
 import {
   prepareContentImageUpload,
@@ -24,6 +23,7 @@ import {
 } from "@/lib/media/browser";
 import { createClient } from "@/lib/supabase/client";
 import { mediaUrl } from "@/lib/trips/media-url";
+import { useActionError } from "./use-action-error";
 
 // Spec 0005 AC-13: upload, replace, or remove the home hero image or a destination image. The
 // browser shrinks the picture to JPEG, the server hands out a fresh path, the browser uploads with

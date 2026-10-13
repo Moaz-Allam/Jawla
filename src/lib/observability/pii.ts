@@ -118,12 +118,33 @@ function stripSensitiveParamsDeep(value: unknown, depth = 0): unknown {
   }
   const proto: unknown = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return value;
+  const entries = Object.entries(value);
+  // Some events key data by page address (PostHog heatmaps: `{ "<address>": [...] }`), so a key that
+  // is an address loses its sensitive parameters too; keys that collapse to one address merge.
+  if (entries.some(([key]) => stripSensitiveParams(key) !== key)) {
+    const merged = new Map<string, unknown>();
+    for (const [key, item] of entries) {
+      const cleanKey = stripSensitiveParams(key);
+      const next = stripSensitiveParamsDeep(item, depth + 1);
+      merged.set(cleanKey, merged.has(cleanKey) ? mergeValues(merged.get(cleanKey), next) : next);
+    }
+    return Object.fromEntries(merged);
+  }
   let copy: Record<string, unknown> | null = null;
-  for (const [key, item] of Object.entries(value)) {
+  for (const [key, item] of entries) {
     const next = stripSensitiveParamsDeep(item, depth + 1);
     if (next !== item) (copy ??= { ...(value as Record<string, unknown>) })[key] = next;
   }
   return copy ?? value;
+}
+
+/** Joins the values of two keys that became the same address: lists append, objects combine. */
+function mergeValues(first: unknown, second: unknown): unknown {
+  if (Array.isArray(first) && Array.isArray(second)) return [...first, ...second];
+  const plain = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  if (plain(first) && plain(second)) return { ...first, ...second };
+  return second;
 }
 
 /**

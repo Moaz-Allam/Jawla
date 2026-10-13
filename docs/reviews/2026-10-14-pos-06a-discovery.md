@@ -66,3 +66,19 @@ None.
 ## Test coverage
 
 Strong for the database (71 new pgTAP checks plus updated `005`, `020`, `022`) and for the pure list logic (`discovery.test.ts`: parameters, buckets, search, paging, tie breaks, date line, home rows, metadata, sitemap, robots), and `pii.test.ts`, `sentry.shared.test.ts`, and `messages.test.ts` lock the address scrubbing and message parsing. The two e2e journeys exercise the happy path from admin upload to tourist search, Arabic, sitemap, and unpublish. Gaps: no test for header or object key scrubbing (the two Major findings), no unit tests for `src/lib/content/schemas.ts`, `agencyTaglineSchema`, the image action cleanup branches, or the language switch allowlist, and the unchecked UI steps in `verify.md` (hero upload and fallback, destination tile image, language switch with `?token=`, Arabic and 360/430px layouts, admin screens, audit entries in the browser) still need a pass before merge.
+
+## Resolution (2026-10-14, owner: "everything")
+
+| Finding | Outcome |
+|---|---|
+| Major: `Referer` in Sentry events and spans | Fixed. `referer` and `referrer` join the `httpHeaders` deny list; `scrubEvent` strips a referer value too. Tests in `sentry.shared.test.ts`. |
+| Major: PostHog heatmap keys | Fixed. `capture_heatmaps: false`; the deep scrub rewrites object keys that are addresses and merges keys that collapse. Test in `pii.test.ts`. |
+| Minor: `site_settings.updated_by` readable | Fixed in a new migration (`20261014050000_site_settings_read_grants`): signed in users read `id` and `hero_image_path` only. pgTAP 060 checks it. |
+| Minor: failed dates call is a 500 | Fixed. `loadCardDepartures` alerts and returns null; cards render without a date line. `queries.test.ts`. |
+| Minor: untested logic | Fixed. `content/schemas.test.ts`, `content/actions.test.ts` (all cleanup branches), tagline schema tests, and the language switch allowlist moved to `languageSwitchQuery` with tests. |
+| Nit: `Number()` page parsing | Fixed: digits only (AC-1). Tested. |
+| Nit: Arabic `holdBody` plural | Fixed with an ICU plural in both languages. |
+| Nit: 48 id cap | Kept; noted on the G1 agenda (progress tracker). No page asks for more than 12 ids. |
+| Nit: `is_featured` in `trip.created` audit | Accepted as is: harmless noise, and `022` already expects it. |
+| Nit: public pages import from `src/lib/admin/` | Fixed: `src/lib/slug.ts` and `src/lib/pagination.ts`; admin modules re-export them. |
+| Nit: import order | Fixed. |

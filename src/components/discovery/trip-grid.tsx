@@ -21,7 +21,8 @@ export function TripGrid({
   headingLevel = "h3",
 }: {
   trips: readonly ListingTrip[];
-  nextByTrip: ReadonlyMap<string, NextDeparture>;
+  /** Null when the dates call failed: the cards then show no date line. */
+  nextByTrip: ReadonlyMap<string, NextDeparture> | null;
   locale: AppLocale;
   layout?: "grid" | "row";
   eagerCount?: number;
@@ -34,7 +35,8 @@ export function TripGrid({
           <li key={trip.id} className="flex w-[80%] shrink-0 snap-start sm:w-[45%] lg:w-auto">
             <TripCard
               trip={trip}
-              next={nextByTrip.get(trip.id)}
+              next={nextByTrip?.get(trip.id)}
+              datesUnavailable={nextByTrip === null}
               locale={locale}
               sizes={ROW_SIZES}
               loading="lazy"
@@ -53,7 +55,8 @@ export function TripGrid({
         <li key={trip.id} className="flex">
           <TripCard
             trip={trip}
-            next={nextByTrip.get(trip.id)}
+            next={nextByTrip?.get(trip.id)}
+            datesUnavailable={nextByTrip === null}
             locale={locale}
             sizes={GRID_SIZES}
             loading={index < eagerCount ? "eager" : "lazy"}

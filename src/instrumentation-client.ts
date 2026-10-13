@@ -96,6 +96,9 @@ if (projectToken) {
     ui_host: "https://us.posthog.com",
     defaults: "2026-01-30",
     capture_exceptions: true,
+    // Heatmap events key their data by the full page address (search text, booking tokens), and the
+    // product uses no heatmaps: off whatever the PostHog project's own setting says (review 06a).
+    capture_heatmaps: false,
     // Tourists are anonymous; profiles only for identified staff (cheaper, less personal data).
     person_profiles: "identified_only",
     disable_session_recording: onStaffPage,

@@ -61,7 +61,7 @@ export type ListingViewProps = {
   formAction: string;
   heading: ReactNode;
   page: ListingPage;
-  nextByTrip: ReadonlyMap<string, NextDeparture>;
+  nextByTrip: ReadonlyMap<string, NextDeparture> | null;
   destinations: readonly DestinationSummary[];
   currentDestination: string | null;
   /** Lowest and highest price (piasters) among the visible trips in scope, for the hint. */

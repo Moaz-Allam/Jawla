@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { displayNameSchema, phoneSchema } from "@/lib/auth/schemas";
+import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 
 // Admin form inputs (spec 0002 AC-5 to AC-10). Each issue message is the action's result code.
 // The database enforces the same rules (check constraints, guard triggers).
 
-export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-export const SLUG_MAX = 60;
+export { SLUG_MAX, SLUG_PATTERN };
 
 /** Suggests a slug from an agency name (the admin can edit it before creating). */
 export function slugify(name: string): string {

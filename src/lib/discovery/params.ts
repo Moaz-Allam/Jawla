@@ -99,9 +99,28 @@ export function parseSort(raw: string | string[] | undefined): SortKey {
 
 /** A whole number above 0, else 1; anything above `PAGE_MAX` counts as past the end. */
 export function parseListingPage(raw: string | string[] | undefined): number {
-  const page = Number(first(raw));
-  if (!Number.isInteger(page) || page < 1) return 1;
+  const text = first(raw);
+  // Digits only: `Number()` would also take "1e3", "0x10", " 5 ", and "+5" as pages.
+  if (text === undefined || !/^\d+$/.test(text)) return 1;
+  const page = Number(text);
+  if (page < 1) return 1;
   return Math.min(page, PAGE_MAX + 1);
+}
+
+// The parameters a language switch carries (AC-19). An allowlist, never a deny list: a token, a
+// signed value, or anything else in the address stays behind (rule 9). `cur` is the 06b currency.
+const SWITCH_PARAMS = new Set(["q", "min", "max", "cur", "dur", "sort", "page"]);
+
+/** The listing parameters of a query string, repeated keys kept, for the other language's link. */
+export function languageSwitchQuery(search: string): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {};
+  for (const [key, value] of new URLSearchParams(search)) {
+    if (!SWITCH_PARAMS.has(key)) continue;
+    const existing = query[key];
+    if (existing === undefined) query[key] = value;
+    else query[key] = Array.isArray(existing) ? [...existing, value] : [existing, value];
+  }
+  return query;
 }
 
 export function parseListingParams(params: SearchParams): ListingState {

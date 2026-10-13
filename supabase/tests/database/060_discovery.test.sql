@@ -4,7 +4,7 @@
 -- limit, the 60 date window, sold out versus no dates.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(71);
+select plan(73);
 
 -- The audit log keeps rows that earlier local runs committed (end to end journeys set destination
 -- and hero images), so the audit assertions below only look at entries written after this point.
@@ -155,6 +155,16 @@ select ok(
 );
 select ok(has_column_privilege('authenticated', 'public.site_settings', 'hero_image_path', 'update'), 'staff may try to update the hero path (RLS and the guard decide)');
 select ok(not has_column_privilege('authenticated', 'public.site_settings', 'updated_by', 'update'), 'nobody sets who changed the site settings');
+select ok(
+  has_column_privilege('authenticated', 'public.site_settings', 'hero_image_path', 'select')
+    and has_column_privilege('authenticated', 'public.site_settings', 'id', 'select'),
+  'signed in users read the hero image path'
+);
+select ok(
+  not has_column_privilege('authenticated', 'public.site_settings', 'updated_by', 'select')
+    and not has_column_privilege('authenticated', 'public.site_settings', 'updated_at', 'select'),
+  'signed in users cannot read who changed the site settings or when'
+);
 select ok(has_function_privilege('anon', 'api.trips_next_departures(uuid[], integer)', 'execute'), 'anon may read next dates through the function');
 select ok(not has_function_privilege('authenticated', 'api.trips_next_departures(uuid[], integer)', 'execute'), 'signed in callers do not use the next dates function');
 select ok(not has_function_privilege('anon', 'private.guard_site_settings()', 'execute'), 'nobody calls the site settings guard directly');
@@ -223,11 +233,15 @@ select lives_ok(
   $$ update public.site_settings set hero_image_path = 'site/hero-11111111-1111-4111-8111-111111111111.jpg' $$,
   'an admin sets the hero image'
 );
+-- `updated_by` is not readable by signed in users (migration site_settings_read_grants): read it
+-- as the system, then go back to the admin's session.
+reset role;
 select results_eq(
   $$ select hero_image_path, updated_by from public.site_settings $$,
   $$ values ('site/hero-11111111-1111-4111-8111-111111111111.jpg', '00000000-0000-4000-8000-0000000000a1'::uuid) $$,
   'the guard records who changed the hero image'
 );
+set local role authenticated;
 select is(
   pg_temp.error_message($$ update public.site_settings set hero_image_path = 'site/hero-77777777-7777-4777-8777-777777777777.jpg' $$),
   'upload_missing',

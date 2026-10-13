@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { firstIssueCode } from "@/lib/auth/schemas";
+import {
+  CONTENT_IMAGE_MAX_BYTES,
+  createDestinationSchema,
+  isDestinationImagePath,
+  isHeroImagePath,
+  prepareContentImageSchema,
+  renameDestinationSchema,
+  setDestinationImageSchema,
+  setHeroImageSchema,
+} from "./schemas";
+
+// Spec 0005 AC-13: the same path rules the database guards enforce, checked before an upload or a
+// save, so a crafted call never reaches bucket folders it does not own.
+
+const DESTINATION = "d0000000-0000-4000-8000-000000000001";
+const OTHER = "d0000000-0000-4000-8000-000000000002";
+const FILE = "e0000000-0000-4000-8000-000000000001";
+
+function code(result: { success: boolean; error?: Parameters<typeof firstIssueCode>[0] }) {
+  return result.success ? null : firstIssueCode(result.error!);
+}
+
+describe("isDestinationImagePath", () => {
+  it("accepts only a JPEG named by a uuid inside the destination's own folder", () => {
+    expect(isDestinationImagePath(DESTINATION, `destinations/${DESTINATION}/${FILE}.jpg`)).toBe(
+      true,
+    );
+    for (const path of [
+      `destinations/${OTHER}/${FILE}.jpg`,
+      `destinations/${DESTINATION}/${FILE}.png`,
+      `destinations/${DESTINATION}/${FILE}.jpeg`,
+      `destinations/${DESTINATION}/photo.jpg`,
+      `destinations/${DESTINATION}/nested/${FILE}.jpg`,
+      `trips/${DESTINATION}/${FILE}.jpg`,
+      `../destinations/${DESTINATION}/${FILE}.jpg`,
+      ` destinations/${DESTINATION}/${FILE}.jpg`,
+      "",
+    ]) {
+      expect(isDestinationImagePath(DESTINATION, path), path).toBe(false);
+    }
+  });
+});
+
+describe("isHeroImagePath", () => {
+  it("accepts only site/hero-<uuid>.jpg", () => {
+    expect(isHeroImagePath(`site/hero-${FILE}.jpg`)).toBe(true);
+    for (const path of [
+      `site/hero-${FILE}.png`,
+      `site/${FILE}.jpg`,
+      `site/hero-${FILE}.jpg/extra`,
+      `site/nested/hero-${FILE}.jpg`,
+      `destinations/${DESTINATION}/${FILE}.jpg`,
+      "site/hero-1.jpg",
+      "",
+    ]) {
+      expect(isHeroImagePath(path), path).toBe(false);
+    }
+  });
+});
+
+describe("prepareContentImageSchema", () => {
+  const hero = { target: "hero", contentType: "image/jpeg", byteSize: 1000 };
+
+  it("accepts a JPEG within the size limit for the hero or a destination", () => {
+    expect(prepareContentImageSchema.safeParse(hero).success).toBe(true);
+    expect(
+      prepareContentImageSchema.safeParse({ ...hero, target: "destination", id: DESTINATION })
+        .success,
+    ).toBe(true);
+    expect(
+      prepareContentImageSchema.safeParse({ ...hero, byteSize: CONTENT_IMAGE_MAX_BYTES }).success,
+    ).toBe(true);
+  });
+
+  it("refuses other types, empty or oversized files, and a destination without an id", () => {
+    expect(code(prepareContentImageSchema.safeParse({ ...hero, contentType: "image/png" }))).toBe(
+      "invalid_type",
+    );
+    expect(
+      code(prepareContentImageSchema.safeParse({ ...hero, byteSize: CONTENT_IMAGE_MAX_BYTES + 1 })),
+    ).toBe("too_large");
+    expect(code(prepareContentImageSchema.safeParse({ ...hero, byteSize: 0 }))).toBe("too_large");
+    expect(code(prepareContentImageSchema.safeParse({ ...hero, target: "destination" }))).toBe(
+      "not_found",
+    );
+    expect(code(prepareContentImageSchema.safeParse({ ...hero, target: "banner" }))).toBe(
+      "invalid_input",
+    );
+  });
+});
+
+describe("destination and hero save schemas", () => {
+  it("accepts a path in the right folder or null to remove the image", () => {
+    const own = `destinations/${DESTINATION}/${FILE}.jpg`;
+    expect(setDestinationImageSchema.safeParse({ id: DESTINATION, path: own }).success).toBe(true);
+    expect(setDestinationImageSchema.safeParse({ id: DESTINATION, path: null }).success).toBe(true);
+    expect(setHeroImageSchema.safeParse({ path: `site/hero-${FILE}.jpg` }).success).toBe(true);
+    expect(setHeroImageSchema.safeParse({ path: null }).success).toBe(true);
+  });
+
+  it("refuses another destination's folder, the other target's folder, and missing paths", () => {
+    const foreign = `destinations/${OTHER}/${FILE}.jpg`;
+    expect(code(setDestinationImageSchema.safeParse({ id: DESTINATION, path: foreign }))).toBe(
+      "upload_missing",
+    );
+    expect(
+      code(setDestinationImageSchema.safeParse({ id: DESTINATION, path: `site/hero-${FILE}.jpg` })),
+    ).toBe("upload_missing");
+    expect(code(setHeroImageSchema.safeParse({ path: foreign }))).toBe("upload_missing");
+    expect(code(setHeroImageSchema.safeParse({}))).toBe("upload_missing");
+    expect(code(setDestinationImageSchema.safeParse({ id: "nope", path: null }))).toBe("not_found");
+  });
+});
+
+describe("destination names", () => {
+  it("trims, and refuses blank or longer than 80 characters", () => {
+    expect(createDestinationSchema.parse({ name: "  Marsa Alam ", slug: "marsa-alam" })).toEqual({
+      name: "Marsa Alam",
+      slug: "marsa-alam",
+    });
+    expect(code(renameDestinationSchema.safeParse({ id: DESTINATION, name: "   " }))).toBe(
+      "invalid_name",
+    );
+    expect(code(renameDestinationSchema.safeParse({ id: DESTINATION, name: "x".repeat(81) }))).toBe(
+      "invalid_name",
+    );
+    expect(
+      renameDestinationSchema.safeParse({ id: DESTINATION, name: "x".repeat(80) }).success,
+    ).toBe(true);
+  });
+});
