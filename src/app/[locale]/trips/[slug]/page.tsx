@@ -12,7 +12,7 @@ import { brand } from "@/config/brand";
 import { turnstileSiteKey } from "@/lib/bookings/turnstile";
 import { publicTripDepartures } from "@/lib/departures/queries";
 import { routing } from "@/i18n/routing";
-import { SLUG_MAX, SLUG_PATTERN } from "@/lib/admin/schemas";
+import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 import { createPublicClient } from "@/lib/supabase/public";
 import { galleryOrder } from "@/lib/trips/content";
 import { mediaUrl } from "@/lib/trips/media-url";
@@ -69,7 +69,7 @@ export default async function TripPage({ params }: Props) {
 
   return (
     <>
-      <PublicHeader locale={locale} />
+      <PublicHeader locale={locale} search="full" />
       <main>
         <TripPageView
           trip={trip}

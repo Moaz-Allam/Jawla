@@ -1,0 +1,36 @@
+import { getTranslations } from "next-intl/server";
+import { Logo } from "@/components/brand/logo";
+import { LocaleSwitch } from "@/components/locale-switch";
+import { brand } from "@/config/brand";
+import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import { cairoToday } from "@/lib/departures/time";
+
+/** Footer for the discovery pages (spec 0005): brand, one factual line, all trips, language. */
+export async function PublicFooter({ locale }: { locale: AppLocale }) {
+  const t = await getTranslations({ locale, namespace: "discovery.footer" });
+  const year = cairoToday().slice(0, 4);
+
+  return (
+    <footer className="mt-auto border-t border-ink-muted/20 bg-surface">
+      <div className="mx-auto flex max-w-page flex-col gap-6 px-4 py-8 lg:flex-row lg:items-end lg:justify-between lg:px-6">
+        <div className="flex max-w-md flex-col gap-2">
+          <Logo label={brand.name[locale]} className="h-6 self-start text-primary" />
+          <p className="text-small text-ink-muted">{t("line")}</p>
+          <p className="text-small text-ink-muted">
+            {t("rights", { year, brand: brand.name[locale] })}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/trips"
+            className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t("allTrips")}
+          </Link>
+          <LocaleSwitch />
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -149,6 +149,8 @@ export async function listTrips(supabase: Client, page: number, filters: TripFil
 export type TripEditorData = TripPage & {
   first_published_at: string | null;
   agency_disabled_at: string | null;
+  /** Spec 0005 AC-10. */
+  is_featured: boolean;
 };
 
 /** Everything the editor needs, read with the admin's session. */
@@ -158,13 +160,16 @@ export async function getTripForEditor(
 ): Promise<TripEditorData | null> {
   const { data, error } = await supabase
     .from("trips")
-    .select(`${TRIP_PAGE_COLUMNS}, first_published_at, agency_state:agencies!inner(disabled_at)`)
+    .select(
+      `${TRIP_PAGE_COLUMNS}, first_published_at, is_featured, agency_state:agencies!inner(disabled_at)`,
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) failed("getTripForEditor", error);
   if (!data) return null;
   const row = data as unknown as TripPage & {
     first_published_at: string | null;
+    is_featured: boolean;
     agency_state: { disabled_at: string | null };
   };
   const { agency_state: agencyState, ...trip } = row;

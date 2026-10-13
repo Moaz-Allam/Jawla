@@ -94,7 +94,10 @@ export default async function AuditPage({ searchParams }: Props) {
                   <td className="px-4 py-3 text-ink">
                     <span className="block text-ink-muted">{entityLabel(row.entityType)}</span>
                     <span lang="en" dir="auto">
-                      {row.entityName ?? row.entityId.slice(0, 8)}
+                      {row.entityName ??
+                        (row.entityType === "site_settings"
+                          ? t("siteSettingsSubject")
+                          : row.entityId.slice(0, 8))}
                     </span>
                   </td>
                   <td className="px-4 py-3">

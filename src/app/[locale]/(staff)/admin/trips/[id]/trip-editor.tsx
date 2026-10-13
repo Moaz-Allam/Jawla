@@ -58,6 +58,7 @@ type EditorState = {
   extraCosts: Cost[];
   pickupArea: string;
   pickupInstructions: string;
+  isFeatured: boolean;
 };
 
 type FieldKey =
@@ -142,6 +143,7 @@ function initialState(trip: TripEditorData): EditorState {
     })),
     pickupArea: trip.pickup_area ?? "",
     pickupInstructions: trip.pickup_instructions ?? "",
+    isFeatured: trip.is_featured,
   };
 }
 
@@ -179,6 +181,7 @@ function toInput(id: string, state: EditorState): UpdateTripInput {
     })),
     pickupArea: state.pickupArea,
     pickupInstructions: state.pickupInstructions,
+    isFeatured: state.isFeatured,
   };
 }
 
@@ -386,6 +389,22 @@ export function TripEditor({
           onChange={(event) => update({ description: event.target.value })}
           error={errorFor("description")}
         />
+        <div>
+          <label className="flex min-h-11 items-center gap-3 text-body text-ink">
+            <input
+              type="checkbox"
+              name="isFeatured"
+              checked={state.isFeatured}
+              onChange={(event) => update({ isFeatured: event.target.checked })}
+              aria-describedby="featured-hint"
+              className="size-5 accent-primary"
+            />
+            {t("featured")}
+          </label>
+          <p id="featured-hint" className="text-small text-ink-muted">
+            {t("featuredHint")}
+          </p>
+        </div>
       </Section>
 
       <Section id="price-duration" title={t("priceTitle")}>

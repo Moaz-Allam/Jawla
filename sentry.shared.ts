@@ -1,4 +1,4 @@
-import { stripSensitiveParams } from "./src/lib/observability/pii";
+import { SENSITIVE_PARAMS, stripSensitiveParams } from "./src/lib/observability/pii";
 
 // Shared Sentry settings for client, server, and edge.
 // Rule 3 (project-overview §4): tourist PII (name, email, phone, nationality) never leaves our system,
@@ -11,6 +11,11 @@ export const sentryEnvironment =
 
 const denyIdentifying = ["forwarded", "-ip", "remote-", "via", "-user"];
 
+// The previous page's address, search text included, travels in the Referer header: a GET form is a
+// hard navigation, so `document.referrer` is the listing address with `?q=`. Both spellings, because
+// the SDK matches terms as substrings of the header name.
+const denyReferrer = ["referer", "referrer"];
+
 export const sentryDataCollection = {
   userInfo: false,
   graphQL: { document: false, variables: false },
@@ -18,14 +23,17 @@ export const sentryDataCollection = {
   databaseQueryData: false,
   queues: false,
   httpBodies: [],
-  httpHeaders: { deny: denyIdentifying },
+  httpHeaders: { deny: [...denyIdentifying, ...denyReferrer] },
   cookies: { deny: denyIdentifying },
-  urlQueryParams: { deny: [...denyIdentifying, "token", "email", "phone", "code"] },
+  // Spans are streamed (Sentry 11 default), so beforeSendTransaction never sees them: the SDK filters
+  // span URLs (`url.full`, `url.query`) with this list alone. Terms match as key substrings, so `q`
+  // also hides keys like `query` (fine, telemetry only).
+  urlQueryParams: { deny: [...denyIdentifying, ...SENSITIVE_PARAMS] },
 };
 
 // Booking links carry an access token (spec 0004 AC-28): strip it (and contact details) from every
 // URL an event or breadcrumb carries, on top of the query param deny list above.
-type UrlBearing = { url?: string; query_string?: unknown };
+type UrlBearing = { url?: string; query_string?: unknown; headers?: Record<string, unknown> };
 type ScrubbableEvent = { request?: UrlBearing; breadcrumbs?: ScrubbableBreadcrumb[] };
 type ScrubbableBreadcrumb = { data?: Record<string, unknown> };
 
@@ -47,6 +55,15 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
       /^\/\??/,
       "",
     );
+  }
+  // Second line behind the `httpHeaders` deny list: any referer value still on the event.
+  const headers = event.request?.headers;
+  if (headers) {
+    for (const [name, value] of Object.entries(headers)) {
+      if (/^referr?er$/i.test(name) && typeof value === "string") {
+        headers[name] = stripSensitiveParams(value);
+      }
+    }
   }
   event.breadcrumbs?.forEach(scrubBreadcrumb);
   return event;

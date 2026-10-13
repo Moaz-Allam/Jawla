@@ -6,6 +6,8 @@ import { scrubPii } from "./pii";
 // Typed product events (brief §38). Each build position adds the events it owns; position 12 audits them.
 export type AnalyticsEvent =
   | "homepage_viewed"
+  | "search_submitted"
+  | "filters_applied"
   | "trip_viewed"
   | "agency_viewed"
   | "compare_started"

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import {
+  AGENCY_TAGLINE_MAX,
+  agencyTaglineSchema,
   createAgencySchema,
   createStaffSchema,
   setDisabledSchema,
@@ -117,5 +119,36 @@ describe("createStaffSchema (AC-6, AC-7)", () => {
     expect(
       code(createStaffSchema.safeParse({ ...base, phone: "call me", role: "admin", agencyId: "" })),
     ).toBe("invalid_phone");
+  });
+});
+
+describe("agencyTaglineSchema (spec 0005 AC-13)", () => {
+  it("collapses whitespace and line breaks into one line", () => {
+    expect(
+      agencyTaglineSchema.parse({ id: AGENCY_ID, tagline: "  Nile \n cruise   operator " }),
+    ).toEqual({ id: AGENCY_ID, tagline: "Nile cruise operator" });
+  });
+
+  it("turns a blank title into null, which clears it", () => {
+    expect(agencyTaglineSchema.parse({ id: AGENCY_ID, tagline: " \t\n " }).tagline).toBeNull();
+  });
+
+  it("allows exactly 80 characters and refuses 81", () => {
+    expect(
+      agencyTaglineSchema.safeParse({ id: AGENCY_ID, tagline: "a".repeat(AGENCY_TAGLINE_MAX) })
+        .success,
+    ).toBe(true);
+    expect(
+      code(
+        agencyTaglineSchema.safeParse({
+          id: AGENCY_ID,
+          tagline: "a".repeat(AGENCY_TAGLINE_MAX + 1),
+        }),
+      ),
+    ).toBe("tagline_too_long");
+  });
+
+  it("refuses an id that is not a uuid", () => {
+    expect(code(agencyTaglineSchema.safeParse({ id: "nope", tagline: "x" }))).toBe("not_found");
   });
 });

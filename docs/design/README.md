@@ -54,7 +54,7 @@ geometry) are the masters the app uses. Replace both with the designer's origina
 
 ### Phone (390px first), top to bottom
 
-1. **Public header**: text logo (from `brand.ts`) and the language switch. No search, cart, or account (search arrives at 06).
+1. **Public header**: the logo, a search icon (phones; an inline search field from 1024px, spec 0005 AC-19), and the language switch. No cart or account.
 2. **Gallery**: full width carousel (CSS scroll snap), about 4:3, cover first. A counter pill `1 / 8` at the bottom start and a "Gallery" button (count + icon) at the bottom end; tapping a photo or the button opens the viewer. Video tiles show the poster and a play button.
 3. **Content sheet**: `surface` with rounded top corners, overlapping the gallery by 16px.
 4. **Title** (`h1`), then a meta line: destination and "by <agency name>" in `text-ink-muted`.
@@ -75,7 +75,7 @@ geometry) are the masters the app uses. Replace both with the designer's origina
 
 ### Desktop (from 1024px; container about 1200px)
 
-- Header, then a breadcrumb: Home › <destination> (plain text until 06) › <title>.
+- Header, then a breadcrumb: Home › <destination> (a link to the destination page since 06) › <title>.
 - Title, chips row, meta row (destination, agency, pickup area). No rating, booked count, or wishlist.
 - **Photo mosaic** (17_43_30 top): one large photo at the start (half width) and a 2 by 2 grid at the end, 4px gaps, outer corners `rounded-card`, "Gallery" button on the last tile. With fewer photos: 1 → single wide, 2 → two halves, 3 or 4 → large plus a stacked column.
 - Under the mosaic: summary box at the start (about two thirds) and the **price card** at the end (`surface`, border, `rounded-card`): price, fees line, disabled Reserve Now, hint.
@@ -93,3 +93,30 @@ Dark overlay (`ink` at 85%), the photo centred and contained, close button at th
 - Left out (brief §40, rule 2): reviews and ratings, booked counts, badges like "Klook's choice", wishlist, cart, share, map, FAQs, "Instant confirmation" (until 05), adult and child price steppers (Q15).
 - Price is a single per person amount with no "From".
 - Arabic: the whole layout mirrors through logical properties; trip text stays English inside `lang="en" dir="auto"` blocks.
+
+## Home, listing, and destination pages, position 06 (spec 0005)
+
+References: `screencapture-klook-2026-09-26-17_38_41.jpg` and `Screenshot 2026-09-26 175358.jpg` (home), `Screenshot 2026-09-26 174235.jpg` and the destination capture (destination page), `Screenshot 2026-09-26 174303.jpg` (listing).
+
+### Home (390px first), top to bottom
+
+1. **Public header** without search (the hero has it).
+2. **Hero**: the admin's hero image under a flat `ink` overlay at 70% (text stays AA), else plain `primary`; the brand tagline (`h1`), one supporting line, and a search card (`surface`, `shadow-card`) with the field and a primary Search button.
+3. **Featured destinations** (Klook "Where to next?"): tiles with the image on top and the name and trip count as text below it (not over the photo); a swipeable row on phones, 3 columns from 640px, 6 from 1024px.
+4. **Featured trips** (Klook "Travelers' favorite choices"): trip cards in a swipeable row on phones, 3 columns on desktop, "See all trips" at the end of the heading.
+5. **How booking works**: four numbered steps on `surface` cards.
+6. **Trust** (Klook "Why choose"): four fact cards with single colour `secondary` icons, then the partner agencies row (logo or an initials tile on `sand`, name, title).
+7. **Support band** on `sand` at 30%: WhatsApp button or the "coming soon" line.
+8. **Footer** on `surface`: logo, one factual line, all trips, language switch.
+
+### Listing and destination pages
+
+- Listing: page title and intro, then the search card, destination chips (a scrolling row on phones, wrapping on desktop; the current one filled `primary`), a `Filters` panel (`details`, open while a filter is active) and the sort select, removable filter chips with "Clear all", the result count, cards in 1, 2, then 3 columns, numbered pages.
+- Destination page: a banner (the destination image under the same flat overlay, else `primary`) with the breadcrumb, the name, and the trip count, then the same listing body.
+- Trip card (Klook card, our facts): cover 4:3 on `sand`, the "Featured" mark at the top start (`accent` with `ink` text), destination · agency, title (two lines), duration, price in EGP with "per person" or "per adult", the on site fees line, the next date with real seats ("Only N seats left" in `danger`), and "View trip".
+
+### Deviations from Klook (on purpose)
+
+- **"Featured" mark**: the owner's editorial flag (spec 0005 AC-10). It replaces Klook's "Klook's choice" style badges, which stay out; the wording is neutral, never "best" (rule 2).
+- Left out: the category tiles row, recently viewed, offers and promotions, the app promo, the blog and rewards cards, ratings and booked counts, wishlist hearts, share buttons (brief §40, rule 2).
+- Tile and banner text sits on solid colour or a flat overlay, never on a gradient (ui rules).

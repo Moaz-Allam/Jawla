@@ -1,0 +1,172 @@
+import { platform } from "@/config/platform";
+
+// Listing state from the URL (spec 0005 AC-4, AC-5, AC-7). Every value is normalized here, and a
+// value counts only when it is valid and not its default: a GET form sent without JavaScript (which
+// sends every field, empty ones included) gives the same state as a tidy link. Invalid values are
+// dropped silently, never an error page.
+
+export const DURATION_BUCKETS = ["under4", "half", "full", "multi"] as const;
+export type DurationBucket = (typeof DURATION_BUCKETS)[number];
+
+export const SORT_KEYS = ["newest", "price_asc", "price_desc"] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+
+/** Typed price bounds are whole units from 0 to this (AC-5). */
+export const PRICE_BOUND_MAX = 1_000_000;
+/** A page number above this counts as past the end (AC-1). */
+export const PAGE_MAX = 10_000;
+
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+export type ListingState = {
+  /** The normalized search text ("" when there is none). */
+  q: string;
+  /** Lowercased search words, at most `platform.searchMaxWords`. */
+  words: string[];
+  /** Whole units of the price currency (EGP in 06a), inclusive. */
+  min: number | null;
+  max: number | null;
+  /** Ticked duration buckets in their fixed order, no repeats. */
+  dur: DurationBucket[];
+  sort: SortKey;
+  page: number;
+};
+
+/** The parts of the state a link carries. */
+export type ListingLink = Pick<ListingState, "q" | "min" | "max" | "dur" | "sort" | "page">;
+
+export const DEFAULT_LINK: ListingLink = {
+  q: "",
+  min: null,
+  max: null,
+  dur: [],
+  sort: "newest",
+  page: 1,
+};
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function all(value: string | string[] | undefined): string[] {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+/** Trims, collapses whitespace, and cuts to the length limit without splitting a character. */
+export function normalizeQuery(raw: string | undefined): string {
+  if (!raw) return "";
+  const collapsed = raw.replace(/\s+/g, " ").trim();
+  return Array.from(collapsed).slice(0, platform.searchMaxLength).join("").trim();
+}
+
+export function searchWords(q: string): string[] {
+  if (q === "") return [];
+  return q.toLowerCase().split(" ").filter(Boolean).slice(0, platform.searchMaxWords);
+}
+
+const ARABIC_INDIC_DIGIT = /[٠-٩]/g;
+const EXTENDED_ARABIC_INDIC_DIGIT = /[۰-۹]/g;
+// Spaces (any width), commas, and the Arabic thousands separator and comma.
+const NUMBER_NOISE = /[\s,٬،]/g;
+
+/** A typed price bound: Arabic Indic digits, spaces, and commas are fine; anything else drops it. */
+export function parsePriceBound(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const cleaned = raw
+    .replace(ARABIC_INDIC_DIGIT, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(EXTENDED_ARABIC_INDIC_DIGIT, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(NUMBER_NOISE, "");
+  if (!/^\d+$/.test(cleaned)) return null;
+  const value = Number(cleaned);
+  return Number.isSafeInteger(value) && value <= PRICE_BOUND_MAX ? value : null;
+}
+
+/** Repeated `dur` keys and comma lists both work; unknown tokens are dropped. */
+export function parseDurations(raw: string | string[] | undefined): DurationBucket[] {
+  const tokens = new Set(
+    all(raw)
+      .flatMap((value) => value.split(","))
+      .map((token) => token.trim()),
+  );
+  return DURATION_BUCKETS.filter((bucket) => tokens.has(bucket));
+}
+
+export function parseSort(raw: string | string[] | undefined): SortKey {
+  const value = first(raw);
+  return (SORT_KEYS as readonly string[]).includes(value ?? "") ? (value as SortKey) : "newest";
+}
+
+/** A whole number above 0, else 1; anything above `PAGE_MAX` counts as past the end. */
+export function parseListingPage(raw: string | string[] | undefined): number {
+  const text = first(raw);
+  // Digits only: `Number()` would also take "1e3", "0x10", " 5 ", and "+5" as pages.
+  if (text === undefined || !/^\d+$/.test(text)) return 1;
+  const page = Number(text);
+  if (page < 1) return 1;
+  return Math.min(page, PAGE_MAX + 1);
+}
+
+// The parameters a language switch carries (AC-19). An allowlist, never a deny list: a token, a
+// signed value, or anything else in the address stays behind (rule 9). `cur` is the 06b currency.
+const SWITCH_PARAMS = new Set(["q", "min", "max", "cur", "dur", "sort", "page"]);
+
+/** The listing parameters of a query string, repeated keys kept, for the other language's link. */
+export function languageSwitchQuery(search: string): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {};
+  for (const [key, value] of new URLSearchParams(search)) {
+    if (!SWITCH_PARAMS.has(key)) continue;
+    const existing = query[key];
+    if (existing === undefined) query[key] = value;
+    else query[key] = Array.isArray(existing) ? [...existing, value] : [existing, value];
+  }
+  return query;
+}
+
+export function parseListingParams(params: SearchParams): ListingState {
+  const q = normalizeQuery(first(params.q));
+  let min = parsePriceBound(first(params.min));
+  let max = parsePriceBound(first(params.max));
+  if (min !== null && max !== null && min > max) [min, max] = [max, min];
+  return {
+    q,
+    words: searchWords(q),
+    min,
+    max,
+    dur: parseDurations(params.dur),
+    sort: parseSort(params.sort),
+    page: parseListingPage(params.page),
+  };
+}
+
+/** A price, duration, or non default sort is set (AC-7, AC-16). The search text is separate. */
+export function hasFilters(state: ListingLink): boolean {
+  return (
+    state.min !== null || state.max !== null || state.dur.length > 0 || state.sort !== "newest"
+  );
+}
+
+/** Search text or any filter: such pages are `noindex` (AC-15). */
+export function isFaceted(state: ListingLink): boolean {
+  return state.q !== "" || hasFilters(state);
+}
+
+/** The query string for a listing state: defaults left out, durations as repeated keys. */
+export function listingQuery(link: ListingLink): string {
+  const params = new URLSearchParams();
+  if (link.q) params.set("q", link.q);
+  if (link.min !== null) params.set("min", String(link.min));
+  if (link.max !== null) params.set("max", String(link.max));
+  for (const bucket of link.dur) params.append("dur", bucket);
+  if (link.sort !== "newest") params.set("sort", link.sort);
+  if (link.page > 1) params.set("page", String(link.page));
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/** The state as a link with some parts changed; any change other than the page resets it to 1. */
+export function withChanges(state: ListingLink, changes: Partial<ListingLink>): ListingLink {
+  const next = { ...state, ...changes };
+  if (!("page" in changes)) next.page = 1;
+  return next;
+}

@@ -1,0 +1,56 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ContentImageField } from "../content-image-field";
+import { buttonClasses } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
+import { requireStaffPage } from "@/lib/auth/session";
+import { CONTENT_IMAGE_EDGE } from "@/lib/content/schemas";
+import { createClient } from "@/lib/supabase/server";
+
+// Spec 0005 AC-13: the home page settings admins control (the hero image) and where featured
+// trips are chosen.
+export default async function AdminHomePage() {
+  setRequestLocale("en");
+  await requireStaffPage("admin", "en");
+  const t = await getTranslations({ locale: "en", namespace: "admin.homePage" });
+  const { data, error } = await (
+    await createClient()
+  )
+    .from("site_settings")
+    .select("hero_image_path")
+    .maybeSingle();
+  if (error) throw new Error(`Reading the site settings failed (${error.code ?? "unknown"}).`);
+
+  const card = "rounded-card bg-surface p-5 shadow-card md:p-6";
+  const cardTitle = "mb-2 text-h2 font-bold text-ink md:text-h2-lg";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("title")}</h1>
+        <p className="mt-1 max-w-2xl text-body text-ink-muted">{t("intro")}</p>
+      </div>
+
+      <section aria-labelledby="home-hero" className={card}>
+        <h2 id="home-hero" className={cardTitle}>
+          {t("heroTitle")}
+        </h2>
+        <p className="mb-4 max-w-2xl text-small text-ink-muted">{t("heroBody")}</p>
+        <ContentImageField
+          target="hero"
+          imagePath={data?.hero_image_path ?? null}
+          maxEdge={CONTENT_IMAGE_EDGE.hero}
+        />
+      </section>
+
+      <section aria-labelledby="home-featured" className={card}>
+        <h2 id="home-featured" className={cardTitle}>
+          {t("featuredTitle")}
+        </h2>
+        <p className="mb-4 max-w-2xl text-small text-ink-muted">{t("featuredBody")}</p>
+        <Link href="/admin/trips" className={buttonClasses("secondary")}>
+          {t("openTrips")}
+        </Link>
+      </section>
+    </div>
+  );
+}

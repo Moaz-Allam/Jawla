@@ -1,8 +1,135 @@
 {
   "home": {
     "tagline": "Discover and book trusted experiences across Egypt.",
-    "comingSoon": "We're getting ready. Trips open soon.",
     "switchLanguage": "العربية"
+  },
+  "discovery": {
+    "header": {
+      "searchLabel": "Search trips",
+      "searchPlaceholder": "Search destinations or trips",
+      "searchButton": "Search",
+      "searchLink": "Search trips"
+    },
+    "card": {
+      "featured": "Featured",
+      "perPerson": "per person",
+      "perAdult": "per adult",
+      "fees": "+ mandatory fees paid on site",
+      "nextDate": "Next date: {date}",
+      "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",
+      "seatsLow": "{count, plural, one {Only {seats} seat left} other {Only {seats} seats left}}",
+      "soldOut": "Sold out",
+      "noDates": "No dates available yet",
+      "viewTrip": "View trip"
+    },
+    "listing": {
+      "title": "Trips across Egypt",
+      "intro": "Live seats and prices in EGP from local agencies. Open a trip to see its dates.",
+      "metaTitle": "Trips in Egypt | {brand}",
+      "metaDescription": "Browse trips across Egypt from local agencies, with live seats and prices in EGP.",
+      "searchLabel": "Search trips",
+      "searchPlaceholder": "Destination or trip name",
+      "searchButton": "Search",
+      "destinationsLabel": "Destinations",
+      "allDestinations": "All destinations",
+      "filters": "Filters",
+      "filtersCount": "Filters ({number})",
+      "priceLegend": "Price per person",
+      "minPrice": "Min ({currency})",
+      "maxPrice": "Max ({currency})",
+      "priceHint": "Prices here run from {min} to {max}.",
+      "priceHintOne": "Trips here cost {price}.",
+      "durationLegend": "Duration",
+      "duration": {
+        "under4": "Under 4 hours",
+        "half": "4 to 8 hours",
+        "full": "Over 8 hours",
+        "multi": "Multi day"
+      },
+      "apply": "Apply",
+      "clearAll": "Clear all",
+      "sortLabel": "Sort by",
+      "sort": {
+        "newest": "Newest",
+        "price_asc": "Price: low to high",
+        "price_desc": "Price: high to low"
+      },
+      "sortApply": "Sort",
+      "activeFilters": "Active filters",
+      "chipPriceRange": "{min} to {max}",
+      "chipPriceMin": "From {min}",
+      "chipPriceMax": "Up to {max}",
+      "removeFilter": "Remove filter: {label}",
+      "count": "{count, plural, =0 {No trips} one {{number} trip} other {{number} trips}}",
+      "noMatchSearch": "No trips match “{q}”.",
+      "noMatchSearchHint": "Try a destination or another trip name.",
+      "englishNote": "Trip names are in English, so search with English words.",
+      "clearSearch": "Clear search",
+      "noMatchFilters": "No trips match these filters.",
+      "noMatchFiltersHint": "Widen the price or the duration, or clear the filters.",
+      "noTrips": "No trips are open yet.",
+      "noTripsHint": "New trips appear here as soon as agencies publish them.",
+      "pagination": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page}",
+      "currentPage": "Page {page}, current page"
+    },
+    "destination": {
+      "metaTitle": "{name} trips | {brand}",
+      "metaDescription": "Trips in {name} from local agencies, with live seats and prices in EGP.",
+      "breadcrumb": "Breadcrumb",
+      "home": "Home",
+      "count": "{count, plural, =0 {No trips yet} one {{number} trip} other {{number} trips}}",
+      "empty": "No trips here yet.",
+      "emptyHint": "New trips appear here as soon as agencies publish them.",
+      "allTrips": "See all trips"
+    },
+    "home": {
+      "metaTitle": "{brand} | Trips and experiences across Egypt",
+      "supporting": "Check live availability and reserve directly online.",
+      "searchLabel": "Where do you want to go?",
+      "searchPlaceholder": "Dahab, desert safari, Nile cruise",
+      "searchButton": "Search",
+      "destinationsTitle": "Featured destinations",
+      "tripCount": "{count, plural, one {{number} trip} other {{number} trips}}",
+      "tripsTitle": "Featured trips",
+      "seeAll": "See all trips",
+      "howTitle": "How booking works",
+      "steps": {
+        "chooseTitle": "Choose a trip",
+        "chooseBody": "Each trip page shows the price, what is included, extra costs, and pickup.",
+        "dateTitle": "Pick a date",
+        "dateBody": "See the real seats left on each date and choose how many travelers.",
+        "holdTitle": "Hold your seats",
+        "holdBody": "Your seats are held for {count, plural, one {{minutes} minute} other {{minutes} minutes}} while you pay in EGP.",
+        "confirmTitle": "Get confirmed",
+        "confirmBody": "Your confirmation shows on screen straight after payment.",
+        "confirmBodyEmail": "Your confirmation shows on screen straight after payment, and arrives by email."
+      },
+      "trustTitle": "Booking on {brand}",
+      "facts": {
+        "seatsTitle": "Live seat counts",
+        "seatsBody": "Seats come from each agency's real allocation. We never invent availability.",
+        "feesTitle": "No hidden mandatory fees",
+        "feesBody": "Any fee you pay on site is shown on the trip page before you book.",
+        "cancelTitle": "Free cancellation until {hours} hours before",
+        "cancelBody": "Cancel earlier than {hours} hours before departure for a full refund.",
+        "emailTitle": "Confirmation by email",
+        "emailBody": "After payment we email your booking details and your booking link."
+      },
+      "agenciesTitle": "Agencies on {brand}",
+      "supportTitle": "Questions before you book?",
+      "supportBody": "Message our team on WhatsApp.",
+      "supportSoon": "WhatsApp support coming soon.",
+      "supportCta": "Chat on WhatsApp",
+      "supportMessage": "Hello {brand}, I have a question about a trip."
+    },
+    "footer": {
+      "line": "Trips by local agencies across Egypt. Prices in EGP, times in Egypt time.",
+      "rights": "© {year} {brand}",
+      "allTrips": "All trips"
+    }
   },
   "errors": {
     "notFoundTitle": "We couldn't find that page.",
@@ -101,6 +228,8 @@
       "staff": "Staff",
       "audit": "Audit log",
       "changePassword": "Change password",
+      "destinations": "Destinations",
+      "homePage": "Home page",
       "label": "Admin"
     },
     "pagination": {
@@ -154,7 +283,52 @@
       "noLogin": "This agency has no login yet.",
       "createLogin": "Create its login",
       "manageLogin": "Manage on the Staff page",
-      "slug": "Web address: {slug}"
+      "slug": "Web address: {slug}",
+      "taglineTitle": "Title",
+      "tagline": "Title (optional)",
+      "taglineHint": "One short line shown under the agency's name on the home page, for example \"Nile cruise operator\". Up to {max} characters. Say what the agency is; never \"best\", \"verified\", or \"licensed\".",
+      "taglineSave": "Save title",
+      "taglineSaved": "Title saved."
+    },
+    "destinations": {
+      "title": "Destinations",
+      "intro": "Destinations group trips on the public site. Each has its own page, /destinations/ followed by its web address, and those with a visible trip appear on the home page.",
+      "addTitle": "Add a destination",
+      "name": "Name",
+      "slug": "Web address",
+      "slugHint": "Lowercase letters, digits, and single hyphens. Fixed once created.",
+      "add": "Add destination",
+      "added": "Destination added.",
+      "rename": "Rename",
+      "renameSave": "Save name",
+      "renamed": "Name saved.",
+      "visibleTrips": "{count, plural, =0 {No visible trips} one {# visible trip} other {# visible trips}}",
+      "viewPublic": "View public page",
+      "imageTitle": "Image"
+    },
+    "homePage": {
+      "title": "Home page",
+      "intro": "What the public home page shows besides the trips themselves.",
+      "heroTitle": "Hero image",
+      "heroBody": "Shown behind the headline and search under a dark overlay so the text stays readable. Without an image the hero is the brand colour.",
+      "featuredTitle": "Featured trips",
+      "featuredBody": "Tick \"Featured on the home page\" in a trip's editor. The home page shows up to 6 featured trips, newest first, and fills the rest of the row with the newest other trips.",
+      "openTrips": "Open trips"
+    },
+    "contentImage": {
+      "none": "No image yet",
+      "currentAlt": "Current image",
+      "upload": "Upload image",
+      "replace": "Replace image",
+      "remove": "Remove image",
+      "uploading": "Uploading…",
+      "saved": "Image saved.",
+      "removed": "Image removed.",
+      "hint": "JPEG, PNG, or WebP up to 15 MB. It is shrunk to {edge} pixels on the long edge before upload.",
+      "unsupportedPhoto": "Use a JPEG, PNG, or WebP image. HEIC photos from iPhones need exporting first.",
+      "photoTooBig": "That image is too large. Pick one under 15 MB.",
+      "photoUnreadable": "That image can't be read. Try another file.",
+      "uploadFailed": "The upload failed. Try again."
     },
     "staff": {
       "title": "Staff",
@@ -200,7 +374,7 @@
     },
     "audit": {
       "title": "Audit log",
-      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, departures, bookings, payments, and refunds, newest first. Times are Cairo time; amounts are in EGP.",
+      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, departures, bookings, payments, refunds, and the home page settings, newest first. Times are Cairo time; amounts are in EGP.",
       "filter": "Show",
       "filterAll": "All changes",
       "entities": {
@@ -213,7 +387,8 @@
         "departure": "Departures",
         "booking": "Bookings",
         "payment": "Payments",
-        "refund": "Refunds"
+        "refund": "Refunds",
+        "site_settings": "Site settings"
       },
       "entity": {
         "agency": "Agency",
@@ -225,8 +400,10 @@
         "departure": "Departure",
         "booking": "Booking",
         "payment": "Payment",
-        "refund": "Refund"
+        "refund": "Refund",
+        "site_settings": "Site settings"
       },
+      "siteSettingsSubject": "Home page",
       "apply": "Apply",
       "empty": "No changes recorded yet.",
       "columns": {
@@ -272,7 +449,11 @@
         "child_max_age": "Children up to age",
         "amount_piasters": "Amount",
         "reason": "Reason",
-        "cancellation_reason": "Cancellation reason"
+        "cancellation_reason": "Cancellation reason",
+        "is_featured": "Featured on home",
+        "image_path": "Image",
+        "tagline": "Title",
+        "hero_image_path": "Hero image"
       }
     },
     "errors": {
@@ -302,6 +483,7 @@
       "forbidden": "Only admins can do that.",
       "unexpected": "Something went wrong. Please try again.",
       "name_taken": "That name is already in use.",
+      "tagline_too_long": "Use up to 80 characters for the title.",
       "invalid_agency": "Choose an active agency.",
       "invalid_destination": "Choose a destination.",
       "invalid_title": "Enter a title of up to 120 characters.",
@@ -398,6 +580,8 @@
         "agencyLine": "{agency} · {destination}",
         "agencyDisabled": "This agency is disabled, so the trip is hidden from tourists until the agency is enabled.",
         "basicsTitle": "Basics",
+        "featured": "Featured on the home page",
+        "featuredHint": "Marked \"Featured\" on its cards. The home page shows up to 6 featured trips, newest first, then fills the row with the newest other trips. Saved with the rest of the trip.",
         "titleLabel": "Trip title",
         "slug": "Web address",
         "slugHintDraft": "Lowercase letters, digits, and single hyphens. Fixed once the trip is first published.",

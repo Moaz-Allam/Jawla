@@ -12,9 +12,13 @@ audit log; spec 0002) merged 2026-10-08 after fresh security and slice reviews (
 Positions 02 to 04 merged. Position 05 (XPay payment, confirmation, emails; spec 0004 slice 05, with
 the G1 security fixes and the Leal logo) merged 2026-10-12 (PR #9); its migration `payments` is on the
 cloud project. The owner reported the XPay, `CRON_SECRET`, Resend, and Vault steps (S1, S6) done on
-2026-10-12; XPay test mode end to end is not checked yet. Position 06 (discovery pages, search, display currency; spec 0005 in two slices, 06a and
-06b) has an accepted spec (2026-10-12) and is not built. Auth model and the reusable audit pattern: `context/architecture.md` → Staff auth;
-trips, media, and public reads → Trips and media; payments → Checkout, payment, and booking.
+2026-10-12; XPay test mode end to end is not checked yet. Position 06 (discovery pages, search, display
+currency; spec 0005 in two slices, 06a and 06b) has an accepted spec (2026-10-12). Slice 06a is built on
+`pos/06a-discovery` and its migration `discovery` is on the cloud project (2026-10-14); it still needs
+`/check verify`, a fresh review, and a PR. Slice 06b is not built. Position 08 (agency pages; spec 0006,
+08a and 08b) has an accepted spec (2026-10-13) and is not built. Auth model and the reusable audit pattern:
+`context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
+Checkout, payment, and booking; home, listing, and destination pages → Discovery pages.
 Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
@@ -46,7 +50,7 @@ Never add a dependency without pinning its exact version and recording it here.
 | `npm run lint:rtl` | Fails on physical-direction Tailwind classes (`ml-`, `text-left`...) in `src/` |
 | `npm run format` / `format:check` | Prettier (markdown excluded) |
 | `npm test` | Vitest unit tests |
-| `npm run test:e2e` | Starts local Supabase if needed, builds with LOCAL values, seeds random per run passwords, runs Playwright at 390px (EN + AR). `-- --skip-build` reuses the last build (only if it was made by this command) |
+| `npm run test:e2e` | Starts local Supabase if needed, builds with LOCAL values, seeds random per run passwords, runs Playwright at 390px (EN + AR). `-- --skip-build` reuses the last build (only if it was made by this command). Locally pass `-- --workers=2`: more workers time out under load |
 | `npm run db:seed` | LOCAL only: admin `admin@leal.local`, "Demo Agency" + its login; prints new passwords (or uses `SEED_ADMIN_PASSWORD` / `SEED_AGENCY_PASSWORD`) |
 | `npm run admin:create -- --env <file> --email <e> --name <n> [--production]` | Owner: creates an admin (first one on a project). Prints the target host; needs `--production` for a cloud project; prints the temporary password once |
 | `npm run db:start` / `db:stop` | Local Supabase in Docker, ports **553xx** (careery's stack keeps 543xx) |

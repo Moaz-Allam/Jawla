@@ -250,6 +250,8 @@ export const updateTripSchema = z
       .max(EXTRA_COSTS_MAX, "invalid_extra_costs"),
     pickupArea: optionalText(PICKUP_AREA_MAX, "invalid_pickup_area"),
     pickupInstructions: optionalText(PICKUP_INSTRUCTIONS_MAX, "invalid_pickup_instructions"),
+    // Spec 0005 AC-10: featured on the home page; changes order and the card mark only.
+    isFeatured: z.boolean("invalid_input"),
   })
   .superRefine((input, context) => {
     // AC-8: the child price and the child age come together, and children never pay more.
@@ -289,6 +291,7 @@ export const updateTripSchema = z
       extra_costs: input.extraCosts,
       pickup_area: input.pickupArea,
       pickup_instructions: input.pickupInstructions,
+      is_featured: input.isFeatured,
     },
   }));
 

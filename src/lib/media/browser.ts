@@ -79,14 +79,18 @@ function canvasFor(width: number, height: number): [HTMLCanvasElement, CanvasRen
 
 export type ShrunkPhoto = { blob: Blob; width: number; height: number };
 
-export async function shrinkPhoto(file: File): Promise<ShrunkPhoto> {
+/** Shrinks to `maxEdge` on the long edge (trip photos 2400; hero 2000, destinations 1600). */
+export async function shrinkPhoto(
+  file: File,
+  maxEdge: number = PHOTO_MAX_EDGE,
+): Promise<ShrunkPhoto> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {
     throw new MediaError("photo_unreadable");
   }
-  const { width, height } = fitWithin(bitmap.width, bitmap.height, PHOTO_MAX_EDGE);
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, maxEdge);
   const [canvas, context] = canvasFor(width, height);
   // JPEG has no transparency: transparent PNG and WebP areas become white, not black.
   context.fillStyle = "#ffffff";

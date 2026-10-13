@@ -29,4 +29,20 @@ export const platform = {
   paymentRateLimit: { attempts: 6, windowMinutes: 10 },
   /** Failed booking link checks per network address (AC-28). */
   bookingLinkFailureLimit: { attempts: 30, windowMinutes: 10 },
+  /** Trips per listing page (spec 0005 AC-1). */
+  listingPageSize: 12,
+  /**
+   * The visible trips loader reads at most this many (spec 0005 AC-17); reaching it alerts, the sign
+   * to move the listing into SQL before trips go missing.
+   */
+  listingLoadCap: 500,
+  /** Home featured row: flagged trips first, then the newest (AC-10). */
+  homeFeaturedCount: 6,
+  /** Home destination tiles (AC-11). */
+  homeDestinationsMax: 12,
+  /** Home partner agencies row (AC-12). */
+  partnerAgenciesMax: 8,
+  /** Search text limits (AC-4). */
+  searchMaxLength: 80,
+  searchMaxWords: 6,
 } as const;

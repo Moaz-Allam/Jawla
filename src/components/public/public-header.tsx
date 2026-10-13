@@ -1,13 +1,28 @@
 import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
 import { LocaleSwitch } from "@/components/locale-switch";
+import { SearchIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
+import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { localePath } from "@/lib/site";
 
-/** Public page header (spec 0003, design README): the logo and the language switch. */
-export async function PublicHeader({ locale }: { locale: AppLocale }) {
+/**
+ * Public page header (spec 0003; search from spec 0005 AC-19): the logo, search, and the language
+ * switch. `full` (trip pages): an inline search field from 1024px and a search icon below it.
+ * `icon` (destination pages, which have their own field): the icon on phones only. `none` (home,
+ * listing, checkout, payment return, booking pages): nothing competes with the page.
+ */
+export async function PublicHeader({
+  locale,
+  search = "none",
+}: {
+  locale: AppLocale;
+  search?: "none" | "icon" | "full";
+}) {
   const t = await getTranslations({ locale, namespace: "trip.header" });
+  const ts = await getTranslations({ locale, namespace: "discovery.header" });
 
   return (
     <header className="border-b border-ink-muted/20 bg-surface">
@@ -19,7 +34,47 @@ export async function PublicHeader({ locale }: { locale: AppLocale }) {
         >
           <Logo className="h-7" />
         </Link>
-        <LocaleSwitch />
+
+        {search === "full" && (
+          <form
+            action={localePath(locale, "/trips")}
+            method="get"
+            role="search"
+            className="hidden max-w-md flex-1 items-center gap-2 lg:flex"
+          >
+            <label htmlFor="header-search" className="sr-only">
+              {ts("searchLabel")}
+            </label>
+            <input
+              id="header-search"
+              type="search"
+              name="q"
+              maxLength={platform.searchMaxLength}
+              placeholder={ts("searchPlaceholder")}
+              className="min-h-11 w-full rounded-control border border-ink-muted/40 bg-bg px-4 text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            />
+            <button
+              type="submit"
+              aria-label={ts("searchButton")}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-control bg-primary text-surface transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <SearchIcon />
+            </button>
+          </form>
+        )}
+
+        <div className="flex items-center gap-1">
+          {search !== "none" && (
+            <Link
+              href="/trips"
+              aria-label={ts("searchLink")}
+              className="inline-flex size-11 items-center justify-center rounded-control text-primary hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden"
+            >
+              <SearchIcon />
+            </Link>
+          )}
+          <LocaleSwitch />
+        </div>
       </div>
     </header>
   );

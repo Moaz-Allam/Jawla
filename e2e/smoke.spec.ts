@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Spec 0001 AC-2, AC-17: placeholder home renders in English (LTR) and Arabic (RTL) on a 390px phone.
+// Spec 0001 AC-2, AC-17: the home renders in English (LTR) and Arabic (RTL) on a 390px phone.
 test("English home renders left-to-right", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -12,7 +12,8 @@ test("English home renders left-to-right", async ({ page }) => {
 
 test("language switch opens the Arabic home right-to-left", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "العربية" }).click();
+  // The header's switch (the footer has one too since spec 0005).
+  await page.getByRole("banner").getByRole("link", { name: "العربية" }).click();
   await expect(page).toHaveURL(/\/ar$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");

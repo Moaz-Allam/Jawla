@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { displayNameSchema, phoneSchema } from "@/lib/auth/schemas";
+import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 
 // Admin form inputs (spec 0002 AC-5 to AC-10). Each issue message is the action's result code.
 // The database enforces the same rules (check constraints, guard triggers).
 
-export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-export const SLUG_MAX = 60;
+export { SLUG_MAX, SLUG_PATTERN };
 
 /** Suggests a slug from an agency name (the admin can edit it before creating). */
 export function slugify(name: string): string {
@@ -43,6 +43,17 @@ export const updateAgencySchema = z.object({
   id: z.uuid("not_found"),
   name: agencyName,
   nameAr: optionalArabicName,
+});
+
+/** Spec 0005 AC-13: a short public title, one line, at most 80 characters; blank clears it. */
+export const AGENCY_TAGLINE_MAX = 80;
+export const agencyTaglineSchema = z.object({
+  id: z.uuid("not_found"),
+  tagline: z
+    .string()
+    .transform((value) => value.replace(/\s+/g, " ").trim())
+    .pipe(z.string().max(AGENCY_TAGLINE_MAX, "tagline_too_long"))
+    .transform((value) => (value === "" ? null : value)),
 });
 
 /** The state an admin asks for: "true" disables, "false" enables. */
