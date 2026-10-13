@@ -70,6 +70,11 @@ export type Database = {
 { Args: { "p_cutoff_hours": number,"p_trip_id": string }; Returns: {
               "available_seats": number,"departs_at": string,"id": string
             }[]
+                           },
+"trips_next_departures":
+{ Args: { "p_cutoff_hours": number,"p_trip_ids": (string)[] }; Returns: {
+              "available_seats": number,"departs_at": string,"departure_id": string,"has_open_dates": boolean,"trip_id": string
+            }[]
                            }
           }
           Enums: {
@@ -82,13 +87,13 @@ export type Database = {
           Tables: {
             "agencies": {
                   Row: {
-                    "about": string | null,"created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"founded_year": number | null,"id": string,"logo_path": string | null,"name": string,"name_ar": string | null,"office_area": string | null,"slug": string,"updated_at": string
+                    "about": string | null,"created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"founded_year": number | null,"id": string,"logo_path": string | null,"name": string,"name_ar": string | null,"office_area": string | null,"slug": string,"tagline": string | null,"updated_at": string
                   }
                   Insert: {
-                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name": string,"name_ar"?: string | null,"office_area"?: string | null,"slug": string,"updated_at"?: string
+                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name": string,"name_ar"?: string | null,"office_area"?: string | null,"slug": string,"tagline"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"name_ar"?: string | null,"office_area"?: string | null,"slug"?: string,"updated_at"?: string
+                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"name_ar"?: string | null,"office_area"?: string | null,"slug"?: string,"tagline"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -196,13 +201,13 @@ isOneToOne: false
                   ]
                 },"destinations": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"name": string,"slug": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"id": string,"image_path": string | null,"name": string,"slug": string,"updated_at": string
                   }
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"slug": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string | null,"name": string,"slug": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"slug"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string | null,"name"?: string,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -283,6 +288,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"site_settings": {
+                  Row: {
+                    "hero_image_path": string | null,"id": boolean,"updated_at": string,"updated_by": string | null
+                  }
+                  Insert: {
+                    "hero_image_path"?: string | null,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "hero_image_path"?: string | null,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"staff_members": {
                   Row: {
                     "agency_id": string | null,"created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"display_name": string,"email": string,"must_change_password": boolean,"password_issued_at": string | null,"phone": string | null,"role": string,"updated_at": string,"user_id": string
@@ -323,13 +341,13 @@ isOneToOne: false
                   ]
                 },"trips": {
                   Row: {
-                    "agency_id": string,"child_max_age": number | null,"child_price_per_person_piasters": number | null,"created_at": string,"created_by": string | null,"description": string | null,"destination_id": string,"duration_days": number | null,"duration_hours": number | null,"duration_nights": number | null,"extra_costs": NonNullable<Json>,"first_published_at": string | null,"id": string,"incl_accommodation": string | null,"incl_entry_tickets": string | null,"incl_equipment": string | null,"incl_guide": string | null,"incl_meals": string | null,"incl_transport": string | null,"included_other": (string)[],"itinerary": NonNullable<Json>,"not_included_other": (string)[],"pickup_area": string | null,"pickup_instructions": string | null,"price_per_person_piasters": number | null,"published_at": string | null,"slug": string,"status": string,"summary": string | null,"title": string,"updated_at": string
+                    "agency_id": string,"child_max_age": number | null,"child_price_per_person_piasters": number | null,"created_at": string,"created_by": string | null,"description": string | null,"destination_id": string,"duration_days": number | null,"duration_hours": number | null,"duration_nights": number | null,"extra_costs": NonNullable<Json>,"first_published_at": string | null,"id": string,"incl_accommodation": string | null,"incl_entry_tickets": string | null,"incl_equipment": string | null,"incl_guide": string | null,"incl_meals": string | null,"incl_transport": string | null,"included_other": (string)[],"is_featured": boolean,"itinerary": NonNullable<Json>,"not_included_other": (string)[],"pickup_area": string | null,"pickup_instructions": string | null,"price_per_person_piasters": number | null,"published_at": string | null,"slug": string,"status": string,"summary": string | null,"title": string,"updated_at": string
                   }
                   Insert: {
-                    "agency_id": string,"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"destination_id": string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"itinerary"?: NonNullable<Json>,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug": string,"status"?: string,"summary"?: string | null,"title": string,"updated_at"?: string
+                    "agency_id": string,"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"destination_id": string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"is_featured"?: boolean,"itinerary"?: NonNullable<Json>,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug": string,"status"?: string,"summary"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "agency_id"?: string,"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"destination_id"?: string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"itinerary"?: NonNullable<Json>,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug"?: string,"status"?: string,"summary"?: string | null,"title"?: string,"updated_at"?: string
+                    "agency_id"?: string,"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"destination_id"?: string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"is_featured"?: boolean,"itinerary"?: NonNullable<Json>,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug"?: string,"status"?: string,"summary"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

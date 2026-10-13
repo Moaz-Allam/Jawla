@@ -1,0 +1,122 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
+import { useFormAction } from "@/components/ui/use-form-action";
+import type { FormState } from "@/lib/actions/result";
+import { SLUG_MAX, slugify } from "@/lib/admin/schemas";
+import { createDestination, renameDestination } from "@/lib/content/actions";
+import { DESTINATION_NAME_MAX } from "@/lib/content/schemas";
+import { useActionError } from "../use-action-error";
+
+// Spec 0005 AC-13 (takes over spec 0003 AC-24): add a destination and rename one.
+
+const NAME_CODES = new Set(["invalid_name", "name_taken"]);
+const SLUG_CODES = new Set(["invalid_slug", "slug_taken"]);
+
+export function CreateDestinationForm() {
+  const t = useTranslations("admin.destinations");
+  const tStaff = useTranslations("staff");
+  const message = useActionError();
+  const { state, pending, onSubmit, ready } = useFormAction<FormState<{ id: string }>>(
+    createDestination,
+    null,
+  );
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const error = state && !state.ok ? state.code : null;
+
+  return (
+    <form method="post" onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2">
+      {state?.ok && (
+        <Notice tone="success" className="md:col-span-2">
+          {t("added")}
+        </Notice>
+      )}
+      {error && !NAME_CODES.has(error) && !SLUG_CODES.has(error) && (
+        <Notice tone="error" className="md:col-span-2">
+          {message(error)}
+        </Notice>
+      )}
+      <Field
+        id="destination-new-name"
+        label={t("name")}
+        name="name"
+        value={name}
+        maxLength={DESTINATION_NAME_MAX}
+        lang="en"
+        required
+        onChange={(event) => {
+          setName(event.target.value);
+          if (!slugEdited) setSlug(slugify(event.target.value));
+        }}
+        error={error && NAME_CODES.has(error) ? message(error) : undefined}
+      />
+      <Field
+        id="destination-new-slug"
+        label={t("slug")}
+        hint={t("slugHint")}
+        name="slug"
+        value={slug}
+        maxLength={SLUG_MAX}
+        dir="ltr"
+        spellCheck={false}
+        autoComplete="off"
+        required
+        onChange={(event) => {
+          setSlug(event.target.value);
+          setSlugEdited(true);
+        }}
+        error={error && SLUG_CODES.has(error) ? message(error) : undefined}
+      />
+      <div>
+        <Button type="submit" disabled={!ready} pending={pending} pendingLabel={tStaff("saving")}>
+          {t("add")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function RenameDestinationForm({ id, name }: { id: string; name: string }) {
+  const t = useTranslations("admin.destinations");
+  const tStaff = useTranslations("staff");
+  const message = useActionError();
+  const { state, pending, onSubmit, ready } = useFormAction<FormState>(renameDestination, null);
+  const error = state && !state.ok ? state.code : null;
+
+  return (
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
+      <input type="hidden" name="id" value={id} />
+      {state?.ok && <Notice tone="success">{t("renamed")}</Notice>}
+      {error && !NAME_CODES.has(error) && <Notice tone="error">{message(error)}</Notice>}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-56 flex-1">
+          <Field
+            id={`destination-${id}-name`}
+            label={t("rename")}
+            name="name"
+            defaultValue={name}
+            maxLength={DESTINATION_NAME_MAX}
+            lang="en"
+            required
+            error={error && NAME_CODES.has(error) ? message(error) : undefined}
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={!ready}
+          pending={pending}
+          pendingLabel={tStaff("saving")}
+        >
+          {t("renameSave")}
+        </Button>
+      </div>
+    </form>
+  );
+}

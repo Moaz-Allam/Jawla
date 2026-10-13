@@ -25,6 +25,8 @@ export type AgencyRow = {
   slug: string;
   name: string;
   nameAr: string | null;
+  /** Spec 0005 AC-12: the public title shown under the name. */
+  tagline: string | null;
   disabledAt: string | null;
   disabledReason: string | null;
   createdAt: string;
@@ -32,13 +34,14 @@ export type AgencyRow = {
 };
 
 const AGENCY_COLUMNS =
-  "id, slug, name, name_ar, disabled_at, disabled_reason, created_at, login:staff_members(user_id, display_name, disabled_at)";
+  "id, slug, name, name_ar, tagline, disabled_at, disabled_reason, created_at, login:staff_members(user_id, display_name, disabled_at)";
 
 type AgencySelect = {
   id: string;
   slug: string;
   name: string;
   name_ar: string | null;
+  tagline: string | null;
   disabled_at: string | null;
   disabled_reason: string | null;
   created_at: string;
@@ -55,6 +58,7 @@ function toAgency(row: AgencySelect): AgencyRow {
     slug: row.slug,
     name: row.name,
     nameAr: row.name_ar,
+    tagline: row.tagline,
     disabledAt: row.disabled_at,
     disabledReason: row.disabled_reason,
     createdAt: row.created_at,
@@ -152,6 +156,7 @@ export const AUDIT_ENTITIES = [
   "booking",
   "payment",
   "refund",
+  "site_settings",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 

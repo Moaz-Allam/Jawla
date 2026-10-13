@@ -48,6 +48,7 @@ function editor(overrides: Partial<UpdateTripInput> = {}): UpdateTripInput {
     extraCosts: [],
     pickupArea: "",
     pickupInstructions: "",
+    isFeatured: false,
     ...overrides,
   };
 }

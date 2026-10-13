@@ -237,12 +237,54 @@ in `project-overview.md` §6).*
   open tracking off), `leal.world` added to the Turnstile hostnames, production redeployed, XPay chased on
   Q24 (no answer recorded yet). Still open: S7 WhatsApp number, S11 uptime monitor, S15 after 06b.
   **Next check:** XPay test mode end to end (one real test payment, webhook, confirmation email).
+- **2026-10-12:** Position 06a started on `pos/06a-discovery` (spec 0005), not committed. Tasks 1 to 4
+  built: migration `discovery` (featured flag, destination image, agency title, `site_settings`
+  with its guard and audit, storage folders, `api.trips_next_departures`), applied locally; pgTAP
+  655/655 (new `060_discovery`, 71 checks; `005`, `020`, `022` updated on purpose); `db lint` clean
+  for the new functions; types regenerated; `src/lib/discovery/` (params, listing, cards, home, seo,
+  queries) with 29 unit tests; `src/lib/content/` actions (destinations, hero image),
+  `setAgencyTagline`, `isFeatured` on trip updates and the editor checkbox, `q` scrubbed from
+  analytics and error reports. Typecheck and lint clean.
+- **2026-10-13:** Position 06a tasks 5 to 12 built (not committed): `/trips`, `/destinations/<slug>`,
+  and the new home page (hero, destination tiles, featured row, how booking works, trust with
+  partner agencies, support band, footer), trip cards with real next dates and seats, GET form
+  filters and sort, removable chips, empty states, numbered pages, the header search modes, the
+  trip page breadcrumb link, `sitemap.xml` and `robots.txt`, `homepage_viewed`,
+  `search_submitted`, `filters_applied`; admin `/admin/destinations` (add, rename, image),
+  `/admin/home` (hero image), the agency title, the featured checkbox, audit labels. Checked in the
+  browser pane at 390px in English and Arabic and at 1280px with local demo data; fixed a chip that
+  wrapped, a 9px Arabic overflow in the sort row, and duplicate field ids on the destinations admin.
+  Unit 572/572, pgTAP 655/655, e2e 19/19 (two new journeys; local runs need `-- --workers=2`),
+  typecheck, lint, lint:rtl, and format clean. **Next:** commit and PR when the owner asks, then
+  `/check verify` and a fresh model review before merge; 06b after.
+- **2026-10-13:** `/check verify` on 06a (spec 0005): FAIL, then fixed with `/debug`, not committed. Search text
+  (`q`) reached Sentry spans (Sentry 11 streams spans, so `beforeSendTransaction` never runs: the deny list in
+  `sentry.shared.ts` now reads `SENSITIVE_PARAMS`), PostHog replay snapshots (`maskAttributeFn`, blocked hidden `q`
+  inputs, masked echo heading, `scrubAnalyticsEvent` for every address PostHog attaches), and Sentry error replay
+  (no scrub hook for DOM snapshots, so it pauses on addresses with `q` or `token` and resumes on clean pages). Also
+  fixed: `admin.destinations.intro` message with `<web address>` (new `src/i18n/messages.test.ts` parses every
+  message) and the 39px breadcrumb Home link on destination pages (now 44px). Unit 580/580, e2e 19/19 on a fresh
+  build. **Still open for 06a:** amend spec 0005 in place (AC-2 card order puts "destination and agency" before
+  the title; AC-10 "See all trips" sits beside the heading; `verify.md` step 3 wording), `/check verify` again,
+  `/check review` on a different model, then commit and PR.
+- **2026-10-13:** Spec 0006 (position 08: agency pages) written with `/architect`
+  (`docs/specs/0006-agency-pages/`), cross checked on Opus (20 gaps, all applied), **accepted by the owner**.
+  08a pages: `/agencies` listing, `/agencies/<slug>` profile, agency photos and videos, the 02b profile editor and
+  trip page agency block pulled in, links from home, trip page, footer, and header (from 640px). 08b verification:
+  admin records, private `verification` bucket, "Verified Provider" mark; Suspended also disables the agency.
+  21 acceptance criteria, 16 tasks, two migrations, no new env vars. Built after 06a merges, ahead of 07 and 09.
+- **2026-10-14:** Migration `discovery` applied to the cloud project (owner asked in chat: "apply all
+  migrations"): `supabase projects list` showed only Jawla and linked, `db push --dry-run` listed only
+  `20261012172704_discovery.sql`, then the push; `list_migrations` shows all seven; advisors add only
+  `api.trips_next_departures` executable by anon (intended, like `trip_departures`). Production still runs
+  `main`, so the new columns and function stay unused until 06a merges; the migration is additive.
+  `/sync`: AGENTS.md status (06a built, 06b and spec 0006 not built) and the local `--workers=2` note,
+  build-plan 06a row. If review changes the migration, the change ships as a new migration, never an
+  edit of the applied file.
 - **Next:** owner steps S1 and S6 (done, see the line above) (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
   Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
   production. Spec 0004 is amended and **Accepted** (owner, 2026-10-12). XPay support email sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet, Q24 stays open**.
-  `/sync` for AGENTS.md: services row (XPay adapter live, `posthog-node` 5.54.1 installed, the
-  two pg_cron jobs, the email and payment lint rules) and the rules summary gaining 8 to 11. Each new
-  preview branch needs its hostname on the Turnstile widget (free plan: 10).
+  Each new preview branch needs its hostname on the Turnstile widget (free plan: 10).
   Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
 
 ## Blockers
@@ -294,6 +336,9 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-14 | **Spec 0005 amended in place at the 06a verify:** AC-2 card order is cover, Featured mark, destination and agency line, title, duration, price, fees, date, "View trip" (Klook layout, as built); AC-10 "See all trips" sits at the end of the featured heading line; `verify.md` step 3 names the exact email off and on strings | Owner (asked in chat; picked the recommended option on each) | spec 0005 (index, verify, rationale) |
+| 2026-10-13 | **Spec 0006 Accepted** (position 08: agency pages, slices 08a and 08b). The `/agencies` listing is added beyond the brief (brief §40, owner asked in chat) and folded into 08; pages before the badge (08a ahead of 09; 08b cut first after 09); agency photos and videos included (12 photos, 2 videos, same rules as trips); the 02b profile editor (spec 0003 AC-18) and trip page agency block (AC-21) move into 08a; the listing is derived from the visible trips read (no new definer function); empty agencies still show their profile (noindex until they have a trip) | Owner (asked in chat) | spec 0006 |
+| 2026-10-13 | Verification design (08b): requirement items come from config (`platform.verificationRequirements`) with optional documents in a new private `verification` bucket and signed links; admin sets any status, audited with the house verbs; the public sees one column (`agencies.verified_at`, kept by a trigger, never displayed); the mark shows on the agency page, agency cards, trip page agency block, trip cards, and the home partner row; the explanation ("i") only on the agency header and trip page block; **Suspended also disables the agency** (reuses `disabled_at`, blocks the login, never re enables on its own, enable refused while Suspended); header "Agencies" link from 640px up (cross check: no room with the 06b currency picker) | Owner (asked in chat; cross check fixes Default) | spec 0006 |
 | 2026-10-12 | **Spec 0005 Accepted** (positions 06a and 06b). The listing is one anonymous read of visible trips filtered in TypeScript (500 trip cap, then it moves into SQL) plus one definer function `api.trips_next_departures`; `/destinations/<slug>` routes; featured flag on trips (flagged first, newest fills to 6) with a "Featured" mark (owner exception to the design reference's no badges); hero and destination images uploaded by admins (brand colour and the newest trip cover as fallbacks); agency "Title" field and a partner agencies row; search over title, summary, destination, and agency; sort newest or price; sitemap and robots and the destinations admin (add, rename, image) pulled in from 02b; no Compare control on cards until 09, and the hero line drops "Compare trips" until 09 | Owner (asked in chat) | spec 0005 |
 | 2026-10-12 | **Guest display currency**, overriding brief §40 (multi currency out of scope) and §15 (no accounts): visitors choose EGP, USD, EUR, or GBP in a header picker (cookie, no account); "about USD 29" shows under the EGP amount on home, listing, destination pages, and the trip page price; checkout, payment, booking, and emails stay EGP only. Rates: ExchangeRate-API Open Access (no key, credit link required), refreshed hourly by a pg_cron job calling `/api/cron/refresh-rates`, hidden after 3 days without a refresh. Built as slice 06b so it can slip. Project overview §1 ("Currency EGP only") to be reworded via `/sync` | Owner (asked in chat: "guest display currency, no account", feed "daily automatic") | spec 0005 |
 | 2026-10-12 | Tool offers for the rates feed: MCP `@exchangerateapi/mcp-server` declined (publisher unconfirmed, a different domain from the provider); Agent Skill `pp-exchangerate-api` (third party CLI wrapper, audit rated MEDIUM): the owner asked to install it, the assistant did not run the third party installer; the owner may install it after reading its `SKILL.md` | Owner / Default | spec 0005 follow up |
@@ -393,7 +438,7 @@ they block soonest.
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
 | Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10; the public docs do not answer it, section 9 lists what is still open; **email sent to XPay 2026-10-12, no reply yet**) | 05 live |
-| Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | XPay live review |
+| Q22 | **Legal pages** (terms, privacy, refund/cancellation policy, contact): not in the brief, but gateways usually require them before live approval. Add as a position? Who writes the text? | XPay live review; wording of the "Verified Provider" mark (spec 0006, launch gate for 08b) |
 | Q7 | ~~Resolved for 05 (owner 2026-10-09): secret link only.~~ Reference + email/phone lookup comes with 10 | 10 |
 | Q14 | Refund execution for customer cancellations (10): manual in the XPay dashboard or via the API? (System refunds go through the API since slice 05, with alerts and a manual fallback after 24 hours) | 10 |
 | Q17 | Admin cancels a whole departure that has bookings: auto-cancel them as `ADMIN_CANCELLED`/`AGENCY_CANCELLED` with full refund? (Spec 0004 refuses the cancel while seats are sold or held) | 10 |

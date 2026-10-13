@@ -1,0 +1,165 @@
+import "server-only";
+import { cache } from "react";
+import { platform } from "@/config/platform";
+import { raiseAlert } from "@/lib/observability/alerts";
+import { createPublicClient } from "@/lib/supabase/public";
+import { hasMandatoryCosts } from "@/lib/trips/content";
+import type { ExtraCost } from "@/lib/trips/schemas";
+import type { NextDeparture } from "./cards";
+import type { ListingTrip } from "./listing";
+
+// Discovery reads (spec 0005 AC-14, AC-17). Every read uses the publishable key and no session, so
+// row level security and column grants alone decide what is visible, and every column is named
+// (`select *` fails for anon by design). A page makes a fixed number of reads, none per trip.
+
+const VISIBLE_TRIP_COLUMNS = `
+  id, slug, title, summary, price_per_person_piasters, child_price_per_person_piasters,
+  duration_hours, duration_days, duration_nights, extra_costs, is_featured, first_published_at,
+  updated_at,
+  agency:agencies!inner(id, name, name_ar, logo_path, tagline),
+  destination:destinations!inner(id, slug, name, image_path),
+  cover:trip_media(storage_path, caption)
+`;
+
+type VisibleTripRow = {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  price_per_person_piasters: number | null;
+  child_price_per_person_piasters: number | null;
+  duration_hours: number | string | null;
+  duration_days: number | null;
+  duration_nights: number | null;
+  extra_costs: ExtraCost[];
+  is_featured: boolean;
+  first_published_at: string | null;
+  updated_at: string;
+  agency: {
+    id: string;
+    name: string;
+    name_ar: string | null;
+    logo_path: string | null;
+    tagline: string | null;
+  };
+  destination: { id: string; slug: string; name: string; image_path: string | null };
+  cover: { storage_path: string; caption: string | null }[];
+};
+
+function toListingTrip(row: VisibleTripRow): ListingTrip {
+  const cover = row.cover[0] ?? null;
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary,
+    pricePiasters: row.price_per_person_piasters ?? 0,
+    childPricePiasters: row.child_price_per_person_piasters,
+    durationHours: row.duration_hours === null ? null : Number(row.duration_hours),
+    durationDays: row.duration_days,
+    durationNights: row.duration_nights,
+    hasMandatoryFees: hasMandatoryCosts(row.extra_costs),
+    isFeatured: row.is_featured,
+    firstPublishedAt: row.first_published_at ?? row.updated_at,
+    updatedAt: row.updated_at,
+    agency: {
+      id: row.agency.id,
+      name: row.agency.name,
+      nameAr: row.agency.name_ar,
+      logoPath: row.agency.logo_path,
+      tagline: row.agency.tagline,
+    },
+    destination: {
+      id: row.destination.id,
+      slug: row.destination.slug,
+      name: row.destination.name,
+      imagePath: row.destination.image_path,
+    },
+    cover: cover ? { path: cover.storage_path, caption: cover.caption } : null,
+  };
+}
+
+/**
+ * Every trip a visitor may see (published, agency active), newest first, with its first photo.
+ * Stops at `platform.listingLoadCap` and alerts there: past it the listing must move into SQL.
+ */
+export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
+  const { data, error } = await createPublicClient()
+    .from("trips")
+    .select(VISIBLE_TRIP_COLUMNS)
+    .eq("cover.kind", "photo")
+    .order("position", { referencedTable: "cover" })
+    .order("created_at", { referencedTable: "cover" })
+    .limit(1, { referencedTable: "cover" })
+    .order("first_published_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(0, platform.listingLoadCap - 1);
+  if (error) throw new Error(`loadVisibleTrips failed (${error.code ?? "unknown"}).`);
+  if (data.length >= platform.listingLoadCap) {
+    raiseAlert("Discovery: the visible trips read reached its cap", {
+      cap: platform.listingLoadCap,
+    });
+  }
+  const rows = data as unknown as VisibleTripRow[];
+  return rows.filter((row) => row.price_per_person_piasters !== null).map(toListingTrip);
+});
+
+export type DestinationRecord = {
+  id: string;
+  slug: string;
+  name: string;
+  imagePath: string | null;
+};
+
+/** Every destination, including those with no visible trip (a destination page still resolves). */
+export const loadDestinations = cache(async (): Promise<DestinationRecord[]> => {
+  const { data, error } = await createPublicClient()
+    .from("destinations")
+    .select("id, slug, name, image_path")
+    .order("name");
+  if (error) throw new Error(`loadDestinations failed (${error.code ?? "unknown"}).`);
+  return data.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    imagePath: row.image_path,
+  }));
+});
+
+/** AC-9: the admin's hero image, or null for the plain brand colour hero. */
+export const loadHeroImagePath = cache(async (): Promise<string | null> => {
+  const { data, error } = await createPublicClient()
+    .from("site_settings")
+    .select("hero_image_path")
+    .maybeSingle();
+  if (error) throw new Error(`loadHeroImagePath failed (${error.code ?? "unknown"}).`);
+  return data?.hero_image_path ?? null;
+});
+
+/** The database refuses more than 48 ids per call (spec 0005 AC-3). */
+const NEXT_DEPARTURES_BATCH = 48;
+
+/** AC-3: the next open date and its seats for each visible trip among the ids. */
+export async function loadNextDepartures(tripIds: readonly string[]): Promise<NextDeparture[]> {
+  if (tripIds.length === 0) return [];
+  const supabase = createPublicClient();
+  const rows: NextDeparture[] = [];
+  for (let start = 0; start < tripIds.length; start += NEXT_DEPARTURES_BATCH) {
+    const { data, error } = await supabase.schema("api").rpc("trips_next_departures", {
+      p_trip_ids: tripIds.slice(start, start + NEXT_DEPARTURES_BATCH),
+      p_cutoff_hours: platform.bookingCutoffHours,
+    });
+    if (error) throw new Error(`loadNextDepartures failed (${error.code ?? "unknown"}).`);
+    for (const row of data) {
+      rows.push({
+        tripId: row.trip_id,
+        hasOpenDates: row.has_open_dates,
+        // The generated types call these required; the function returns null when none is open.
+        departureId: (row.departure_id as string | null) ?? null,
+        departsAt: (row.departs_at as string | null) ?? null,
+        availableSeats: (row.available_seats as number | null) ?? null,
+      });
+    }
+  }
+  return rows;
+}

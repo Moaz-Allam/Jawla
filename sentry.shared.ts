@@ -1,4 +1,4 @@
-import { stripSensitiveParams } from "./src/lib/observability/pii";
+import { SENSITIVE_PARAMS, stripSensitiveParams } from "./src/lib/observability/pii";
 
 // Shared Sentry settings for client, server, and edge.
 // Rule 3 (project-overview §4): tourist PII (name, email, phone, nationality) never leaves our system,
@@ -20,7 +20,10 @@ export const sentryDataCollection = {
   httpBodies: [],
   httpHeaders: { deny: denyIdentifying },
   cookies: { deny: denyIdentifying },
-  urlQueryParams: { deny: [...denyIdentifying, "token", "email", "phone", "code"] },
+  // Spans are streamed (Sentry 11 default), so beforeSendTransaction never sees them: the SDK filters
+  // span URLs (`url.full`, `url.query`) with this list alone. Terms match as key substrings, so `q`
+  // also hides keys like `query` (fine, telemetry only).
+  urlQueryParams: { deny: [...denyIdentifying, ...SENSITIVE_PARAMS] },
 };
 
 // Booking links carry an access token (spec 0004 AC-28): strip it (and contact details) from every

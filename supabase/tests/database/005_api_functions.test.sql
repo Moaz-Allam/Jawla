@@ -32,7 +32,8 @@ select is(
     'rate_limit_retry_after(p_key text, p_max integer, p_window_seconds integer): service_role',
     'refund_request_failed(p_refund_id uuid): service_role',
     'refund_requested(p_refund_id uuid, p_provider_refund_id text): service_role',
-    'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated'
+    'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated',
+    'trips_next_departures(p_trip_ids uuid[], p_cutoff_hours integer): anon'
   ],
   'every api function and who may execute it is on the reviewed list'
 );

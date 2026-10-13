@@ -161,3 +161,7 @@ Discovery (owner consented): one third party Agent Skill (`pp-exchangerate-api`,
 - Live endpoint used for the check: https://open.er-api.com/v6/latest/EGP
 - fawazahmed0 currency API (fallback feed): https://github.com/fawazahmed0/exchange-api
 - FloatRates JSON feeds: https://www.floatrates.com/json-feeds.html
+
+### Update 2026-10-14: two card and home details settled at the 06a verify
+
+The first `/check verify` of slice 06a found two places where the built page and the spec text disagreed, and the owner picked the built behaviour (Klook layout): AC-2 now puts the destination and agency line before the title, and AC-10 puts "See all trips" at the end of the featured row's heading instead of after the row. The runner ups were keeping the spec's order and moving the code, and putting the link in both places. Neither changes a rule: the card still shows only facts (rule 2), and the link goes to the same page. `verify.md` step 3 now names the exact strings for email off and on.

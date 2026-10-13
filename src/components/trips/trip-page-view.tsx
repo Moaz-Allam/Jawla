@@ -212,7 +212,14 @@ export async function TripPageView({
                 <li aria-hidden="true">
                   <ChevronEndIcon className="size-4" />
                 </li>
-                <li {...CONTENT}>{trip.destination.name}</li>
+                <li {...CONTENT}>
+                  <Link
+                    href={`/destinations/${trip.destination.slug}`}
+                    className="rounded-control text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {trip.destination.name}
+                  </Link>
+                </li>
                 <li aria-hidden="true">
                   <ChevronEndIcon className="size-4" />
                 </li>

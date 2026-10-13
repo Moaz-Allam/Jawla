@@ -11,6 +11,7 @@ import { logger } from "@/lib/observability/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   agencyIdSchema,
+  agencyTaglineSchema,
   createAgencySchema,
   createStaffSchema,
   disabledFlagSchema,
@@ -108,6 +109,32 @@ export async function updateAgency(_previous: unknown, formData: FormData): Prom
     .eq("id", parsed.data.id)
     .select("id");
   if (error) return refusal(error, "updateAgency");
+  if (data.length === 0) return fail("not_found");
+
+  revalidateAdmin();
+  return ok(undefined);
+}
+
+/** Spec 0005 AC-13: the public title shown under the agency name (blank clears it; audited). */
+export async function setAgencyTagline(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = agencyTaglineSchema.safeParse({
+    id: field(formData, "id"),
+    tagline: field(formData, "tagline"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+
+  const { data, error } = await guard.supabase
+    .from("agencies")
+    .update({ tagline: parsed.data.tagline })
+    .eq("id", parsed.data.id)
+    .select("id");
+  if (error) return refusal(error, "setAgencyTagline");
   if (data.length === 0) return fail("not_found");
 
   revalidateAdmin();

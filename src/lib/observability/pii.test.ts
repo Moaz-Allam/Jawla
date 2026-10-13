@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { REDACTED, redactText, scrubPii, scrubRecordingEvent, stripSensitiveParams } from "./pii";
+import {
+  hasSensitiveParams,
+  REDACTED,
+  redactText,
+  scrubAnalyticsEvent,
+  scrubPii,
+  scrubRecordingEvent,
+  stripSensitiveParams,
+} from "./pii";
 
 // Rule 3 / spec 0001 AC-21: tourist PII never reaches logs or analytics.
 describe("scrubPii", () => {
@@ -75,6 +83,20 @@ describe("stripSensitiveParams", () => {
     expect(stripSensitiveParams("/booking?code=123456&ref=BK-1")).toBe("/booking?ref=BK-1");
   });
 
+  it("removes the listing's search text but keeps its filters (spec 0005 AC-16)", () => {
+    expect(
+      stripSensitiveParams("https://leal.world/trips?q=anna+01001234567&min=300&dur=half"),
+    ).toBe("https://leal.world/trips?min=300&dur=half");
+    expect(stripSensitiveParams("/ar/destinations/dahab?q=safari")).toBe("/ar/destinations/dahab");
+  });
+
+  it("tells whether an address carries a sensitive param (Sentry replay pauses there)", () => {
+    expect(hasSensitiveParams("https://leal.world/trips?q=anna&sort=newest")).toBe(true);
+    expect(hasSensitiveParams("https://leal.world/bookings/BK-1?token=x")).toBe(true);
+    expect(hasSensitiveParams("https://leal.world/trips?sort=newest&page=2")).toBe(false);
+    expect(hasSensitiveParams("https://leal.world/trips")).toBe(false);
+  });
+
   it("leaves other values untouched", () => {
     expect(stripSensitiveParams("https://leal.world/trips/siwa?ref=BK-1")).toBe(
       "https://leal.world/trips/siwa?ref=BK-1",
@@ -115,5 +137,78 @@ describe("scrubRecordingEvent (G1 review 2026-10-11)", () => {
     expect(scrubRecordingEvent(incremental)).toBe(incremental);
     expect(scrubRecordingEvent(null)).toBeNull();
     expect(scrubRecordingEvent("compressed")).toBe("compressed");
+  });
+
+  // Spec 0005 AC-16: a search page repeats `q` in its links and head tags, which recorders copy as
+  // DOM attributes (found by /check verify 2026-10-13).
+  it("strips search text from recorded DOM attributes in snapshots and mutations", () => {
+    const snapshot = {
+      type: 2,
+      data: {
+        node: {
+          type: 0,
+          childNodes: [
+            {
+              type: 2,
+              tagName: "meta",
+              attributes: { property: "og:url", content: "https://leal.world/trips?q=anna" },
+            },
+            {
+              type: 2,
+              tagName: "a",
+              attributes: { href: "https://leal.world/destinations/aswan?q=anna&sort=price_asc" },
+            },
+          ],
+        },
+      },
+    };
+    const mutation = {
+      type: 3,
+      data: { source: 0, attributes: [{ id: 7, attributes: { href: "/trips?q=anna&page=2" } }] },
+    };
+    const scrubbed = JSON.stringify([scrubRecordingEvent(snapshot), scrubRecordingEvent(mutation)]);
+    expect(scrubbed).not.toContain("anna");
+    expect(scrubbed).toContain("https://leal.world/destinations/aswan?sort=price_asc");
+    expect(scrubbed).toContain("/trips?page=2");
+  });
+});
+
+describe("scrubAnalyticsEvent (spec 0005 AC-16)", () => {
+  it("strips search text from every address PostHog attaches, not only $current_url", () => {
+    const event = scrubAnalyticsEvent({
+      event: "$autocapture",
+      properties: {
+        $current_url: "https://leal.world/trips?q=anna",
+        $session_entry_url: "https://leal.world/trips?q=anna&sort=newest",
+        $elements_chain:
+          'a.chip:attr__href="/destinations/aswan?q=anna"href="/destinations/aswan?q=anna"text="Aswan"',
+        $elements: [{ tag_name: "a", attr__href: "/destinations/aswan?q=anna", $el_text: "Aswan" }],
+        query_length: 4,
+      },
+      $set_once: { $initial_current_url: "https://leal.world/trips?q=anna" },
+    });
+    expect(JSON.stringify(event)).not.toContain("anna");
+    expect(event.properties.$session_entry_url).toBe("https://leal.world/trips?sort=newest");
+    expect(event.properties.$elements_chain).toBe(
+      'a.chip:attr__href="/destinations/aswan"href="/destinations/aswan"text="Aswan"',
+    );
+    expect(event.properties.query_length).toBe(4);
+  });
+
+  it("strips the page address from replay meta events inside $snapshot_data", () => {
+    const event = scrubAnalyticsEvent({
+      event: "$snapshot",
+      properties: {
+        $snapshot_data: [
+          { type: 4, data: { href: "https://leal.world/trips?q=anna", width: 390 } },
+        ],
+      },
+    });
+    expect(JSON.stringify(event)).not.toContain("anna");
+  });
+
+  it("returns an event without addresses unchanged", () => {
+    const event = { event: "homepage_viewed", properties: { locale: "en" } };
+    expect(scrubAnalyticsEvent(event)).toEqual(event);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SENSITIVE_PARAMS } from "./src/lib/observability/pii";
 import { scrubBreadcrumb, scrubEvent, sentryDataCollection } from "./sentry.shared";
 
 // Rule 3: tourist PII never reaches Sentry.
@@ -11,6 +12,15 @@ describe("sentryDataCollection", () => {
 
   it("drops query params that can carry booking access or contact details", () => {
     for (const param of ["token", "email", "phone", "code"]) {
+      expect(sentryDataCollection.urlQueryParams.deny).toContain(param);
+    }
+  });
+
+  // Spec 0005 AC-16: streamed spans skip beforeSendTransaction, so this list is the only filter on
+  // span URLs. It must cover every param stripSensitiveParams strips, search text included.
+  it("filters every sensitive param from span URLs, search text included", () => {
+    expect(SENSITIVE_PARAMS).toContain("q");
+    for (const param of SENSITIVE_PARAMS) {
       expect(sentryDataCollection.urlQueryParams.deny).toContain(param);
     }
   });

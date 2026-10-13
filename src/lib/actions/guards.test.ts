@@ -44,6 +44,7 @@ const authActions = await import("@/lib/auth/actions");
 const tripActions = await import("@/lib/trips/actions");
 const mediaActions = await import("@/lib/trips/media-actions");
 const departureActions = await import("@/lib/departures/actions");
+const contentActions = await import("@/lib/content/actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
@@ -55,6 +56,7 @@ const admin = [
   ...exported(tripActions),
   ...exported(mediaActions),
   ...exported(departureActions),
+  ...exported(contentActions),
 ];
 const staffActions = [...admin, ...exported(authActions)].filter(([name]) => name !== "signOut");
 
@@ -76,21 +78,27 @@ beforeEach(() => {
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers every staff action (positions 01 to 03)", () => {
+  it("covers every staff action (positions 01 to 03 and 06a)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addTripMedia",
       "cancelDeparture",
       "changeOwnPassword",
       "createAgency",
       "createDepartures",
+      "createDestination",
       "createStaffUser",
       "createTrip",
       "deleteTrip",
       "deleteTripMedia",
       "issueTemporaryPassword",
       "moveTripMedia",
+      "prepareContentImageUpload",
       "prepareMediaUpload",
+      "renameDestination",
       "setAgencyDisabled",
+      "setAgencyTagline",
+      "setDestinationImage",
+      "setHeroImage",
       "setStaffDisabled",
       "setTripStatus",
       "updateAgency",

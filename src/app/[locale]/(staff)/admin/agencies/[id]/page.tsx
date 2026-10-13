@@ -11,6 +11,7 @@ import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { AccessToggleForm } from "../../access-toggle-form";
 import { RenameAgencyForm } from "./rename-form";
+import { AgencyTaglineForm } from "./tagline-form";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -56,6 +57,13 @@ export default async function AgencyPage({ params }: Props) {
           {t("agency.renameTitle")}
         </h2>
         <RenameAgencyForm id={agency.id} name={agency.name} nameAr={agency.nameAr} />
+      </section>
+
+      <section aria-labelledby="agency-tagline" className={card}>
+        <h2 id="agency-tagline" className={cardTitle}>
+          {t("agency.taglineTitle")}
+        </h2>
+        <AgencyTaglineForm id={agency.id} tagline={agency.tagline} />
       </section>
 
       <section aria-labelledby="agency-login" className={card}>

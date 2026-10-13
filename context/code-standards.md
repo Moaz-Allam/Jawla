@@ -198,6 +198,22 @@ Set at position 00 (2026-09-27):
 - Unit tests stub the secret key client with `supabase-mock.test-helper.ts`; end to end tests pay
   through the fake provider's hosted page and read emails from `.outbox/` (`e2e/support/payments.ts`).
 
+## Discovery lists (position 06a)
+
+- Public lists start from `loadVisibleTrips()` and stay pure functions over its array
+  (`src/lib/discovery/listing.ts`, `home.ts`, `seo.ts`); never add a query per trip. Dates and seats
+  for a page come from one `loadNextDepartures(ids)` call.
+- Every listing parameter goes through `parseListingParams` and back out through `listingQuery`;
+  links that change one part use `withChanges` (it resets the page). Never read `searchParams`
+  directly in a page.
+- Search text never reaches the database, analytics properties, or logs; the address scrubbers
+  strip `q` (tested in `pii.test.ts`).
+- A field id must be unique on its page: pass `id` to `Field` whenever two forms share a field name
+  (the destinations admin lists one rename form per destination).
+- End to end journeys that visit an Arabic page and then an English one use `/en/...` paths: the
+  locale cookie would otherwise send an unprefixed path to Arabic. Run the suite locally with
+  `-- --workers=2` (more workers time out under load).
+
 ## Error handling
 
 - Expected failures (seats no longer available, hold expired, invalid input) are return values:

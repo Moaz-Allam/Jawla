@@ -1,8 +1,135 @@
 {
   "home": {
     "tagline": "اكتشف واحجز تجارب موثوقة في جميع أنحاء مصر.",
-    "comingSoon": "نستعد للإطلاق. الرحلات متاحة قريبًا.",
     "switchLanguage": "English"
+  },
+  "discovery": {
+    "header": {
+      "searchLabel": "ابحث عن رحلات",
+      "searchPlaceholder": "ابحث عن وجهة أو رحلة",
+      "searchButton": "بحث",
+      "searchLink": "ابحث عن رحلات"
+    },
+    "card": {
+      "featured": "مميزة",
+      "perPerson": "للشخص",
+      "perAdult": "للبالغ",
+      "fees": "+ رسوم إلزامية تُدفع في الموقع",
+      "nextDate": "أقرب موعد: {date}",
+      "seatsAvailable": "{count, plural, one {مقعد واحد متاح} two {مقعدان متاحان} few {{seats} مقاعد متاحة} many {{seats} مقعدًا متاحًا} other {{seats} مقعد متاح}}",
+      "seatsLow": "{count, plural, one {تبقّى مقعد واحد فقط} two {تبقّى مقعدان فقط} few {تبقّت {seats} مقاعد فقط} many {تبقّى {seats} مقعدًا فقط} other {تبقّى {seats} مقعد فقط}}",
+      "soldOut": "نفدت المقاعد",
+      "noDates": "لا توجد مواعيد متاحة بعد",
+      "viewTrip": "عرض الرحلة"
+    },
+    "listing": {
+      "title": "رحلات في جميع أنحاء مصر",
+      "intro": "مقاعد مباشرة وأسعار بالجنيه المصري من وكالات محلية. افتح أي رحلة لترى مواعيدها.",
+      "metaTitle": "رحلات في مصر | {brand}",
+      "metaDescription": "تصفح رحلات في جميع أنحاء مصر من وكالات محلية، مع مقاعد مباشرة وأسعار بالجنيه المصري.",
+      "searchLabel": "ابحث عن رحلات",
+      "searchPlaceholder": "اسم الوجهة أو الرحلة",
+      "searchButton": "بحث",
+      "destinationsLabel": "الوجهات",
+      "allDestinations": "كل الوجهات",
+      "filters": "عوامل التصفية",
+      "filtersCount": "عوامل التصفية ({number})",
+      "priceLegend": "السعر للشخص",
+      "minPrice": "الحد الأدنى ({currency})",
+      "maxPrice": "الحد الأقصى ({currency})",
+      "priceHint": "تتراوح الأسعار هنا من {min} إلى {max}.",
+      "priceHintOne": "سعر الرحلات هنا {price}.",
+      "durationLegend": "المدة",
+      "duration": {
+        "under4": "أقل من 4 ساعات",
+        "half": "من 4 إلى 8 ساعات",
+        "full": "أكثر من 8 ساعات",
+        "multi": "عدة أيام"
+      },
+      "apply": "تطبيق",
+      "clearAll": "مسح الكل",
+      "sortLabel": "الترتيب حسب",
+      "sort": {
+        "newest": "الأحدث",
+        "price_asc": "السعر: من الأقل إلى الأعلى",
+        "price_desc": "السعر: من الأعلى إلى الأقل"
+      },
+      "sortApply": "ترتيب",
+      "activeFilters": "عوامل التصفية المفعّلة",
+      "chipPriceRange": "{min} إلى {max}",
+      "chipPriceMin": "من {min}",
+      "chipPriceMax": "حتى {max}",
+      "removeFilter": "إزالة عامل التصفية: {label}",
+      "count": "{count, plural, =0 {لا توجد رحلات} one {رحلة واحدة} two {رحلتان} few {{number} رحلات} many {{number} رحلة} other {{number} رحلة}}",
+      "noMatchSearch": "لا توجد رحلات تطابق «{q}».",
+      "noMatchSearchHint": "جرّب اسم وجهة أو اسم رحلة آخر.",
+      "englishNote": "أسماء الرحلات بالإنجليزية، لذا ابحث بكلمات إنجليزية.",
+      "clearSearch": "مسح البحث",
+      "noMatchFilters": "لا توجد رحلات تطابق عوامل التصفية هذه.",
+      "noMatchFiltersHint": "وسّع نطاق السعر أو المدة، أو امسح عوامل التصفية.",
+      "noTrips": "لا توجد رحلات متاحة بعد.",
+      "noTripsHint": "تظهر الرحلات الجديدة هنا فور نشرها من الوكالات.",
+      "pagination": "الصفحات",
+      "previous": "السابق",
+      "next": "التالي",
+      "page": "الصفحة {page}",
+      "currentPage": "الصفحة {page}، الصفحة الحالية"
+    },
+    "destination": {
+      "metaTitle": "رحلات {name} | {brand}",
+      "metaDescription": "رحلات في {name} من وكالات محلية، مع مقاعد مباشرة وأسعار بالجنيه المصري.",
+      "breadcrumb": "مسار التنقل",
+      "home": "الرئيسية",
+      "count": "{count, plural, =0 {لا توجد رحلات بعد} one {رحلة واحدة} two {رحلتان} few {{number} رحلات} many {{number} رحلة} other {{number} رحلة}}",
+      "empty": "لا توجد رحلات هنا بعد.",
+      "emptyHint": "تظهر الرحلات الجديدة هنا فور نشرها من الوكالات.",
+      "allTrips": "عرض كل الرحلات"
+    },
+    "home": {
+      "metaTitle": "{brand} | رحلات وتجارب في جميع أنحاء مصر",
+      "supporting": "تحقق من المقاعد المتاحة مباشرة واحجز أونلاين.",
+      "searchLabel": "إلى أين تريد الذهاب؟",
+      "searchPlaceholder": "مثلًا: Dahab أو Nile cruise",
+      "searchButton": "بحث",
+      "destinationsTitle": "وجهات مميزة",
+      "tripCount": "{count, plural, one {رحلة واحدة} two {رحلتان} few {{number} رحلات} many {{number} رحلة} other {{number} رحلة}}",
+      "tripsTitle": "رحلات مميزة",
+      "seeAll": "عرض كل الرحلات",
+      "howTitle": "كيف يتم الحجز",
+      "steps": {
+        "chooseTitle": "اختر رحلة",
+        "chooseBody": "تعرض صفحة كل رحلة السعر وما يشمله والتكاليف الإضافية ونقطة الالتقاء.",
+        "dateTitle": "اختر موعدًا",
+        "dateBody": "شاهد المقاعد المتبقية فعليًا في كل موعد واختر عدد المسافرين.",
+        "holdTitle": "احجز مقاعدك",
+        "holdBody": "نحجز مقاعدك لمدة {minutes} دقائق أثناء الدفع بالجنيه المصري.",
+        "confirmTitle": "احصل على التأكيد",
+        "confirmBody": "يظهر تأكيد حجزك على الشاشة فور الدفع.",
+        "confirmBodyEmail": "يظهر تأكيد حجزك على الشاشة فور الدفع، ويصلك أيضًا بالبريد الإلكتروني."
+      },
+      "trustTitle": "الحجز على {brand}",
+      "facts": {
+        "seatsTitle": "عدد مقاعد مباشر",
+        "seatsBody": "المقاعد من التخصيص الفعلي لكل وكالة. لا نختلق أي توفر.",
+        "feesTitle": "لا رسوم إلزامية مخفية",
+        "feesBody": "أي رسوم تدفعها في الموقع تظهر في صفحة الرحلة قبل الحجز.",
+        "cancelTitle": "إلغاء مجاني حتى {hours} ساعة قبل الموعد",
+        "cancelBody": "ألغِ قبل موعد الرحلة بأكثر من {hours} ساعة لاسترداد المبلغ كاملًا.",
+        "emailTitle": "تأكيد بالبريد الإلكتروني",
+        "emailBody": "بعد الدفع نرسل لك تفاصيل الحجز ورابط الحجز بالبريد الإلكتروني."
+      },
+      "agenciesTitle": "وكالات على {brand}",
+      "supportTitle": "لديك أسئلة قبل الحجز؟",
+      "supportBody": "راسل فريقنا على واتساب.",
+      "supportSoon": "دعم واتساب قريبًا.",
+      "supportCta": "تحدث معنا على واتساب",
+      "supportMessage": "مرحبًا {brand}، لدي سؤال عن رحلة."
+    },
+    "footer": {
+      "line": "رحلات من وكالات محلية في جميع أنحاء مصر. الأسعار بالجنيه المصري والمواعيد بتوقيت مصر.",
+      "rights": "© {year} {brand}",
+      "allTrips": "كل الرحلات"
+    }
   },
   "errors": {
     "notFoundTitle": "لم نعثر على هذه الصفحة.",

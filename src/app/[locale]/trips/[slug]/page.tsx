@@ -69,7 +69,7 @@ export default async function TripPage({ params }: Props) {
 
   return (
     <>
-      <PublicHeader locale={locale} />
+      <PublicHeader locale={locale} search="full" />
       <main>
         <TripPageView
           trip={trip}

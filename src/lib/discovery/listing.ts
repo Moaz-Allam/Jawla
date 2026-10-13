@@ -1,0 +1,153 @@
+import type { DurationBucket, ListingState, SortKey } from "./params";
+
+// The listing as pure functions over the visible trips (spec 0005, decision: one anonymous read,
+// filtered in TypeScript). Row level security already decided which trips are in the array; nothing
+// here can widen it.
+
+export type ListingTrip = {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  pricePiasters: number;
+  childPricePiasters: number | null;
+  durationHours: number | null;
+  durationDays: number | null;
+  durationNights: number | null;
+  hasMandatoryFees: boolean;
+  isFeatured: boolean;
+  firstPublishedAt: string;
+  updatedAt: string;
+  agency: {
+    id: string;
+    name: string;
+    nameAr: string | null;
+    logoPath: string | null;
+    tagline: string | null;
+  };
+  destination: { id: string; slug: string; name: string; imagePath: string | null };
+  cover: { path: string; caption: string | null } | null;
+};
+
+/** Inclusive price bounds in piasters; null means open on that side. */
+export type PiasterBounds = { min: number | null; max: number | null };
+
+/** AC-5: whole EGP bounds as piasters (06a; the display currency turns its own bounds into these). */
+export function egpBounds(state: Pick<ListingState, "min" | "max">): PiasterBounds {
+  return {
+    min: state.min === null ? null : state.min * 100,
+    max: state.max === null ? null : state.max * 100,
+  };
+}
+
+/** AC-5: hours below 4, 4 to 8 inclusive, above 8, or stored as days and nights. */
+export function durationBucket(
+  trip: Pick<ListingTrip, "durationHours" | "durationDays">,
+): DurationBucket | null {
+  if (trip.durationHours !== null) {
+    if (trip.durationHours < 4) return "under4";
+    if (trip.durationHours <= 8) return "half";
+    return "full";
+  }
+  return trip.durationDays !== null ? "multi" : null;
+}
+
+/** AC-4: every word appears in at least one of title, summary, destination, agency (either name). */
+export function matchesSearch(trip: ListingTrip, words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  const fields = [
+    trip.title,
+    trip.summary ?? "",
+    trip.destination.name,
+    trip.agency.name,
+    trip.agency.nameAr ?? "",
+  ].map((field) => field.toLowerCase());
+  return words.every((word) => fields.some((field) => field.includes(word)));
+}
+
+export function filterTrips(
+  trips: readonly ListingTrip[],
+  state: Pick<ListingState, "words" | "dur">,
+  bounds: PiasterBounds,
+  destinationSlug: string | null = null,
+): ListingTrip[] {
+  return trips.filter((trip) => {
+    if (destinationSlug !== null && trip.destination.slug !== destinationSlug) return false;
+    if (!matchesSearch(trip, state.words)) return false;
+    if (bounds.min !== null && trip.pricePiasters < bounds.min) return false;
+    if (bounds.max !== null && trip.pricePiasters > bounds.max) return false;
+    if (state.dur.length > 0) {
+      const bucket = durationBucket(trip);
+      if (bucket === null || !state.dur.includes(bucket)) return false;
+    }
+    return true;
+  });
+}
+
+function compareInstants(a: string, b: string): number {
+  const difference = Date.parse(a) - Date.parse(b);
+  if (difference !== 0 && !Number.isNaN(difference)) return difference;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Newest first by first publish time, then trip id, so the order never depends on the database. */
+export function newestFirst(a: ListingTrip, b: ListingTrip): number {
+  const byTime = compareInstants(b.firstPublishedAt, a.firstPublishedAt);
+  if (byTime !== 0) return byTime;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+/** AC-6: price either way with newest, then id, breaking ties. No ranking exists (rule 2). */
+export function sortTrips(trips: readonly ListingTrip[], sort: SortKey): ListingTrip[] {
+  return [...trips].sort((a, b) => {
+    if (sort === "price_asc" && a.pricePiasters !== b.pricePiasters) {
+      return a.pricePiasters - b.pricePiasters;
+    }
+    if (sort === "price_desc" && a.pricePiasters !== b.pricePiasters) {
+      return b.pricePiasters - a.pricePiasters;
+    }
+    return newestFirst(a, b);
+  });
+}
+
+export type ListingPage = {
+  items: ListingTrip[];
+  total: number;
+  page: number;
+  lastPage: number;
+  /** The requested page is past the last one: the page redirects (page 1 never is). */
+  outOfRange: boolean;
+};
+
+/** AC-1: the last page is at least 1, so an empty list is page 1 and never redirects. */
+export function pageOf(trips: readonly ListingTrip[], page: number, size: number): ListingPage {
+  const total = trips.length;
+  const lastPage = Math.max(1, Math.ceil(total / size));
+  const outOfRange = page > lastPage;
+  const from = (page - 1) * size;
+  return {
+    items: outOfRange ? [] : trips.slice(from, from + size),
+    total,
+    page,
+    lastPage,
+    outOfRange,
+  };
+}
+
+/** AC-5 hint: the lowest and highest adult price (piasters) among the trips, or null when none. */
+export function priceRange(trips: readonly ListingTrip[]): { min: number; max: number } | null {
+  const first = trips[0];
+  if (!first) return null;
+  let min = first.pricePiasters;
+  let max = first.pricePiasters;
+  for (const trip of trips) {
+    if (trip.pricePiasters < min) min = trip.pricePiasters;
+    if (trip.pricePiasters > max) max = trip.pricePiasters;
+  }
+  return { min, max };
+}
+
+/** AC-2: the card says "per adult" exactly when the trip page does, that is when a child price exists. */
+export function priceUnit(trip: Pick<ListingTrip, "childPricePiasters">): "perPerson" | "perAdult" {
+  return trip.childPricePiasters === null ? "perPerson" : "perAdult";
+}

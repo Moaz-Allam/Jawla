@@ -8,19 +8,20 @@ import {
   sentryEnvironment,
 } from "../sentry.shared";
 import { isStaffPath } from "./lib/auth/paths";
-import { scrubRecordingEvent, stripSensitiveParams } from "./lib/observability/pii";
+import {
+  hasSensitiveParams,
+  scrubAnalyticsEvent,
+  scrubRecordingEvent,
+  stripSensitiveParams,
+} from "./lib/observability/pii";
 
 // Staff pages show temporary passwords, staff email, and phone: no recorder starts there (spec 0002
 // AC-16). StaffPrivacy stops one already running after client navigation from a public page.
 const onStaffPage = isStaffPath(window.location.pathname);
 
-const URL_PROPERTIES = [
-  "$current_url",
-  "$referrer",
-  "$initial_current_url",
-  "$initial_referrer",
-  "$pathname",
-];
+// Sentry's replay records the page address and links as they are (no hook can scrub its snapshots),
+// so it stays off while the address carries search text or a token (spec 0005 AC-16).
+const onSensitiveAddress = hasSensitiveParams(window.location.href);
 
 // This file configures the initialization of Sentry on the client.
 // The added config here will be used whenever a users loads a page in their browser.
@@ -32,7 +33,8 @@ Sentry.init({
   // Replay integration defaults mask all text and block all media.
   integrations: [
     Sentry.replayIntegration({
-      // The page address in replay meta events loses access tokens like every other URL.
+      // Runs on Sentry's own replay events (breadcrumbs, navigation spans), not on DOM snapshots:
+      // URLs there lose access tokens and search text like every other URL.
       beforeAddRecordingEvent: (event) => scrubRecordingEvent(event),
     }),
   ],
@@ -43,7 +45,7 @@ Sentry.init({
   // General session recording is PostHog's job; Sentry records only sessions that hit an error,
   // so phones don't run two full recorders.
   replaysSessionSampleRate: 0,
-  replaysOnErrorSampleRate: onStaffPage ? 0 : 1.0,
+  replaysOnErrorSampleRate: onStaffPage || onSensitiveAddress ? 0 : 1.0,
 
   dataCollection: sentryDataCollection,
   beforeSend: scrubEvent,
@@ -51,13 +53,36 @@ Sentry.init({
   beforeBreadcrumb: scrubBreadcrumb,
 });
 
+// Sentry's replay notes the current address when it starts, so it buffers again only once the
+// address is the clean page the navigation was heading to (no transition end hook exists here).
+let replayResumeTimer: number | undefined;
+
+function resumeReplayAt(target: string) {
+  window.clearInterval(replayResumeTimer);
+  const giveUpAt = Date.now() + 10_000;
+  // The next navigation replaces or clears this timer, so it only waits for the target or gives up.
+  replayResumeTimer = window.setInterval(() => {
+    const arrived = window.location.href === target;
+    if (arrived) Sentry.getReplay()?.startBuffering();
+    if (arrived || Date.now() > giveUpAt) window.clearInterval(replayResumeTimer);
+  }, 100);
+}
+
 // Runs before a client navigation renders: stop recorders before a staff page's first snapshot,
-// not after it (StaffPrivacy is a backstop that runs after mount).
+// not after it (StaffPrivacy is a backstop that runs after mount). Sentry's replay also pauses before
+// an address with search text and buffers again on the next clean public page.
 export function onRouterTransitionStart(href: string, navigationType: string) {
   Sentry.captureRouterTransitionStart(href, navigationType);
-  if (isStaffPath(new URL(href, window.location.origin).pathname)) {
+  const url = new URL(href, window.location.origin);
+  if (isStaffPath(url.pathname)) {
+    window.clearInterval(replayResumeTimer);
     if (posthog.__loaded) posthog.stopSessionRecording();
     void Sentry.getReplay()?.stop();
+  } else if (hasSensitiveParams(url.href)) {
+    window.clearInterval(replayResumeTimer);
+    void Sentry.getReplay()?.stop();
+  } else {
+    resumeReplayAt(url.href);
   }
 }
 
@@ -78,21 +103,13 @@ if (projectToken) {
       maskAllInputs: true,
       // Wrap any element that displays PII (e.g. traveler names) with data-ph-mask.
       maskTextSelector: "[data-ph-mask]",
+      // Recorded links and head tags repeat the page address, search text included (spec 0005
+      // AC-16). Snapshots are compressed before before_send, so URLs are scrubbed as they are recorded.
+      maskAttributeFn: (_name, value) => stripSensitiveParams(value),
     },
-    // Booking-access links may carry tokens or contact details in the URL (rule 3).
-    before_send: (event) => {
-      if (!event?.properties) return event;
-      for (const key of URL_PROPERTIES) {
-        const value = event.properties[key];
-        if (typeof value === "string") event.properties[key] = stripSensitiveParams(value);
-      }
-      // Replay snapshots carry the page address inside their meta events (G1 review 2026-10-11).
-      const snapshots: unknown = event.properties.$snapshot_data;
-      if (Array.isArray(snapshots)) {
-        event.properties.$snapshot_data = snapshots.map((item) => scrubRecordingEvent(item));
-      }
-      return event;
-    },
+    // Booking-access links may carry tokens or contact details in the URL (rule 3), and listing
+    // addresses carry search text: every address PostHog attaches is scrubbed.
+    before_send: (event) => (event ? scrubAnalyticsEvent(event) : event),
     debug: process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_POSTHOG_DEBUG === "1",
   });
 }

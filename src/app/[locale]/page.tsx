@@ -1,34 +1,83 @@
-import { useLocale, useTranslations } from "next-intl";
-import { setRequestLocale } from "next-intl/server";
-import { use } from "react";
-import { Logo } from "@/components/brand/logo";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { hasLocale } from "next-intl";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { HomepageViewed } from "@/components/discovery/discovery-events";
+import {
+  DestinationTiles,
+  FeaturedTrips,
+  HomeHero,
+  HowBookingWorks,
+  SupportBand,
+  TrustSection,
+} from "@/components/discovery/home-sections";
+import { PublicFooter } from "@/components/public/public-footer";
+import { PublicHeader } from "@/components/public/public-header";
 import { brand } from "@/config/brand";
-import { Link } from "@/i18n/navigation";
-import type { AppLocale } from "@/i18n/routing";
+import { platform } from "@/config/platform";
+import { routing } from "@/i18n/routing";
+import { nextByTrip } from "@/lib/discovery/cards";
+import { destinationsWithTrips, featuredRow, partnerAgencies } from "@/lib/discovery/home";
+import { loadHeroImagePath, loadNextDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
+import { pageMetadata } from "@/lib/discovery/seo";
+import { emailStatus } from "@/lib/email";
+import { mediaUrl } from "@/lib/trips/media-url";
 
-type Props = { params: Promise<{ locale: AppLocale }> };
+type Props = { params: Promise<{ locale: string }> };
 
-// Placeholder home (position 00). Proves tokens, fonts, brand config, and EN/AR + RTL end to end.
-export default function HomePage({ params }: Props) {
-  const { locale } = use(params);
+// The home page (spec 0005 AC-9 to AC-12): hero with search, featured destinations, featured trips,
+// how booking works, trust with the partner agencies, and support. A section with nothing to show is
+// left out. Rendered on every request, so a featured change or an unpublish shows at once.
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: "discovery.home" });
+  const tHome = await getTranslations({ locale, namespace: "home" });
+  const hero = await loadHeroImagePath();
+  return pageMetadata({
+    locale,
+    brandName: brand.name[locale],
+    title: t("metaTitle", { brand: brand.name[locale] }),
+    description: `${tHome("tagline")} ${t("supporting")}`,
+    path: "/",
+    search: "",
+    indexable: true,
+    ogImage: hero ? { url: mediaUrl(hero) } : null,
+  });
+}
+
+export default async function HomePage({ params }: Props) {
+  await connection();
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const t = useTranslations("home");
-  const otherLocale: AppLocale = useLocale() === "ar" ? "en" : "ar";
+
+  const [trips, heroImagePath] = await Promise.all([loadVisibleTrips(), loadHeroImagePath()]);
+  const featured = featuredRow(trips, platform.homeFeaturedCount);
+  const next = nextByTrip(await loadNextDepartures(featured.map((trip) => trip.id)));
+  const destinations = destinationsWithTrips(trips).slice(0, platform.homeDestinationsMax);
+  const emailOn = emailStatus().on;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-4 py-12">
-      <Logo label={brand.name[locale]} className="h-10 self-start text-primary" />
-      <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("tagline")}</h1>
-      <p className="text-body text-ink-muted">{t("comingSoon")}</p>
-      <div>
-        <Link
-          href="/"
-          locale={otherLocale}
-          className="inline-flex min-h-11 items-center rounded-control border border-primary bg-surface px-5 text-body font-semibold text-primary transition-colors hover:bg-primary hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          {t("switchLanguage")}
-        </Link>
-      </div>
-    </main>
+    <>
+      <PublicHeader locale={locale} />
+      <main className="flex flex-1 flex-col gap-12 pb-12 lg:gap-16">
+        <HomeHero locale={locale} heroImagePath={heroImagePath} />
+        <DestinationTiles locale={locale} destinations={destinations} />
+        <FeaturedTrips locale={locale} trips={featured} nextByTrip={next} />
+        <HowBookingWorks locale={locale} emailOn={emailOn} />
+        <TrustSection
+          locale={locale}
+          emailOn={emailOn}
+          agencies={partnerAgencies(trips, locale, platform.partnerAgenciesMax)}
+        />
+        <SupportBand locale={locale} />
+      </main>
+      <PublicFooter locale={locale} />
+      <HomepageViewed locale={locale} />
+    </>
   );
 }
