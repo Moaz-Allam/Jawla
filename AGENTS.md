@@ -13,9 +13,9 @@ Positions 02 to 04 merged. Position 05 (XPay payment, confirmation, emails; spec
 the G1 security fixes and the Leal logo) merged 2026-10-12 (PR #9); its migration `payments` is on the
 cloud project. The owner reported the XPay, `CRON_SECRET`, Resend, and Vault steps (S1, S6) done on
 2026-10-12; XPay test mode end to end is not checked yet. Position 06 (discovery pages, search, display
-currency; spec 0005 in two slices, 06a and 06b) has an accepted spec (2026-10-12). Slice 06a is built on
-`pos/06a-discovery` and its migration `discovery` is on the cloud project (2026-10-14); it still needs
-`/check verify`, a fresh review, and a PR. Slice 06b is not built. Position 08 (agency pages; spec 0006,
+currency; spec 0005 in two slices, 06a and 06b) has an accepted spec (2026-10-12). Slice 06a merged
+2026-10-14 (PR #11, after verify and a fresh review; its migrations `discovery` and
+`site_settings_read_grants` are on the cloud project). Slice 06b is not built. Position 08 (agency pages; spec 0006,
 08a and 08b) has an accepted spec (2026-10-13) and is not built. Auth model and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages.

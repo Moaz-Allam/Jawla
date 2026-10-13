@@ -303,6 +303,12 @@ in `project-overview.md` §6).*
   before the next `db push`). **G1 agenda addition:** `api.trips_next_departures` takes up to 48 ids (2,880 seat
   counts in one anonymous call); no page asks for more than 12, so keep it, but rate limit or lower it
   at the same time as the other public read limits.
+- **2026-10-14:** **PR #11 squash-merged to `main` (`4a4db7d`), 5 of 5 CI checks green.** Vercel built and
+  aliased the production deploy by itself (`leal.world`, `jawla-coral.vercel.app`); `/`, `/trips`,
+  `/ar/trips`, `/destinations/dahab`, `/sitemap.xml`, and `/robots.txt` answer 200 there. **Position 06a
+  done.** Owner content steps now open: upload the hero and destination images, flag featured trips, enter
+  agency titles (S15). Next in order: 06b (needs the Vault secret `fx_refresh_url`), 08a agency pages
+  (spec 0006), 07 agency portal.
 - **Next:** owner steps S1 and S6 (done, see the line above) (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
   Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
   production. Spec 0004 is amended and **Accepted** (owner, 2026-10-12). XPay support email sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet, Q24 stays open**.
