@@ -281,6 +281,17 @@ in `project-overview.md` §6).*
   `/sync`: AGENTS.md status (06a built, 06b and spec 0006 not built) and the local `--workers=2` note,
   build-plan 06a row. If review changes the migration, the change ships as a new migration, never an
   edit of the applied file.
+- **2026-10-14:** `/check verify` on 06a passed after the amendments (browser at 360 to 1280px, EN and AR,
+  email on and off; unit 580, pgTAP 655, e2e 19). Found and fixed: `060_discovery` assertions read the
+  whole audit log and failed on a local DB holding e2e rows (now scoped to the test's own entries).
+  PR [#11](https://github.com/Moaz-Allam/Jawla/pull/11) open (06a plus spec 0006 as docs). `/check review`
+  on Sonnet (author Opus; `docs/reviews/2026-10-14-pos-06a-discovery.md`): **Changes requested**, 0 blockers,
+  2 majors, 3 minors, 6 nits, all open. Majors: search text still reaches Sentry in the `Referer` header
+  and span attribute (add `referer` to the `httpHeaders` deny list and scrub `request.headers`), and
+  PostHog heatmap events key `$heatmap_data` by the full address (set `capture_heatmaps: false`, scrub
+  object keys). Minors: `site_settings.updated_by` readable by any signed in user (new migration, narrow
+  the grant), a failed next dates call is a 500 on the front door, no unit tests for the content schemas
+  and the language switch allowlist. Fix before merge.
 - **Next:** owner steps S1 and S6 (done, see the line above) (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
   Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
   production. Spec 0004 is amended and **Accepted** (owner, 2026-10-12). XPay support email sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet, Q24 stays open**.
