@@ -1,9 +1,15 @@
 import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { LEGAL_PATHS } from "@/lib/legal/content";
+
+const LINK =
+  "text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 /**
  * Spec 0004 AC-14: the cancellation rules the tourist agrees to, with the hours snapshotted on the
  * booking (rule 2), and the acceptance line (checkout only; the booking page shows the rules alone).
+ * The acceptance line links the terms and privacy pages in a new tab, so the hold stays open.
  */
 export async function CheckoutPolicy({
   hours,
@@ -26,7 +32,22 @@ export async function CheckoutPolicy({
         <li>{rules("late", { hours })}</li>
         <li>{rules("agency")}</li>
       </ul>
-      {showAcceptance && <p className="text-small font-semibold text-ink">{t("accept")}</p>}
+      {showAcceptance && (
+        <p className="text-small font-semibold text-ink">
+          {t.rich("accept", {
+            terms: (chunks) => (
+              <Link href={LEGAL_PATHS.terms} target="_blank" rel="noopener" className={LINK}>
+                {chunks}
+              </Link>
+            ),
+            privacy: (chunks) => (
+              <Link href={LEGAL_PATHS.privacy} target="_blank" rel="noopener" className={LINK}>
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
+      )}
     </section>
   );
 }

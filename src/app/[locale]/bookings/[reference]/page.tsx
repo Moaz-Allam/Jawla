@@ -8,6 +8,7 @@ import { BookingActions } from "@/components/bookings/booking-actions";
 import { CheckoutPolicy } from "@/components/checkout/checkout-policy";
 import { PaymentReturn } from "@/components/checkout/payment-return";
 import { SupportLine } from "@/components/checkout/support-line";
+import { LegalFooter } from "@/components/legal/legal-links";
 import { PublicHeader } from "@/components/public/public-header";
 import { Itinerary } from "@/components/trips/itinerary";
 import { buttonClasses } from "@/components/ui/button";
@@ -171,6 +172,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
       <main className="mx-auto flex max-w-page flex-col gap-6 px-4 pt-6 pb-16 lg:px-6 print:max-w-none print:p-0">
         {content}
       </main>
+      <LegalFooter locale={locale} />
     </>
   );
 }
