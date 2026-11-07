@@ -54,7 +54,15 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   await visitor.getByText("Show order summary").click();
   await expect(visitor.getByText("2 adults").first()).toBeVisible();
   await expect(visitor.getByText(/EGP\s3,000/).first()).toBeVisible();
-  await expect(visitor.getByText("By paying you accept the cancellation policy.")).toBeVisible();
+  await expect(visitor.getByText(/By paying you accept the cancellation policy/)).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Terms and conditions" })).toHaveAttribute(
+    "href",
+    "/terms",
+  );
+  await expect(visitor.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
+    "href",
+    "/privacy",
+  );
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // AC-15: every wrong field is marked at once (paying is covered in payment.spec.ts).

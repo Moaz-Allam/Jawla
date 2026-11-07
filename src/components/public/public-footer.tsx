@@ -1,12 +1,16 @@
 import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { cairoToday } from "@/lib/departures/time";
 
-/** Footer for the discovery pages (spec 0005): brand, one factual line, all trips, language. */
+/**
+ * Footer for the discovery and legal pages (spec 0005): brand, one factual line, all trips, the
+ * terms and privacy links, language.
+ */
 export async function PublicFooter({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "discovery.footer" });
   const year = cairoToday().slice(0, 4);
@@ -28,6 +32,7 @@ export async function PublicFooter({ locale }: { locale: AppLocale }) {
           >
             {t("allTrips")}
           </Link>
+          <LegalLinks locale={locale} />
           <LocaleSwitch />
         </div>
       </div>

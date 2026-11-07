@@ -424,7 +424,7 @@ describe("search engine metadata (AC-15)", () => {
     expect(metadata.robots).toEqual({ index: true, follow: true });
   });
 
-  it("lists home, the listing, destinations with trips, and trips in both languages", () => {
+  it("lists home, the listing, destinations with trips, trips, and the legal pages in both languages", () => {
     const base = new URL("https://leal.world");
     const a = trip({ slug: "nile-felucca", updatedAt: "2026-10-03T10:00:00+00:00" });
     const b = trip({
@@ -447,7 +447,14 @@ describe("search engine metadata (AC-15)", () => {
       "https://leal.world/ar/trips/nile-felucca",
       "https://leal.world/trips/siwa-oasis",
       "https://leal.world/ar/trips/siwa-oasis",
+      "https://leal.world/terms",
+      "https://leal.world/ar/terms",
+      "https://leal.world/privacy",
+      "https://leal.world/ar/privacy",
     ]);
+    expect(entries.find((entry) => entry.url.endsWith("/ar/privacy"))?.lastModified).toBe(
+      "2026-11-06",
+    );
     expect(entries[0]?.lastModified).toBe("2026-10-09T10:00:00+00:00");
     expect(entries.find((entry) => entry.url.endsWith("/destinations/dahab"))?.lastModified).toBe(
       "2026-10-03T10:00:00+00:00",

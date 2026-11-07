@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
 import { type AppLocale, routing } from "@/i18n/routing";
+import { LEGAL_EFFECTIVE_DATE, LEGAL_PATHS } from "@/lib/legal/content";
 import { localePath } from "@/lib/site";
 import { destinationsWithTrips } from "./home";
 import type { ListingTrip } from "./listing";
@@ -62,8 +63,8 @@ function newest(instants: readonly string[]): string | undefined {
 }
 
 /**
- * AC-15: home, the listing, every destination with a visible trip, and every visible trip, each in
- * both languages with alternates. A destination's last modified time is its newest trip's.
+ * AC-15: home, the listing, every destination with a visible trip, every visible trip, and the terms
+ * and privacy pages, each in both languages with alternates. A destination's last modified time is its newest trip's.
  */
 export function sitemapEntries(trips: readonly ListingTrip[], base: URL): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
@@ -86,6 +87,8 @@ export function sitemapEntries(trips: readonly ListingTrip[], base: URL): Metada
     add(`/destinations/${destination.slug}`, newest(own.map((trip) => trip.updatedAt)));
   }
   for (const trip of trips) add(`/trips/${trip.slug}`, trip.updatedAt);
+  add(LEGAL_PATHS.terms, LEGAL_EFFECTIVE_DATE);
+  add(LEGAL_PATHS.privacy, LEGAL_EFFECTIVE_DATE);
   return entries;
 }
 
