@@ -221,3 +221,10 @@ Set at position 00 (2026-09-27):
 - Unexpected errors throw; Sentry captures them (`onRequestError`, `global-error.tsx`). Log context
   with `logger.error` using IDs and booking references, never PII.
 - Never show raw error text to users (brief §37).
+
+## Display currency (position 06b)
+
+- Converted amounts come only from `convertPiasters` and `formatUnits` (`src/lib/fx/convert.ts`), never a float multiply; filter bounds only from `piasterBounds`. Never store, snapshot, email, or send a converted amount to the payment provider.
+- Server components read the visitor's currency and fresh rates only through `displayContext()` (one read per request); show an estimate with `PriceEstimate` or `estimateText`, and the page's one note with `RatesNote`.
+- Adding a display currency is a migration (the `fx_rates.currency` check) plus `platform.displayCurrencies`; a unit test ties the two.
+- `supabase db query --local` (the e2e `localSql` helper) runs one SQL statement per call; combine steps into one statement (an upsert) or make several calls.

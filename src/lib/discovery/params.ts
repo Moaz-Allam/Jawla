@@ -1,4 +1,5 @@
 import { platform } from "@/config/platform";
+import { type DisplayCurrency, isDisplayCurrency } from "@/lib/fx/convert";
 
 // Listing state from the URL (spec 0005 AC-4, AC-5, AC-7). Every value is normalized here, and a
 // value counts only when it is valid and not its default: a GET form sent without JavaScript (which
@@ -23,9 +24,14 @@ export type ListingState = {
   q: string;
   /** Lowercased search words, at most `platform.searchMaxWords`. */
   words: string[];
-  /** Whole units of the price currency (EGP in 06a), inclusive. */
+  /** Whole units of the price currency (`cur`, else EGP), inclusive. */
   min: number | null;
   max: number | null;
+  /**
+   * 06b (AC-24): the currency `min` and `max` are typed in; null means EGP. Kept only with a bound,
+   * so `cur` alone (or `cur=EGP`) never reaches a link.
+   */
+  cur: DisplayCurrency | null;
   /** Ticked duration buckets in their fixed order, no repeats. */
   dur: DurationBucket[];
   sort: SortKey;
@@ -33,12 +39,13 @@ export type ListingState = {
 };
 
 /** The parts of the state a link carries. */
-export type ListingLink = Pick<ListingState, "q" | "min" | "max" | "dur" | "sort" | "page">;
+export type ListingLink = Pick<ListingState, "q" | "min" | "max" | "cur" | "dur" | "sort" | "page">;
 
 export const DEFAULT_LINK: ListingLink = {
   q: "",
   min: null,
   max: null,
+  cur: null,
   dur: [],
   sort: "newest",
   page: 1,
@@ -128,11 +135,14 @@ export function parseListingParams(params: SearchParams): ListingState {
   let min = parsePriceBound(first(params.min));
   let max = parsePriceBound(first(params.max));
   if (min !== null && max !== null && min > max) [min, max] = [max, min];
+  const rawCur = first(params.cur);
+  const cur = (min !== null || max !== null) && isDisplayCurrency(rawCur) ? rawCur : null;
   return {
     q,
     words: searchWords(q),
     min,
     max,
+    cur,
     dur: parseDurations(params.dur),
     sort: parseSort(params.sort),
     page: parseListingPage(params.page),
@@ -157,6 +167,7 @@ export function listingQuery(link: ListingLink): string {
   if (link.q) params.set("q", link.q);
   if (link.min !== null) params.set("min", String(link.min));
   if (link.max !== null) params.set("max", String(link.max));
+  if (link.cur !== null && (link.min !== null || link.max !== null)) params.set("cur", link.cur);
   for (const bucket of link.dur) params.append("dur", bucket);
   if (link.sort !== "newest") params.set("sort", link.sort);
   if (link.page > 1) params.set("page", String(link.page));

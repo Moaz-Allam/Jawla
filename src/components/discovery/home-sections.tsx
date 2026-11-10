@@ -1,3 +1,4 @@
+import { RatesNote } from "@/components/fx/price-estimate";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { buttonClasses } from "@/components/ui/button";
@@ -176,6 +177,10 @@ export async function FeaturedTrips({
       </div>
       <div className="mt-4">
         <TripGrid trips={trips} nextByTrip={nextByTrip} locale={locale} layout="row" />
+      </div>
+      {/* Spec 0005 AC-25: the one estimates note on the home page, under the converted card prices. */}
+      <div className="mt-3">
+        <RatesNote locale={locale} />
       </div>
     </section>
   );

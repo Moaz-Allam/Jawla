@@ -62,7 +62,7 @@ export default async function HomePage({ params }: Props) {
 
   return (
     <>
-      <PublicHeader locale={locale} />
+      <PublicHeader locale={locale} currency />
       <main className="flex flex-1 flex-col gap-12 pb-12 lg:gap-16">
         <HomeHero locale={locale} heroImagePath={heroImagePath} />
         <DestinationTiles locale={locale} destinations={destinations} />

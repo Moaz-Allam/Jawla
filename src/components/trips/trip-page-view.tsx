@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { estimateText, RatesNote } from "@/components/fx/price-estimate";
 import { buttonClasses } from "@/components/ui/button";
 import {
   ChatIcon,
@@ -124,6 +125,11 @@ export async function TripPageView({
           age: formatNumber(trip.child_max_age, locale),
         };
   const perUnit = childPrice ? t("price.perAdult") : t("price.perPerson");
+  // Spec 0005 AC-21: the display currency estimate under the adult price, never in the admin preview.
+  const estimate =
+    preview || trip.price_per_person_piasters === null
+      ? null
+      : await estimateText(trip.price_per_person_piasters, locale);
 
   const costAmount = (cost: ExtraCost) =>
     cost.amount_piasters === undefined
@@ -147,6 +153,11 @@ export async function TripPageView({
       ) : (
         (missing("price") ?? <p className="text-body text-ink-muted">{t("price.missing")}</p>)
       )}
+      {estimate && (
+        <p className="text-body text-ink-muted" dir="auto">
+          {estimate}
+        </p>
+      )}
       {price && childPrice && (
         <p className="text-body text-ink" dir="auto">
           {t("price.childLine", childPrice)}
@@ -160,6 +171,7 @@ export async function TripPageView({
           {t("price.mandatoryFees")}
         </a>
       )}
+      {estimate && <RatesNote locale={locale} />}
     </div>
   );
 
@@ -582,6 +594,11 @@ export async function TripPageView({
               </p>
             ) : (
               <p className="text-small text-ink-muted">{t("price.missing")}</p>
+            )}
+            {estimate && (
+              <p className="text-small text-ink-muted" dir="auto">
+                {estimate}
+              </p>
             )}
             {feesLine && (
               <a
