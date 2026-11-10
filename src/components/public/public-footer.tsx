@@ -24,6 +24,7 @@ export async function PublicFooter({ locale }: { locale: AppLocale }) {
           <p className="text-small text-ink-muted">
             {t("rights", { year, brand: brand.name[locale] })}
           </p>
+          <p className="text-small text-ink-muted">{t("location")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
