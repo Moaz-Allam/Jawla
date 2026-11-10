@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
+import { CurrencyPicker } from "@/components/fx/currency-picker";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { SearchIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
@@ -17,9 +18,12 @@ import { localePath } from "@/lib/site";
 export async function PublicHeader({
   locale,
   search = "none",
+  currency = false,
 }: {
   locale: AppLocale;
   search?: "none" | "icon" | "full";
+  /** The display currency picker (spec 0005 AC-20): discovery and trip pages only. */
+  currency?: boolean;
 }) {
   const t = await getTranslations({ locale, namespace: "trip.header" });
   const ts = await getTranslations({ locale, namespace: "discovery.header" });
@@ -73,6 +77,7 @@ export async function PublicHeader({
               <SearchIcon />
             </Link>
           )}
+          {currency && <CurrencyPicker locale={locale} />}
           <LocaleSwitch />
         </div>
       </div>

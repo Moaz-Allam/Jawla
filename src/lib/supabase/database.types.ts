@@ -16,6 +16,9 @@ export type Database = {
               "allocated_seats": number,"available_seats": number,"cancelled_at": string,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
             }[]
                            },
+"apply_fx_rates":
+{ Args: { "p_rates": Json,"p_source_next_update_at": string,"p_source_updated_at": string }; Returns: string
+                           },
 "apply_payment_result":
 { Args: { "p_amount_piasters": number,"p_currency": string,"p_event_id": string,"p_event_type": string,"p_failed_reason": string,"p_livemode": boolean,"p_paid": boolean,"p_payment_id": string,"p_payment_intent_id": string,"p_provider": string,"p_session_id": string }; Returns: {
               "booking_id": string,"email_confirmation_due": boolean,"email_ops_due": boolean,"email_refund_due": boolean,"newly_confirmed": boolean,"outcome": string,"payment_id": string,"reason": string,"refund_id": string,"trip_hidden": boolean
@@ -208,6 +211,19 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string | null,"name"?: string,"slug"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"fx_rates": {
+                  Row: {
+                    "currency": string,"fetched_at": string,"per_egp_e10": number,"source_next_update_at": string,"source_updated_at": string
+                  }
+                  Insert: {
+                    "currency": string,"fetched_at"?: string,"per_egp_e10": number,"source_next_update_at": string,"source_updated_at": string
+                  }
+                  Update: {
+                    "currency"?: string,"fetched_at"?: string,"per_egp_e10"?: number,"source_next_update_at"?: string,"source_updated_at"?: string
                   }
                   Relationships: [
                     

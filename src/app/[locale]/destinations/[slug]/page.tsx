@@ -14,9 +14,11 @@ import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { displayContext } from "@/lib/fx/display";
+import { priceFilter } from "@/lib/fx/filter";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 import { destinationsWithTrips } from "@/lib/discovery/home";
-import { egpBounds, filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
+import { filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
 import { listingQuery, parseListingParams, type SearchParams } from "@/lib/discovery/params";
 import { loadCardDepartures, loadDestinations, loadVisibleTrips } from "@/lib/discovery/queries";
 import { listingIndexable, pageMetadata } from "@/lib/discovery/seo";
@@ -70,10 +72,13 @@ export default async function DestinationPage({ params, searchParams }: Props) {
   if (!destination) notFound();
   const t = await getTranslations({ locale, namespace: "discovery.destination" });
 
-  const state = parseListingParams(await searchParams);
+  // Spec 0005 AC-24: `min` and `max` in the URL's `cur` (EGP without it); dropped without a fresh rate.
+  const display = await displayContext();
+  const price = priceFilter(parseListingParams(await searchParams), display.fresh, display.chosen);
+  const state = price.state;
   const trips = await loadVisibleTrips();
   const inScope = trips.filter((trip) => trip.destination.slug === slug);
-  const matches = sortTrips(filterTrips(trips, state, egpBounds(state), slug), state.sort);
+  const matches = sortTrips(filterTrips(trips, state, price.bounds, slug), state.sort);
   const page = pageOf(matches, state.page, platform.listingPageSize);
   const basePath = `/destinations/${slug}`;
   if (page.outOfRange) {
@@ -83,7 +88,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PublicHeader locale={locale} search="icon" />
+      <PublicHeader locale={locale} search="icon" currency />
       <main className="flex-1">
         <section
           aria-labelledby="destination-title"
@@ -144,6 +149,8 @@ export default async function DestinationPage({ params, searchParams }: Props) {
           destinations={destinationsWithTrips(trips)}
           currentDestination={slug}
           priceRange={priceRange(inScope)}
+          priceForm={price.form}
+          filterDropped={price.dropped}
           emptyScope={inScope.length === 0}
           emptyScopeMessage={{
             title: t("empty"),

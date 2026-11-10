@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import { PriceEstimate } from "@/components/fx/price-estimate";
 import { CalendarIcon, ChevronEndIcon, ClockIcon } from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -110,6 +111,7 @@ export async function TripCard({
             <span className="font-bold">{formatEgp(trip.pricePiasters, locale)}</span>{" "}
             <span className="text-small text-ink-muted">{t(priceUnit(trip))}</span>
           </p>
+          <PriceEstimate piasters={trip.pricePiasters} locale={locale} />
           {trip.hasMandatoryFees && <p className="text-small text-ink-muted">{t("fees")}</p>}
           {!datesUnavailable && (
             <p className="flex items-center gap-1.5 text-small">

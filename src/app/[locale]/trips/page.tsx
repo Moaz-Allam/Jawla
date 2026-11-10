@@ -10,8 +10,10 @@ import { PublicHeader } from "@/components/public/public-header";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { routing } from "@/i18n/routing";
+import { displayContext } from "@/lib/fx/display";
+import { priceFilter } from "@/lib/fx/filter";
 import { destinationsWithTrips } from "@/lib/discovery/home";
-import { egpBounds, filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
+import { filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
 import { listingQuery, parseListingParams, type SearchParams } from "@/lib/discovery/params";
 import { loadCardDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
 import { listingIndexable, pageMetadata } from "@/lib/discovery/seo";
@@ -51,9 +53,12 @@ export default async function TripsPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "discovery.listing" });
 
-  const state = parseListingParams(await searchParams);
+  // Spec 0005 AC-24: `min` and `max` in the URL's `cur` (EGP without it); dropped without a fresh rate.
+  const display = await displayContext();
+  const price = priceFilter(parseListingParams(await searchParams), display.fresh, display.chosen);
+  const state = price.state;
   const trips = await loadVisibleTrips();
-  const matches = sortTrips(filterTrips(trips, state, egpBounds(state)), state.sort);
+  const matches = sortTrips(filterTrips(trips, state, price.bounds), state.sort);
   const page = pageOf(matches, state.page, platform.listingPageSize);
   if (page.outOfRange) {
     redirect(`${localePath(locale, "/trips")}${listingQuery({ ...state, page: page.lastPage })}`);
@@ -62,7 +67,7 @@ export default async function TripsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PublicHeader locale={locale} />
+      <PublicHeader locale={locale} currency />
       <main className="flex-1">
         <ListingView
           locale={locale}
@@ -80,6 +85,8 @@ export default async function TripsPage({ params, searchParams }: Props) {
           destinations={destinationsWithTrips(trips)}
           currentDestination={null}
           priceRange={priceRange(trips)}
+          priceForm={price.form}
+          filterDropped={price.dropped}
           emptyScope={trips.length === 0}
           emptyScopeMessage={{ title: t("noTrips"), hint: t("noTripsHint") }}
         />

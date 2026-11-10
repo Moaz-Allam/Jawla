@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { RatesNote } from "@/components/fx/price-estimate";
 import { buttonClasses } from "@/components/ui/button";
 import { CloseIcon, SearchIcon, SlidersIcon } from "@/components/ui/icons";
 import { platform } from "@/config/platform";
@@ -7,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import type { NextDeparture } from "@/lib/discovery/cards";
 import type { DestinationSummary } from "@/lib/discovery/home";
+import { type ChosenCurrency, convertPiasters, formatUnits } from "@/lib/fx/convert";
 import type { ListingPage } from "@/lib/discovery/listing";
 import {
   DEFAULT_LINK,
@@ -43,6 +45,12 @@ function Carry({ state, omit }: { state: ListingLink; omit: readonly (keyof List
       )}
       {keep("min") && state.min !== null && <input type="hidden" name="min" value={state.min} />}
       {keep("max") && state.max !== null && <input type="hidden" name="max" value={state.max} />}
+      {keep("min") &&
+        keep("max") &&
+        state.cur !== null &&
+        (state.min !== null || state.max !== null) && (
+          <input type="hidden" name="cur" value={state.cur} />
+        )}
       {keep("dur") &&
         state.dur.map((bucket) => <input key={bucket} type="hidden" name="dur" value={bucket} />)}
       {keep("sort") && state.sort !== "newest" && (
@@ -66,6 +74,10 @@ export type ListingViewProps = {
   currentDestination: string | null;
   /** Lowest and highest price (piasters) among the visible trips in scope, for the hint. */
   priceRange: { min: number; max: number } | null;
+  /** 06b (AC-24): the currency of the price fields, chips, and hint, and its rate (null for EGP). */
+  priceForm: { currency: ChosenCurrency; rateE10: bigint | null };
+  /** 06b (AC-24): a `cur` without a fresh rate dropped the price filter. */
+  filterDropped: boolean;
   /** No visible trip in scope at all, before any search or filter. */
   emptyScope: boolean;
   emptyScopeMessage: { title: string; hint: string; action?: { href: string; label: string } };
@@ -82,11 +94,22 @@ export async function ListingView({
   destinations,
   currentDestination,
   priceRange,
+  priceForm,
+  filterDropped,
   emptyScope,
   emptyScopeMessage,
 }: ListingViewProps) {
   const t = await getTranslations({ locale, namespace: "discovery.listing" });
-  const egp = (whole: number) => formatEgp(whole * 100, locale);
+  const tFx = await getTranslations({ locale, namespace: "fx" });
+  // Whole units in the form's currency (AC-24); piasters converted the same way the cards round them.
+  const money = (whole: number) =>
+    priceForm.currency === "EGP"
+      ? formatEgp(whole * 100, locale)
+      : formatUnits(whole, priceForm.currency, locale);
+  const fromPiasters = (piasters: number) =>
+    priceForm.rateE10 === null
+      ? formatEgp(piasters, locale)
+      : formatUnits(convertPiasters(piasters, priceForm.rateE10), priceForm.currency, locale);
   const filterCount = (state.min !== null || state.max !== null ? 1 : 0) + state.dur.length;
   const clearAll = `${basePath}${listingQuery({ ...DEFAULT_LINK, q: state.q, sort: state.sort })}`;
   const clearSearch = `${basePath}${listingQuery(withChanges(state, { q: "" }))}`;
@@ -94,11 +117,11 @@ export async function ListingView({
 
   const priceChip =
     state.min !== null && state.max !== null
-      ? t("chipPriceRange", { min: egp(state.min), max: egp(state.max) })
+      ? t("chipPriceRange", { min: money(state.min), max: money(state.max) })
       : state.min !== null
-        ? t("chipPriceMin", { min: egp(state.min) })
+        ? t("chipPriceMin", { min: money(state.min) })
         : state.max !== null
-          ? t("chipPriceMax", { max: egp(state.max) })
+          ? t("chipPriceMax", { max: money(state.max) })
           : null;
 
   return (
@@ -194,7 +217,7 @@ export async function ListingView({
                   <div className="grid grid-cols-2 gap-3">
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="filter-min" className="text-small text-ink-muted">
-                        {t("minPrice", { currency: platform.currency })}
+                        {t("minPrice", { currency: priceForm.currency })}
                       </label>
                       <input
                         id="filter-min"
@@ -209,7 +232,7 @@ export async function ListingView({
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="filter-max" className="text-small text-ink-muted">
-                        {t("maxPrice", { currency: platform.currency })}
+                        {t("maxPrice", { currency: priceForm.currency })}
                       </label>
                       <input
                         id="filter-max"
@@ -226,10 +249,10 @@ export async function ListingView({
                   {priceRange && (
                     <p id="filter-price-hint" className="text-small text-ink-muted">
                       {priceRange.min === priceRange.max
-                        ? t("priceHintOne", { price: formatEgp(priceRange.min, locale) })
+                        ? t("priceHintOne", { price: fromPiasters(priceRange.min) })
                         : t("priceHint", {
-                            min: formatEgp(priceRange.min, locale),
-                            max: formatEgp(priceRange.max, locale),
+                            min: fromPiasters(priceRange.min),
+                            max: fromPiasters(priceRange.max),
                           })}
                     </p>
                   )}
@@ -255,6 +278,9 @@ export async function ListingView({
                   ))}
                 </fieldset>
                 <Carry state={state} omit={["min", "max", "dur", "page"]} />
+                {priceForm.currency !== "EGP" && (
+                  <input type="hidden" name="cur" value={priceForm.currency} />
+                )}
                 <div className="flex flex-wrap gap-3">
                   <button type="submit" className={buttonClasses("primary")}>
                     {t("apply")}
@@ -341,6 +367,12 @@ export async function ListingView({
           <p className="text-small text-ink-muted">
             {t("count", { count: page.total, number: formatNumber(page.total, locale) })}
           </p>
+          <RatesNote locale={locale} />
+          {filterDropped && (
+            <p role="status" className="text-small text-ink">
+              {tFx("filterDropped")}
+            </p>
+          )}
         </div>
       )}
 

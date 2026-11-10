@@ -18,6 +18,7 @@ select is(
   ),
   array[
     'admin_trip_departures(p_trip_id uuid): authenticated',
+    'apply_fx_rates(p_rates jsonb, p_source_updated_at timestamp with time zone, p_source_next_update_at timestamp with time zone): service_role',
     'apply_payment_result(p_provider text, p_session_id text, p_payment_id uuid, p_paid boolean, p_failed_reason text, p_amount_piasters integer, p_currency text, p_payment_intent_id text, p_event_id text, p_event_type text, p_livemode boolean): service_role',
     'apply_refund_result(p_provider text, p_provider_refund_id text, p_payment_intent_id text, p_succeeded boolean, p_event_id text, p_event_type text, p_livemode boolean): service_role',
     'checkout_cancel_hold(p_booking_id uuid): service_role',

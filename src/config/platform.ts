@@ -45,4 +45,11 @@ export const platform = {
   /** Search text limits (AC-4). */
   searchMaxLength: 80,
   searchMaxWords: 6,
+  /**
+   * Guest display currencies (spec 0005 slice 06b, AC-20): an estimate under the EGP price, never
+   * charged. Must equal the `fx_rates.currency` check; adding one is a migration.
+   */
+  displayCurrencies: ["USD", "EUR", "GBP"],
+  /** Estimates hide when the feed's last update is older than this (AC-23). */
+  ratesMaxAgeDays: 3,
 } as const;

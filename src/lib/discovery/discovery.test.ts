@@ -134,6 +134,7 @@ describe("listing parameters (AC-4, AC-5, AC-7)", () => {
         q: "desert safari",
         min: 100,
         max: 900,
+        cur: null,
         dur: ["under4", "multi"],
         sort: "price_asc",
         page: 2,

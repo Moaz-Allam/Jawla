@@ -130,6 +130,16 @@ export async function seed({ adminPassword, agencyPassword } = {}) {
     display_name: SEED.agencyUser.displayName,
   });
 
+  // Sample display currency rates (spec 0005 slice 06b), so local pages can show estimates without
+  // the hourly job (cloud only). An older or equal update time is ignored by the database.
+  const now = new Date();
+  const { error: ratesError } = await admin.schema("api").rpc("apply_fx_rates", {
+    p_rates: { USD: 190000000, EUR: 175000000, GBP: 150000000 },
+    p_source_updated_at: now.toISOString(),
+    p_source_next_update_at: new Date(now.getTime() + 86_400_000).toISOString(),
+  });
+  if (ratesError && ratesError.message !== "rate_out_of_range") throw ratesError;
+
   return passwords;
 }
 
