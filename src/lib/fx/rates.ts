@@ -116,5 +116,8 @@ export async function refreshRates(deps: RefreshDeps = {}): Promise<RefreshSumma
 
   const result = await (deps.apply ?? applyWithSecretKey)(feed.answer);
   if ("error" in result) return fail(`apply_${result.error}`);
-  return { due: true, outcome: result.outcome };
+  // AC-22: an answer that is not newer than the stored one changes nothing and is reported, so a feed
+  // stuck on an old time still alerts (and errors once the stored rates are past the age limit).
+  if (result.outcome === "ignored") return fail("not_newer");
+  return { due: true, outcome: "applied" };
 }

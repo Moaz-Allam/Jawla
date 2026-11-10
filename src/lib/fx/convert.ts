@@ -27,6 +27,8 @@ export function parseChosenCurrency(value: unknown): ChosenCurrency {
 
 /** AC-21: the whole units shown for a price, round half up: floor((p × r + 5×10^11) / 10^12). */
 export function convertPiasters(piasters: number, rateE10: bigint): number {
+  if (!Number.isSafeInteger(piasters))
+    throw new RangeError("convertPiasters needs whole piasters.");
   return Number((BigInt(piasters) * rateE10 + HALF) / DIVISOR);
 }
 

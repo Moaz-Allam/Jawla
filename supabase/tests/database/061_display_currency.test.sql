@@ -3,7 +3,7 @@
 -- band, older answers ignored, future times clamped, all or nothing), and the hourly refresh job.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 -- ---------------------------------------------------------------- table and access
 select has_table('public', 'fx_rates', 'fx_rates exists');
@@ -187,6 +187,13 @@ select results_eq(
   $$ select schedule, command from cron.job where jobname = 'refresh-fx-rates' $$,
   $$ values ('25 * * * *', 'select private.fx_refresh_tick()') $$,
   'the rates refresh runs hourly at minute 25'
+);
+
+-- AC-26: without the Vault secret `fx_refresh_url` (never set locally) the tick does nothing.
+select ok(
+  not exists (select 1 from vault.decrypted_secrets where name = 'fx_refresh_url')
+    and private.fx_refresh_tick() is null,
+  'without its Vault secret the refresh tick returns null and posts nothing'
 );
 
 select * from finish();

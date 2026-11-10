@@ -106,6 +106,21 @@ describe("return path (AC-20)", () => {
     expect(safeReturnPath("trips", "/")).toBe("/");
     expect(safeReturnPath(null, "/")).toBe("/");
   });
+
+  it("refuses paths that only become another site after the URL parser resolves them", () => {
+    for (const raw of [
+      "/a/..//evil.com",
+      "/.//evil.com",
+      "/%2e%2e//evil.com",
+      "/\t/evil.com",
+      "/x\\evil.com",
+      "/trips\nLocation: //evil.com",
+    ]) {
+      expect(safeReturnPath(raw, "/fallback")).toBe("/fallback");
+    }
+    expect(safeReturnPath("/a/..//evil.com", "/ar")).toBe("/ar");
+    expect(safeReturnPath("/%2e%2e//evil.com", "/ar")).toBe("/ar");
+  });
 });
 
 const GOOD_FEED = {
@@ -205,6 +220,19 @@ describe("refresh (AC-22, AC-23)", () => {
     });
     expect(summary).toEqual({ due: true, outcome: "failed", reason: "http_429" });
     expect(alert).toHaveBeenCalledWith(expect.any(String), { reason: "http_429" }, "warning");
+  });
+
+  it("reports an answer that is not newer than the stored one (a feed stuck on an old time)", async () => {
+    const alert = vi.fn();
+    const summary = await refreshRates({
+      now: NOW,
+      read: async () => stored("2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"),
+      fetchFeed: async () => parseFeed(GOOD_FEED),
+      apply: async () => ({ outcome: "ignored" }),
+      alert,
+    });
+    expect(summary).toEqual({ due: true, outcome: "failed", reason: "not_newer" });
+    expect(alert).toHaveBeenCalledWith(expect.any(String), { reason: "not_newer" }, "error");
   });
 
   it("reports an error when the stored rates are older than the limit, or a jump is refused", async () => {

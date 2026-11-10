@@ -106,10 +106,11 @@ export async function ListingView({
     priceForm.currency === "EGP"
       ? formatEgp(whole * 100, locale)
       : formatUnits(whole, priceForm.currency, locale);
+  // AC-21: in the hint a converted figure always carries its EGP amount.
   const fromPiasters = (piasters: number) =>
     priceForm.rateE10 === null
       ? formatEgp(piasters, locale)
-      : formatUnits(convertPiasters(piasters, priceForm.rateE10), priceForm.currency, locale);
+      : `${formatUnits(convertPiasters(piasters, priceForm.rateE10), priceForm.currency, locale)} (${formatEgp(piasters, locale)})`;
   const filterCount = (state.min !== null || state.max !== null ? 1 : 0) + state.dur.length;
   const clearAll = `${basePath}${listingQuery({ ...DEFAULT_LINK, q: state.q, sort: state.sort })}`;
   const clearSearch = `${basePath}${listingQuery(withChanges(state, { q: "" }))}`;
