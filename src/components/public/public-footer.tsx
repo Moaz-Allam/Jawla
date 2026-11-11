@@ -14,6 +14,11 @@ import { cairoToday } from "@/lib/departures/time";
 export async function PublicFooter({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "discovery.footer" });
   const year = cairoToday().slice(0, 4);
+  const digits = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP ?? "").replace(/\D/g, "");
+  const phone =
+    digits.length >= 8 && digits.length <= 15 && !digits.startsWith("0")
+      ? { digits, display: `+${digits}` }
+      : null;
 
   return (
     <footer className="mt-auto border-t border-ink-muted/20 bg-surface">
@@ -25,6 +30,16 @@ export async function PublicFooter({ locale }: { locale: AppLocale }) {
             {t("rights", { year, brand: brand.name[locale] })}
           </p>
           <p className="text-small text-ink-muted">{t("location")}</p>
+          {phone ? (
+            <p className="text-small text-ink-muted" dir="ltr">
+              <a
+                href={`tel:+${phone.digits}`}
+                className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {t("phone", { number: phone.display })}
+              </a>
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link

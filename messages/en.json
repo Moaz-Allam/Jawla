@@ -128,7 +128,8 @@
     "footer": {
       "line": "Trips by local agencies across Egypt. Prices in EGP, times in Egypt time.",
       "rights": "© {year} {brand}",
-      "location": "New Cairo, Cairo, Egypt",
+      "location": "Hurghada, Red Sea, Egypt",
+      "phone": "WhatsApp support: {number}",
       "allTrips": "All trips"
     }
   },
