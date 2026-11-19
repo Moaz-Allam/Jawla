@@ -30,8 +30,10 @@ that position's migration. No position inherits write access a slice didn't earn
 **Too big for one slice?** Split into lettered positions (`04a`, `04b`, ...), each complete and tested.
 
 **Deadline pressure:** launch was **October 21, 2026** (moved from October 7 on 2026-10-07) and has passed;
-the new launch date is open (Q26). **Owner target 2026-11-10: positions 06b, 08a, 07, and 09 done by
-2026-11-16** (schedule below); 08b moves after 09. If the old rule is still needed: if launch is
+the new launch date is open (Q26). The owner's target of 2026-11-10 (**06b, 08a, 07, and 09 done by
+2026-11-16**, schedule 2 below) was **missed**: only 06b landed (2026-11-10). **Target schedule 3 (owner
+2026-11-19): 08a by 2026-11-20, 07 by 2026-11-22, 09 by 2026-11-24**; 08b stays after 09. If the old
+rule is still needed: if launch is
 at risk, cut P2, then P1, never P0 reliability (brief §41). Owner's P1 cut order: **09 Comparison**
 first, then **08b Verified badge** (both deferred to after launch, not dropped). The agency pages (08a) are built before 09 (spec 0006).
 
@@ -59,11 +61,11 @@ A row is checked only when its spec's acceptance criteria are met, not when the 
 | 04 | Checkout hold: departure + adults and children (optional child price per trip) → Turnstile + rate limit (Postgres) → atomic 10-min hold → traveler details → booking `CHECKOUT_HOLD`; expiry releases seats | §12–15; tests 1–3 | P0 | [0004](../docs/specs/0004-departures-holds-payment/index.md) (slice 04) || Built 2026-10-10 ([PR #5](https://github.com/Moaz-Allam/Jawla/pull/5), CI green; migration and Vercel env on the cloud) |
 | 05 | Payment + confirmation: XPay adapter (test mode, signed webhooks, idempotency) → `PAID` → `CONFIRMED`; late payment confirms if seats are free, else full refund; failure allows a retry while the hold lasts, seats return at expiry; confirmation page + email; recheck every 10 min (pg_cron + pg_net) | §16, §17, §21; test 4 | P0 | [0004](../docs/specs/0004-departures-holds-payment/index.md) (slice 05) | ✅ 2026-10-12 ([PR #9](https://github.com/Moaz-Allam/Jawla/pull/9), CI green; migration on the cloud; spec 0004 Accepted). Production takes payments after the owner steps S1 and S6 |
 | 06a | Discovery core: home page, trip listing with search (title, destination, agency, summary), filters (destination, price, duration), sort, destination pages, featured trips, admin hero and destination images, agency title and partner agencies row, sitemap and robots, destinations admin | §4, §5, §34 | P0/P1 | [0005](../docs/specs/0005-discovery-pages-and-currency/index.md) (slice 06a) | ✅ 2026-10-14 ([PR #11](https://github.com/Moaz-Allam/Jawla/pull/11), CI green, verified and reviewed; two migrations on the cloud). Owner steps S15 content (hero and destination images, featured trips, agency titles) |
-| 06b | Display currency: USD, EUR, GBP estimates under the EGP price from a free daily feed, hourly refresh job (owner addition beyond brief §40; EGP stays the charged currency). Can slip without touching 06a | owner 2026-10-12 | — | [0005](../docs/specs/0005-discovery-pages-and-currency/index.md) (slice 06b) | ☐ Target 2026-11-11 |
-| 07 | Agency portal: dashboard, own trips, departures with live seats, inventory increase / decrease-with-floor, own bookings (lead name and phone until 7 days after departure), read only profile and contacts card (moved in from 02b) | §11, §23; tests 5–6 | P1 | [0007](../docs/specs/0007-agency-portal/index.md) | ☐ Target 2026-11-15 |
-| 08a | Agency pages: public listing `/agencies` and profile `/agencies/<slug>` (logo, about, area, years operating, photos and videos, the agency's trips), admin profile editor and agency media manager (moved in from 02b: spec 0003 AC-18 and AC-21), links from the home row, trip page, footer, and header (from 640px). **Ahead of 09** | §7, §34 | P1 | [0006](../docs/specs/0006-agency-pages/index.md) (slice 08a) | ☐ Target 2026-11-13 |
+| 06b | Display currency: USD, EUR, GBP estimates under the EGP price from a free daily feed, hourly refresh job (owner addition beyond brief §40; EGP stays the charged currency). Can slip without touching 06a | owner 2026-10-12 | — | [0005](../docs/specs/0005-discovery-pages-and-currency/index.md) (slice 06b) | ✅ 2026-11-10 ([PR #14](https://github.com/Moaz-Allam/Jawla/pull/14), local merge gate while GitHub Actions is down; migration on the cloud). Owner step S15: Vault secret `fx_refresh_url`, without it no estimates show |
+| 07 | Agency portal: dashboard, own trips, departures with live seats, inventory increase / decrease-with-floor, own bookings (lead name and phone until 7 days after departure), read only profile and contacts card (moved in from 02b) | §11, §23; tests 5–6 | P1 | [0007](../docs/specs/0007-agency-portal/index.md) | ☐ Target 2026-11-22 (schedule 3; 2026-11-15 missed) |
+| 08a | Agency pages: public listing `/agencies` and profile `/agencies/<slug>` (logo, about, area, years operating, photos and videos, the agency's trips), admin profile editor and agency media manager (moved in from 02b: spec 0003 AC-18 and AC-21), links from the home row, trip page, footer, and header (from 640px). **Ahead of 09** | §7, §34 | P1 | [0006](../docs/specs/0006-agency-pages/index.md) (slice 08a) | ☐ **Next.** Target 2026-11-20 (schedule 3; 2026-11-13 missed) |
 | 08b | Agency verification: admin records (status, notes, configurable requirement items, private documents), "Verified Provider" mark on the agency page, cards, trip page, trip cards, and home row; Suspended also disables the agency. Cut first after 09 | §8 | P1 | [0006](../docs/specs/0006-agency-pages/index.md) (slice 08b) | ☐ After 09 (owner 2026-11-10) |
-| 09 | Comparison: pick up to 3 (card and trip page toggles, browser storage, compare bar; a fourth replaces the oldest); `/compare?trips=` factual table, desktop side by side, phone swipe with sticky labels; no migration | §9, §32; test 10 | P1 | [0008](../docs/specs/0008-trip-comparison/index.md) | ☐ Target 2026-11-16 |
+| 09 | Comparison: pick up to 3 (card and trip page toggles, browser storage, compare bar; a fourth replaces the oldest); `/compare?trips=` factual table, desktop side by side, phone swipe with sticky labels; no migration | §9, §32; test 10 | P1 | [0008](../docs/specs/0008-trip-comparison/index.md) | ☐ Target 2026-11-24 (schedule 3; 2026-11-16 missed) |
 | 10 | Booking access + cancellation/refund (customer, agency, admin); refund status | §15, §19; tests 7–9 | P1 | — | **Deferred past launch** (owner 2026-10-09): admins refund manually in the XPay dashboard |
 | 11 | Admin operations: booking search and detail, payments view by status, settlement records (one per confirmed booking, eligible 24h before departure, manual "settled" with a payout reference), append only notes, admin cancel with refund by policy, `COMPLETED` by a database job; one slice, one migration | §18, §19, §24, §39 | P1 | [0009](../docs/specs/0009-admin-operations/index.md) | ☐ |
 | 12 | Support WhatsApp buttons (prefilled); audit that every brief §38 event fires (each position adds its own events) | §22, §38 | P1 | — | ☐ |
@@ -71,7 +73,37 @@ A row is checked only when its spec's acceptance criteria are met, not when the 
 
 P2 (reviews, advanced SEO, extra filters, animations, cosmetics) is not scheduled; brief §41.
 
-## Target schedule 2 (owner 2026-11-10): 06b, 08a, 07, 09 by 2026-11-16
+## Target schedule 3 (owner 2026-11-19): 08a, 07, 09 by 2026-11-24
+
+Goal: positions **08a, 07, and 09** merged and live by **end of Tuesday 2026-11-24**. Same pace as
+schedule 2 (two days for 08a, two for 07, one for 09 plus a buffer day), every day counted, starting
+2026-11-19. Order unchanged: 08b, 11, 12, G2, and 13 come after 09, and the launch date is set after 09
+lands (Q26). Specs are accepted (0006 slice 08a, 0007, 0008), so no `/architect` time is needed.
+
+| Day | Date | Work | Owner steps that day |
+|---|---|---|---|
+| 1 | Thu 11-19 | Docs sync PR (this schedule). **08a** first half: RLS tests first, migration (profile columns, `agency_media`, text checks), data layer, actions, admin profile editor and agency media manager | S15 Vault secret `fx_refresh_url`; XPay test payment end to end; WhatsApp number in the Vercel Preview env |
+| 2 | Fri 11-20 | **08a** second half: `PublicHeader` nav option, `/agencies`, `/agencies/<slug>`, links from home, trip page, footer, and header, sitemap; verify, review, merge | Agency logos, about text, photos for the demo agencies |
+| 3 | Sat 11-21 | **07** first half: tests first (pgTAP `070` and `071`), migration with the five `api` functions and the guard change, data layer, seat action | Create a real test agency login (`db:seed` is local only) |
+| 4 | Sun 11-22 | **07** second half: portal frame, dashboard, trips and departures with the seat editor, bookings, profile; verify, fresh security review, merge | |
+| 5 | Mon 11-23 | **09** comparison (spec 0008, no migration): store, toggles, bar, `/compare`, row builder, phone table; verify, review | |
+| 6 | Tue 11-24 | **09** merge. Buffer for any spill from days 1 to 5 | Look over the live site on a phone, English and Arabic |
+
+**Risks:**
+1. **GitHub Actions** failed to start on every run from 2026-11-07 to 2026-11-11, and merges rely on its
+   remote checks (owner, 2026-11-19). If it stays down, merges wait on an owner decision.
+2. **Local Docker only when really needed** (owner, 2026-11-19): the 08a and 07 migrations and their pgTAP
+   tests need the local database; full pgTAP and end to end runs happen on GitHub.
+3. **Owner content** (agency logos, text, photos; a real test agency login for 07) can lag; local demo data
+   covers the checks.
+4. **07 touches the access rules** (full rigor, a fresh security review before merge). If it spills, 09
+   takes the buffer day; if 09 is at risk, it is cut first, then 08b (owner's cut order).
+
+## Target schedule 2 (owner 2026-11-10): 06b, 08a, 07, 09 by 2026-11-16, superseded by schedule 3 above
+
+**Outcome: missed.** 06b merged on day 1 (2026-11-10, PR #14). 08a, 07, and 09 were not started, and no
+position work happened from 2026-11-11 to 2026-11-19 (only a footer push on 11-11). Replaced by target
+schedule 3 (above). Risk 1's local merge gate is replaced by the remote GitHub checks (owner, 2026-11-19).
 
 Goal: positions **06b, 08a, 07, and 09** merged and live by **end of Monday 2026-11-16** (6 days from
 2026-11-10). **08b (Verified Provider) moves after 09**: the owner wants comparison first, and 08b also

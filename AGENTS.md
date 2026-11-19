@@ -1,8 +1,9 @@
 # AGENTS.md
 
 **Leal** (`leal.world`): pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
-pay in EGP, instant confirmation. Launch **October 21, 2026** (moved from October 7 on 2026-10-07; cut
-list if at risk: positions 09, 08). Priority: working transactions > perfect design > advanced features.
+pay in EGP, instant confirmation. Launch date **open** (Q26): October 21, 2026 passed, and the owner sets
+a new date after position 09 lands (cut list if at risk: positions 09, 08b). Priority: working
+transactions > perfect design > advanced features.
 Product brief: `docs/brief/pilot-features.md`.
 
 ## Status
@@ -13,13 +14,18 @@ Positions 02 to 04 merged. Position 05 (XPay payment, confirmation, emails; spec
 the G1 security fixes and the Leal logo) merged 2026-10-12 (PR #9); its migration `payments` is on the
 cloud project. The owner reported the XPay, `CRON_SECRET`, Resend, and Vault steps (S1, S6) done on
 2026-10-12; XPay test mode end to end is not checked yet. Position 06 (discovery pages, search, display
-currency; spec 0005 in two slices, 06a and 06b) has an accepted spec (2026-10-12). Slice 06a merged
-2026-10-14 (PR #11, after verify and a fresh review; its migrations `discovery` and
-`site_settings_read_grants` are on the cloud project). Slice 06b is not built. Position 08 (agency pages; spec 0006,
-08a and 08b) has an accepted spec (2026-10-13) and is not built. Auth model and the reusable audit pattern:
+currency; spec 0005 in two slices): slice 06a merged 2026-10-14 (PR #11, after verify and a fresh
+review; its migrations `discovery` and `site_settings_read_grants` are on the cloud project); slice 06b
+merged 2026-11-10 (PR #14, on the local merge gate; its migration `display_currency` is on the cloud
+project, and no estimates show until the owner adds the Vault secret `fx_refresh_url`, S15). Terms and
+privacy pages merged 2026-11-07 (PR #13). Accepted specs not built yet, in build order: 08a agency pages
+(spec 0006, **next**), 07 agency portal (spec 0007), 09 comparison (spec 0008), 08b Verified Provider
+mark (spec 0006, after 09), 11 admin operations (spec 0009). Target schedule 2 (06b, 08a, 07, and 09 by
+2026-11-16) was missed; target schedule 3 (owner, 2026-11-19) aims for 08a by 11-20, 07 by 11-22, and
+09 by 11-24 (`context/build-plan.md`). Auth model and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
-Checkout, payment, and booking; home, listing, and destination pages → Discovery pages.
-Current state and open questions: `context/progress-tracker.md`.
+Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
+estimates → Display currency. Current state and open questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
 
@@ -33,7 +39,7 @@ Current state and open questions: `context/progress-tracker.md`.
 | Hosting / CI | Vercel project `jawla` on **Hobby** (connected to GitHub; functions pinned to `fra1` in `vercel.json`) + Supabase project "Jawla" (`ulfnkgkmlmegqrciciqe`, Frankfurt) on **Free**; both free by owner decision 2026-09-27, revisit before launch. GitHub Actions CI. **Pre-launch, PR previews share the production DB** (all data is test data; gate G3 wipes it and adds staging). Never put real data in it before G3 |
 | Tests | vitest 5.0.2, pgTAP (`supabase test db`), @playwright/test 1.63.0 |
 | Quality | eslint **9.39.5** (not 10: eslint-config-next 16.3.6's bundled eslint-plugin-react breaks on 10), eslint-config-next 16.3.6 (brings typescript-eslint), prettier 3.9.9, husky 9.1.7 + lint-staged 17.6.0 (pre-commit) |
-| Services | XPay (EGP; owner decision 2026-10-09; test mode first, Individual track live; Paymob possible later behind the adapter), Resend (email + Supabase Auth SMTP), Sentry (EU; @sentry/nextjs 11.0.0), PostHog (US cloud: posthog-js 1.434.15; posthog-node 5.54.1 installed at position 05 for server events; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor, Vercel Web Analytics + Speed Insights (@vercel/analytics 2.0.1, @vercel/speed-insights 2.0.0; added by Vercel bot PRs #7/#8, kept by owner 2026-10-11; mounted in `src/app/[locale]/layout.tsx`). Database jobs (Supabase pg_cron + pg_net, secrets in Vault, cloud project only): `purge-abandoned-checkouts` daily and `reconcile-payments` every 10 minutes (calls `/api/cron/reconcile-payments` with `CRON_SECRET`; owner step S6). Other SDK versions pinned at the position that adds them |
+| Services | XPay (EGP; owner decision 2026-10-09; test mode first, Individual track live; Paymob possible later behind the adapter), Resend (email + Supabase Auth SMTP), Sentry (EU; @sentry/nextjs 11.0.0), PostHog (US cloud: posthog-js 1.434.15; posthog-node 5.54.1 installed at position 05 for server events; OTel logs: @opentelemetry/sdk-logs 0.222.0, @opentelemetry/exporter-logs-otlp-http 0.222.0, @opentelemetry/api-logs 0.222.0, @opentelemetry/resources 2.11.0), Cloudflare Turnstile, uptime monitor, Vercel Web Analytics + Speed Insights (@vercel/analytics 2.0.1, @vercel/speed-insights 2.0.0; added by Vercel bot PRs #7/#8, kept by owner 2026-10-11; mounted in `src/app/[locale]/layout.tsx`). Database jobs (Supabase pg_cron + pg_net, secrets in Vault, cloud project only): `purge-abandoned-checkouts` daily, `reconcile-payments` every 10 minutes (calls `/api/cron/reconcile-payments` with `CRON_SECRET`; owner step S6), and `refresh-fx-rates` hourly at minute 25 (calls `/api/cron/refresh-rates` with the same bearer once Vault has `fx_refresh_url`; owner step S15). Other SDK versions pinned at the position that adds them |
 | Decided 2026-10-09 | XPay as provider (no manual fallback), rate limits in a Postgres table. Open: XPay marketplace terms (Q24), legal pages (Q22) |
 | Decided 2026-10-12 | Position 06 (spec 0005): destination routes, featured flag, admin hero and destination images, listing filtered in TypeScript. **Guest display currency** (an estimate under the EGP price; EGP is always charged and shown; overrides brief §40) from ExchangeRate-API Open Access, no key, refreshed hourly by pg_cron (slice 06b) |
 
@@ -60,7 +66,12 @@ Never add a dependency without pinning its exact version and recording it here.
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local DB |
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, lint:rtl, format:check, test, build, test:db,
-and test:e2e on every PR and on `main`. Do not invent commands that don't exist.
+and test:e2e on GitHub's runners on every PR and on `main`. **Merges rely on these remote checks**, not
+a local run (owner, 2026-11-19; replaces the local Docker merge gate of 2026-11-10). Start local Docker
+(local Supabase) only when a task really needs it: a migration and its pgTAP tests, `db:types`, or the
+dev server against the local DB. GitHub Actions failed to start on every run from 2026-11-07 to
+2026-11-11 (`startup_failure`, with GitHub support): if a PR's checks still do not start, tell the owner
+rather than falling back to a local Docker run. Do not invent commands that don't exist.
 
 ## Where to read what
 
