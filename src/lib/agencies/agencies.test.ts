@@ -102,6 +102,21 @@ describe("contact details in public agency text (AC-7)", () => {
     ["a link page", "linktr.ee/niletours"],
     ["a social handle", "Instagram @niletours"],
     ["a spelled out address", "bookings [at] niletours [dot] com"],
+    ["a phone split by long space runs", "Call 0100     123     4567"],
+    ["a phone split by tabs", "0100\t\t\t\t123\t\t\t\t4567"],
+    ["a phone split by spaced dashes", "0100 - - - 123 - - - 4567"],
+    [
+      "keycap digits",
+      "0\uFE0F\u20E31\uFE0F\u20E30\uFE0F\u20E30\uFE0F\u20E31\uFE0F\u20E32\uFE0F\u20E33\uFE0F\u20E34\uFE0F\u20E35\uFE0F\u20E36\uFE0F\u20E37\uFE0F\u20E3",
+    ],
+    ["variation selectors in a phone", "0100\uFE0F123\uFE0F4567"],
+    ["a direction mark beside the dot", "\u200Fcom\u200F.\u200Fniletours"],
+    ["a bracketed dot", "niletours[.]com"],
+    ["dot com spelled out", "bookings at niletours dot com"],
+    ["a space before the dot", "niletours .com"],
+    ["a handle after a colon", "IG:@niletours"],
+    ["an ideographic full stop", "niletours\u3002com"],
+    ["a phone with tatweel", "٠١٠٠ـ١٢٣ـ٤٥٦٧"],
   ])("refuses %s", (_label, text) => {
     expect(containsContact(text)).toBe(true);
   });
@@ -116,6 +131,10 @@ describe("contact details in public agency text (AC-7)", () => {
     ["an at sign alone", "Meet us @ the marina"],
     ["a list of times", "Departures at 08:00, 09:30, 11:00, and 14:00."],
     ["a list of numbers", "Boats leave at 8, 9, 10, 11, and 12."],
+    ["Arabic wrapped in an embedding", "\u202Bرحلات دهب\u202C"],
+    ["Arabic in an isolate", "Trips in \u2068دهب\u2069 and Siwa"],
+    ["Arabic with harakat", "رحلاتٌ إلى دَهَب"],
+    ["a sentence ending before a suffix word", "We visit Siwa. Info is at the desk."],
     ["Arabic text with direction marks", "رحلات \u200Fدهب \u200Eand Siwa"],
     ["nothing", ""],
   ])("allows %s", (_label, text) => {
