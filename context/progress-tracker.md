@@ -402,8 +402,22 @@ in `project-overview.md` §6).*
 - **2026-11-19:** Q27 shipped as migration `agency_contact_rule_names` (pgTAP green on GitHub first, then
   pushed to the cloud project after a dry run; both 08a migrations match there). **PR #16 squash merged
   on green checks. Position 08a done**, one day ahead of target schedule 3.
-- **Next:** position 07 (agency portal, spec 0007) by 2026-11-22, then 09 by 2026-11-24 (target
-  schedule 3); the 07 gate includes hardening the contact rule (deferred item above). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-19:** Position 07 built on `pos/07-agency-portal` (spec 0007, all 12 build tasks), tests
+  first: pgTAP `070_agency_portal` (55: each function per caller, the 168 hour window, the `recent`
+  view, clamps, every seat refusal in order with its detail, the audit entry, the guard's agency path,
+  no direct table reads incl. `agency_contacts`) and `071_agency_seats_race` (14: a seat cut against a
+  hold and against a late confirmation, both orders, in two sessions); `005`, `020`, `030` updated.
+  Migration `agency_portal`: five `api` definer functions, the departures guard's agency path,
+  `agency_contacts` select admin only. App: `src/lib/portal/` (queries, params, labels, schemas,
+  action), the portal layout and nav, dashboard, trips, trip departures with the seat editor, bookings
+  with GET filters and the windowed contact cells, profile (read only, plus the moved login form), the
+  portal 404; `ref` stripped from analytics addresses; EN and AR messages (numbers preformatted, so
+  Arabic pages keep Western digits). Local: pgTAP 22 files / 821, unit 757, e2e `portal.spec.ts` 2/2
+  and `staff.spec.ts` 6/6, typecheck, lint, lint:rtl, format clean; screenshots checked at 360, 430,
+  and 1280 pixels in both languages. The deferred contact rule hardening is **not** a 07 gate: 07's
+  only agency write is seats and the profile stays read only (decision log, Default).
+- **Next:** commit, PR, migration `agency_portal` to the cloud after the PR opens, both reviews, merge
+  on green; then 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
@@ -463,6 +477,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-11-19 | The deferred contact rule hardening (invisible and bidi characters, lookalike digits, other separators; 08a security review) gates the first position that lets an agency edit public text, not position 07: in 07 the agency writes only `allocated_seats` and its profile is read only (spec 0007 AC-10) | Default | progress tracker 2026-11-19, spec 0007 |
 | 2026-11-19 | **Q27 resolved:** the "no email, web address, or phone" rule also covers the agency's office area, name, and Arabic name (public on every card, profile, and trip page agency block), in Zod and the agency guard (new migration `agency_contact_rule_names`; checked only when a value changes); spec 0006 AC-7 amended | Owner (picked in chat, both 08a reviews raised it) | spec 0006, migration, code |
 | 2026-11-19 | Position 08a build choices: the contact rule runs in the agency and media guards (security definer, checked only when the value changes) instead of a check constraint, so no writing role needs execute rights and older text never blocks a rename or disable; a web address is a scheme, `www.`, or a common web suffix (travel words such as `.tours` left out), phone runs count Arabic digits; `moveAgencyMedia` takes `mediaId` and `direction` like `moveTripMedia` (one shared admin `MediaManager`); pgTAP `080` and `081`; `PublicHeader` `nav` and `currency` are opt in; the agency list shows no currency picker (no prices), the profile does; "View public page" only while the agency is active; agency pages search placeholder "Name, title, or area" | Default | spec 0006 (amended in place, rationale build notes), code |
 | 2026-11-19 | **Target schedule 3: 08a by 2026-11-20, 07 by 2026-11-22, 09 by 2026-11-24** (schedule 2's pace from 2026-11-19, every day counted; 09 built on 11-23 with 11-24 as buffer). Order unchanged; 08b, 11, 12, G2, and 13 after 09; the launch date is set after 09 lands (Q26) | Owner (picked in chat) | build-plan (Target schedule 3) |

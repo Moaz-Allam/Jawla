@@ -71,6 +71,8 @@ export const SENSITIVE_PARAMS = [
   "access_token",
   "refresh_token",
   "q",
+  // Spec 0007 AC-16: a booking reference typed in the agency portal's filter.
+  "ref",
 ];
 
 /** Removes query parameters that can carry access tokens, contact details, or search text. */

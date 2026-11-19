@@ -296,7 +296,7 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
 set local role authenticated;
 
-select is_empty($$ select id from public.departures $$, 'an agency user reads no departures yet (position 07)');
+select is_empty($$ select id from public.departures $$, 'an agency user reads no departures directly (spec 0007: through api.agency_departures)');
 select is_empty(
   $$ select id from api.admin_trip_departures('c0000000-0000-4000-8000-000000000001') $$,
   'the admin seat view returns nothing to an agency user'

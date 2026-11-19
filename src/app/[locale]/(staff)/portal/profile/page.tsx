@@ -1,0 +1,163 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AgencyLogo } from "@/components/agencies/agency-logo";
+import { brand } from "@/config/brand";
+import type { AppLocale } from "@/i18n/routing";
+import { requireStaffPage } from "@/lib/auth/session";
+import { loadPortalProfile } from "@/lib/portal/queries";
+import { ProfileForm } from "./profile-form";
+
+type Props = { params: Promise<{ locale: AppLocale }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "portal" });
+  return { title: `${t("profile.metaTitle")} · ${t("metaTitle")} · ${brand.name[locale]}` };
+}
+
+// Spec 0007 AC-10: the agency's public profile and private contacts, read only (from
+// api.agency_profile(), never our internal notes), then the signed in user's own details form.
+export default async function PortalProfile({ params }: Props) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const staff = await requireStaffPage("portal", locale);
+  const t = await getTranslations({ locale, namespace: "portal" });
+  const profile = await loadPortalProfile();
+  const brandName = brand.name[locale];
+  const shownName = (locale === "ar" ? profile?.nameAr : null) ?? profile?.name ?? "";
+
+  return (
+    <div className="flex flex-col gap-8">
+      <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("profile.heading")}</h1>
+
+      {profile && (
+        <div className="grid gap-6 md:grid-cols-2">
+          <section
+            aria-labelledby="portal-public"
+            className="rounded-card bg-surface p-6 shadow-card"
+          >
+            <div className="flex items-center gap-4">
+              <AgencyLogo name={shownName} logoPath={profile.logoPath} size="md" />
+              <div className="min-w-0">
+                <h2 id="portal-public" className="text-h2 font-bold text-ink">
+                  {t("profile.publicTitle")}
+                </h2>
+                <p className="text-small text-ink-muted">{t("profile.publicIntro")}</p>
+              </div>
+            </div>
+            <dl className="mt-4 flex flex-col gap-3">
+              <Item label={t("profile.name")} value={profile.name} notSet={t("profile.notSet")} />
+              <Item
+                label={t("profile.nameAr")}
+                value={profile.nameAr}
+                notSet={t("profile.notSet")}
+              />
+              <Item
+                label={t("profile.tagline")}
+                value={profile.tagline}
+                notSet={t("profile.notSet")}
+              />
+              <Item
+                label={t("profile.officeArea")}
+                value={profile.officeArea}
+                notSet={t("profile.notSet")}
+              />
+              <Item
+                label={t("profile.founded")}
+                value={profile.foundedYear === null ? null : String(profile.foundedYear)}
+                notSet={t("profile.notSet")}
+              />
+            </dl>
+          </section>
+
+          <section
+            aria-labelledby="portal-contacts"
+            className="rounded-card bg-surface p-6 shadow-card"
+          >
+            <h2 id="portal-contacts" className="text-h2 font-bold text-ink">
+              {t("profile.contactsTitle")}
+            </h2>
+            <p className="text-small text-ink-muted">
+              {t("profile.contactsIntro", { brand: brandName })}
+            </p>
+            <dl className="mt-4 flex flex-col gap-3">
+              <Item
+                label={t("profile.phone")}
+                value={profile.phone}
+                notSet={t("profile.notSet")}
+                ltr
+              />
+              <Item
+                label={t("profile.whatsapp")}
+                value={profile.whatsapp}
+                notSet={t("profile.notSet")}
+                ltr
+              />
+              <Item
+                label={t("profile.email")}
+                value={profile.email}
+                notSet={t("profile.notSet")}
+                ltr
+              />
+              <Item
+                label={t("profile.contactPerson")}
+                value={profile.contactPerson}
+                notSet={t("profile.notSet")}
+              />
+            </dl>
+            <p className="mt-4 text-small text-ink">
+              {t("profile.changeNote", { brand: brandName })}
+            </p>
+          </section>
+        </div>
+      )}
+
+      <section
+        aria-labelledby="portal-account"
+        className="max-w-xl rounded-card bg-surface p-6 shadow-card"
+      >
+        <h2 id="portal-account" className="text-h2 font-bold text-ink">
+          {t("account.profileTitle")}
+        </h2>
+        <p className="mt-1 mb-4 text-small text-ink-muted">
+          {t("account.profileIntro", { brand: brandName })}
+        </p>
+        <p className="mb-4 text-small text-ink">
+          <span className="block font-semibold">{t("account.email")}</span>
+          <span dir="ltr" data-ph-mask className="ph-no-capture">
+            {staff.email}
+          </span>
+        </p>
+        <ProfileForm displayName={staff.displayName} phone={staff.phone} />
+      </section>
+    </div>
+  );
+}
+
+function Item({
+  label,
+  value,
+  notSet,
+  ltr = false,
+}: {
+  label: string;
+  value: string | null;
+  notSet: string;
+  ltr?: boolean;
+}): ReactNode {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-small font-semibold text-ink-muted">{label}</dt>
+      <dd className="text-body break-words text-ink">
+        {value ? (
+          <span dir={ltr ? "ltr" : "auto"} className="ph-no-capture" data-ph-mask>
+            {value}
+          </span>
+        ) : (
+          <span className="text-ink-muted">{notSet}</span>
+        )}
+      </dd>
+    </div>
+  );
+}

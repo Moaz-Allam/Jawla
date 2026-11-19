@@ -48,6 +48,14 @@ export const platform = {
    */
   agencyMediaPhotosMax: 12,
   agencyMediaVideosMax: 2,
+  /** Agency portal lists (spec 0007 AC-5, AC-8) and the dashboard's two sections (AC-3). */
+  portalPageSize: 25,
+  portalDashboardItems: 5,
+  /**
+   * Days after departure that an agency still sees the lead traveler's name and phone (spec 0007
+   * AC-9). Display text only: the database holds the real 168 hours in `api.agency_bookings`.
+   */
+  agencyContactDays: 7,
   /** Search text limits (AC-4). */
   searchMaxLength: 80,
   searchMaxWords: 6,

@@ -77,10 +77,10 @@ describe("scrubPii", () => {
 
 describe("stripSensitiveParams", () => {
   it("removes token/email/phone/code query params from absolute and relative URLs", () => {
-    expect(
-      stripSensitiveParams("https://leal.world/ar/booking?ref=BK-1&token=abc&email=a%40b.co"),
-    ).toBe("https://leal.world/ar/booking?ref=BK-1");
-    expect(stripSensitiveParams("/booking?code=123456&ref=BK-1")).toBe("/booking?ref=BK-1");
+    expect(stripSensitiveParams("https://leal.world/ar/booking?x=1&token=abc&email=a%40b.co")).toBe(
+      "https://leal.world/ar/booking?x=1",
+    );
+    expect(stripSensitiveParams("/booking?code=123456&x=1")).toBe("/booking?x=1");
   });
 
   it("removes the listing's search text but keeps its filters (spec 0005 AC-16)", () => {
@@ -98,8 +98,8 @@ describe("stripSensitiveParams", () => {
   });
 
   it("leaves other values untouched", () => {
-    expect(stripSensitiveParams("https://leal.world/trips/siwa?ref=BK-1")).toBe(
-      "https://leal.world/trips/siwa?ref=BK-1",
+    expect(stripSensitiveParams("https://leal.world/trips/siwa?sort=newest")).toBe(
+      "https://leal.world/trips/siwa?sort=newest",
     );
     expect(stripSensitiveParams("not a url")).toBe("not a url");
   });

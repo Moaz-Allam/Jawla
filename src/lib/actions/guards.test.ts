@@ -46,6 +46,7 @@ const mediaActions = await import("@/lib/trips/media-actions");
 const departureActions = await import("@/lib/departures/actions");
 const contentActions = await import("@/lib/content/actions");
 const agencyActions = await import("@/lib/agencies/actions");
+const portalActions = await import("@/lib/portal/actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
@@ -60,7 +61,11 @@ const admin = [
   ...exported(contentActions),
   ...exported(agencyActions),
 ];
-const staffActions = [...admin, ...exported(authActions)].filter(([name]) => name !== "signOut");
+// Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
+const agencyOnly = exported(portalActions);
+const staffActions = [...admin, ...agencyOnly, ...exported(authActions)].filter(
+  ([name]) => name !== "signOut",
+);
 
 const agencyUser = {
   user_id: "b1",
@@ -80,7 +85,7 @@ beforeEach(() => {
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers every staff action (positions 01 to 03, 06a, and 08a)", () => {
+  it("covers every staff action (positions 01 to 03, 06a, 07, and 08a)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addAgencyMedia",
       "addTripMedia",
@@ -105,6 +110,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "setAgencyDisabled",
       "setAgencyLogo",
       "setAgencyTagline",
+      "setDepartureSeats",
       "setDestinationImage",
       "setHeroImage",
       "setStaffDisabled",
@@ -139,6 +145,14 @@ describe("every staff server action checks the database first (AC-18)", () => {
       expect(secretKeyClient).not.toHaveBeenCalled();
     },
   );
+
+  it.each(agencyOnly)("%s refuses an admin", async (_name, action) => {
+    claims = { sub: "a1" };
+    staffRow = { ...agencyUser, user_id: "a1", role: "admin", agency: null };
+    await expect(action(null, new FormData())).resolves.toEqual({ ok: false, code: "forbidden" });
+    expect(secretKeyClient).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+  });
 
   it.each(admin)("%s refuses an agency user", async (_name, action) => {
     claims = { sub: "b1" };

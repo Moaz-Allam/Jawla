@@ -270,20 +270,165 @@
   "portal": {
     "metaTitle": "بوابة الوكالة",
     "title": "بوابة الوكالة",
+    "nav": {
+      "label": "أقسام البوابة",
+      "dashboard": "الرئيسية",
+      "trips": "الرحلات",
+      "bookings": "الحجوزات",
+      "profile": "الوكالة"
+    },
+    "egyptTime": "بتوقيت مصر",
+    "seats": {
+      "allocated": "المخصص",
+      "confirmed": "المؤكد",
+      "held": "المحجوز مؤقتًا",
+      "available": "المتاح",
+      "heldNote": "المقاعد المحجوزة مؤقتًا محجوزة الآن أثناء إتمام الدفع."
+    },
     "welcome": "مرحبًا، {name}",
-    "emptyTitle": "لوحة التحكم قيد التجهيز",
-    "emptyBody": "ستظهر هنا رحلاتك ومواعيد انطلاقها ومقاعدها وحجوزاتها بمجرد أن يضيفها فريق {brand}.",
-    "profileTitle": "بياناتك",
-    "profileIntro": "يستخدمها فريق {brand} للتواصل معك بشأن رحلاتك.",
-    "displayName": "اسمك",
-    "phone": "رقم الهاتف (اختياري)",
-    "phoneHint": "أرقام ومسافات، مع علامة + في البداية للأرقام الدولية.",
-    "email": "البريد الإلكتروني لتسجيل الدخول",
-    "save": "حفظ البيانات",
-    "saved": "تم حفظ بياناتك.",
-    "errors": {
-      "invalid_display_name": "أدخل اسمك (حتى 80 حرفًا).",
-      "invalid_phone": "أدخل رقم هاتف من 8 إلى 20 رقمًا ومسافة، ويمكن أن يبدأ بعلامة +."
+    "dashboard": {
+      "metaTitle": "الرئيسية",
+      "nextDepartures": "المواعيد القادمة",
+      "allTrips": "كل الرحلات",
+      "noDepartures": "لا توجد مواعيد قادمة.",
+      "recentBookings": "أحدث الحجوزات",
+      "allBookings": "كل الحجوزات",
+      "noBookings": "لا توجد حجوزات بعد."
+    },
+    "columns": {
+      "trip": "الرحلة",
+      "departure": "الموعد (بتوقيت مصر)",
+      "reference": "رقم الحجز",
+      "travelers": "المسافرون",
+      "adults": "البالغون",
+      "children": "الأطفال",
+      "status": "الحالة",
+      "leadName": "المسافر الرئيسي",
+      "leadPhone": "الهاتف",
+      "bookings": "الحجوزات",
+      "seats": "إجمالي المقاعد"
+    },
+    "travelers": "{adults, plural, one {بالغ واحد} two {بالغان} few {{adultsText} بالغين} many {{adultsText} بالغًا} other {{adultsText} بالغ}}{children, plural, =0 {} one {، طفل واحد} two {، طفلان} few {، {childrenText} أطفال} many {، {childrenText} طفلًا} other {، {childrenText} طفل}}",
+    "trips": {
+      "metaTitle": "الرحلات",
+      "heading": "رحلاتك",
+      "intro": "يكتب فريقنا رحلاتك وينشرها. وأنت تتحكم في عدد المقاعد في كل موعد.",
+      "status": {
+        "published": "منشورة",
+        "unpublished": "غير منشورة"
+      },
+      "perPerson": "{price} للشخص",
+      "perAdult": "{price} للبالغ",
+      "children": "الأطفال حتى {age} سنة: {price}",
+      "nextDate": "أقرب موعد: {date} (بتوقيت مصر)",
+      "noUpcoming": "لا توجد مواعيد قادمة",
+      "departures": "المواعيد والمقاعد",
+      "viewOnSite": "عرض على الموقع",
+      "empty": "يجهّز فريقنا رحلاتك. ستظهر هنا فور نشرها."
+    },
+    "trip": {
+      "back": "كل الرحلات",
+      "viewsLabel": "المواعيد المعروضة",
+      "upcoming": "القادمة",
+      "past": "السابقة والملغاة",
+      "cancelled": "ملغى",
+      "departed": "انطلق",
+      "bookingsCount": "{count, plural, =0 {لا حجوزات} one {حجز واحد} two {حجزان} few {{countText} حجوزات} many {{countText} حجزًا} other {{countText} حجز}}",
+      "noUpcoming": "لا توجد مواعيد قادمة لهذه الرحلة. يضيف فريقنا المواعيد الجديدة.",
+      "noPast": "لا توجد مواعيد سابقة أو ملغاة بعد."
+    },
+    "editor": {
+      "label": "إجمالي المقاعد",
+      "decrease": "مقعد أقل",
+      "increase": "مقعد إضافي",
+      "hint": "الحد الأدنى {floor} ({confirmed} مؤكد، {held} محجوز مؤقتًا)",
+      "save": "حفظ",
+      "saved": "تم الحفظ.",
+      "signIn": "تسجيل الدخول",
+      "errors": {
+        "allocation_below_floor": "لا يمكن أن يقل عدد المقاعد عن {floor}: {confirmed} مؤكد و{held} محجوز مؤقتًا الآن.",
+        "departure_departed": "انطلق هذا الموعد بالفعل.",
+        "departure_cancelled": "أُلغي هذا الموعد.",
+        "invalid_seats": "أدخل عددًا صحيحًا من 0 إلى 500.",
+        "not_found": "هذا الموعد لم يعد متاحًا.",
+        "unexpected": "حدث خطأ ما. لم يتغير شيء."
+      }
+    },
+    "bookings": {
+      "metaTitle": "الحجوزات",
+      "heading": "الحجوزات",
+      "intro": "الحجوزات المؤكدة على رحلاتك، ومنها ما أُلغي لاحقًا.",
+      "filters": {
+        "label": "تصفية الحجوزات",
+        "when": "الوقت",
+        "upcoming": "القادمة",
+        "past": "السابقة",
+        "trip": "الرحلة",
+        "allTrips": "كل الرحلات",
+        "ref": "رقم الحجز",
+        "refHint": "مثال: BK-7KQ2MX",
+        "apply": "عرض الحجوزات",
+        "clear": "مسح عوامل التصفية"
+      },
+      "departureChip": "الموعد: {trip}، {date}",
+      "removeDeparture": "عرض كل المواعيد",
+      "notShown": "غير معروض",
+      "contactNote": "تظهر بيانات التواصل للحجوزات المؤكدة حتى {days, plural, one {يوم واحد} two {يومين} few {{daysText} أيام} many {{daysText} يومًا} other {{daysText} يوم}} بعد الرحلة.",
+      "empty": "لا توجد حجوزات هنا بعد.",
+      "noMatch": "لا توجد حجوزات مطابقة.",
+      "status": {
+        "confirmed": "مؤكد",
+        "completed": "مكتمل",
+        "cancelledByTourist": "ألغاه السائح",
+        "cancelledByAgency": "ألغته الوكالة",
+        "cancelledByLeal": "ألغاه فريق {brand}",
+        "other": "أخرى"
+      }
+    },
+    "profile": {
+      "metaTitle": "الوكالة",
+      "heading": "وكالتك",
+      "publicTitle": "الملف العام",
+      "publicIntro": "ما يراه السائحون في صفحة وكالتك.",
+      "name": "الاسم",
+      "nameAr": "الاسم بالعربية",
+      "tagline": "العنوان التعريفي",
+      "officeArea": "منطقة المكتب",
+      "founded": "سنة التأسيس",
+      "contactsTitle": "بيانات التواصل الخاصة",
+      "contactsIntro": "لا يراها إلا فريق {brand}، ولا يراها السائحون أبدًا.",
+      "phone": "الهاتف",
+      "whatsapp": "واتساب",
+      "email": "البريد الإلكتروني",
+      "contactPerson": "مسؤول التواصل",
+      "notSet": "غير محدد",
+      "changeNote": "لتغيير هذه البيانات، راسل فريق {brand}."
+    },
+    "pagination": {
+      "label": "الصفحات",
+      "previous": "السابق",
+      "next": "التالي",
+      "page": "الصفحة {page}",
+      "currentPage": "الصفحة {page}، الصفحة الحالية"
+    },
+    "notFound": {
+      "title": "غير موجود في بوابتك",
+      "body": "هذه الصفحة غير موجودة، أو لا تخص وكالتك.",
+      "back": "العودة إلى الرئيسية"
+    },
+    "account": {
+      "profileTitle": "بياناتك",
+      "profileIntro": "يستخدمها فريق {brand} للتواصل معك بشأن رحلاتك.",
+      "displayName": "اسمك",
+      "phone": "رقم الهاتف (اختياري)",
+      "phoneHint": "أرقام ومسافات، مع علامة + في البداية للأرقام الدولية.",
+      "email": "البريد الإلكتروني لتسجيل الدخول",
+      "save": "حفظ البيانات",
+      "saved": "تم حفظ بياناتك.",
+      "errors": {
+        "invalid_display_name": "أدخل اسمك (حتى 80 حرفًا).",
+        "invalid_phone": "أدخل رقم هاتف من 8 إلى 20 رقمًا ومسافة، ويمكن أن يبدأ بعلامة +."
+      }
     }
   },
   "trip": {
