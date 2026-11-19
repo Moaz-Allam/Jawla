@@ -399,8 +399,11 @@ in `project-overview.md` §6).*
   Accepted: the cleanup check and delete are not atomic (two admins on the same file within
   milliseconds can break an image). Before G3 keeps any data: a read only check of stored `about` and
   `tagline` (the guard checks only changed values).
-- **Next:** finish 08a (PR, review, merge, `agency_media` on the cloud project) by 2026-11-20, then 07 by
-  2026-11-22 and 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-19:** Q27 shipped as migration `agency_contact_rule_names` (pgTAP green on GitHub first, then
+  pushed to the cloud project after a dry run; both 08a migrations match there). **PR #16 squash merged
+  on green checks. Position 08a done**, one day ahead of target schedule 3.
+- **Next:** position 07 (agency portal, spec 0007) by 2026-11-22, then 09 by 2026-11-24 (target
+  schedule 3); the 07 gate includes hardening the contact rule (deferred item above). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
