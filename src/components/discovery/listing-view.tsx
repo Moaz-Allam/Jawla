@@ -81,6 +81,8 @@ export type ListingViewProps = {
   /** No visible trip in scope at all, before any search or filter. */
   emptyScope: boolean;
   emptyScopeMessage: { title: string; hint: string; action?: { href: string; label: string } };
+  /** Card titles: `h2` when the list is the page's main content, `h3` under a section heading. */
+  cardHeadingLevel?: "h2" | "h3";
 };
 
 export async function ListingView({
@@ -98,6 +100,7 @@ export async function ListingView({
   filterDropped,
   emptyScope,
   emptyScopeMessage,
+  cardHeadingLevel = "h2",
 }: ListingViewProps) {
   const t = await getTranslations({ locale, namespace: "discovery.listing" });
   const tFx = await getTranslations({ locale, namespace: "fx" });
@@ -398,7 +401,12 @@ export async function ListingView({
         />
       ) : (
         <>
-          <TripGrid trips={page.items} nextByTrip={nextByTrip} locale={locale} headingLevel="h2" />
+          <TripGrid
+            trips={page.items}
+            nextByTrip={nextByTrip}
+            locale={locale}
+            headingLevel={cardHeadingLevel}
+          />
           <ListingPagination
             state={state}
             basePath={basePath}
@@ -411,7 +419,8 @@ export async function ListingView({
   );
 }
 
-function EmptyState({
+/** A list with nothing to show: what happened, why, and one way on (also used by the agency list). */
+export function EmptyState({
   title,
   maskTitle = false,
   hint,

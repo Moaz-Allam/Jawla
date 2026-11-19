@@ -16,7 +16,7 @@ const VISIBLE_TRIP_COLUMNS = `
   id, slug, title, summary, price_per_person_piasters, child_price_per_person_piasters,
   duration_hours, duration_days, duration_nights, extra_costs, is_featured, first_published_at,
   updated_at,
-  agency:agencies!inner(id, name, name_ar, logo_path, tagline),
+  agency:agencies!inner(id, slug, name, name_ar, logo_path, tagline, office_area),
   destination:destinations!inner(id, slug, name, image_path),
   cover:trip_media(storage_path, caption)
 `;
@@ -37,10 +37,12 @@ type VisibleTripRow = {
   updated_at: string;
   agency: {
     id: string;
+    slug: string;
     name: string;
     name_ar: string | null;
     logo_path: string | null;
     tagline: string | null;
+    office_area: string | null;
   };
   destination: { id: string; slug: string; name: string; image_path: string | null };
   cover: { storage_path: string; caption: string | null }[];
@@ -64,10 +66,12 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
     updatedAt: row.updated_at,
     agency: {
       id: row.agency.id,
+      slug: row.agency.slug,
       name: row.agency.name,
       nameAr: row.agency.name_ar,
       logoPath: row.agency.logo_path,
       tagline: row.agency.tagline,
+      officeArea: row.agency.office_area,
     },
     destination: {
       id: row.destination.id,

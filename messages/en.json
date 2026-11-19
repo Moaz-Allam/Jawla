@@ -8,7 +8,8 @@
       "searchLabel": "Search trips",
       "searchPlaceholder": "Search destinations or trips",
       "searchButton": "Search",
-      "searchLink": "Search trips"
+      "searchLink": "Search trips",
+      "agencies": "Agencies"
     },
     "card": {
       "featured": "Featured",
@@ -123,14 +124,49 @@
       "supportBody": "Message our team on WhatsApp.",
       "supportSoon": "WhatsApp support coming soon.",
       "supportCta": "Chat on WhatsApp",
-      "supportMessage": "Hello {brand}, I have a question about a trip."
+      "supportMessage": "Hello {brand}, I have a question about a trip.",
+      "allAgencies": "See all agencies"
     },
     "footer": {
       "line": "Trips by local agencies across Egypt. Prices in EGP, times in Egypt time.",
       "rights": "© {year} {brand}",
       "location": "Hurghada, Red Sea, Egypt",
       "phone": "WhatsApp support: {number}",
-      "allTrips": "All trips"
+      "allTrips": "All trips",
+      "allAgencies": "All agencies"
+    },
+    "agencies": {
+      "title": "Agencies in Egypt",
+      "intro": "The local agencies that run the trips on {brand}. Open one to see who they are and what they run.",
+      "metaTitle": "Agencies in Egypt | {brand}",
+      "metaDescription": "Local tourism agencies on {brand}, with live seats and prices in EGP.",
+      "count": "{count, plural, =0 {No agencies} one {{number} agency} other {{number} agencies}}",
+      "searchLabel": "Search agencies",
+      "searchPlaceholder": "Name, title, or area",
+      "searchButton": "Search",
+      "tripCount": "{count, plural, one {{number} trip} other {{number} trips}}",
+      "noMatchSearch": "No agencies match “{q}”.",
+      "noMatchSearchHint": "Try another name, or an area such as Dahab or Luxor.",
+      "englishNote": "Agency names are in English, so search with English words.",
+      "clearSearch": "Clear search",
+      "noAgencies": "No agencies are listed yet.",
+      "noAgenciesHint": "Agencies appear here as soon as they publish their first trip."
+    },
+    "agency": {
+      "metaTitle": "{name} | {brand}",
+      "metaDescription": "Trips by {name} on {brand}, with live seats and prices in EGP.",
+      "breadcrumb": "Breadcrumb",
+      "home": "Home",
+      "agencies": "Agencies",
+      "operatingSince": "Operating since {year}",
+      "aboutTitle": "About the agency",
+      "galleryTitle": "Photos and videos",
+      "galleryLabel": "Photos and videos of {name}",
+      "tripsTitle": "Trips with <agency>{name}</agency>",
+      "tripCount": "{count, plural, =0 {No trips yet} one {{number} trip} other {{number} trips}}",
+      "noTrips": "No trips here yet.",
+      "noTripsHint": "New trips from this agency appear here as soon as they are published.",
+      "allTrips": "See all trips"
     }
   },
   "legal": {
@@ -319,7 +355,38 @@
       "tagline": "Title (optional)",
       "taglineHint": "One short line shown under the agency's name on the home page, for example \"Nile cruise operator\". Up to {max} characters. Say what the agency is; never \"best\", \"verified\", or \"licensed\".",
       "taglineSave": "Save title",
-      "taglineSaved": "Title saved."
+      "taglineSaved": "Title saved.",
+      "viewPublic": "View public page",
+      "profileTitle": "Public profile",
+      "profileIntro": "Shown on the agency's public page as plain text. Email addresses, web addresses, and phone numbers are refused: contact details stay private.",
+      "about": "About (optional)",
+      "aboutHint": "Up to {max} characters. Leave a blank line between paragraphs.",
+      "officeArea": "Office area (optional)",
+      "officeAreaHint": "Where the office is, for example \"Dahab, South Sinai\". Up to {max} characters.",
+      "foundedYear": "Founding year (optional)",
+      "foundedYearHint": "From {min} to {max}. Shown as \"Operating since\".",
+      "profileSave": "Save profile",
+      "profileSaved": "Profile saved.",
+      "logoTitle": "Logo",
+      "logoIntro": "JPEG, PNG, or WebP up to 2 MB. Resized to {edge} pixels; transparent logos stay transparent. Without a logo the pages show the agency's initials.",
+      "logoNone": "No logo yet.",
+      "logoAlt": "Current logo",
+      "logoUpload": "Upload logo",
+      "logoReplace": "Replace logo",
+      "logoRemove": "Remove logo",
+      "logoUploading": "Uploading the logo…",
+      "logoSaved": "Logo saved.",
+      "logoRemoved": "Logo removed.",
+      "logoUnsupported": "That file type can't be used. Use JPEG, PNG, or WebP.",
+      "logoTooBig": "The file is over 2 MB. Pick a smaller image.",
+      "logoUnreadable": "The file couldn't be read as an image.",
+      "logoTooLarge": "Even resized, the logo is over 1 MB. Try a simpler image.",
+      "logoUploadFailed": "The upload didn't finish. Try again.",
+      "media": {
+        "title": "Photos and videos",
+        "intro": "Up to 12 photos and 2 videos, shown on the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
+        "empty": "No photos or videos yet."
+      }
     },
     "destinations": {
       "title": "Destinations",
@@ -419,7 +486,8 @@
         "booking": "Bookings",
         "payment": "Payments",
         "refund": "Refunds",
-        "site_settings": "Site settings"
+        "site_settings": "Site settings",
+        "agency_media": "Agency media"
       },
       "entity": {
         "agency": "Agency",
@@ -432,7 +500,8 @@
         "booking": "Booking",
         "payment": "Payment",
         "refund": "Refund",
-        "site_settings": "Site settings"
+        "site_settings": "Site settings",
+        "agency_media": "Agency media"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -484,7 +553,8 @@
         "is_featured": "Featured on home",
         "image_path": "Image",
         "tagline": "Title",
-        "hero_image_path": "Hero image"
+        "hero_image_path": "Hero image",
+        "agency_id": "Agency"
       }
     },
     "errors": {
@@ -538,11 +608,11 @@
       "invalid_transition": "That status change isn't allowed.",
       "trip_incomplete": "This trip is missing something it needs to be published.",
       "trip_was_published": "This trip has been published, so it can't be deleted. Unpublish it instead.",
-      "media_limit": "A trip holds at most 12 photos and 2 videos.",
+      "media_limit": "This already holds the most it can: 12 photos and 2 videos.",
       "upload_missing": "The upload didn't arrive in full. Try again.",
       "upload_failed": "The upload failed. Check your connection and try again.",
       "last_photo": "A published trip needs at least one photo. Add another before deleting this one, or unpublish first.",
-      "already_added": "That file is already on this trip.",
+      "already_added": "That file is already added.",
       "invalid_child_price": "Child price: whole pounds, 1 to 1,000,000.",
       "invalid_child_age": "Children up to age: a whole number from 1 to 17.",
       "child_price_incomplete": "Set both the child price and the child age, or neither.",
@@ -557,7 +627,11 @@
       "invalid_local_time": "{date}: this time doesn't exist or repeats on a clock change in Egypt. Pick another time.",
       "allocation_below_floor": "Seats can't go below {floor}: that many are already booked or held.",
       "departure_has_bookings": "This departure has booked or held seats, so it can't be moved or cancelled.",
-      "departure_departed": "This departure has already left."
+      "departure_departed": "This departure has already left.",
+      "contact_in_text": "Remove email addresses, web addresses, and phone numbers (9 or more digits close together, even with spaces, dots, dashes, or brackets between them). Contact details stay private.",
+      "invalid_about": "About can be at most 2,000 characters.",
+      "invalid_office_area": "The office area can be at most 120 characters.",
+      "invalid_founded_year": "Enter a year from 1900 to this year, or leave it empty."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1013,7 +1087,10 @@
     },
     "agency": {
       "title": "About the agency",
-      "operatedBy": "Operated by"
+      "operatedBy": "Operated by",
+      "operatingSince": "Operating since {year}",
+      "viewProfile": "View agency",
+      "viewProfileLabel": "View the page of {name}"
     },
     "support": "WhatsApp support coming soon",
     "gallery": {

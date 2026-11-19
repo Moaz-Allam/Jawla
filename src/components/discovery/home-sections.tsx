@@ -1,3 +1,4 @@
+import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { RatesNote } from "@/components/fx/price-estimate";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
@@ -17,7 +18,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { whatsAppSupportUrl } from "@/lib/bookings/support";
 import type { NextDeparture } from "@/lib/discovery/cards";
-import { type DestinationSummary, initials, type PartnerAgency } from "@/lib/discovery/home";
+import type { DestinationSummary, PartnerAgency } from "@/lib/discovery/home";
 import type { ListingTrip } from "@/lib/discovery/listing";
 import { localePath } from "@/lib/site";
 import { formatNumber } from "@/lib/trips/format";
@@ -236,7 +237,7 @@ export async function HowBookingWorks({
   );
 }
 
-/** AC-12: facts that are true today, then the partner agencies row (no links until position 08). */
+/** AC-12: facts that are true today, then the partner agencies row (linked since spec 0006 AC-6). */
 export async function TrustSection({
   locale,
   emailOn,
@@ -281,43 +282,39 @@ export async function TrustSection({
 
       {agencies.length > 0 && (
         <div className="mt-8">
-          <h3 className="text-body font-semibold text-ink">
-            {t("agenciesTitle", { brand: brand.name[locale] })}
-          </h3>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className="text-body font-semibold text-ink">
+              {t("agenciesTitle", { brand: brand.name[locale] })}
+            </h3>
+            {/* Spec 0006 AC-6: the row ends with the way to every agency. */}
+            <Link
+              href="/agencies"
+              className="inline-flex min-h-11 items-center gap-1 rounded-control text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {t("allAgencies")}
+              <ChevronEndIcon className="size-4" />
+            </Link>
+          </div>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {agencies.map((agency) => (
-              <li
-                key={agency.id}
-                className="flex min-h-16 items-center gap-3 rounded-card bg-surface p-3 shadow-card"
-              >
-                {agency.logoPath ? (
-                  <span className="relative size-12 shrink-0 overflow-hidden rounded-control bg-bg">
-                    <Image
-                      src={mediaUrl(agency.logoPath)}
-                      alt=""
-                      fill
-                      sizes="48px"
-                      className="object-contain"
-                    />
-                  </span>
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="flex size-12 shrink-0 items-center justify-center rounded-control bg-sand text-body font-bold text-primary"
-                  >
-                    {initials(agency.name)}
-                  </span>
-                )}
-                <div className="flex min-w-0 flex-col">
-                  <span dir="auto" className="truncate text-body font-semibold text-ink">
-                    {agency.name}
-                  </span>
-                  {agency.tagline && (
-                    <span lang="en" dir="auto" className="truncate text-small text-ink-muted">
-                      {agency.tagline}
+              <li key={agency.id}>
+                {/* Spec 0006 AC-6: each agency links to its page. */}
+                <Link
+                  href={`/agencies/${agency.slug}`}
+                  className="flex min-h-16 items-center gap-3 rounded-card bg-surface p-3 shadow-card hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <AgencyLogo name={agency.name} logoPath={agency.logoPath} />
+                  <span className="flex min-w-0 flex-col">
+                    <span dir="auto" className="truncate text-body font-semibold text-ink">
+                      {agency.name}
                     </span>
-                  )}
-                </div>
+                    {agency.tagline && (
+                      <span lang="en" dir="auto" className="truncate text-small text-ink-muted">
+                        {agency.tagline}
+                      </span>
+                    )}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

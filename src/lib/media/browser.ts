@@ -102,6 +102,104 @@ export async function shrinkPhoto(
   return { blob, width, height };
 }
 
+// ------------------------------------------------------------------------------ logos (spec 0006 AC-7)
+
+export const LOGO_PICK_MAX_BYTES = 2 * 1024 * 1024;
+export const LOGO_MAX_EDGE = 512;
+/** The stored file's limit, the one the database guard enforces. */
+export const LOGO_MAX_BYTES = 1024 * 1024;
+
+export type LogoProblem =
+  "unsupported_logo" | "logo_too_big" | "logo_unreadable" | "logo_too_large";
+
+export class LogoError extends Error {
+  constructor(readonly problem: LogoProblem) {
+    super(problem);
+  }
+}
+
+/** Checks a picked logo before any work: JPEG, PNG, or WebP (never SVG), at most 2 MB. */
+export function checkLogo(file: { type: string; size: number }): LogoProblem | null {
+  if (!(PHOTO_PICK_TYPES as readonly string[]).includes(file.type)) return "unsupported_logo";
+  if (file.size > LOGO_PICK_MAX_BYTES) return "logo_too_big";
+  return null;
+}
+
+export type LogoType = "image/jpeg" | "image/png" | "image/webp";
+
+/**
+ * The format to keep: JPEG for an opaque logo, the picked PNG or WebP when it has transparency (a
+ * transparent JPEG cannot exist, so that case is PNG).
+ */
+export function logoTypeFor(pickedType: string, transparent: boolean): LogoType {
+  if (!transparent) return "image/jpeg";
+  return pickedType === "image/webp" ? "image/webp" : "image/png";
+}
+
+/** Null when this browser cannot encode the type (Safari answers WebP requests with PNG). */
+function encodeAs(
+  canvas: HTMLCanvasElement,
+  type: LogoType,
+  quality?: number,
+): Promise<Blob | null> {
+  return new Promise((resolve) =>
+    canvas.toBlob((blob) => resolve(blob && blob.type === type ? blob : null), type, quality),
+  );
+}
+
+function hasTransparency(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): boolean {
+  const { data } = context.getImageData(0, 0, width, height);
+  for (let index = 3; index < data.length; index += 4) {
+    if ((data[index] ?? 255) < 255) return true;
+  }
+  return false;
+}
+
+export type ShrunkLogo = { blob: Blob; contentType: LogoType };
+
+/**
+ * Shrinks a logo to 512 pixels on the long edge. Opaque logos become JPEG; transparent ones stay PNG
+ * or WebP. A result over 1 MiB is encoded as WebP instead, and refused when even that is too big.
+ */
+export async function shrinkLogo(file: File): Promise<ShrunkLogo> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new LogoError("logo_unreadable");
+  }
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, LOGO_MAX_EDGE);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new LogoError("logo_unreadable");
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  const keep = logoTypeFor(file.type, hasTransparency(context, width, height));
+  const attempts: [LogoType, number | undefined][] =
+    keep === "image/png"
+      ? [["image/png", undefined]]
+      : keep === "image/webp"
+        ? [["image/webp", 0.9]]
+        : [
+            ["image/jpeg", 0.9],
+            ["image/jpeg", 0.8],
+          ];
+  for (const quality of [0.85, 0.7, 0.5]) attempts.push(["image/webp", quality]);
+
+  for (const [type, quality] of attempts) {
+    const blob = await encodeAs(canvas, type, quality);
+    if (blob && blob.size <= LOGO_MAX_BYTES) return { blob, contentType: type };
+  }
+  throw new LogoError("logo_too_large");
+}
+
 function waitFor(target: HTMLVideoElement, event: string, timeoutMs = 15000): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => done(new MediaError("video_unreadable")), timeoutMs);

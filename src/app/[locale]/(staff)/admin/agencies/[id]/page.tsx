@@ -6,10 +6,14 @@ import { Link } from "@/i18n/navigation";
 import { setAgencyDisabled } from "@/lib/admin/actions";
 import { formatCairo } from "@/lib/admin/audit-format";
 import { agencyIdSchema } from "@/lib/admin/schemas";
-import { getAgency } from "@/lib/admin/queries";
+import { getAgency, listAgencyMedia } from "@/lib/admin/queries";
+import { foundedYearMax } from "@/lib/agencies/schemas";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { AccessToggleForm } from "../../access-toggle-form";
+import { MediaManager } from "../../media-manager";
+import { AgencyLogoField } from "./logo-field";
+import { AgencyProfileForm } from "./profile-form";
 import { RenameAgencyForm } from "./rename-form";
 import { AgencyTaglineForm } from "./tagline-form";
 
@@ -20,8 +24,10 @@ export default async function AgencyPage({ params }: Props) {
   await requireStaffPage("admin", "en");
   const id = agencyIdSchema.safeParse((await params).id);
   if (!id.success) notFound();
-  const agency = await getAgency(await createClient(), id.data);
+  const supabase = await createClient();
+  const agency = await getAgency(supabase, id.data);
   if (!agency) notFound();
+  const media = await listAgencyMedia(supabase, agency.id);
   const t = await getTranslations({ locale: "en", namespace: "admin" });
 
   const card = "rounded-card bg-surface p-5 shadow-card md:p-6";
@@ -50,6 +56,17 @@ export default async function AgencyPage({ params }: Props) {
         <p className="mt-1 text-small text-ink-muted" dir="ltr">
           {t("agency.slug", { slug: agency.slug })}
         </p>
+        {/* Spec 0006 AC-6: a disabled agency has no public page, so the link shows while active. */}
+        {!agency.disabledAt && (
+          <a
+            href={`/agencies/${agency.slug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses("secondary", "mt-3")}
+          >
+            {t("agency.viewPublic")}
+          </a>
+        )}
       </div>
 
       <section aria-labelledby="agency-name" className={card}>
@@ -65,6 +82,35 @@ export default async function AgencyPage({ params }: Props) {
         </h2>
         <AgencyTaglineForm id={agency.id} tagline={agency.tagline} />
       </section>
+
+      <section aria-labelledby="agency-profile" className={card}>
+        <h2 id="agency-profile" className={cardTitle}>
+          {t("agency.profileTitle")}
+        </h2>
+        <p className="mb-4 max-w-2xl text-small text-ink-muted">{t("agency.profileIntro")}</p>
+        <AgencyProfileForm
+          id={agency.id}
+          about={agency.about}
+          officeArea={agency.officeArea}
+          foundedYear={agency.foundedYear}
+          maxYear={foundedYearMax()}
+        />
+      </section>
+
+      <section aria-labelledby="agency-logo" className={card}>
+        <h2 id="agency-logo" className={cardTitle}>
+          {t("agency.logoTitle")}
+        </h2>
+        <AgencyLogoField agencyId={agency.id} logoPath={agency.logoPath} />
+      </section>
+
+      {/* AC-8: also while the agency is disabled. */}
+      <MediaManager
+        owner={{ kind: "agency", id: agency.id }}
+        title={agency.name}
+        media={media}
+        coverId={null}
+      />
 
       <section aria-labelledby="agency-login" className={card}>
         <h2 id="agency-login" className={cardTitle}>

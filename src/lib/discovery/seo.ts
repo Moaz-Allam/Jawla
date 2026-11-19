@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
 import { type AppLocale, routing } from "@/i18n/routing";
+import { agenciesFromTrips, sortAgencies } from "@/lib/agencies/listing";
 import { LEGAL_EFFECTIVE_DATE, LEGAL_PATHS } from "@/lib/legal/content";
 import { localePath } from "@/lib/site";
 import { destinationsWithTrips } from "./home";
@@ -65,6 +66,8 @@ function newest(instants: readonly string[]): string | undefined {
 /**
  * AC-15: home, the listing, every destination with a visible trip, every visible trip, and the terms
  * and privacy pages, each in both languages with alternates. A destination's last modified time is its newest trip's.
+ * Spec 0006 AC-12: also the agency list and every agency with a visible trip, dated by its newest
+ * visible trip (profile edits do not move it: `agencies.updated_at` is not public).
  */
 export function sitemapEntries(trips: readonly ListingTrip[], base: URL): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
@@ -82,9 +85,13 @@ export function sitemapEntries(trips: readonly ListingTrip[], base: URL): Metada
   const latest = newest(trips.map((trip) => trip.updatedAt));
   add("/", latest);
   add("/trips", latest);
+  add("/agencies", latest);
   for (const destination of destinationsWithTrips(trips)) {
     const own = trips.filter((trip) => trip.destination.id === destination.id);
     add(`/destinations/${destination.slug}`, newest(own.map((trip) => trip.updatedAt)));
+  }
+  for (const agency of sortAgencies(agenciesFromTrips(trips), "en")) {
+    add(`/agencies/${agency.slug}`, agency.lastModified);
   }
   for (const trip of trips) add(`/trips/${trip.slug}`, trip.updatedAt);
   add(LEGAL_PATHS.terms, LEGAL_EFFECTIVE_DATE);

@@ -67,7 +67,7 @@ export default async function TripsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PublicHeader locale={locale} currency />
+      <PublicHeader locale={locale} currency nav />
       <main className="flex-1">
         <ListingView
           locale={locale}

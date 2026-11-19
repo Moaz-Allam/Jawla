@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { formatDepartureDateTime } from "@/lib/departures/time";
+import type { MediaRow } from "@/lib/media/types";
 import { pageRange } from "./paging";
 
 // Admin reads (spec 0002, AC-13 and the admin lists). They run with the admin's own session, so RLS
@@ -27,6 +28,11 @@ export type AgencyRow = {
   nameAr: string | null;
   /** Spec 0005 AC-12: the public title shown under the name. */
   tagline: string | null;
+  /** Spec 0006 AC-7: the public profile the admin edits. */
+  about: string | null;
+  officeArea: string | null;
+  foundedYear: number | null;
+  logoPath: string | null;
   disabledAt: string | null;
   disabledReason: string | null;
   createdAt: string;
@@ -34,7 +40,7 @@ export type AgencyRow = {
 };
 
 const AGENCY_COLUMNS =
-  "id, slug, name, name_ar, tagline, disabled_at, disabled_reason, created_at, login:staff_members(user_id, display_name, disabled_at)";
+  "id, slug, name, name_ar, tagline, about, office_area, founded_year, logo_path, disabled_at, disabled_reason, created_at, login:staff_members(user_id, display_name, disabled_at)";
 
 type AgencySelect = {
   id: string;
@@ -42,6 +48,10 @@ type AgencySelect = {
   name: string;
   name_ar: string | null;
   tagline: string | null;
+  about: string | null;
+  office_area: string | null;
+  founded_year: number | null;
+  logo_path: string | null;
   disabled_at: string | null;
   disabled_reason: string | null;
   created_at: string;
@@ -59,6 +69,10 @@ function toAgency(row: AgencySelect): AgencyRow {
     name: row.name,
     nameAr: row.name_ar,
     tagline: row.tagline,
+    about: row.about,
+    officeArea: row.office_area,
+    foundedYear: row.founded_year,
+    logoPath: row.logo_path,
     disabledAt: row.disabled_at,
     disabledReason: row.disabled_reason,
     createdAt: row.created_at,
@@ -88,6 +102,18 @@ export async function getAgency(supabase: Client, id: string): Promise<AgencyRow
     .maybeSingle();
   if (error) failed("getAgency", error);
   return data ? toAgency(data as AgencySelect) : null;
+}
+
+/** Spec 0006 AC-8: an agency's photos and videos in order, for the admin media manager. */
+export async function listAgencyMedia(supabase: Client, agencyId: string): Promise<MediaRow[]> {
+  const { data, error } = await supabase
+    .from("agency_media")
+    .select("id, kind, storage_path, poster_path, position, width, height, caption, created_at")
+    .eq("agency_id", agencyId)
+    .order("position")
+    .order("created_at");
+  if (error) failed("listAgencyMedia", error);
+  return data.map((row) => ({ ...row, kind: row.kind === "video" ? "video" : "photo" }));
 }
 
 /** Active agencies that can still get their one login (AC-6). */
@@ -157,6 +183,7 @@ export const AUDIT_ENTITIES = [
   "payment",
   "refund",
   "site_settings",
+  "agency_media",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 
@@ -301,6 +328,10 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
       const tripId = valueOf(row, "trip_id");
       if (tripId) tripIds.add(tripId);
     }
+    if (row.entity_type === "agency_media") {
+      const agencyId = valueOf(row, "agency_id");
+      if (agencyId) agencyIds.add(agencyId);
+    }
     if (row.entity_type === "destination") destinationIds.add(row.entity_id);
     const destinationId = valueOf(row, "destination_id");
     if (destinationId) destinationIds.add(destinationId);
@@ -351,6 +382,10 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
         const tripId = valueOf(row, "trip_id");
         return tripId ? (tripTitle.get(tripId) ?? null) : null;
       }
+      case "agency_media": {
+        const agencyId = valueOf(row, "agency_id");
+        return agencyId ? (agencyName.get(agencyId) ?? null) : null;
+      }
       case "destination":
         return destinationName.get(row.entity_id) ?? valueOf(row, "name");
       case "departure": {
@@ -382,5 +417,9 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
     oldValue: row.old_value,
     newValue: row.new_value,
   }));
-  return { rows, total: count ?? 0, names: { destinations: destinationName, trips: tripTitle } };
+  return {
+    rows,
+    total: count ?? 0,
+    names: { destinations: destinationName, trips: tripTitle, agencies: agencyName },
+  };
 }

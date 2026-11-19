@@ -63,6 +63,8 @@ export function agencyDisplayName(
 
 export type PartnerAgency = {
   id: string;
+  /** Spec 0006 AC-6: each item links to `/agencies/<slug>`. */
+  slug: string;
   name: string;
   logoPath: string | null;
   tagline: string | null;
@@ -79,6 +81,7 @@ export function partnerAgencies(
     if (byId.has(trip.agency.id)) continue;
     byId.set(trip.agency.id, {
       id: trip.agency.id,
+      slug: trip.agency.slug,
       name: agencyDisplayName(trip.agency, locale),
       logoPath: trip.agency.logoPath,
       tagline: trip.agency.tagline,

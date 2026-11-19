@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { estimateText, RatesNote } from "@/components/fx/price-estimate";
 import { buttonClasses } from "@/components/ui/button";
 import {
@@ -535,19 +536,40 @@ export async function TripPageView({
               className="scroll-mt-20 flex flex-col gap-4"
             >
               <SectionHeading id="agency-title">{t("agency.title")}</SectionHeading>
-              <div className="flex items-center gap-4 rounded-card border border-ink-muted/20 p-5">
-                <span
-                  aria-hidden="true"
-                  className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-h2 font-bold text-surface"
-                >
-                  {agencyName.trim().charAt(0).toUpperCase()}
-                </span>
-                <div>
+              {/* Spec 0006 AC-6 (spec 0003 AC-21): logo, name, area, years operating, and a link to
+                  the agency's page. Only "View agency" is a link, so 08b can put its explanation
+                  control beside the name (AC-18). Never a contact detail. */}
+              <div className="flex flex-wrap items-center gap-4 rounded-card border border-ink-muted/20 p-5">
+                <AgencyLogo name={agencyName} logoPath={trip.agency.logo_path} size="md" />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <p className="text-small text-ink-muted">{t("agency.operatedBy")}</p>
                   <p className="text-body font-semibold text-ink" lang={agencyLang} dir="auto">
                     {agencyName}
                   </p>
+                  {(trip.agency.office_area || trip.agency.founded_year !== null) && (
+                    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-small text-ink-muted">
+                      {trip.agency.office_area && (
+                        <span className="inline-flex items-center gap-1">
+                          <PinIcon className="size-4 shrink-0" />
+                          <span {...CONTENT}>{trip.agency.office_area}</span>
+                        </span>
+                      )}
+                      {trip.agency.founded_year !== null && (
+                        <span>
+                          {t("agency.operatingSince", { year: String(trip.agency.founded_year) })}
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
+                <Link
+                  href={`/agencies/${trip.agency.slug}`}
+                  aria-label={t("agency.viewProfileLabel", { name: agencyName })}
+                  className={buttonClasses("secondary", "shrink-0")}
+                >
+                  {t("agency.viewProfile")}
+                  <ChevronEndIcon className="size-4" />
+                </Link>
               </div>
             </section>
 

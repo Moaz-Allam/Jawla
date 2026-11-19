@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { containsContact } from "@/lib/agencies/contact";
 import { displayNameSchema, phoneSchema } from "@/lib/auth/schemas";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 
@@ -26,11 +27,19 @@ export const slugSchema = z
   .max(SLUG_MAX, "invalid_slug")
   .regex(SLUG_PATTERN, "invalid_slug");
 
-const agencyName = z.string().trim().min(1, "invalid_name").max(120, "invalid_name");
+// Spec 0006 AC-7 (Q27, owner 2026-11-19): names are public on every agency surface, so they refuse
+// contact details too (the agency guard does the same in the database).
+const agencyName = z
+  .string()
+  .trim()
+  .min(1, "invalid_name")
+  .max(120, { error: "invalid_name", abort: true })
+  .refine((value) => !containsContact(value), "contact_in_text");
 const optionalArabicName = z
   .string()
   .trim()
-  .max(120, "invalid_name")
+  .max(120, { error: "invalid_name", abort: true })
+  .refine((value) => !containsContact(value), "contact_in_text")
   .transform((value) => (value === "" ? null : value));
 
 export const createAgencySchema = z.object({
@@ -45,14 +54,18 @@ export const updateAgencySchema = z.object({
   nameAr: optionalArabicName,
 });
 
-/** Spec 0005 AC-13: a short public title, one line, at most 80 characters; blank clears it. */
+/**
+ * Spec 0005 AC-13: a short public title, one line, at most 80 characters; blank clears it. Spec 0006
+ * AC-7: never contact details (the database refuses them too).
+ */
 export const AGENCY_TAGLINE_MAX = 80;
 export const agencyTaglineSchema = z.object({
   id: z.uuid("not_found"),
   tagline: z
     .string()
     .transform((value) => value.replace(/\s+/g, " ").trim())
-    .pipe(z.string().max(AGENCY_TAGLINE_MAX, "tagline_too_long"))
+    .pipe(z.string().max(AGENCY_TAGLINE_MAX, { error: "tagline_too_long", abort: true }))
+    .refine((value) => !containsContact(value), "contact_in_text")
     .transform((value) => (value === "" ? null : value)),
 });
 

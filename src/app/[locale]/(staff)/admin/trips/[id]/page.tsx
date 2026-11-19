@@ -17,7 +17,7 @@ import { TripStatusBadge } from "../trip-status-badge";
 import { DeleteTripPanel } from "./delete-trip-panel";
 import { DeparturesPanel } from "./departures-panel";
 import { EditorDirtyProvider } from "./editor-dirty";
-import { MediaManager } from "./media-manager";
+import { MediaManager } from "../../media-manager";
 import { StatusPanel } from "./status-panel";
 import { TripEditor } from "./trip-editor";
 
@@ -96,7 +96,12 @@ export default async function TripEditorPage({ params }: Props) {
 
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex flex-col gap-8">
-            <MediaManager tripId={trip.id} title={trip.title} media={media} coverId={coverId} />
+            <MediaManager
+              owner={{ kind: "trip", id: trip.id }}
+              title={trip.title}
+              media={media}
+              coverId={coverId}
+            />
             <TripEditor
               trip={trip}
               destinations={destinations}

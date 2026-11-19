@@ -53,7 +53,15 @@ function trip(overrides: Partial<ListingTrip> = {}): ListingTrip {
     isFeatured: false,
     firstPublishedAt: "2026-10-01T10:00:00+00:00",
     updatedAt: "2026-10-01T10:00:00+00:00",
-    agency: { id: "a1", name: "Agency One", nameAr: null, logoPath: null, tagline: null },
+    agency: {
+      id: "a1",
+      slug: "agency-one",
+      name: "Agency One",
+      nameAr: null,
+      logoPath: null,
+      tagline: null,
+      officeArea: null,
+    },
     destination: { id: "d1", slug: "dahab", name: "Dahab", imagePath: null },
     cover: { path: `trips/${id}/cover.jpg`, caption: null },
     ...overrides,
@@ -169,10 +177,12 @@ describe("filtering, sorting, paging (AC-1, AC-4 to AC-6)", () => {
       destination: { id: "d2", slug: "hurghada", name: "Hurghada", imagePath: null },
       agency: {
         id: "a2",
+        slug: "red-sea-tours",
         name: "Red Sea Tours",
         nameAr: "رحلات البحر",
         logoPath: null,
         tagline: null,
+        officeArea: null,
       },
     });
     expect(matchesSearch(sample, ["hurghada", "safari"])).toBe(true);
@@ -357,6 +367,8 @@ describe("home rows (AC-10 to AC-12)", () => {
   it("lists each agency once, alphabetically by the name shown on the page", () => {
     const zed = {
       id: "a1",
+      slug: "zed-tours",
+      officeArea: null,
       name: "Zed Tours",
       nameAr: "أ رحلات",
       logoPath: null,
@@ -364,6 +376,8 @@ describe("home rows (AC-10 to AC-12)", () => {
     };
     const alpha = {
       id: "a2",
+      slug: "alpha-trips",
+      officeArea: null,
       name: "Alpha Trips",
       nameAr: null,
       logoPath: "agencies/a2/logo.png",
@@ -425,7 +439,7 @@ describe("search engine metadata (AC-15)", () => {
     expect(metadata.robots).toEqual({ index: true, follow: true });
   });
 
-  it("lists home, the listing, destinations with trips, trips, and the legal pages in both languages", () => {
+  it("lists home, the listings, destinations and agencies with trips, trips, and the legal pages in both languages", () => {
     const base = new URL("https://leal.world");
     const a = trip({ slug: "nile-felucca", updatedAt: "2026-10-03T10:00:00+00:00" });
     const b = trip({
@@ -440,10 +454,14 @@ describe("search engine metadata (AC-15)", () => {
       "https://leal.world/ar",
       "https://leal.world/trips",
       "https://leal.world/ar/trips",
+      "https://leal.world/agencies",
+      "https://leal.world/ar/agencies",
       "https://leal.world/destinations/dahab",
       "https://leal.world/ar/destinations/dahab",
       "https://leal.world/destinations/siwa",
       "https://leal.world/ar/destinations/siwa",
+      "https://leal.world/agencies/agency-one",
+      "https://leal.world/ar/agencies/agency-one",
       "https://leal.world/trips/nile-felucca",
       "https://leal.world/ar/trips/nile-felucca",
       "https://leal.world/trips/siwa-oasis",
@@ -459,6 +477,13 @@ describe("search engine metadata (AC-15)", () => {
     expect(entries[0]?.lastModified).toBe("2026-10-09T10:00:00+00:00");
     expect(entries.find((entry) => entry.url.endsWith("/destinations/dahab"))?.lastModified).toBe(
       "2026-10-03T10:00:00+00:00",
+    );
+    // Spec 0006 AC-12: an agency is dated by its newest visible trip, the list by the newest of all.
+    expect(entries.find((entry) => entry.url.endsWith("/agencies/agency-one"))?.lastModified).toBe(
+      "2026-10-09T10:00:00+00:00",
+    );
+    expect(entries.find((entry) => entry.url.endsWith("/ar/agencies"))?.lastModified).toBe(
+      "2026-10-09T10:00:00+00:00",
     );
     expect(entries[3]?.alternates).toEqual({
       languages: { en: "https://leal.world/trips", ar: "https://leal.world/ar/trips" },

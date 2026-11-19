@@ -27,6 +27,8 @@ export type FieldChange = { field: string; before: string | null; after: string 
 export type ChangeContext = {
   destinations?: ReadonlyMap<string, string>;
   trips?: ReadonlyMap<string, string>;
+  /** Spec 0006: agency media entries name their agency. */
+  agencies?: ReadonlyMap<string, string>;
 };
 
 function egp(value: Json | undefined): string | null {
@@ -53,6 +55,7 @@ function display(field: string, value: Json | undefined, context: ChangeContext)
   if (typeof value === "string") {
     if (field === "destination_id") return context.destinations?.get(value) ?? value;
     if (field === "trip_id") return context.trips?.get(value) ?? value;
+    if (field === "agency_id") return context.agencies?.get(value) ?? value;
     return field.endsWith("_at") && !Number.isNaN(Date.parse(value)) ? formatCairo(value) : value;
   }
   return JSON.stringify(value);

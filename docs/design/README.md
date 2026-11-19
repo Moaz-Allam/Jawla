@@ -120,3 +120,13 @@ References: `screencapture-klook-2026-09-26-17_38_41.jpg` and `Screenshot 2026-0
 - **"Featured" mark**: the owner's editorial flag (spec 0005 AC-10). It replaces Klook's "Klook's choice" style badges, which stay out; the wording is neutral, never "best" (rule 2).
 - Left out: the category tiles row, recently viewed, offers and promotions, the app promo, the blog and rewards cards, ratings and booked counts, wishlist hearts, share buttons (brief §40, rule 2).
 - Tile and banner text sits on solid colour or a flat overlay, never on a gradient (ui rules).
+
+## Agency pages, position 08a (spec 0006)
+
+No Klook reference covers an agency page; the pieces reuse the shapes above so the pages read as one site.
+
+- **Agency list** (`/agencies`): page title and intro, the search card (name, title, or area), the count, then agency cards in 1, 2, then 3 columns and numbered pages. No destination chips, filters, or sort: the list is alphabetical by the shown name.
+- **Agency card**: `surface`, `rounded-card`, `shadow-card`; the logo (contained on `surface` with a thin ring) or an initials tile on `sand` at the start; name (`body` semibold), title and office area (`small`, `ink-muted`, pin icon), "N trips"; a chevron at the end. One link per card, no badge, rating, or compare control.
+- **Agency page**: a `surface` header band with the breadcrumb (Home › Agencies › name), the large logo or initials tile beside the name (`h1`, `primary`) and title, then the facts row (office area, "Operating since <year>", single colour `secondary` icons). Below on `bg`: "About the agency" (plain paragraphs, `max-w-prose`), "Photos and videos" (the trip page's gallery: full width swipe on phones, rounded mosaic from 1024px), then "Trips with <name>" with the listing body. A section with nothing to show is left out; an agency with no trip says "No trips here yet." with "See all trips".
+- **Links in**: the home partner row items are links and the row ends with "See all agencies"; the trip page's "About the agency" block shows the logo, "Operated by", name, area, and years, with a secondary "View agency" button as its only link (08b puts its explanation control beside the name); the footer has "All agencies"; the header shows "Agencies" from 640px (phones have no room beside search, currency, and language).
+- Never on these pages: phone, WhatsApp, email, website, staff names, or a direct booking link (rule 3, brief §7).
