@@ -773,7 +773,7 @@
       "allocation_below_floor": "Seats can't go below {floor}: that many are already booked or held.",
       "departure_has_bookings": "This departure has booked or held seats, so it can't be moved or cancelled.",
       "departure_departed": "This departure has already left.",
-      "contact_in_text": "Remove email addresses, web addresses, and phone numbers (9 or more digits close together, even with spaces, dots, dashes, or brackets between them). Contact details stay private.",
+      "contact_in_text": "Remove email addresses, web addresses, social handles, and phone numbers (9 or more digits close together, even with spaces, dots, dashes, slashes, or brackets between them). Contact details stay private.",
       "invalid_about": "About can be at most 2,000 characters.",
       "invalid_office_area": "The office area can be at most 120 characters.",
       "invalid_founded_year": "Enter a year from 1900 to this year, or leave it empty."

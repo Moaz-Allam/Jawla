@@ -88,6 +88,20 @@ describe("contact details in public agency text (AC-7)", () => {
     ["a phone with dots", "0100.123.4567"],
     ["nine digits in a row", "Permit 123456789"],
     ["Arabic digits", "اتصل ٠١٠٠١٢٣٤٥٦٧"],
+    // Hardening (security review 08a, finding 2); the same list is in pgTAP 080.
+    ["zero width spaces in a phone", "Call 0100\u200B123\u200B4567"],
+    ["a word joiner in a web address", "niletours\u2060.com"],
+    ["a soft hyphen in a web address", "nile\u00ADtours.com"],
+    ["a bidi override", "\u202Emoc.sruotelin\u202C"],
+    ["a phone with slashes", "0100/123/4567"],
+    ["a phone with underscores", "0100_123_4567"],
+    ["a phone with en dashes", "0100\u2013123\u20134567"],
+    ["a phone with spaced slashes", "0100 / 123 / 4567"],
+    ["fullwidth digits", "０１００１２３４５６７"],
+    ["a fullwidth dot", "niletours．com"],
+    ["a link page", "linktr.ee/niletours"],
+    ["a social handle", "Instagram @niletours"],
+    ["a spelled out address", "bookings [at] niletours [dot] com"],
   ])("refuses %s", (_label, text) => {
     expect(containsContact(text)).toBe(true);
   });
@@ -100,6 +114,9 @@ describe("contact details in public agency text (AC-7)", () => {
     ["a missing space before a travel word", "Two boats.Tours leave at 8."],
     ["a company suffix", "Nile Tours Co. runs desert trips."],
     ["an at sign alone", "Meet us @ the marina"],
+    ["a list of times", "Departures at 08:00, 09:30, 11:00, and 14:00."],
+    ["a list of numbers", "Boats leave at 8, 9, 10, 11, and 12."],
+    ["Arabic text with direction marks", "رحلات \u200Fدهب \u200Eand Siwa"],
     ["nothing", ""],
   ])("allows %s", (_label, text) => {
     expect(containsContact(text)).toBe(false);
