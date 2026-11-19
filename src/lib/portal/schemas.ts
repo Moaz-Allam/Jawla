@@ -6,14 +6,18 @@ import { z } from "zod";
 export const SEATS_MIN = 0;
 export const SEATS_MAX = 500;
 
-export const setSeatsSchema = z.object({
-  departureId: z.uuid("not_found"),
-  seats: z
-    .number("invalid_seats")
-    .int("invalid_seats")
-    .min(SEATS_MIN, "invalid_seats")
-    .max(SEATS_MAX, "invalid_seats"),
-});
+export const setSeatsSchema = z.object(
+  {
+    departureId: z.uuid("not_found"),
+    seats: z
+      .number("invalid_seats")
+      .int("invalid_seats")
+      .min(SEATS_MIN, "invalid_seats")
+      .max(SEATS_MAX, "invalid_seats"),
+  },
+  // Anything that is not an object (a form post, null) gets a closed code too, never Zod's text.
+  "invalid_seats",
+);
 
 /** A typed field value as seats, or null when it is not a whole number from 0 to 500. */
 export function parseSeatsInput(raw: string): number | null {

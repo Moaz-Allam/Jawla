@@ -8,7 +8,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
-select plan(14);
+select plan(18);
 
 create temporary table race_connection as
   select format(
@@ -64,22 +64,25 @@ insert into race_sql values
       select 'c0000000-0000-4000-8000-0000000ace07', 'a0000000-0000-4000-8000-0000000ace07', d.id, 'seat-race-trip',
         'Seat race trip', 'Summary', 'Description', 100000, 4, 'Dahab', 'published', now(), now()
       from public.destinations d where d.slug = 'dahab';
-    -- 71: a hold races a cut; 72: a cut races a hold; 73 and 74: a late payment (hold ended) on 2 seats.
+    -- 71: a hold races a cut; 72: a cut races a hold; 73 and 74: a late payment (hold ended) on 2 seats;
+    -- 75: a payment confirms a hold that is still live.
     insert into public.departures (id, trip_id, departs_at, allocated_seats) values
       ('f0000000-0000-4000-8000-000000ace071', 'c0000000-0000-4000-8000-0000000ace07', now() + interval '5 days', 5),
       ('f0000000-0000-4000-8000-000000ace072', 'c0000000-0000-4000-8000-0000000ace07', now() + interval '6 days', 5),
       ('f0000000-0000-4000-8000-000000ace073', 'c0000000-0000-4000-8000-0000000ace07', now() + interval '7 days', 2),
-      ('f0000000-0000-4000-8000-000000ace074', 'c0000000-0000-4000-8000-0000000ace07', now() + interval '8 days', 2);
+      ('f0000000-0000-4000-8000-000000ace074', 'c0000000-0000-4000-8000-0000000ace07', now() + interval '8 days', 2),
+      ('f0000000-0000-4000-8000-000000ace075', 'c0000000-0000-4000-8000-0000000ace07', now() + interval '9 days', 2);
     insert into public.bookings (id, reference, trip_id, departure_id, agency_id, status, adults, children,
       adult_price_piasters, child_price_piasters, total_piasters, commission_bps, departs_at,
       free_cancellation_hours, hold_expires_at, hold_extended, locale, lead_email, lead_phone, lead_nationality)
       select v.id::uuid, v.ref, d.trip_id, d.id, 'a0000000-0000-4000-8000-0000000ace07', 'PAYMENT_PENDING', 2, 0,
-        100000, 100000, 200000, 0, d.departs_at, 24, now() - interval '1 minute', true, 'en',
+        100000, 100000, 200000, 0, d.departs_at, 24, now() + v.hold, true, 'en',
         'race@example.com', '+201001234567', 'EG'
       from (values
-        ('b0000000-0000-4000-8000-000000ace073', 'BK-SEAT73', 'f0000000-0000-4000-8000-000000ace073'),
-        ('b0000000-0000-4000-8000-000000ace074', 'BK-SEAT74', 'f0000000-0000-4000-8000-000000ace074')
-      ) as v(id, ref, dep)
+        ('b0000000-0000-4000-8000-000000ace073', 'BK-SEAT73', 'f0000000-0000-4000-8000-000000ace073', interval '-1 minute'),
+        ('b0000000-0000-4000-8000-000000ace074', 'BK-SEAT74', 'f0000000-0000-4000-8000-000000ace074', interval '-1 minute'),
+        ('b0000000-0000-4000-8000-000000ace075', 'BK-SEAT75', 'f0000000-0000-4000-8000-000000ace075', interval '10 minutes')
+      ) as v(id, ref, dep, hold)
       join public.departures d on d.id = v.dep::uuid;
     insert into public.booking_travelers (booking_id, position, full_name, type)
       select b.id, n, 'Racer ' || n, 'adult'
@@ -208,14 +211,37 @@ select extensions.dblink_send_query('racer', $$
 $$);
 select is(pg_temp.waits_on_lock('late-vs-seat-cut'), true, 'the late confirmation waits for the agency''s cut');
 select extensions.dblink_exec('holder', 'commit');
-select isnt(pg_temp.racer_result(), 'confirmed', 'then is not confirmed');
+select is(pg_temp.racer_result(), 'refund_needed', 'then finds no seat and needs a refund');
 select is(pg_temp.seats('f0000000-0000-4000-8000-000000ace074'), '0/0/0', 'nothing is oversold: no confirmed seat beyond the allocation');
-select isnt(
+select is(
   (select s from extensions.dblink('setup',
-     $$ select status from public.bookings where id = 'b0000000-0000-4000-8000-000000ace074' $$) as t(s text)),
-  'CONFIRMED',
-  'the booking is not confirmed (the payment goes back to the tourist)'
+     $ select status from public.bookings where id = 'b0000000-0000-4000-8000-000000ace074' $) as t(s text)),
+  'ADMIN_CANCELLED',
+  'the booking is cancelled by the system, never confirmed'
 );
+select is(
+  (select s from extensions.dblink('setup',
+     $ select reason from public.refunds where booking_id = 'b0000000-0000-4000-8000-000000ace074' $) as t(s text)),
+  'seats_unavailable',
+  'and the payment goes back to the tourist as seats_unavailable'
+);
+
+-- ---------------------------------------------------------------- a cut waits for a live hold's payment
+select extensions.dblink_exec('holder', 'begin');
+select extensions.dblink_exec('holder', 'set local role service_role');
+select * from extensions.dblink('holder', $
+  select r.outcome from api.apply_payment_result('fake', 'cs_seatrace_75', null, true, null, 200000, 'EGP', 'pi_seatrace_75',
+    'evt_seatrace_75', 'checkout.session.completed', false) r
+$) as t(outcome text);
+select extensions.dblink_exec('racer', 'reset role');
+select extensions.dblink_exec('racer', (select sql from agency_session));
+select extensions.dblink_send_query('racer', $
+  select s.allocated::text /* seat-cut-vs-live-pay */ from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000ace075', 1) s
+$);
+select is(pg_temp.waits_on_lock('seat-cut-vs-live-pay'), true, 'the agency''s cut waits while a live hold is being paid');
+select extensions.dblink_exec('holder', 'commit');
+select matches(pg_temp.racer_result(), 'allocation_below_floor', 'then sees the confirmed seats and is refused');
+select is(pg_temp.seats('f0000000-0000-4000-8000-000000ace075'), '2/2/0', 'the payer keeps both seats; nothing oversold');
 
 select extensions.dblink_exec('racer', 'reset role');
 select extensions.dblink_exec('setup', (select body from race_sql where name = 'cleanup'));

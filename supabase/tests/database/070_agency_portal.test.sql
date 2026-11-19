@@ -4,7 +4,7 @@
 -- nothing directly from the tables (now also `agency_contacts`).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(55);
+select plan(65);
 
 -- ---------------------------------------------------------------- fixtures (replica: no guards, no audit)
 set local session_replication_role = replica;
@@ -236,6 +236,41 @@ select throws_ok($$ select * from api.agency_bookings('everything') $$, 'P0001',
 select throws_ok('select lead_email from api.agency_bookings()', '42703', null, 'the lead email is never returned');
 select throws_ok('select lead_nationality from api.agency_bookings()', '42703', null, 'nor the nationality');
 
+-- ---------------------------------------------------------------- the 168 hour edge (AC-9)
+-- Two confirmed bookings on departures that left 167 and 169 hours ago (added here, so the lists above
+-- stay as they are); each is read through its own departure.
+reset role;
+set local session_replication_role = replica;
+insert into public.departures (id, trip_id, departs_at, allocated_seats, status) values
+  ('f0000000-0000-4000-8000-000000000709', 'c0000000-0000-4000-8000-000000000701', now() - interval '167 hours', 5, 'scheduled'),
+  ('f0000000-0000-4000-8000-000000000710', 'c0000000-0000-4000-8000-000000000701', now() - interval '169 hours', 5, 'scheduled');
+insert into public.bookings (id, reference, trip_id, departure_id, agency_id, status, adults, children,
+  adult_price_piasters, child_price_piasters, total_piasters, commission_bps, departs_at,
+  free_cancellation_hours, hold_expires_at, locale, lead_email, lead_phone, lead_nationality, confirmed_at)
+select v.id::uuid, v.ref, dp.trip_id, dp.id, 'a0000000-0000-4000-8000-000000000701', 'CONFIRMED', 1, 0, 100000,
+  100000, 100000, 0, dp.departs_at, 24, now() + interval '10 minutes', 'en', 'lead@example.com', v.phone, 'EG',
+  dp.departs_at - interval '1 day'
+from (values
+  ('b0000000-0000-4000-8000-000000000708', 'BK-PRT008', 'f0000000-0000-4000-8000-000000000709', '+201001110008'),
+  ('b0000000-0000-4000-8000-000000000709', 'BK-PRT009', 'f0000000-0000-4000-8000-000000000710', '+201001110009')
+) as v(id, ref, dep, phone)
+join public.departures dp on dp.id = v.dep::uuid;
+insert into public.booking_travelers (booking_id, position, full_name, type) values
+  ('b0000000-0000-4000-8000-000000000708', 1, 'Lead Eight', 'adult'),
+  ('b0000000-0000-4000-8000-000000000709', 1, 'Lead Nine', 'adult');
+set local session_replication_role = origin;
+set local role authenticated;
+select results_eq(
+  $ select reference, lead_name, lead_phone from api.agency_bookings('past', p_departure_id => 'f0000000-0000-4000-8000-000000000709') $,
+  $ values ('BK-PRT008'::text, 'Lead Eight'::text, '+201001110008'::text) $,
+  'contacts still show 167 hours after departure'
+);
+select results_eq(
+  $ select reference, lead_name, lead_phone from api.agency_bookings('past', p_departure_id => 'f0000000-0000-4000-8000-000000000710') $,
+  $ values ('BK-PRT009'::text, null::text, null::text) $,
+  'and are gone 169 hours after departure'
+);
+
 -- ---------------------------------------------------------------- the seat write (AC-6, AC-7)
 select results_eq(
   $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000701', 15) $$,
@@ -311,6 +346,10 @@ select throws_ok(
   $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-0000000007ff', 9) $$,
   'P0001', 'not_found', 'an unknown departure is not found'
 );
+select throws_ok(
+  $ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000707', 999) $,
+  'P0001', 'not_found', 'another agency''s departure is not found even with an out of range number (ownership first)'
+);
 
 -- ---------------------------------------------------------------- direct table access (AC-11)
 select results_eq(
@@ -365,6 +404,18 @@ select lives_ok(
   $$ update public.departures set allocated_seats = 16 where id = 'f0000000-0000-4000-8000-000000000701' $$,
   'the guard lets the agency change only the seats of its own upcoming departure'
 );
+select throws_ok(
+  $ update public.departures set cancelled_at = now() where id = 'f0000000-0000-4000-8000-000000000701' $,
+  '42501', null, 'an agency cannot set the cancellation time'
+);
+select throws_ok(
+  $ update public.departures set trip_id = 'c0000000-0000-4000-8000-000000000702' where id = 'f0000000-0000-4000-8000-000000000701' $,
+  '42501', null, 'an agency cannot move a departure to another of its own trips'
+);
+select throws_ok(
+  $ update public.departures set allocated_seats = 9 where id = 'f0000000-0000-4000-8000-000000000704' $,
+  '42501', null, 'an agency cannot change seats on its own cancelled departure'
+);
 
 -- ---------------------------------------------------------------- other callers get nothing (AC-11)
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070a1","role":"authenticated"}', true);
@@ -394,6 +445,15 @@ select results_eq(
   'values (0, 0, 0, 0)',
   'a login on a temporary password gets no rows'
 );
+select throws_ok(
+  $ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000701', 20) $,
+  'P0001', 'not_found', 'and its seat write answers not_found'
+);
+reset role;
+select throws_ok(
+  $ update public.departures set allocated_seats = 20 where id = 'f0000000-0000-4000-8000-000000000701' $,
+  '42501', null, 'the guard refuses a login on a temporary password'
+);
 
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b4","role":"authenticated"}', true);
@@ -403,6 +463,15 @@ select results_eq(
             (select count(*) from api.agency_departures())::int, (select count(*) from api.agency_bookings('recent'))::int $$,
   'values (0, 0, 0, 0)',
   'a disabled agency''s login gets no rows'
+);
+select throws_ok(
+  $ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000701', 20) $,
+  'P0001', 'not_found', 'and its seat write answers not_found'
+);
+reset role;
+select throws_ok(
+  $ update public.departures set allocated_seats = 20 where id = 'f0000000-0000-4000-8000-000000000701' $,
+  '42501', null, 'the guard refuses a disabled agency''s login'
 );
 
 reset role;

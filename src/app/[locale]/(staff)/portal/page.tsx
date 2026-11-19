@@ -80,7 +80,7 @@ export default async function PortalDashboard({ params }: Props) {
                       <Link
                         href={`/portal/trips/${departure.tripId}`}
                         dir="auto"
-                        className="rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="inline-flex min-h-11 items-center rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         {departure.tripTitle}
                       </Link>

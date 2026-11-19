@@ -9,7 +9,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { requireStaffPage } from "@/lib/auth/session";
+import { staffPageRedirect } from "@/lib/auth/access";
+import { getStaffSession, requireStaffPage } from "@/lib/auth/session";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import type { SearchParams } from "@/lib/discovery/params";
 import { parseTripPageParams, parseUuid, tripPageQuery } from "@/lib/portal/params";
@@ -32,6 +33,10 @@ async function ownTrip(rawId: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
   const t = await getTranslations({ locale, namespace: "portal" });
+  // Only an active agency reads its trips; anyone else gets the plain title (and the layout redirects).
+  if (staffPageRedirect(await getStaffSession(), "portal", locale)) {
+    return { title: `${t("metaTitle")} · ${brand.name[locale]}` };
+  }
   const trip = await ownTrip(id);
   return {
     title: `${trip ? trip.title : t("notFound.title")} · ${t("metaTitle")} · ${brand.name[locale]}`,
@@ -189,7 +194,9 @@ async function DepartureRow({
     <tr className={tbl.row} data-departure={departure.id}>
       <td className={tbl.titleCell}>
         <span className="flex flex-wrap items-center gap-2">
-          <span>{when}</span>
+          <span>
+            {when} <span className="text-small font-normal text-ink-muted">({t("egyptTime")})</span>
+          </span>
           {past && (
             <StatusBadge tone="neutral">
               {departure.status === "cancelled" ? t("trip.cancelled") : t("trip.departed")}

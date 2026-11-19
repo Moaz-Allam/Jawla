@@ -393,9 +393,10 @@ in `project-overview.md` §6).*
   on digit runs, no count line above "No trips here yet.", logo removal errors shown, amendment markers,
   a linear time email pattern and `abort` on over long text, no pattern built from a malformed id, the
   media path from the database id. Owner (Q27): office area and both names now follow the contact
-  rule too (migration `agency_contact_rule_names`, AC-7 amended). **Deferred, gate for position 07** (agencies edit their own text then):
-  harden the contact rule against invisible and bidi characters, lookalike digits, and other
-  separators, with one shared case list in vitest and pgTAP; run `081`'s racer as an admin session.
+  rule too (migration `agency_contact_rule_names`, AC-7 amended). **Deferred, gate for the first position that lets agencies edit public text** (not 07, whose
+  profile is read only; decision log 2026-11-19): harden the contact rule against invisible and bidi
+  characters, lookalike digits, and other separators, with one shared case list in vitest and pgTAP.
+  **Still open, no gate:** run `081`'s racer as an admin session.
   Accepted: the cleanup check and delete are not atomic (two admins on the same file within
   milliseconds can break an image). Before G3 keeps any data: a read only check of stored `about` and
   `tagline` (the guard checks only changed values).
@@ -416,8 +417,18 @@ in `project-overview.md` §6).*
   and `staff.spec.ts` 6/6, typecheck, lint, lint:rtl, format clean; screenshots checked at 360, 430,
   and 1280 pixels in both languages. The deferred contact rule hardening is **not** a 07 gate: 07's
   only agency write is seats and the profile stays read only (decision log, Default).
-- **Next:** commit, PR, migration `agency_portal` to the cloud after the PR opens, both reviews, merge
-  on green; then 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-19:** PR [#17](https://github.com/Moaz-Allam/Jawla/pull/17) open, first CI run all green.
+  Migration `agency_portal` applied to the cloud project (dry run listed only it; `migration list
+  --linked` matches). Fresh context reviews (`docs/reviews/2026-11-19-pos-07-slice-review.md`: Approve,
+  0 blockers, 0 majors, 7 minors, 6 nits; `docs/reviews/2026-11-19-pos-07-security-review.md`: no
+  critical, high, or medium). Fixed: trip page metadata no longer reads trips for a signed out visitor,
+  "(Egypt time)" on phone cards, the dashboard tap target, pgTAP for the write and guard by a temporary
+  password and a disabled login, more guard columns, the 167 and 169 hour edge, the refund on a late
+  payment, a cut racing a live hold's payment, closed Zod codes, a portal catch all 404, a test that keeps
+  Arabic portal numbers in Western digits. Open question for the owner: should a booking reference
+  search ignore Upcoming or Past (slice review nit 9)? Follow ups: ordering tie tests, table `role`
+  attributes, e2e for the past view and the refusals that remove a row.
+- **Next:** merge PR #17 on green; then 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,

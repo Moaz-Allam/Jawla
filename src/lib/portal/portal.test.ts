@@ -102,6 +102,8 @@ describe("the seat editor input (AC-6, AC-7)", () => {
     expect(tooMany.success ? null : tooMany.error.issues[0]?.message).toBe("invalid_seats");
     const badId = setSeatsSchema.safeParse({ departureId: "x", seats: 1 });
     expect(badId.success ? null : badId.error.issues[0]?.message).toBe("not_found");
+    const notObject = setSeatsSchema.safeParse(null);
+    expect(notObject.success ? null : notObject.error.issues[0]?.message).toBe("invalid_seats");
   });
 });
 
