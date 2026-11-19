@@ -215,13 +215,13 @@ select is(pg_temp.racer_result(), 'refund_needed', 'then finds no seat and needs
 select is(pg_temp.seats('f0000000-0000-4000-8000-000000ace074'), '0/0/0', 'nothing is oversold: no confirmed seat beyond the allocation');
 select is(
   (select s from extensions.dblink('setup',
-     $ select status from public.bookings where id = 'b0000000-0000-4000-8000-000000ace074' $) as t(s text)),
+     $$ select status from public.bookings where id = 'b0000000-0000-4000-8000-000000ace074' $$) as t(s text)),
   'ADMIN_CANCELLED',
   'the booking is cancelled by the system, never confirmed'
 );
 select is(
   (select s from extensions.dblink('setup',
-     $ select reason from public.refunds where booking_id = 'b0000000-0000-4000-8000-000000ace074' $) as t(s text)),
+     $$ select reason from public.refunds where booking_id = 'b0000000-0000-4000-8000-000000ace074' $$) as t(s text)),
   'seats_unavailable',
   'and the payment goes back to the tourist as seats_unavailable'
 );
@@ -229,15 +229,15 @@ select is(
 -- ---------------------------------------------------------------- a cut waits for a live hold's payment
 select extensions.dblink_exec('holder', 'begin');
 select extensions.dblink_exec('holder', 'set local role service_role');
-select * from extensions.dblink('holder', $
+select * from extensions.dblink('holder', $$
   select r.outcome from api.apply_payment_result('fake', 'cs_seatrace_75', null, true, null, 200000, 'EGP', 'pi_seatrace_75',
     'evt_seatrace_75', 'checkout.session.completed', false) r
-$) as t(outcome text);
+$$) as t(outcome text);
 select extensions.dblink_exec('racer', 'reset role');
 select extensions.dblink_exec('racer', (select sql from agency_session));
-select extensions.dblink_send_query('racer', $
+select extensions.dblink_send_query('racer', $$
   select s.allocated::text /* seat-cut-vs-live-pay */ from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000ace075', 1) s
-$);
+$$);
 select is(pg_temp.waits_on_lock('seat-cut-vs-live-pay'), true, 'the agency''s cut waits while a live hold is being paid');
 select extensions.dblink_exec('holder', 'commit');
 select matches(pg_temp.racer_result(), 'allocation_below_floor', 'then sees the confirmed seats and is refused');

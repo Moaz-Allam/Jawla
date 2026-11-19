@@ -261,13 +261,13 @@ insert into public.booking_travelers (booking_id, position, full_name, type) val
 set local session_replication_role = origin;
 set local role authenticated;
 select results_eq(
-  $ select reference, lead_name, lead_phone from api.agency_bookings('past', p_departure_id => 'f0000000-0000-4000-8000-000000000709') $,
-  $ values ('BK-PRT008'::text, 'Lead Eight'::text, '+201001110008'::text) $,
+  $$ select reference, lead_name, lead_phone from api.agency_bookings('past', p_departure_id => 'f0000000-0000-4000-8000-000000000709') $$,
+  $$ values ('BK-PRT008'::text, 'Lead Eight'::text, '+201001110008'::text) $$,
   'contacts still show 167 hours after departure'
 );
 select results_eq(
-  $ select reference, lead_name, lead_phone from api.agency_bookings('past', p_departure_id => 'f0000000-0000-4000-8000-000000000710') $,
-  $ values ('BK-PRT009'::text, null::text, null::text) $,
+  $$ select reference, lead_name, lead_phone from api.agency_bookings('past', p_departure_id => 'f0000000-0000-4000-8000-000000000710') $$,
+  $$ values ('BK-PRT009'::text, null::text, null::text) $$,
   'and are gone 169 hours after departure'
 );
 
@@ -347,7 +347,7 @@ select throws_ok(
   'P0001', 'not_found', 'an unknown departure is not found'
 );
 select throws_ok(
-  $ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000707', 999) $,
+  $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000707', 999) $$,
   'P0001', 'not_found', 'another agency''s departure is not found even with an out of range number (ownership first)'
 );
 
@@ -405,15 +405,15 @@ select lives_ok(
   'the guard lets the agency change only the seats of its own upcoming departure'
 );
 select throws_ok(
-  $ update public.departures set cancelled_at = now() where id = 'f0000000-0000-4000-8000-000000000701' $,
+  $$ update public.departures set cancelled_at = now() where id = 'f0000000-0000-4000-8000-000000000701' $$,
   '42501', null, 'an agency cannot set the cancellation time'
 );
 select throws_ok(
-  $ update public.departures set trip_id = 'c0000000-0000-4000-8000-000000000702' where id = 'f0000000-0000-4000-8000-000000000701' $,
+  $$ update public.departures set trip_id = 'c0000000-0000-4000-8000-000000000702' where id = 'f0000000-0000-4000-8000-000000000701' $$,
   '42501', null, 'an agency cannot move a departure to another of its own trips'
 );
 select throws_ok(
-  $ update public.departures set allocated_seats = 9 where id = 'f0000000-0000-4000-8000-000000000704' $,
+  $$ update public.departures set allocated_seats = 9 where id = 'f0000000-0000-4000-8000-000000000704' $$,
   '42501', null, 'an agency cannot change seats on its own cancelled departure'
 );
 
@@ -446,12 +446,12 @@ select results_eq(
   'a login on a temporary password gets no rows'
 );
 select throws_ok(
-  $ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000701', 20) $,
+  $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000701', 20) $$,
   'P0001', 'not_found', 'and its seat write answers not_found'
 );
 reset role;
 select throws_ok(
-  $ update public.departures set allocated_seats = 20 where id = 'f0000000-0000-4000-8000-000000000701' $,
+  $$ update public.departures set allocated_seats = 20 where id = 'f0000000-0000-4000-8000-000000000701' $$,
   '42501', null, 'the guard refuses a login on a temporary password'
 );
 
@@ -465,12 +465,12 @@ select results_eq(
   'a disabled agency''s login gets no rows'
 );
 select throws_ok(
-  $ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000701', 20) $,
+  $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000701', 20) $$,
   'P0001', 'not_found', 'and its seat write answers not_found'
 );
 reset role;
 select throws_ok(
-  $ update public.departures set allocated_seats = 20 where id = 'f0000000-0000-4000-8000-000000000701' $,
+  $$ update public.departures set allocated_seats = 20 where id = 'f0000000-0000-4000-8000-000000000701' $$,
   '42501', null, 'the guard refuses a disabled agency''s login'
 );
 
