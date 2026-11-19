@@ -8,13 +8,13 @@ every session. Section refs like "brief §12" point into that file.*
 A **pilot marketplace connecting tourists with Egyptian tourism agencies**. We sell seats on trips;
 agencies deliver the trips. We never operate trips ourselves.
 
-**Launch: October 21, 2026** (moved from October 7 by the owner on 2026-10-07). Priority is *working transactions > perfect design > advanced features*.
+**Launch: date open** (Q26 in `progress-tracker.md`). October 21, 2026 (moved from October 7 by the owner on 2026-10-07) has passed; the owner sets the new date after position 09 lands. Priority is *working transactions > perfect design > advanced features*.
 A feature is in scope only if it directly helps sell a trip, manage availability, confirm a booking,
 operate the booking, or learn from real customers (brief, Project goal).
 
 **Pilot business rules** (brief §1, §16, §19):
-- Currency **EGP only** for everything charged. Once position 06b ships, visitors may also see an
-  estimate in USD, EUR, or GBP (spec 0005, owner decision 2026-10-12). Tourist pays agency's listed
+- Currency **EGP only** for everything charged. Since position 06b (2026-11-10), visitors may also see
+  an estimate in USD, EUR, or GBP (spec 0005, owner decision 2026-10-12). Tourist pays agency's listed
   price × number of travelers.
 - Platform commission **0% in the pilot, but configurable**, never hard-coded.
 - Tourist cancels > 24h before departure → 100% refund; within 24h → 0%. Agency cancels → 100%.

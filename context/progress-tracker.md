@@ -8,8 +8,8 @@ in `project-overview.md` §6).*
 - **2026-09-26:** Bootstrap complete for docs: `AGENTS.md`, `CLAUDE.md`, `context/` (overview,
   architecture, code-standards, build-plan, progress-tracker, ui-tokens/rules/registry), spec 0001,
   brief imported to `docs/brief/`. No application code, no commits, no git remote.
-- **Launch:** ~~October 7, 2026~~ → **October 21, 2026** (owner, 2026-10-07). Cut order if at risk:
-  09, then 08.
+- **Launch:** ~~October 7, 2026~~ → ~~October 21, 2026~~ (owner, 2026-10-07; passed) → **open (Q26)**,
+  set by the owner after 09 lands. Cut order if at risk: 09, then 08b.
 - **2026-09-27:** Owner ran the Sentry and PostHog wizards in the repo (npm, JS config files, root `app/`). Claude fixed the duplicated `next.config.js`, made Sentry PII-safe with DSN from env, merged Sentry into `instrumentation-client.ts` and `app/global-error.tsx`, fixed `.gitignore` (node_modules, `.env.example`), installed `posthog-js` 1.434.15. Build not yet verified: TypeScript/tsconfig come with position 00.
 - **2026-09-27:** Added pinned `next` 16.3.6, `react`/`react-dom` 19.3.0, `typescript` 6.0.3, `@types/*` (npm) + dev/build/start scripts; Next auto-created `tsconfig.json`. Verified in dev: `/sentry-example-page` browser + API errors reach Sentry through the `/monitoring` tunnel (all 200); PostHog pageview + replay sent. Sentry MCP connector only sees an empty org `jawla-0q` (stray; delete it and reconnect the connector to `jawla-i1` so Claude can read issues).
 - **2026-09-27:** Owner connected GitHub ↔ Vercel ↔ Sentry ↔ PostHog ↔ Supabase and pulled env locally. First commit `8f999a6` pushed to `Moaz-Allam/Jawla` `main` (on top of GitHub's LICENSE commit; repo is **MIT-licensed**, owner to confirm that's intended). Vercel production build **Ready**, Sentry source maps uploaded. Functions currently in `iad1`, must move to `fra1`.
@@ -329,18 +329,54 @@ in `project-overview.md` §6).*
   a refund by the brief §19 policy through the existing XPay refund path, a payments trigger that holds the
   settlement on any refund (also one made in the XPay dashboard), `COMPLETED` 24 hours after departure.
   16 acceptance criteria, 9 tasks, one migration, G2 review needed (bookings, payments, refunds guards).
-- **Next:** owner steps S1 and S6 (done, see the line above) (XPay keys and webhook, `PAYMENT_PROVIDER=xpay`, `CRON_SECRET`,
-  Resend, Vault `reconcile_url` and `reconcile_secret`); then XPay test mode end to end on a preview or
-  production. Spec 0004 is amended and **Accepted** (owner, 2026-10-12). XPay support email sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet, Q24 stays open**.
-  Each new preview branch needs its hostname on the Turnstile widget (free plan: 10).
-  Target schedule in `context/build-plan.md` (3 days, a target, not a limit).
+- **2026-11-07 to 2026-11-10:** Nothing merged between 2026-10-14 and 2026-11-07. PR
+  [#13](https://github.com/Moaz-Allam/Jawla/pull/13) (terms and privacy pages) merged 2026-11-07 and PR
+  [#12](https://github.com/Moaz-Allam/Jawla/pull/12) (specs 0007 to 0009, target schedule 2, the local
+  merge gate) merged 2026-11-10, both without GitHub Actions: every run since 2026-11-07 ends in
+  `startup_failure` at 0 seconds (with GitHub support). Details in the decision log (2026-11-07, 2026-11-10).
+- **2026-11-10:** **Position 06b merged** (PR [#14](https://github.com/Moaz-Allam/Jawla/pull/14), squash
+  `58f7dd1`; spec 0005 slice 06b, AC-20 to AC-26): header currency picker (EGP, USD, EUR, GBP; cookie
+  `leal_currency`, no account), "about USD 29" under EGP prices on trip cards and the trip page, one
+  estimates note per page with the feed's credit link, the listing price filter in the chosen currency
+  (`cur`), `fx_rates` written only by `api.apply_fx_rates`, pg_cron `refresh-fx-rates` hourly calling
+  `/api/cron/refresh-rates`. Review fixes before merge (`87950a3`: open redirect in the picker's return
+  path, alert on a feed answer not newer than the stored rates, the EGP amount beside converted figures
+  in the listing price hint, the estimates note under home's featured trips); no review file in
+  `docs/reviews/`. Merged on the local gate: typecheck, lint, lint:rtl, format:check clean; unit
+  646/646, pgTAP 686/686, e2e 21/21 (fresh build, one worker). Migration
+  `20261110135711_display_currency` is on the cloud project (the owner's `db push` said up to date;
+  `supabase migration list --linked` on 2026-11-19 shows all nine migrations on both sides). **Open:**
+  S15 Vault secret `fx_refresh_url` is not confirmed; until it exists, production shows EGP only.
+- **2026-11-10 and 2026-11-11:** Two footer changes pushed straight to `main` at the owner's request (no
+  PR, no checks, not checked in a browser): `7e2890e` adds a location line; `fd19aec` changes it to
+  "Hurghada, Red Sea, Egypt" (EN and AR) and shows the support number from `NEXT_PUBLIC_SUPPORT_WHATSAPP`
+  as a `tel:` link ("WhatsApp support: +…"). GitHub Actions failed to start on both pushes.
+- **2026-11-16:** **Target schedule 2 missed.** It aimed for 06b, 08a, 07, and 09 live by 2026-11-16;
+  only 06b landed, and no position work happened after 2026-11-10. Order unchanged: 08a →
+  07 → 09 → 08b → 11 → 12 → G2 → 13. New dates set on 2026-11-19 (target schedule 3, entry below).
+- **2026-11-19:** Handover to a new Claude Code account (handoff note kept locally, not committed).
+  Access: the Supabase CLI lists Jawla and is linked to it; `gh` is signed in; this account has no
+  Supabase, Sentry, Vercel, or PostHog connector yet. Owner: CI means the remote GitHub checks, and local
+  Docker starts only when really needed (decision log; replaces the 2026-11-10 local merge gate). Owner
+  set **target schedule 3**: 08a by 2026-11-20, 07 by 2026-11-22, 09 by 2026-11-24. Docs synced after
+  06b (build plan, AGENTS.md status, launch line, and CI line, this file, project overview §1).
+- **Next:** position 08a (spec 0006 slice 08a) on `pos/08a-agency-pages` by 2026-11-20, then 07 by
+  2026-11-22 and 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
+  webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
+  the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
+  sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
+  Q24 stays open**. Each new preview branch needs its hostname on the Turnstile widget (free plan: 10).
 
 ## Blockers
 
+- **GitHub Actions** failed to start on every run from 2026-11-07 to 2026-11-11 (`startup_failure` at 0
+  seconds, billed $0); the owner took it to GitHub support. The workflow has no manual trigger; the next
+  push (or a re-run of a failed run) shows whether it starts again. CI still means the remote GitHub
+  checks (owner, 2026-11-19): if they do not start on the next PR, the owner decides how to merge.
 - ✅ `api` exposed on the cloud project (2026-10-09). `jawla-staging` must expose it too at G3.
 - **Supabase CLI account:** the CLI on this machine is shared with another project (alqafila); check
   `npx supabase projects list` shows Jawla before any `db push`. On 2026-10-10 it listed only
-  alqafila again; the owner signed it back in the same day.
+  alqafila again; the owner signed it back in the same day. On 2026-11-19 it lists Jawla, linked.
 - ✅ `APP_HMAC_SECRET`, `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel (Production and
   Preview, 2026-10-10). Turnstile widget hostnames: `jawla-coral.vercel.app` (and `leal.world` once attached) plus each preview branch
   hostname that needs Reserve Now.
@@ -374,8 +410,9 @@ in `project-overview.md` §6).*
   protection" (HaveIBeenPwned check; Pro plan only, flagged by the cloud advisor 2026-10-08). The 7-day pause **already happened once**
   (found 2026-10-07): if the DB idles a week again, previews and prod lose their database until
   restored. Vercel Hobby's terms are non-commercial.
-- **Schedule:** 13 positions in 14 days. Every position must stay thin; cut 09 then 08 early rather
-  than late.
+- **Schedule:** target schedule 2 (06b, 08a, 07, and 09 by 2026-11-16) was missed; only 06b landed.
+  Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24. Every position must stay
+  thin; if a date is at risk, cut 09, then 08b, early rather than late.
 
 ## Decision log
 
@@ -384,7 +421,9 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
-| 2026-11-10 | **Merge gate while GitHub Actions is down:** every merge needs the full local run first (`npm run typecheck`, `lint`, `lint:rtl`, `format:check`, `test`, `test:db`, `test:e2e -- --workers=2`, `build`) with Docker running, and the PR description lists what was run and the counts. The owner will not add a payment card to GitHub, so the cause (a `startup_failure` at 0 seconds, billed $0, not a quota) goes to GitHub support; if they fix it, CI returns with no change on our side | Owner (asked in chat) | AGENTS.md CI line to update by `/sync` |
+| 2026-11-19 | **Target schedule 3: 08a by 2026-11-20, 07 by 2026-11-22, 09 by 2026-11-24** (schedule 2's pace from 2026-11-19, every day counted; 09 built on 11-23 with 11-24 as buffer). Order unchanged; 08b, 11, 12, G2, and 13 after 09; the launch date is set after 09 lands (Q26) | Owner (picked in chat) | build-plan (Target schedule 3) |
+| 2026-11-19 | **CI is the remote GitHub checks; local Docker only when really needed.** Merges rely on the GitHub Actions run (typecheck, lint, lint:rtl, format:check, unit, build, pgTAP, and e2e on GitHub's runners), not a full local run. Local Docker (local Supabase) starts only when a task really needs it: a migration and its pgTAP tests, `db:types`, or the dev server against the local DB. **Supersedes the 2026-11-10 local merge gate.** Actions last failed to start on 2026-11-11 and the workflow has no manual trigger, so the next PR (or a re-run of a failed run) shows whether it runs again; if not, the owner decides how to merge | Owner (asked in chat); the "really needed" list: Default | AGENTS.md CI line |
+| 2026-11-10 | ~~**Merge gate while GitHub Actions is down:** every merge needs the full local run first (`npm run typecheck`, `lint`, `lint:rtl`, `format:check`, `test`, `test:db`, `test:e2e -- --workers=2`, `build`) with Docker running, and the PR description lists what was run and the counts.~~ Superseded 2026-11-19 (row above). The owner will not add a payment card to GitHub, so the cause (a `startup_failure` at 0 seconds, billed $0, not a quota) goes to GitHub support; if they fix it, CI returns with no change on our side | Owner (asked in chat) | AGENTS.md CI line |
 | 2026-11-10 | **New schedule: positions 06b, 08a, 07, and 09 live by end of 2026-11-16** (6 days). Order 06b (11-11), 08a (11-12 and 11-13), 07 (11-14 and 11-15), 09 (11-16); **08b moves after 09** (it also waits on the legal wording of the mark, Q22); day 0 (today) unblocks GitHub Actions, commits the docs through PR #12, and runs the XPay test payment. The 2026-10-21 launch date has passed; the new date is open (Q26). If a day slips, 06b is dropped first, then 09 | Owner (asked in chat) | build-plan (Target schedule 2) |
 | 2026-11-07 | **Support WhatsApp number** `+20 103 066 7963` set as `NEXT_PUBLIC_SUPPORT_WHATSAPP` in Vercel Production (the Preview environment still needs it: the CLI refused it without a prompt; add it in the dashboard), production redeployed; the home support band, trip, checkout, and booking support links open `wa.me/201030667963`. PR #13 merged without GitHub Actions: every run since 2026-11-07 ends in `startup_failure` at 0 seconds with the workflow unchanged (likely Actions billing or minutes on the private repo; owner checks github.com/settings/billing); merged on local checks, 619 unit tests, and the Vercel build; e2e still owed | Owner (asked in chat) | Vercel env, PR #13 |
 | 2026-11-07 | **Legal pages published** ([PR #13](https://github.com/Moaz-Allam/Jawla/pull/13)): the owner's Customer Terms and Conditions v1.2 and Privacy Policy v1.0 (effective 2026-11-06, operator Ahmed Taia, Hurghada) at `/terms` and `/privacy` (Arabic at `/ar/...`), **published exactly as written, drafting notes included**; links in the public footer, the checkout acceptance line (new tab), and a booking page footer; in the sitemap. Follow-ups owed: Terms §3 unticked checkbox with version and time recorded, Privacy §10 cookie list against the real tools (PostHog analytics and replay, Sentry replay, Vercel Analytics) and a consent decision, and Terms §16.1 counts exactly 24 hours as a full refund (spec 0009 AC-11 says no refund; align the spec) | Owner (asked in chat) | src/content/legal, PR #13 |
@@ -491,7 +530,7 @@ they block soonest.
 | # | Question | Blocks |
 |---|---|---|
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
-| Q26 | **New launch date.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target: 06b, 08a, 07, and 09 by 2026-11-16; then 08b, 11, 12, gate G2, and 13 launch prep. Set the date after 09 lands, from the real pace (AGENTS.md and project-overview still say 2026-10-21) | Launch date in AGENTS.md, project-overview, build-plan |
+| Q26 | **New launch date.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
 | Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10; the public docs do not answer it, section 9 lists what is still open; **email sent to XPay 2026-10-12, no reply yet**) | 05 live |
 | Q22 | ~~Terms and privacy published 2026-11-07 (PR #13).~~ Still open: the Terms name a separate "Cancellation and Refund Policy" that does not exist as its own page, and both documents are drafts for legal review. | XPay live review; wording of the "Verified Provider" mark (spec 0006, launch gate for 08b) |
@@ -522,7 +561,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S12 | After launch: Google Search Console, verify domain via DNS, submit sitemap | Sitemap route | Post-launch |
 | S13 | ✅ Design screenshots shared in `docs/design/` (Klook references, 2026-10-08) | ✅ Mapped in `docs/design/README.md` | — |
 | S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
-| S15 | After 06b merges: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |
+| S15 | 06b merged 2026-11-10, so this is due now: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`; dashboard → Vault, or the SQL editor: `select vault.create_secret('https://leal.world/api/cron/refresh-rates', 'fx_refresh_url');`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 
