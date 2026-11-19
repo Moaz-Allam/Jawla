@@ -15,7 +15,6 @@ import { useActionError } from "../../use-action-error";
 
 const FIELD_ERRORS: Record<string, "about" | "officeArea" | "foundedYear"> = {
   invalid_about: "about",
-  contact_in_text: "about",
   invalid_office_area: "officeArea",
   invalid_founded_year: "foundedYear",
 };

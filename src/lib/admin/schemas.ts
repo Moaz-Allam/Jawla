@@ -27,11 +27,19 @@ export const slugSchema = z
   .max(SLUG_MAX, "invalid_slug")
   .regex(SLUG_PATTERN, "invalid_slug");
 
-const agencyName = z.string().trim().min(1, "invalid_name").max(120, "invalid_name");
+// Spec 0006 AC-7 (Q27, owner 2026-11-19): names are public on every agency surface, so they refuse
+// contact details too (the agency guard does the same in the database).
+const agencyName = z
+  .string()
+  .trim()
+  .min(1, "invalid_name")
+  .max(120, { error: "invalid_name", abort: true })
+  .refine((value) => !containsContact(value), "contact_in_text");
 const optionalArabicName = z
   .string()
   .trim()
-  .max(120, "invalid_name")
+  .max(120, { error: "invalid_name", abort: true })
+  .refine((value) => !containsContact(value), "contact_in_text")
   .transform((value) => (value === "" ? null : value));
 
 export const createAgencySchema = z.object({

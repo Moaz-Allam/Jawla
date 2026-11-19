@@ -1,4 +1,4 @@
-// Spec 0006 AC-7, rule 3: public agency text (About, the title, photo captions) never holds contact
+// Spec 0006 AC-7, rule 3: public agency text (About, the title, the office area, the names, photo captions) never holds contact
 // details, so tourists cannot bypass the platform from an agency page (brief §7). The database has
 // the same rule as `private.contact_in_text` (migration `agency_media`); keep the two in step. It is a
 // heuristic by design: a harmless run of 9 digits is refused too, and the admin rewords it.

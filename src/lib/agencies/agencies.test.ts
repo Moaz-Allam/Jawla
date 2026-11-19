@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agencyTaglineSchema } from "@/lib/admin/schemas";
+import { agencyTaglineSchema, createAgencySchema, updateAgencySchema } from "@/lib/admin/schemas";
 import type { ListingTrip } from "@/lib/discovery/listing";
 import { listingQuery } from "@/lib/discovery/params";
 import { containsContact } from "./contact";
@@ -160,8 +160,20 @@ describe("the profile form (AC-7)", () => {
     expect(issue(parse({ officeArea: "x".repeat(121) }))).toBe("invalid_office_area");
   });
 
-  it("refuses contact details in About", () => {
+  it("refuses contact details in About and the office area (Q27)", () => {
     expect(issue(parse({ about: "Mail us at hello@agency.test" }))).toBe("contact_in_text");
+    expect(issue(parse({ officeArea: "Dahab, WhatsApp 0100 123 4567" }))).toBe("contact_in_text");
+  });
+
+  it("refuses contact details in either name (Q27)", () => {
+    const rename = (name: string, nameAr = "") =>
+      updateAgencySchema.safeParse({ id: AGENCY, name, nameAr });
+    expect(issue(rename("NileTours.com"))).toBe("contact_in_text");
+    expect(issue(rename("Nile Tours", "نايل info@niletours.test"))).toBe("contact_in_text");
+    expect(rename("Nile Tours", "رحلات النيل").success).toBe(true);
+    expect(
+      issue(createAgencySchema.safeParse({ slug: "call", name: "Call 0100 123 4567", nameAr: "" })),
+    ).toBe("contact_in_text");
   });
 
   it("takes a founding year from 1900 to the current year in Cairo", () => {

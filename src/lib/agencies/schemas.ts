@@ -37,7 +37,9 @@ const aboutSchema = withoutContacts(optionalText(ABOUT_MAX, "invalid_about"));
 const officeAreaSchema = z
   .string()
   .transform((value) => value.replace(/\s+/g, " ").trim())
-  .pipe(z.string().max(OFFICE_AREA_MAX, "invalid_office_area"))
+  .pipe(z.string().max(OFFICE_AREA_MAX, { error: "invalid_office_area", abort: true }))
+  // Q27 (owner, 2026-11-19): shown on every card and trip page, so no contact details either.
+  .refine((value) => !containsContact(value), "contact_in_text")
   .transform((value) => (value === "" ? null : value));
 
 function foundedYearSchema(max: number) {

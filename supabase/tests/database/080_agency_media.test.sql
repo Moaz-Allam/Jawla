@@ -4,7 +4,7 @@
 -- asserted directly, so a later grant that widens anon's access fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(61);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -330,6 +330,23 @@ select throws_ok(
 select throws_ok(
   $$ update public.agencies set tagline = 'Call 01001234567' where id = 'a0000000-0000-4000-8000-000000000801' $$,
   'P0001', 'contact_in_text', 'the title cannot hold a phone number'
+);
+-- Q27 (owner, 2026-11-19): the office area and both names too.
+select throws_ok(
+  $$ update public.agencies set office_area = 'Dahab, WhatsApp 0100 123 4567' where id = 'a0000000-0000-4000-8000-000000000801' $$,
+  'P0001', 'contact_in_text', 'the office area cannot hold a phone number'
+);
+select throws_ok(
+  $$ update public.agencies set name = 'NileTours.com' where id = 'a0000000-0000-4000-8000-000000000801' $$,
+  'P0001', 'contact_in_text', 'a renamed agency cannot carry a web address'
+);
+select throws_ok(
+  $$ update public.agencies set name_ar = 'نايل تورز info@niletours.test' where id = 'a0000000-0000-4000-8000-000000000801' $$,
+  'P0001', 'contact_in_text', 'the Arabic name cannot hold an email address'
+);
+select throws_ok(
+  $$ insert into public.agencies (slug, name) values ('call-agency', 'Call 0100 123 4567 Tours') $$,
+  'P0001', 'contact_in_text', 'a new agency cannot be created with a phone number in its name'
 );
 select lives_ok(
   $$ update public.agencies set about = 'Since 1998: 25 guides, 3 boats, and reef permit 12345678.'
