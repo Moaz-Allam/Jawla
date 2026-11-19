@@ -3,8 +3,11 @@
 // the same rule as `private.contact_in_text` (migration `agency_media`); keep the two in step. It is a
 // heuristic by design: a harmless run of 9 digits is refused too, and the admin rewords it.
 
-/** Something@something.something. */
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
+/**
+ * Something@something.something. Written with single characters around the `@` (the same matches
+ * as `[^\s@]+@[^\s@]+\.[^\s@]+`) so it runs in linear time on long text (security review 08a).
+ */
+const EMAIL = /[^\s@]@[^\s@]+\.[^\s@]/;
 
 /** A scheme or `www.` followed by anything. */
 const WEB_START = /(?:https?:\/\/|www\.)\S/i;

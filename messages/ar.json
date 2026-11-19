@@ -400,7 +400,8 @@
       "title": "عن الوكالة",
       "operatedBy": "تنظيم",
       "operatingSince": "تعمل منذ {year}",
-      "viewProfile": "عرض الوكالة"
+      "viewProfile": "عرض الوكالة",
+      "viewProfileLabel": "عرض صفحة {name}"
     },
     "support": "الدعم عبر واتساب قريبًا",
     "gallery": {

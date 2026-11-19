@@ -113,8 +113,10 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
 
   // The trip page's agency block links to the page (AC-6). `/en/...`: the last page was Arabic.
   await visitor.goto(`/en/trips/${trip.slug}`);
-  const agencyBlock = visitor.getByRole("link", { name: /View agency/ });
-  await expect(agencyBlock).toHaveAttribute("href", `/agencies/${agency.slug}`);
+  const agencyBlock = visitor.getByRole("region", { name: "About the agency" });
+  await expect(
+    agencyBlock.getByRole("link", { name: `View the page of ${agency.name}` }),
+  ).toHaveAttribute("href", `/agencies/${agency.slug}`);
   await expect(agencyBlock).toContainText("Operating since 2004");
   await expect(agencyBlock).toContainText("Dahab, South Sinai");
 

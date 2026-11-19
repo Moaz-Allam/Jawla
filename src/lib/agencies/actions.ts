@@ -182,8 +182,9 @@ export async function prepareAgencyMediaUpload(
 
   const name = crypto.randomUUID();
   return ok({
-    path: `agencies/${agencyId}/${name}.${MEDIA_RULES[kind].extension}`,
-    posterPath: kind === "video" ? `agencies/${agencyId}/${name}-poster.jpg` : null,
+    // The database row id, never the caller spelling (an uppercase uuid would fail the folder rules).
+    path: `agencies/${agency.id}/${name}.${MEDIA_RULES[kind].extension}`,
+    posterPath: kind === "video" ? `agencies/${agency.id}/${name}-poster.jpg` : null,
   });
 }
 

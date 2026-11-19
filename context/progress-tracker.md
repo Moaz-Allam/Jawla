@@ -381,6 +381,24 @@ in `project-overview.md` §6).*
   in the guards, `moveAgencyMedia` signature; rationale build notes). New Arabic strings need the native
   speaker review (build plan track). **Next:** owner says commit and PR; fresh context review before
   merge; migration to the cloud project before the code ships (spec 0006 deploy order).
+- **2026-11-19:** PR [#16](https://github.com/Moaz-Allam/Jawla/pull/16) open. Migration `agency_media`
+  applied to the cloud project (CLI linked to Jawla, dry run listed only it; `migration list --linked`
+  matches). First CI run: 21/23 e2e, the two new journeys assumed another listed agency (a fresh CI
+  database has none); fixed in `31d4d38`, then all checks green. Fresh context reviews
+  (`docs/reviews/2026-11-19-pos-08a-slice-review.md`: Approve, 0 blockers, 0 majors, 5 minors, 4 nits;
+  `docs/reviews/2026-11-19-pos-08a-security-review.md`: no critical or high, 1 medium, lows and
+  guardrails). Fixed: the trip page agency block is no longer one link (only a secondary "View agency"
+  button, so 08b's "i" control can sit beside the name), owner neutral media limit and duplicate
+  messages, a table driven pgTAP check of `contact_in_text` with the TypeScript examples, the error text
+  on digit runs, no count line above "No trips here yet.", logo removal errors shown, amendment markers,
+  a linear time email pattern and `abort` on over long text, no pattern built from a malformed id, the
+  media path from the database id. **Open (owner, Q27):** office area and names are shown publicly
+  without the contact rule. **Deferred, gate for position 07** (agencies edit their own text then):
+  harden the contact rule against invisible and bidi characters, lookalike digits, and other
+  separators, with one shared case list in vitest and pgTAP; run `081`'s racer as an admin session.
+  Accepted: the cleanup check and delete are not atomic (two admins on the same file within
+  milliseconds can break an image). Before G3 keeps any data: a read only check of stored `about` and
+  `tagline` (the guard checks only changed values).
 - **Next:** finish 08a (PR, review, merge, `agency_media` on the cloud project) by 2026-11-20, then 07 by
   2026-11-22 and 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
@@ -552,6 +570,7 @@ they block soonest.
 | # | Question | Blocks |
 |---|---|---|
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
+| Q27 | **Contact rule for the office area and agency names?** Both 08a reviews (2026-11-19): `office_area` shows on agency cards, the profile, and every trip page agency block, and the names show everywhere, but AC-7 puts the "no email, web address, or phone" rule only on About, the title, and captions. Add `office_area` (and `name`, `name_ar`?) to the rule in Zod and the agency guard (a new migration), and amend AC-7? | 08a merge decision; 07 (agencies edit their profile) |
 | Q26 | **New launch date.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
 | Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10; the public docs do not answer it, section 9 lists what is still open; **email sent to XPay 2026-10-12, no reply yet**) | 05 live |

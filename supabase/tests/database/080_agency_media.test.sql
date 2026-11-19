@@ -4,7 +4,7 @@
 -- asserted directly, so a later grant that widens anon's access fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(57);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -84,6 +84,35 @@ select is_empty(
   $$ select p from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p
      where has_table_privilege('service_role', 'public.agency_media', p) $$,
   'the secret key holds no right on agency media (no slice earned one)'
+);
+
+-- The database copy of the contact rule agrees with the TypeScript one: the same examples as
+-- src/lib/agencies/agencies.test.ts ("contact details in public agency text"). Keep both in step.
+select is_empty(
+  $$ select label from (values
+       ('an email address', 'Write to bookings@agency-one.test any time.', true),
+       ('a scheme', 'See https://agency.test/trips', true),
+       ('www', 'Find us at www.agency-one.test', true),
+       ('a bare .com name', 'Book on agency-one.com today.', true),
+       ('an Egyptian suffix', 'nile-tours.eg', true),
+       ('a social page', 'facebook.com/nile.tours', true),
+       ('a phone with spaces', 'Call +20 100 123 4567.', true),
+       ('a phone with brackets and dashes', 'Office: (010) 0123-4567', true),
+       ('a phone with dots', '0100.123.4567', true),
+       ('nine digits in a row', 'Permit 123456789', true),
+       ('Arabic digits', 'اتصل ٠١٠٠١٢٣٤٥٦٧', true),
+       ('ordinary text with numbers', 'Since 1998: 25 guides, 3 boats, and reef permit 12345678.', false),
+       ('years separated by commas', 'Founded 1998, renewed 2005, 2010, and 2015.', false),
+       ('prices', 'From 1,500 EGP per person, 2,000 EGP on weekends.', false),
+       ('an abbreviation', 'Gear included, e.g. fins and masks.', false),
+       ('a missing space before a travel word', 'Two boats.Tours leave at 8.', false),
+       ('a company suffix', 'Nile Tours Co. runs desert trips.', false),
+       ('an at sign alone', 'Meet us @ the marina', false),
+       ('nothing', '', false),
+       ('no value', null, false)
+     ) as v(label, value, expected)
+     where private.contact_in_text(value) is distinct from expected $$,
+  'private.contact_in_text agrees with every TypeScript example'
 );
 
 -- ---------------------------------------------------------------- admin session

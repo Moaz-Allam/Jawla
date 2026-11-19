@@ -385,8 +385,7 @@
       "media": {
         "title": "Photos and videos",
         "intro": "Up to 12 photos and 2 videos, shown on the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
-        "empty": "No photos or videos yet.",
-        "limitReached": "The agency already has the most photos or videos it can hold."
+        "empty": "No photos or videos yet."
       }
     },
     "destinations": {
@@ -609,11 +608,11 @@
       "invalid_transition": "That status change isn't allowed.",
       "trip_incomplete": "This trip is missing something it needs to be published.",
       "trip_was_published": "This trip has been published, so it can't be deleted. Unpublish it instead.",
-      "media_limit": "A trip holds at most 12 photos and 2 videos.",
+      "media_limit": "This already holds the most it can: 12 photos and 2 videos.",
       "upload_missing": "The upload didn't arrive in full. Try again.",
       "upload_failed": "The upload failed. Check your connection and try again.",
       "last_photo": "A published trip needs at least one photo. Add another before deleting this one, or unpublish first.",
-      "already_added": "That file is already on this trip.",
+      "already_added": "That file is already added.",
       "invalid_child_price": "Child price: whole pounds, 1 to 1,000,000.",
       "invalid_child_age": "Children up to age: a whole number from 1 to 17.",
       "child_price_incomplete": "Set both the child price and the child age, or neither.",
@@ -629,7 +628,7 @@
       "allocation_below_floor": "Seats can't go below {floor}: that many are already booked or held.",
       "departure_has_bookings": "This departure has booked or held seats, so it can't be moved or cancelled.",
       "departure_departed": "This departure has already left.",
-      "contact_in_text": "Remove email addresses, web addresses, and phone numbers (9 or more digits in a row). Contact details stay private.",
+      "contact_in_text": "Remove email addresses, web addresses, and phone numbers (9 or more digits close together, even with spaces, dots, dashes, or brackets between them). Contact details stay private.",
       "invalid_about": "About can be at most 2,000 characters.",
       "invalid_office_area": "The office area can be at most 120 characters.",
       "invalid_founded_year": "Enter a year from 1900 to this year, or leave it empty."
@@ -1090,7 +1089,8 @@
       "title": "About the agency",
       "operatedBy": "Operated by",
       "operatingSince": "Operating since {year}",
-      "viewProfile": "View agency"
+      "viewProfile": "View agency",
+      "viewProfileLabel": "View the page of {name}"
     },
     "support": "WhatsApp support coming soon",
     "gallery": {

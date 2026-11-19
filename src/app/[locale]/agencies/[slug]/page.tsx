@@ -233,12 +233,15 @@ export default async function AgencyPage({ params, searchParams }: Props) {
                   ),
                 })}
               </h2>
-              <p className="text-small text-ink-muted">
-                {t("tripCount", {
-                  count: inScope.length,
-                  number: formatNumber(inScope.length, locale),
-                })}
-              </p>
+              {/* No count line without trips: the empty state right below says it. */}
+              {inScope.length > 0 && (
+                <p className="text-small text-ink-muted">
+                  {t("tripCount", {
+                    count: inScope.length,
+                    number: formatNumber(inScope.length, locale),
+                  })}
+                </p>
+              )}
             </div>
           }
           page={page}

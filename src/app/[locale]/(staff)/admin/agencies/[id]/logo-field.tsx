@@ -116,6 +116,9 @@ export function AgencyLogoField({
           : { tone: "error", text: message(removed.code) },
       );
       if (removed.ok) router.refresh();
+    } catch {
+      // An unexpected server error: say so instead of failing silently.
+      setFeedback({ tone: "error", text: message("unexpected") });
     } finally {
       setBusy(false);
     }

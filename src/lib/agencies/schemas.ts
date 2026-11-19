@@ -22,7 +22,7 @@ function optionalText(max: number, code: string) {
   return z
     .string()
     .transform((value) => value.replace(/\r\n?/g, "\n").trim())
-    .pipe(z.string().max(max, code));
+    .pipe(z.string().max(max, { error: code, abort: true }));
 }
 
 /** AC-7: About, the title, and captions refuse contact details. */
@@ -78,9 +78,12 @@ export const LOGO_EXTENSIONS: Record<LogoContentType, string> = {
 };
 
 const UUID_PART = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/** A pattern is never built from an id that is not a plain uuid (security review 08a). */
+const UUID_ONLY = new RegExp("^" + UUID_PART + "$");
 
 /** The logo path rule, the same as the `agencies_logo_path_folder` check. */
 export function isLogoPath(agencyId: string, path: string): boolean {
+  if (!UUID_ONLY.test(agencyId)) return false;
   return new RegExp(`^agencies/${agencyId}/logo-${UUID_PART}\\.(jpg|png|webp)$`).test(path);
 }
 
@@ -115,6 +118,7 @@ export function isAgencyMediaPath(
   kind: MediaKind | "poster",
 ): boolean {
   const ending = kind === "photo" ? "\\.jpg" : kind === "video" ? "\\.mp4" : "-poster\\.jpg";
+  if (!UUID_ONLY.test(agencyId)) return false;
   return new RegExp(`^agencies/${agencyId}/${UUID_PART}${ending}$`).test(path);
 }
 

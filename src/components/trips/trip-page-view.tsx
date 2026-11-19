@@ -537,23 +537,17 @@ export async function TripPageView({
             >
               <SectionHeading id="agency-title">{t("agency.title")}</SectionHeading>
               {/* Spec 0006 AC-6 (spec 0003 AC-21): logo, name, area, years operating, and a link to
-                  the agency's page. Never a contact detail. */}
-              <Link
-                href={`/agencies/${trip.agency.slug}`}
-                className="group flex flex-wrap items-center gap-4 rounded-card border border-ink-muted/20 p-5 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
+                  the agency's page. Only "View agency" is a link, so 08b can put its explanation
+                  control beside the name (AC-18). Never a contact detail. */}
+              <div className="flex flex-wrap items-center gap-4 rounded-card border border-ink-muted/20 p-5">
                 <AgencyLogo name={agencyName} logoPath={trip.agency.logo_path} size="md" />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-small text-ink-muted">{t("agency.operatedBy")}</span>
-                  <span
-                    className="text-body font-semibold text-ink group-hover:underline group-hover:underline-offset-4"
-                    lang={agencyLang}
-                    dir="auto"
-                  >
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <p className="text-small text-ink-muted">{t("agency.operatedBy")}</p>
+                  <p className="text-body font-semibold text-ink" lang={agencyLang} dir="auto">
                     {agencyName}
-                  </span>
+                  </p>
                   {(trip.agency.office_area || trip.agency.founded_year !== null) && (
-                    <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-small text-ink-muted">
+                    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-small text-ink-muted">
                       {trip.agency.office_area && (
                         <span className="inline-flex items-center gap-1">
                           <PinIcon className="size-4 shrink-0" />
@@ -565,14 +559,18 @@ export async function TripPageView({
                           {t("agency.operatingSince", { year: String(trip.agency.founded_year) })}
                         </span>
                       )}
-                    </span>
+                    </p>
                   )}
-                </span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-small font-semibold text-primary">
+                </div>
+                <Link
+                  href={`/agencies/${trip.agency.slug}`}
+                  aria-label={t("agency.viewProfileLabel", { name: agencyName })}
+                  className={buttonClasses("secondary", "shrink-0")}
+                >
                   {t("agency.viewProfile")}
                   <ChevronEndIcon className="size-4" />
-                </span>
-              </Link>
+                </Link>
+              </div>
             </section>
 
             <p className="flex items-center gap-3 rounded-card bg-bg px-5 py-4 text-small text-ink-muted">

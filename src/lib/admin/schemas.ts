@@ -56,7 +56,7 @@ export const agencyTaglineSchema = z.object({
   tagline: z
     .string()
     .transform((value) => value.replace(/\s+/g, " ").trim())
-    .pipe(z.string().max(AGENCY_TAGLINE_MAX, "tagline_too_long"))
+    .pipe(z.string().max(AGENCY_TAGLINE_MAX, { error: "tagline_too_long", abort: true }))
     .refine((value) => !containsContact(value), "contact_in_text")
     .transform((value) => (value === "" ? null : value)),
 });

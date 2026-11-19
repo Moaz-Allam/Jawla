@@ -105,6 +105,12 @@ describe("contact details in public agency text (AC-7)", () => {
     expect(containsContact(text)).toBe(false);
   });
 
+  it("stays fast on long text without an address (security review 08a)", () => {
+    const started = performance.now();
+    expect(containsContact(`a@${"b".repeat(40_000)}`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it("treats a missing value as clean", () => {
     expect(containsContact(null)).toBe(false);
     expect(containsContact(undefined)).toBe(false);
@@ -195,6 +201,9 @@ describe("logo and media inputs (AC-7, AC-8)", () => {
     expect(isLogoPath(AGENCY, `agencies/${AGENCY}/logo-${UUID}.webp`)).toBe(true);
     expect(isLogoPath(AGENCY, `agencies/${OTHER}/logo-${UUID}.webp`)).toBe(false);
     expect(isLogoPath(AGENCY, `agencies/${AGENCY}/${UUID}.jpg`)).toBe(false);
+    // A malformed id never becomes part of a pattern (it used to throw on "(").
+    expect(isLogoPath("(", "agencies/(/logo-x.png")).toBe(false);
+    expect(issue(setLogoSchema.safeParse({ agencyId: "(", path: "x" }))).toBe("not_found");
     expect(setLogoSchema.safeParse({ agencyId: AGENCY, path: null }).success).toBe(true);
     expect(
       issue(
