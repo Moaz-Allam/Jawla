@@ -270,20 +270,165 @@
   "portal": {
     "metaTitle": "Agency portal",
     "title": "Agency portal",
+    "nav": {
+      "label": "Portal sections",
+      "dashboard": "Dashboard",
+      "trips": "Trips",
+      "bookings": "Bookings",
+      "profile": "Agency"
+    },
+    "egyptTime": "Egypt time",
+    "seats": {
+      "allocated": "Allocated",
+      "confirmed": "Confirmed",
+      "held": "Held",
+      "available": "Available",
+      "heldNote": "Held seats are reserved during checkout right now."
+    },
     "welcome": "Welcome, {name}",
-    "emptyTitle": "Your dashboard is getting ready",
-    "emptyBody": "Your trips, departures, seats, and bookings will appear here as soon as the {brand} team adds them.",
-    "profileTitle": "Your details",
-    "profileIntro": "The {brand} team uses these to reach you about your trips.",
-    "displayName": "Your name",
-    "phone": "Phone (optional)",
-    "phoneHint": "Digits and spaces, with a leading + for international numbers.",
-    "email": "Sign in email",
-    "save": "Save details",
-    "saved": "Your details are saved.",
-    "errors": {
-      "invalid_display_name": "Enter your name (up to 80 characters).",
-      "invalid_phone": "Enter a phone number using 8 to 20 digits and spaces, optionally starting with +."
+    "dashboard": {
+      "metaTitle": "Dashboard",
+      "nextDepartures": "Next departures",
+      "allTrips": "All trips",
+      "noDepartures": "No upcoming departures.",
+      "recentBookings": "Recent bookings",
+      "allBookings": "All bookings",
+      "noBookings": "No bookings yet."
+    },
+    "columns": {
+      "trip": "Trip",
+      "departure": "Departure (Egypt time)",
+      "reference": "Reference",
+      "travelers": "Travelers",
+      "adults": "Adults",
+      "children": "Children",
+      "status": "Status",
+      "leadName": "Lead traveler",
+      "leadPhone": "Phone",
+      "bookings": "Bookings",
+      "seats": "Total seats"
+    },
+    "travelers": "{adults, plural, one {{adultsText} adult} other {{adultsText} adults}}{children, plural, =0 {} one {, {childrenText} child} other {, {childrenText} children}}",
+    "trips": {
+      "metaTitle": "Trips",
+      "heading": "Your trips",
+      "intro": "Our team writes and publishes your trips. You control the seats on each date.",
+      "status": {
+        "published": "Published",
+        "unpublished": "Unpublished"
+      },
+      "perPerson": "{price} per person",
+      "perAdult": "{price} per adult",
+      "children": "Children up to {age}: {price}",
+      "nextDate": "Next date: {date} (Egypt time)",
+      "noUpcoming": "No upcoming dates",
+      "departures": "Departures and seats",
+      "viewOnSite": "View on site",
+      "empty": "Our team is preparing your trips. They appear here once published."
+    },
+    "trip": {
+      "back": "All trips",
+      "viewsLabel": "Departures to show",
+      "upcoming": "Upcoming",
+      "past": "Past and cancelled",
+      "cancelled": "Cancelled",
+      "departed": "Departed",
+      "bookingsCount": "{count, plural, =0 {0 bookings} one {{countText} booking} other {{countText} bookings}}",
+      "noUpcoming": "No upcoming departures for this trip. Our team adds new dates.",
+      "noPast": "No past or cancelled departures yet."
+    },
+    "editor": {
+      "label": "Total seats",
+      "decrease": "One seat fewer",
+      "increase": "One seat more",
+      "hint": "Minimum {floor} ({confirmed} confirmed, {held} held)",
+      "save": "Save",
+      "saved": "Saved.",
+      "signIn": "Sign in",
+      "errors": {
+        "allocation_below_floor": "You can't go below {floor} seats: {confirmed} confirmed and {held} held right now.",
+        "departure_departed": "This departure has already left.",
+        "departure_cancelled": "This departure was cancelled.",
+        "invalid_seats": "Enter a whole number from 0 to 500.",
+        "not_found": "This departure is no longer available.",
+        "unexpected": "Something went wrong. Nothing was changed."
+      }
+    },
+    "bookings": {
+      "metaTitle": "Bookings",
+      "heading": "Bookings",
+      "intro": "Confirmed bookings on your trips, including ones cancelled later.",
+      "filters": {
+        "label": "Filter bookings",
+        "when": "When",
+        "upcoming": "Upcoming",
+        "past": "Past",
+        "trip": "Trip",
+        "allTrips": "All trips",
+        "ref": "Booking reference",
+        "refHint": "For example BK-7KQ2MX",
+        "apply": "Show bookings",
+        "clear": "Clear filters"
+      },
+      "departureChip": "Departure: {trip}, {date}",
+      "removeDeparture": "Show all departures",
+      "notShown": "Not shown",
+      "contactNote": "Contact details show for confirmed bookings until {days, plural, one {{daysText} day} other {{daysText} days}} after the trip.",
+      "empty": "No bookings here yet.",
+      "noMatch": "No bookings match.",
+      "status": {
+        "confirmed": "Confirmed",
+        "completed": "Completed",
+        "cancelledByTourist": "Cancelled by tourist",
+        "cancelledByAgency": "Cancelled by agency",
+        "cancelledByLeal": "Cancelled by {brand}",
+        "other": "Other"
+      }
+    },
+    "profile": {
+      "metaTitle": "Agency",
+      "heading": "Your agency",
+      "publicTitle": "Public profile",
+      "publicIntro": "What tourists see on your agency page.",
+      "name": "Name",
+      "nameAr": "Arabic name",
+      "tagline": "Title",
+      "officeArea": "Office area",
+      "founded": "Founded",
+      "contactsTitle": "Private contacts",
+      "contactsIntro": "Only the {brand} team sees these. Tourists never do.",
+      "phone": "Phone",
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "contactPerson": "Contact person",
+      "notSet": "Not set",
+      "changeNote": "To change these, message the {brand} team."
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page}",
+      "currentPage": "Page {page}, current page"
+    },
+    "notFound": {
+      "title": "Not in your portal",
+      "body": "This page doesn't exist, or it isn't one of your agency's.",
+      "back": "Back to the dashboard"
+    },
+    "account": {
+      "profileTitle": "Your details",
+      "profileIntro": "The {brand} team uses these to reach you about your trips.",
+      "displayName": "Your name",
+      "phone": "Phone (optional)",
+      "phoneHint": "Digits and spaces, with a leading + for international numbers.",
+      "email": "Sign in email",
+      "save": "Save details",
+      "saved": "Your details are saved.",
+      "errors": {
+        "invalid_display_name": "Enter your name (up to 80 characters).",
+        "invalid_phone": "Enter a phone number using 8 to 20 digits and spaces, optionally starting with +."
+      }
     }
   },
   "admin": {

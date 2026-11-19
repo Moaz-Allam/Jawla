@@ -195,10 +195,10 @@ select ok(
   (select count(*) from public.destinations where slug in ('dahab', 'siwa', 'marsa-alam', 'hurghada', 'luxor', 'aswan')) = 6,
   'agency user reads destinations'
 );
-select results_eq(
+-- Spec 0007 AC-10: contacts reach the agency only through api.agency_profile() (never our notes).
+select is_empty(
   'select agency_id, phone from public.agency_contacts',
-  $$ values ('a0000000-0000-4000-8000-000000000001'::uuid, '+20 100 000 0001'::text) $$,
-  'agency user reads only their own agency''s contacts (AC-19)'
+  'agency user reads no contacts row directly (spec 0007: through api.agency_profile, without notes)'
 );
 select results_eq(
   $$ with changed as (

@@ -16,6 +16,31 @@ export type Database = {
               "allocated_seats": number,"available_seats": number,"cancelled_at": string,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
             }[]
                            },
+"agency_bookings":
+{ Args: { "p_departure_id"?: string,"p_limit"?: number,"p_offset"?: number,"p_reference"?: string,"p_trip_id"?: string,"p_view"?: string }; Returns: {
+              "adults": number,"cancelled_at": string,"children": number,"confirmed_at": string,"departs_at": string,"departure_id": string,"lead_name": string,"lead_phone": string,"reference": string,"status": string,"total_count": number,"trip_id": string,"trip_title": string
+            }[]
+                           },
+"agency_departures":
+{ Args: { "p_departure_id"?: string,"p_limit"?: number,"p_offset"?: number,"p_past"?: boolean,"p_trip_id"?: string }; Returns: {
+              "allocated_seats": number,"available_seats": number,"booking_count": number,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string,"total_count": number,"trip_id": string,"trip_title": string
+            }[]
+                           },
+"agency_profile":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "contact_person": string,"email": string,"founded_year": number,"logo_path": string,"name": string,"name_ar": string,"office_area": string,"phone": string,"tagline": string,"whatsapp": string
+            }[]
+                           },
+"agency_set_departure_seats":
+{ Args: { "p_departure_id": string,"p_seats": number }; Returns: {
+              "allocated": number,"available": number,"confirmed": number,"held": number
+            }[]
+                           },
+"agency_trips":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "child_max_age": number,"child_price_per_person_piasters": number,"destination_name": string,"id": string,"next_departs_at": string,"price_per_person_piasters": number,"slug": string,"status": string,"title": string
+            }[]
+                           },
 "apply_fx_rates":
 { Args: { "p_rates": Json,"p_source_next_update_at": string,"p_source_updated_at": string }; Returns: string
                            },

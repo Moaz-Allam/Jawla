@@ -11,7 +11,7 @@ import { updateOwnProfile } from "@/lib/auth/actions";
 
 // AC-11: an agency user changes only their own display name and phone.
 export function ProfileForm({ displayName, phone }: { displayName: string; phone: string | null }) {
-  const t = useTranslations("portal");
+  const t = useTranslations("portal.account");
   const tStaff = useTranslations("staff");
   const { state, pending, onSubmit, ready } = useFormAction<FormState>(updateOwnProfile, null);
   const error = state && !state.ok ? state.code : null;

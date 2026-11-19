@@ -44,6 +44,8 @@ const GUARD_CODES = new Set([
   "payment_attempts_exhausted",
   // spec 0006 slice 08a (agency pages): no contact details in public agency text
   "contact_in_text",
+  // spec 0007 (agency portal seat write; the floor refusal carries floor, confirmed, held)
+  "departure_cancelled",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

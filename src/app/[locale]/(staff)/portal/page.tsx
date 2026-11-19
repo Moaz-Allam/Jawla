@@ -1,102 +1,190 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Logo } from "@/components/brand/logo";
-import { LocaleSwitch } from "@/components/locale-switch";
-import { SignOutButton } from "@/components/staff/sign-out-button";
+import { portalTable as tbl } from "@/components/portal/portal-table";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { brand } from "@/config/brand";
+import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { requireStaffPage } from "@/lib/auth/session";
-import { ProfileForm } from "./profile-form";
+import { formatDepartureDateTime } from "@/lib/departures/time";
+import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
+import { loadPortalBookings, loadPortalDepartures } from "@/lib/portal/queries";
+import { formatNumber } from "@/lib/trips/format";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "portal" });
-  return { title: `${t("metaTitle")} · ${brand.name[locale]}` };
+  return { title: `${t("dashboard.metaTitle")} · ${t("metaTitle")} · ${brand.name[locale]}` };
 }
 
-// AC-14: the agency portal shell, English and Arabic (right to left). Positions 07+ fill the
-// dashboard; for now it shows who is signed in, for which agency, and their own details.
-export default async function PortalPage({ params }: Props) {
+const sectionLink =
+  "inline-flex min-h-11 items-center rounded-control px-1 text-body font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+// Spec 0007 AC-3: the next departures with live seats and the latest confirmed bookings, without
+// contact details, totals, charts, or money.
+export default async function PortalDashboard({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const staff = await requireStaffPage("portal", locale);
   const t = await getTranslations({ locale, namespace: "portal" });
-  const tStaff = await getTranslations({ locale, namespace: "staff" });
-  const brandName = brand.name[locale];
-  // Value sourcing: name_ar on Arabic pages when set, otherwise the name.
-  const agencyName = (locale === "ar" ? staff.agency?.nameAr : null) ?? staff.agency?.name ?? "";
+  const [departures, bookings] = await Promise.all([
+    loadPortalDepartures({}, 1, platform.portalDashboardItems),
+    loadPortalBookings({ view: "recent" }, 1, platform.portalDashboardItems),
+  ]);
+  const n = (value: number) => formatNumber(value, locale);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-ink-muted/20 bg-surface">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2">
-          <div className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-2 text-small text-ink-muted">
-              <Logo label={brandName} className="h-4 text-primary" />
-              <span>{t("title")}</span>
-            </span>
-            <span className="truncate text-body font-bold text-primary">{agencyName}</span>
+    <div className="flex flex-col gap-10">
+      <h1 className="text-h1 font-bold text-primary md:text-h1-lg">
+        {t("welcome", { name: staff.displayName })}
+      </h1>
+
+      <section aria-labelledby="portal-next-departures" className="flex flex-col gap-3">
+        <h2 id="portal-next-departures" className="text-h2 font-bold text-ink md:text-h2-lg">
+          {t("dashboard.nextDepartures")}
+        </h2>
+        {departures.rows.length === 0 ? (
+          <p className="text-body text-ink-muted">{t("dashboard.noDepartures")}</p>
+        ) : (
+          <div className={tbl.frame}>
+            <table className={tbl.table}>
+              <thead className={tbl.head}>
+                <tr>
+                  <th scope="col" className={tbl.th}>
+                    {t("columns.trip")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("columns.departure")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("seats.allocated")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("seats.confirmed")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("seats.held")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("seats.available")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className={tbl.body}>
+                {departures.rows.map((departure) => (
+                  <tr key={departure.id} className={tbl.row}>
+                    <td className={tbl.titleCell}>
+                      <Link
+                        href={`/portal/trips/${departure.tripId}`}
+                        dir="auto"
+                        className="inline-flex min-h-11 items-center rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        {departure.tripTitle}
+                      </Link>
+                    </td>
+                    <td data-label={t("columns.departure")} className={tbl.cell}>
+                      {formatDepartureDateTime(departure.departsAt, locale)}
+                    </td>
+                    <td data-label={t("seats.allocated")} className={`${tbl.cell} ${tbl.number}`}>
+                      {n(departure.allocated)}
+                    </td>
+                    <td data-label={t("seats.confirmed")} className={`${tbl.cell} ${tbl.number}`}>
+                      {n(departure.confirmed)}
+                    </td>
+                    <td data-label={t("seats.held")} className={`${tbl.cell} ${tbl.number}`}>
+                      {n(departure.held)}
+                    </td>
+                    <td
+                      data-label={t("seats.available")}
+                      className={`${tbl.cell} ${tbl.number} font-semibold`}
+                    >
+                      {n(departure.available)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <LocaleSwitch />
-            <Link
-              href="/account/password"
-              className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              {tStaff("changePassword")}
-            </Link>
-            <SignOutButton locale={locale} label={tStaff("signOut")} />
+        )}
+        <div>
+          <Link href="/portal/trips" className={sectionLink}>
+            {t("dashboard.allTrips")}
+          </Link>
+        </div>
+      </section>
+
+      <section aria-labelledby="portal-recent-bookings" className="flex flex-col gap-3">
+        <h2 id="portal-recent-bookings" className="text-h2 font-bold text-ink md:text-h2-lg">
+          {t("dashboard.recentBookings")}
+        </h2>
+        {bookings.rows.length === 0 ? (
+          <p className="text-body text-ink-muted">{t("dashboard.noBookings")}</p>
+        ) : (
+          <div className={tbl.frame}>
+            <table className={tbl.table}>
+              <thead className={tbl.head}>
+                <tr>
+                  <th scope="col" className={tbl.th}>
+                    {t("columns.reference")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("columns.trip")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("columns.departure")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("columns.travelers")}
+                  </th>
+                  <th scope="col" className={tbl.th}>
+                    {t("columns.status")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className={tbl.body}>
+                {bookings.rows.map((booking) => (
+                  <tr key={booking.reference} className={tbl.row}>
+                    <td className={tbl.titleCell}>
+                      <span dir="ltr" className="whitespace-nowrap">
+                        {booking.reference}
+                      </span>
+                    </td>
+                    <td data-label={t("columns.trip")} className={tbl.cell}>
+                      <span dir="auto">{booking.tripTitle}</span>
+                    </td>
+                    <td data-label={t("columns.departure")} className={tbl.cell}>
+                      {formatDepartureDateTime(booking.departsAt, locale)}
+                    </td>
+                    <td data-label={t("columns.travelers")} className={tbl.cell}>
+                      {t("travelers", {
+                        adults: booking.adults,
+                        children: booking.children,
+                        adultsText: n(booking.adults),
+                        childrenText: n(booking.children),
+                      })}
+                    </td>
+                    <td data-label={t("columns.status")} className={tbl.cell}>
+                      <StatusBadge tone={bookingStatusTone(booking.status)}>
+                        {t(`bookings.status.${bookingStatusKey(booking.status)}`, {
+                          brand: brand.name[locale],
+                        })}
+                      </StatusBadge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
+        )}
+        <div>
+          <Link href="/portal/bookings" className={sectionLink}>
+            {t("dashboard.allBookings")}
+          </Link>
         </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 md:py-12">
-        <h1 className="text-h1 font-bold text-primary md:text-h1-lg">
-          {t("welcome", { name: staff.displayName })}
-        </h1>
-
-        <div className="mt-8 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-          <section
-            aria-labelledby="portal-dashboard"
-            className="rounded-card border border-dashed border-ink-muted/40 bg-surface p-6 md:p-8"
-          >
-            <h2 id="portal-dashboard" className="text-h2 font-bold text-ink md:text-h2-lg">
-              {t("emptyTitle")}
-            </h2>
-            <p className="mt-3 max-w-prose text-body text-ink-muted">
-              {t("emptyBody", { brand: brandName })}
-            </p>
-          </section>
-
-          <section
-            aria-labelledby="portal-profile"
-            className="rounded-card bg-surface p-6 shadow-card"
-          >
-            <h2 id="portal-profile" className="text-h2 font-bold text-ink">
-              {t("profileTitle")}
-            </h2>
-            <p className="mt-1 mb-4 text-small text-ink-muted">
-              {t("profileIntro", { brand: brandName })}
-            </p>
-            <p className="mb-4 text-small text-ink">
-              <span className="block font-semibold">{t("email")}</span>
-              <span dir="ltr" data-ph-mask className="ph-no-capture">
-                {staff.email}
-              </span>
-            </p>
-            <ProfileForm displayName={staff.displayName} phone={staff.phone} />
-          </section>
-        </div>
-      </main>
-
-      <footer className="border-t border-ink-muted/20">
-        <p className="mx-auto max-w-5xl px-4 py-6 text-small text-ink-muted">
-          {tStaff("footer", { brand: brandName })}
-        </p>
-      </footer>
+      </section>
     </div>
   );
 }
