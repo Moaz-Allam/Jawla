@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { expectPath, freshAgencyLogin, seeded, signIn } from "./support/staff";
 import {
   addDeparture,
@@ -13,6 +13,20 @@ import {
 // makes its own agency (and trip), so it never depends on other journeys' data.
 
 const PHONE = { width: 390, height: 844 };
+
+/**
+ * The agency is absent from a search for its own name, whatever other journeys have listed: the page
+ * says "No agencies match" when others are listed, or "No agencies are listed yet" when none are
+ * (a fresh database), and never shows the agency's card.
+ */
+async function expectNotListed(visitor: Page, name: string, prefix = "") {
+  await visitor.goto(`${prefix}/agencies?q=${encodeURIComponent(name)}`);
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Agencies in Egypt");
+  await expect(visitor.getByRole("article").filter({ hasText: name })).toHaveCount(0);
+  await expect(
+    visitor.getByText(new RegExp(`No agencies match “${name}”\\.|No agencies are listed yet\\.`)),
+  ).toBeVisible();
+}
 
 test("admin fills an agency's profile and adds a photo; tourists find it on the list, open its page in both languages, and reach it from the trip page; disabling hides it everywhere (spec 0006 AC-1 to AC-14)", async ({
   page,
@@ -160,8 +174,7 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   await page.getByRole("button", { name: "Disable agency" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Agency disabled" })).toBeVisible();
   expect((await visitor.goto(`/en/agencies/${agency.slug}`))?.status()).toBe(404);
-  await visitor.goto(`/en/agencies?q=${encodeURIComponent(agency.name)}`);
-  await expect(visitor.getByText(`No agencies match “${agency.name}”.`)).toBeVisible();
+  await expectNotListed(visitor, agency.name, "/en");
   expect(await (await visitor.request.get("/sitemap.xml")).text()).not.toContain(
     `/agencies/${agency.slug}<`,
   );
@@ -180,8 +193,7 @@ test("an agency with no visible trip keeps its page but is neither indexed nor l
     "content",
     "noindex, follow",
   );
-  await visitor.goto(`/agencies?q=${encodeURIComponent(agency.name)}`);
-  await expect(visitor.getByText(`No agencies match “${agency.name}”.`)).toBeVisible();
+  await expectNotListed(visitor, agency.name);
 
   expect((await visitor.goto("/agencies/no-such-agency-anywhere"))?.status()).toBe(404);
   await visitor.goto("/agencies?page=99999");
