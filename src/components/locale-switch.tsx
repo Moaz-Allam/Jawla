@@ -25,7 +25,7 @@ export function LocaleSwitch({ className = "" }: { className?: string }) {
 
   return (
     <Link
-      href={{ pathname, query: languageSwitchQuery(search) }}
+      href={{ pathname, query: languageSwitchQuery(search, pathname) }}
       locale={other}
       lang={other}
       className={`inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${className}`}

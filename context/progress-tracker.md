@@ -430,7 +430,26 @@ in `project-overview.md` §6).*
 - **2026-11-19:** First CI run after the fixes failed in pgTAP: the edit script had turned `$$` into `$`
   in the new `070` and `071` cases; restored in `f90aa98`, then all checks green (pgTAP, e2e, build).
   **PR #17 squash merged on green checks. Position 07 done**, three days ahead of target schedule 3.
-- **Next:** position 09 (comparison, spec 0008) by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-19:** Owner: "do it in order". PR [#18](https://github.com/Moaz-Allam/Jawla/pull/18) merged (a booking reference
+  search ignores Upcoming or Past; migration `agency_bookings_reference_any_time` on the cloud). PR
+  [#19](https://github.com/Moaz-Allam/Jawla/pull/19) merged (contact rule hardening, migration `contact_rule_hardening` on the cloud;
+  its security review's three mediums fixed, review in `docs/reviews/`).
+- **2026-11-19:** Position 09 built on `pos/09-comparison` (spec 0008, all 9 build tasks, no migration):
+  shared trip wording in `src/lib/trips/display.ts`; `src/lib/compare/` (params, rows, picks, queries)
+  with unit tests whose translator fails on missing keys; the compare store, toggle, bar, Reserve bar row,
+  table, and `/compare`; path aware language switch; the hero line restored; the 06b estimate in the price
+  row. Local: unit 813, e2e `compare.spec.ts` 2/2 (brief test 10, EN and AR), typecheck, lint, lint:rtl,
+  format; screenshots at 360, 430, 1280 pixels in both languages. The e2e seeds trips through the guards
+  (a Storage object record and photo row each; covers render a broken image there).
+- **2026-11-19:** PR [#20](https://github.com/Moaz-Allam/Jawla/pull/20), CI green. Fresh reviews (`docs/reviews/2026-11-19-pos-09-reviews.md`):
+  slice Approve (0 blockers, 0 majors, 6 minors), security no critical, high, or medium. Fixed: a stale
+  store write across tabs, the bar's measured height for its spacer and the scroll padding, the Reserve
+  bar row's scroll padding, Destination as English content, the title tap target, stronger tests, trip
+  a's rows in the e2e. Accepted for G1: no rate limit or cache on `/compare`, alert volume. Follow up:
+  the Arabic journey picks from a card. **PR #20 squash merged on green checks. Position 09 done**, five
+  days ahead of target schedule 3. The launch date is open (Q26): the owner sets it now that 09 has landed.
+- **Next:** the owner sets the launch date (Q26); remaining accepted specs in build order: 08b Verified
+  Provider mark (spec 0006), 11 admin operations (spec 0009). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,

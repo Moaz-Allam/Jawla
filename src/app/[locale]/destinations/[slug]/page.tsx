@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CompareBar } from "@/components/compare/compare-bar";
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -160,6 +161,8 @@ export default async function DestinationPage({ params, searchParams }: Props) {
         />
       </main>
       <PublicFooter locale={locale} />
+      {/* Spec 0008 AC-3: the comparison bar, after the footer so its spacer keeps the end reachable. */}
+      <CompareBar />
       <ListingViewed
         addressKey={`${slug}${listingQuery(state)}`}
         locale={locale}

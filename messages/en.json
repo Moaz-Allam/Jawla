@@ -88,7 +88,7 @@
     },
     "home": {
       "metaTitle": "{brand} | Trips and experiences across Egypt",
-      "supporting": "Check live availability and reserve directly online.",
+      "supporting": "Compare trips, check live availability, and reserve directly online.",
       "searchLabel": "Where do you want to go?",
       "searchPlaceholder": "Dahab, desert safari, Nile cruise",
       "searchButton": "Search",
@@ -1173,7 +1173,6 @@
     "dates": {
       "hint": "Booking opens soon",
       "reserve": "Reserve Now",
-      "compare": "Compare",
       "egyptTime": "Egypt time",
       "chooseDate": "Choose a date",
       "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",
@@ -1450,5 +1449,61 @@
     "expiredBody": "No booking was made. You can check other dates on the trip page.",
     "cancelledTitle": "This booking was cancelled",
     "backToTrip": "Back to the trip"
+  },
+  "compare": {
+    "metaTitle": "Compare trips",
+    "title": "Compare trips",
+    "metaDescription": "Compare up to 3 trips side by side: prices, fees, inclusions, and live dates and seats.",
+    "intro": "Facts side by side, straight from each trip. Nothing is ranked.",
+    "caption": "Comparison of the selected trips",
+    "regionLabel": "Comparison table",
+    "swipe": "Swipe to see more",
+    "rows": {
+      "trip": "Trip",
+      "agency": "Agency",
+      "destination": "Destination",
+      "price": "Price",
+      "fees": "Mandatory fees paid on site",
+      "duration": "Duration",
+      "transport": "Transportation",
+      "meals": "Meals",
+      "accommodation": "Accommodation",
+      "activities": "Main activities",
+      "pickup": "Pickup",
+      "inclusions": "Key inclusions",
+      "cancellation": "Cancellation policy",
+      "dates": "Available dates",
+      "availability": "Current availability"
+    },
+    "included": "Included",
+    "notIncluded": "Not included",
+    "notStated": "Not stated",
+    "none": "None",
+    "datesUnavailable": "Dates unavailable right now",
+    "more": "{count, plural, other {+{countText} more}}",
+    "viewTrip": "View trip",
+    "remove": "Remove",
+    "removeLabel": "Remove {title} from the comparison",
+    "empty": {
+      "title": "Pick trips to compare",
+      "body": "Press Compare on up to 3 trips while you browse, then come back here.",
+      "browse": "Browse trips",
+      "saved": "Compare your saved picks"
+    },
+    "addAnother": "Add another trip",
+    "dropped": "{count, plural, one {One trip is no longer available and was removed.} other {{countText} trips are no longer available and were removed.}}",
+    "toggle": {
+      "label": "Compare",
+      "added": "Added",
+      "name": "Compare: {title}"
+    },
+    "bar": {
+      "label": "Your comparison",
+      "picked": "{count, plural, one {{countText} of {maxText} picked} other {{countText} of {maxText} picked}}",
+      "open": "Compare ({countText})",
+      "clear": "Clear",
+      "addOne": "Add one more trip to compare",
+      "replaced": "Replaced {old} with {added}. You can compare up to {maxText} trips."
+    }
   }
 }

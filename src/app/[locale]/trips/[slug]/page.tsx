@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CompareBar } from "@/components/compare/compare-bar";
 import { getImageProps } from "next/image";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -79,6 +80,8 @@ export default async function TripPage({ params }: Props) {
         />
       </main>
       <TripViewed tripId={trip.id} slug={trip.slug} locale={locale} />
+      {/* Spec 0008 AC-3: from 1024 pixels; below it the Reserve bar carries a Compare row. */}
+      <CompareBar variant="trip" />
     </>
   );
 }

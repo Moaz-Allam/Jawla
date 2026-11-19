@@ -117,12 +117,21 @@ export function parseListingPage(raw: string | string[] | undefined): number {
 // The parameters a language switch carries (AC-19). An allowlist, never a deny list: a token, a
 // signed value, or anything else in the address stays behind (rule 9). `cur` is the 06b currency.
 const SWITCH_PARAMS = new Set(["q", "min", "max", "cur", "dur", "sort", "page"]);
+/** On the comparison page only its trip list and the currency travel (spec 0008 AC-8). */
+const COMPARE_SWITCH_PARAMS = new Set(["trips", "cur"]);
 
-/** The listing parameters of a query string, repeated keys kept, for the other language's link. */
-export function languageSwitchQuery(search: string): Record<string, string | string[]> {
+/**
+ * The parameters of a query string the other language's link keeps, repeated keys kept: the
+ * listing's on every page, the trip list on `/compare` only (path without the locale prefix).
+ */
+export function languageSwitchQuery(
+  search: string,
+  pathname = "",
+): Record<string, string | string[]> {
+  const allowed = pathname === "/compare" ? COMPARE_SWITCH_PARAMS : SWITCH_PARAMS;
   const query: Record<string, string | string[]> = {};
   for (const [key, value] of new URLSearchParams(search)) {
-    if (!SWITCH_PARAMS.has(key)) continue;
+    if (!allowed.has(key)) continue;
     const existing = query[key];
     if (existing === undefined) query[key] = value;
     else query[key] = Array.isArray(existing) ? [...existing, value] : [existing, value];

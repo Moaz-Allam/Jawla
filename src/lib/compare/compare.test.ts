@@ -1,0 +1,371 @@
+import { describe, expect, it } from "vitest";
+import { platform } from "@/config/platform";
+import en from "../../../messages/en.json";
+import { extraCostMessage, priceView } from "@/lib/trips/display";
+import { compareHref, parseCompareSlugs } from "./params";
+import { buildCompareRows, type CompareCell, type CompareTrip, type Translate } from "./rows";
+
+// Spec 0008: what the comparison page shows is decided here (tests first on the logic, build plan 2).
+
+/** Intl puts a no-break space after the currency code; the tests read it as a plain space. */
+const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value).replace(/\s/g, " ")) as T;
+
+/** Echoes the key and values, and fails on a key messages/en.json does not have. */
+const t: Translate = (key, values) => {
+  const found = key
+    .split(".")
+    .reduce<unknown>(
+      (node, part) =>
+        node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined,
+      en,
+    );
+  if (typeof found !== "string") throw new Error(`Missing message: ${key}`);
+  return plain(values ? `${key} ${JSON.stringify(values)}` : key);
+};
+
+function trip(overrides: Partial<CompareTrip> = {}): CompareTrip {
+  return {
+    id: "t1",
+    slug: "reef-day",
+    title: "Reef day",
+    price_per_person_piasters: 150000,
+    child_price_per_person_piasters: null,
+    child_max_age: null,
+    duration_hours: 8,
+    duration_days: null,
+    duration_nights: null,
+    incl_transport: "included",
+    incl_guide: "included",
+    incl_meals: "not_included",
+    incl_accommodation: null,
+    incl_equipment: null,
+    incl_entry_tickets: null,
+    included_other: [],
+    itinerary: [],
+    extra_costs: [],
+    pickup_area: "Dahab Lighthouse",
+    agency: { slug: "nile", name: "Nile Tours", name_ar: "نايل" },
+    destination: { slug: "dahab", name: "Dahab" },
+    media: [],
+    ...overrides,
+  };
+}
+
+const departure = (id: string, available: number, day = 1) => ({
+  id,
+  departsAt: `2026-12-0${day}T05:00:00Z`,
+  available,
+});
+
+function lines(cell: CompareCell | undefined): string[] {
+  if (!cell || cell.type !== "lines") throw new Error(`not a lines cell: ${JSON.stringify(cell)}`);
+  return cell.lines.map((line) => plain(line.text));
+}
+
+function row(rows: ReturnType<typeof buildCompareRows>, id: string) {
+  const found = rows.find((r) => r.id === id);
+  if (!found) throw new Error(id);
+  return found;
+}
+
+describe("parseCompareSlugs (AC-4)", () => {
+  it("trims, lowercases, deduplicates, drops bad shapes, keeps the first 3 in order", () => {
+    expect(parseCompareSlugs(" Reef-Day ,siwa,,reef-day,bad slug,-x,desert,extra")).toEqual([
+      "reef-day",
+      "siwa",
+      "desert",
+    ]);
+  });
+
+  it("uses only the first repeated parameter and handles nothing", () => {
+    expect(parseCompareSlugs(["siwa,desert", "reef"])).toEqual(["siwa", "desert"]);
+    expect(parseCompareSlugs(undefined)).toEqual([]);
+    expect(parseCompareSlugs("")).toEqual([]);
+    expect(parseCompareSlugs("a".repeat(61))).toEqual([]);
+  });
+
+  it("builds the address in pick order", () => {
+    expect(compareHref(["b", "a"])).toBe("/compare?trips=b,a");
+    expect(compareHref([])).toBe("/compare");
+    expect(platform.compareMax).toBe(3);
+  });
+});
+
+describe("shared trip wording (build plan 1)", () => {
+  it("says per adult and the child line only with a child price", () => {
+    expect(plain(priceView(trip(), "en"))).toEqual({
+      price: "EGP 1,500",
+      perUnitKey: "price.perPerson",
+      child: null,
+    });
+    expect(
+      plain(priceView(trip({ child_price_per_person_piasters: 90000, child_max_age: 11 }), "en")),
+    ).toEqual({
+      price: "EGP 1,500",
+      perUnitKey: "price.perAdult",
+      child: { price: "EGP 900", age: "11" },
+    });
+    expect(priceView(trip({ price_per_person_piasters: null }), "en").price).toBeNull();
+  });
+
+  it("words an extra cost per person, per booking, or as varying", () => {
+    expect(
+      plain(
+        extraCostMessage(
+          { label: "Park fee", mandatory: true, per: "person", amount_piasters: 20000 },
+          "en",
+        ),
+      ),
+    ).toEqual({
+      key: "extraCosts.perPerson",
+      values: { amount: "EGP 200" },
+    });
+    expect(extraCostMessage({ label: "Tips", mandatory: false, per: "booking" }, "en")).toEqual({
+      key: "extraCosts.varies",
+    });
+  });
+});
+
+describe("buildCompareRows (AC-5, AC-6)", () => {
+  it("has every row in the spec's order, one cell per trip in the given order", () => {
+    const rows = buildCompareRows(
+      [trip(), trip({ id: "t2", slug: "siwa", title: "Siwa" })],
+      [
+        { failed: false, rows: [] },
+        { failed: false, rows: [] },
+      ],
+      "en",
+      t,
+    );
+    expect(rows.map((r) => r.id)).toEqual([
+      "trip",
+      "agency",
+      "destination",
+      "price",
+      "fees",
+      "duration",
+      "transport",
+      "meals",
+      "accommodation",
+      "activities",
+      "pickup",
+      "inclusions",
+      "cancellation",
+      "dates",
+      "availability",
+    ]);
+    expect(row(rows, "trip").cells.map((c) => (c.type === "trip" ? c.title : ""))).toEqual([
+      "Reef day",
+      "Siwa",
+    ]);
+  });
+
+  it("fills the facts with trip page wording", () => {
+    const rows = buildCompareRows(
+      [
+        trip({
+          child_price_per_person_piasters: 90000,
+          child_max_age: 11,
+          extra_costs: [
+            { label: "Park fee", mandatory: true, per: "person", amount_piasters: 20000 },
+            { label: "Snacks", mandatory: false, per: "person", amount_piasters: 5000 },
+            { label: "Boat fee", mandatory: true, per: "booking" },
+          ],
+          itinerary: [
+            { day: 2, title: "Canyon walk" },
+            { title: "Meet at the lighthouse" },
+            { day: 1, title: "Reef swim" },
+          ],
+          included_other: ["Snorkel gear"],
+          media: [
+            {
+              id: "m1",
+              kind: "video",
+              storage_path: "v.mp4",
+              position: 0,
+              caption: null,
+              created_at: "a",
+            },
+            {
+              id: "m2",
+              kind: "photo",
+              storage_path: "p.jpg",
+              position: 1,
+              caption: null,
+              created_at: "b",
+            },
+          ],
+        }),
+      ],
+      [{ failed: false, rows: [] }],
+      "en",
+      t,
+    );
+    const cover = row(rows, "trip").cells[0];
+    expect(cover).toMatchObject({ href: "/trips/reef-day", cover: { path: "p.jpg" } });
+    expect(row(rows, "agency").cells[0]).toEqual({
+      type: "link",
+      text: "Nile Tours",
+      href: "/agencies/nile",
+      content: true,
+    });
+    expect(lines(row(rows, "price").cells[0])).toEqual([
+      "EGP 1,500 trip.price.perAdult",
+      'trip.price.childLine {"price":"EGP 900","age":"11"}',
+    ]);
+    expect(lines(row(rows, "fees").cells[0])).toEqual([
+      "Park fee",
+      'trip.extraCosts.perPerson {"amount":"EGP 200"}',
+      "Boat fee",
+      "trip.extraCosts.varies",
+    ]);
+    expect(lines(row(rows, "duration").cells[0])[0]).toMatch(/^trip\.duration\.hours/);
+    expect(lines(row(rows, "transport").cells[0])).toEqual(["compare.included"]);
+    expect(lines(row(rows, "meals").cells[0])).toEqual(["compare.notIncluded"]);
+    expect(lines(row(rows, "accommodation").cells[0])).toEqual(["compare.notStated"]);
+    expect(lines(row(rows, "activities").cells[0])).toEqual([
+      "Meet at the lighthouse",
+      "Reef swim",
+      "Canyon walk",
+    ]);
+    expect(lines(row(rows, "pickup").cells[0])).toEqual(["Dahab Lighthouse"]);
+    expect(lines(row(rows, "inclusions").cells[0])).toEqual([
+      "trip.inclusion.transport",
+      "trip.inclusion.guide",
+      "Snorkel gear",
+    ]);
+    expect(lines(row(rows, "cancellation").cells[0])).toEqual([
+      'trip.cancellation.free {"hours":24}',
+      'trip.cancellation.late {"hours":24}',
+    ]);
+    expect(row(rows, "destination").cells[0]).toEqual({
+      type: "lines",
+      lines: [{ text: "Dahab", content: true }],
+    });
+  });
+
+  it("adds the display currency estimate under the adult price when there is one", () => {
+    const rows = buildCompareRows(
+      [trip(), trip({ slug: "b" })],
+      [
+        { failed: false, rows: [] },
+        { failed: false, rows: [] },
+      ],
+      "en",
+      t,
+      ["about USD 31", null],
+    );
+    expect(lines(row(rows, "price").cells[0])).toEqual([
+      "EGP 1,500 trip.price.perPerson",
+      "about USD 31",
+    ]);
+    expect(lines(row(rows, "price").cells[1])).toEqual(["EGP 1,500 trip.price.perPerson"]);
+  });
+
+  it("uses the Arabic agency name on Arabic pages and marks English content", () => {
+    const rows = buildCompareRows([trip()], [{ failed: false, rows: [] }], "ar", t);
+    expect(row(rows, "agency").cells[0]).toMatchObject({ text: "نايل", content: false });
+  });
+
+  it("says Not stated, None, and the missing price when empty", () => {
+    const rows = buildCompareRows(
+      [
+        trip({
+          price_per_person_piasters: null,
+          duration_hours: null,
+          pickup_area: null,
+          incl_transport: null,
+          incl_guide: null,
+          incl_meals: null,
+        }),
+      ],
+      [{ failed: false, rows: [] }],
+      "en",
+      t,
+    );
+    expect(lines(row(rows, "price").cells[0])).toEqual(["trip.price.missing"]);
+    expect(lines(row(rows, "fees").cells[0])).toEqual(["compare.none"]);
+    for (const id of ["duration", "activities", "pickup", "inclusions"]) {
+      expect(lines(row(rows, id).cells[0])).toEqual(["compare.notStated"]);
+    }
+  });
+
+  it("caps activities at 5 and inclusions at 8 with a +N more link", () => {
+    const rows = buildCompareRows(
+      [
+        trip({
+          itinerary: Array.from({ length: 7 }, (_v, i) => ({ title: `Step ${i + 1}` })),
+          included_other: Array.from({ length: 9 }, (_v, i) => `Item ${i + 1}`),
+        }),
+      ],
+      [{ failed: false, rows: [] }],
+      "en",
+      t,
+    );
+    expect(lines(row(rows, "activities").cells[0])).toHaveLength(5);
+    const inclusions = row(rows, "inclusions").cells[0];
+    expect(lines(inclusions)).toHaveLength(8);
+    expect(inclusions).toMatchObject({
+      more: { text: 'compare.more {"count":3,"countText":"3"}', href: "/trips/reef-day" },
+    });
+  });
+
+  it("shows the first 3 dates with a free seat, the first one's seats, sold out, none, or failed", () => {
+    const rows = buildCompareRows(
+      [trip(), trip({ slug: "b" }), trip({ slug: "c" }), trip({ slug: "d" })],
+      [
+        {
+          failed: false,
+          rows: [
+            departure("a", 0, 1),
+            departure("b", 2, 2),
+            departure("c", 30, 3),
+            departure("d", 9, 4),
+            departure("e", 9, 5),
+          ],
+        },
+        { failed: false, rows: [departure("x", 0)] },
+        { failed: false, rows: [] },
+        { failed: true },
+      ],
+      "en",
+      t,
+    );
+    const dates = row(rows, "dates");
+    expect(dates.note).toBe("trip.dates.egyptTime");
+    const first = dates.cells[0];
+    if (first?.type !== "dates") throw new Error("dates");
+    expect(first.items.map((item) => item.iso)).toEqual([
+      "2026-12-02T05:00:00Z",
+      "2026-12-03T05:00:00Z",
+      "2026-12-04T05:00:00Z",
+    ]);
+    expect(first.items[0]!.seats).toBe('trip.dates.seatsLow {"count":2,"seats":"2"}');
+    expect(first.items[1]!.seats).toBe('trip.dates.seatsAvailable {"count":30,"seats":"30"}');
+    expect(lines(row(rows, "availability").cells[0])).toEqual([
+      'trip.dates.seatsLow {"count":2,"seats":"2"}',
+    ]);
+    expect(lines(dates.cells[1])).toEqual(["discovery.card.soldOut"]);
+    expect(lines(row(rows, "availability").cells[1])).toEqual(["discovery.card.soldOut"]);
+    expect(lines(dates.cells[2])).toEqual(["discovery.card.noDates"]);
+    expect(lines(dates.cells[3])).toEqual(["compare.datesUnavailable"]);
+    expect(lines(row(rows, "availability").cells[3])).toEqual(["compare.datesUnavailable"]);
+  });
+
+  it("never reorders trips: the cheaper trip stays where the address put it (rule 2)", () => {
+    const rows = buildCompareRows(
+      [
+        trip({ price_per_person_piasters: 900000 }),
+        trip({ slug: "cheap", price_per_person_piasters: 1000 }),
+      ],
+      [
+        { failed: false, rows: [] },
+        { failed: false, rows: [] },
+      ],
+      "en",
+      t,
+    );
+    expect(lines(row(rows, "price").cells[0])[0]).toContain("EGP 9,000");
+    expect(lines(row(rows, "price").cells[1])[0]).toContain("EGP 10");
+  });
+});

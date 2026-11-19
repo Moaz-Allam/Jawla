@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CompareBar } from "@/components/compare/compare-bar";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { hasLocale } from "next-intl";
@@ -76,6 +77,8 @@ export default async function HomePage({ params }: Props) {
         <SupportBand locale={locale} />
       </main>
       <PublicFooter locale={locale} />
+      {/* Spec 0008 AC-3: the comparison bar, after the footer so its spacer keeps the end reachable. */}
+      <CompareBar />
       <HomepageViewed locale={locale} />
     </>
   );
