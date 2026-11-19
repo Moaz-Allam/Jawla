@@ -26,11 +26,12 @@ let state: State | null = null;
 const listeners = new Set<() => void>();
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
-function readStorage(): Pick[] {
+/** The stored picks, or null when storage cannot be read (then memory is the truth). */
+function readStorage(): Pick[] | null {
   try {
     return parseStoredPicks(window.localStorage.getItem(COMPARE_STORAGE_KEY));
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -43,7 +44,19 @@ function writeStorage(picks: Pick[]) {
 }
 
 function current(): State {
-  state ??= { picks: readStorage(), notice: null };
+  state ??= { picks: readStorage() ?? [], notice: null };
+  return state;
+}
+
+/**
+ * The state with the picks read again from storage: another tab may have changed them while nothing
+ * here listened (security review 09), so a change never writes back a stale list.
+ */
+function fresh(): State {
+  const stored = readStorage();
+  const base = current();
+  if (stored === null) return base;
+  state = { ...base, picks: stored };
   return state;
 }
 
@@ -60,12 +73,17 @@ function set(next: State, persist: boolean) {
 function onStorage(event: StorageEvent) {
   if (event.key !== null && event.key !== COMPARE_STORAGE_KEY) return;
   // Another tab changed the picks: follow them, never counting it as this tab's action (AC-8).
-  set({ picks: readStorage(), notice: current().notice }, false);
+  set(fresh(), false);
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
+  if (listeners.size === 1) {
+    window.addEventListener("storage", onStorage);
+    // Changes made in another tab while nothing listened here.
+    const before = current().picks;
+    if (JSON.stringify(fresh().picks) !== JSON.stringify(before)) queueMicrotask(emit);
+  }
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) window.removeEventListener("storage", onStorage);
@@ -87,7 +105,7 @@ export function toggleCompare(
   pick: Pick,
   event: { tripId: string; source: "card" | "trip_page" },
 ): void {
-  const before = current();
+  const before = fresh();
   const result = togglePick(before.picks, pick);
   let notice = before.notice;
   if (result.replaced) {
@@ -105,7 +123,7 @@ export function toggleCompare(
 
 /** Removes trips by slug (the Remove link, a dropped trip on /compare). */
 export function removeCompare(slugs: readonly string[]): void {
-  const before = current();
+  const before = fresh();
   const picks = withoutSlugs(before.picks, slugs);
   if (picks.length !== before.picks.length) set({ ...before, picks }, true);
 }

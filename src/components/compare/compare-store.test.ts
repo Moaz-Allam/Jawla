@@ -70,7 +70,12 @@ describe("the compare store (AC-2, AC-8)", () => {
     expect(track).toHaveBeenCalledWith("compare_started", { trip_id: "t-a", source: "card" });
     store.toggleCompare(b, { tripId: "t-b", source: "card" });
     store.toggleCompare(c, { tripId: "t-c", source: "trip_page" });
+    vi.useFakeTimers();
     store.toggleCompare(d, { tripId: "t-d", source: "trip_page" });
+    expect(store.getCompareSnapshot().notice).toMatchObject({ old: "Reef day", added: "Canyon" });
+    vi.advanceTimersByTime(6000);
+    expect(store.getCompareSnapshot().notice).toBeNull();
+    vi.useRealTimers();
     expect(track).toHaveBeenCalledTimes(1);
     expect(JSON.parse(storage.get("leal_compare")!)).toEqual([b, c, d]);
     store.removeCompare(["desert"]);
@@ -102,6 +107,20 @@ describe("the compare store (AC-2, AC-8)", () => {
     stubWindow("blocked");
     const store = await import("./compare-store");
     expect(() => store.toggleCompare(a, { tripId: "t-a", source: "card" })).not.toThrow();
+    store.toggleCompare(b, { tripId: "t-b", source: "card" });
+    expect(store.getCompareSnapshot().picks).toEqual([a, b]);
     expect(() => store.removeCompare(["reef"])).not.toThrow();
+    expect(store.getCompareSnapshot().picks).toEqual([b]);
+  });
+
+  it("never writes back a stale list when another tab changed the picks unheard (security review 09)", async () => {
+    const storage = new Map<string, string>();
+    stubWindow(storage);
+    const store = await import("./compare-store");
+    store.toggleCompare(a, { tripId: "t-a", source: "card" });
+    // Another tab adds two trips while nothing here listens to the storage event.
+    storage.set("leal_compare", JSON.stringify([a, b, c]));
+    store.removeCompare(["reef"]);
+    expect(JSON.parse(storage.get("leal_compare")!)).toEqual([b, c]);
   });
 });

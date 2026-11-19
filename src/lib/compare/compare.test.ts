@@ -234,7 +234,14 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
       "trip.inclusion.guide",
       "Snorkel gear",
     ]);
-    expect(lines(row(rows, "cancellation").cells[0])).toHaveLength(2);
+    expect(lines(row(rows, "cancellation").cells[0])).toEqual([
+      'trip.cancellation.free {"hours":24}',
+      'trip.cancellation.late {"hours":24}',
+    ]);
+    expect(row(rows, "destination").cells[0]).toEqual({
+      type: "lines",
+      lines: [{ text: "Dahab", content: true }],
+    });
   });
 
   it("adds the display currency estimate under the adult price when there is one", () => {

@@ -161,7 +161,7 @@ export function buildCompareRows(
     {
       id: "destination",
       label: t("compare.rows.destination"),
-      cells: trips.map((trip) => text(trip.destination.name)),
+      cells: trips.map((trip) => text(trip.destination.name, true)),
     },
     {
       id: "price",

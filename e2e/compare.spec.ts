@@ -6,7 +6,7 @@ import { overflowX } from "./support/trips";
 
 // Spec 0008 AC-10 (brief test 10) at 390px on `next start`: trips seeded straight into the local
 // database in one statement, through the guards: drafts, a photo each (a Storage object record and its
-// media row; the file itself is not uploaded, so covers show the empty tile), then published. Four
+// media row; the file itself is not uploaded, so covers show a broken image here), then published. Four
 // published trips with different facts and one unpublished trip, all of a fresh agency.
 
 type Seeded = { id: string; slugs: { a: string; b: string; c: string; d: string; hidden: string } };
@@ -28,18 +28,18 @@ function seedTrips(): Seeded {
         child_price_per_person_piasters, child_max_age, duration_hours, incl_transport, incl_meals, incl_accommodation,
         itinerary, extra_costs, pickup_area, first_published_at, published_at)
       values
-        (v_agency, v_dest, '${slugs.a}', 'Alpha reef ${id}', 'Reef day', 'published', 150000, 90000, 11, 8,
+        (v_agency, v_dest, '${slugs.a}', 'Alpha reef ${id}', 'Reef day', 'draft', 150000, 90000, 11, 8,
           'included', 'not_included', null, '[{"title":"Snorkel the reef"},{"title":"Lunch on the beach"}]', '[]',
           'Dahab Lighthouse', null, null),
-        (v_agency, v_dest, '${slugs.b}', 'Bravo canyon ${id}', 'Canyon day', 'published', 200000, null, null, 6,
+        (v_agency, v_dest, '${slugs.b}', 'Bravo canyon ${id}', 'Canyon day', 'draft', 200000, null, null, 6,
           'included', 'included', null, '[]',
           '[{"label":"Park fee","mandatory":true,"per":"person","amount_piasters":20000}]',
           'Asala', null, null),
-        (v_agency, v_dest, '${slugs.c}', 'Charlie desert ${id}', 'Desert night', 'published', 120000, null, null, 5,
+        (v_agency, v_dest, '${slugs.c}', 'Charlie desert ${id}', 'Desert night', 'draft', 120000, null, null, 5,
           null, null, null, '[]', '[]', 'Desert camp', null, null),
-        (v_agency, v_dest, '${slugs.d}', 'Delta lagoon ${id}', 'Lagoon day', 'published', 180000, null, null, 7,
+        (v_agency, v_dest, '${slugs.d}', 'Delta lagoon ${id}', 'Lagoon day', 'draft', 180000, null, null, 7,
           'not_included', null, 'included', '[]', '[]', 'Lagoon parking', null, null),
-        (v_agency, v_dest, '${slugs.hidden}', 'Hidden trip ${id}', 'Not public', 'unpublished', 100000, null, null, 4,
+        (v_agency, v_dest, '${slugs.hidden}', 'Hidden trip ${id}', 'Not public', 'draft', 100000, null, null, 4,
           null, null, null, '[]', '[]', 'Town centre', null, null);
       update public.trips set description = summary where agency_id = v_agency;
       for v_trip in select id, slug from public.trips where agency_id = v_agency order by slug loop
@@ -161,6 +161,17 @@ test("a tourist picks trips, the fourth replaces the oldest, compares, removes o
   await expect(page.getByText("One trip is no longer available and was removed.")).toBeVisible();
   await expect(page.getByRole("columnheader")).toHaveText([title("b", id)]);
   await expect(page.getByRole("link", { name: "Add another trip" })).toBeVisible();
+
+  // AC-5: the trip with an itinerary and a child price, read row by row.
+  await page.goto(`/compare?trips=${slugs.a},${slugs.b}`);
+  await expect(cell(page, "Agency", 0)).toHaveText(`E2E Compare ${id}`);
+  await expect(cell(page, "Destination", 0)).toHaveText("Dahab");
+  await expect(cell(page, "Price", 0)).toContainText("per adult");
+  await expect(cell(page, "Price", 0)).toContainText("per child (up to age 11)");
+  await expect(cell(page, "Main activities", 0)).toContainText("Snorkel the reef");
+  await expect(cell(page, "Main activities", 0)).toContainText("Lunch on the beach");
+  await expect(cell(page, "Available dates", 0)).toContainText("Only 2 seats left");
+  await expect(rowHeader(page, "Available dates")).toContainText("Egypt time");
 
   // AC-10: back on the listing the bar reflects the removal.
   await page.goto(`/trips?q=${id}`);

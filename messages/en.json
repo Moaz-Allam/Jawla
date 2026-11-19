@@ -1173,7 +1173,6 @@
     "dates": {
       "hint": "Booking opens soon",
       "reserve": "Reserve Now",
-      "compare": "Compare",
       "egyptTime": "Egypt time",
       "chooseDate": "Choose a date",
       "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",

@@ -484,7 +484,6 @@
     "dates": {
       "hint": "الحجز يفتح قريبًا",
       "reserve": "احجز الآن",
-      "compare": "قارن",
       "egyptTime": "بتوقيت مصر",
       "chooseDate": "اختر موعدًا",
       "seatsAvailable": "{count, plural, one {مقعد واحد متاح} two {مقعدان متاحان} few {{seats} مقاعد متاحة} many {{seats} مقعدًا متاحًا} other {{seats} مقعد متاح}}",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
 import { useHydrated } from "@/components/ui/use-hydrated";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
@@ -29,6 +30,26 @@ export function CompareBar({ variant = "page" }: { variant?: "page" | "trip" }) 
   const hydrated = useHydrated();
   const { picks, notice } = useCompareState();
   const shown = hydrated && picks.length > 0;
+  const bar = useRef<HTMLElement>(null);
+  const [height, setHeight] = useState(112);
+
+  // AC-3: the spacer and the page's scroll padding follow the bar's real height (a wrapped notice
+  // makes it taller), so the footer and a focused field are never under it.
+  useEffect(() => {
+    const element = bar.current;
+    if (!shown || !element) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      const next = Math.ceil(element.getBoundingClientRect().height);
+      setHeight(next);
+      root.style.setProperty("--compare-bar-height", `${next}px`);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--compare-bar-height");
+    };
+  }, [shown]);
   const max = String(platform.compareMax);
   const noticeText = notice
     ? t("bar.replaced", { old: notice.old, added: notice.added, maxText: max })
@@ -43,8 +64,9 @@ export function CompareBar({ variant = "page" }: { variant?: "page" | "trip" }) 
       {shown && (
         <>
           {/* Keeps the page end and the footer reachable above the fixed bar. */}
-          <div aria-hidden="true" className={`h-28 ${hideBelowLg}`} />
+          <div aria-hidden="true" className={hideBelowLg} style={{ height }} />
           <section
+            ref={bar}
             aria-label={t("bar.label")}
             className={`fixed inset-x-0 bottom-0 z-30 border-t border-ink-muted/20 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-bar ${hideBelowLg}`}
           >
@@ -98,6 +120,7 @@ function CompareLink({ count, slugs }: { count: number; slugs: string[] }) {
   if (count < 2) {
     return (
       <a
+        role="link"
         aria-disabled="true"
         className={`${linkBase} cursor-not-allowed bg-ink-muted/20 text-ink-muted`}
       >

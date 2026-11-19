@@ -54,7 +54,12 @@ html[lang="ar"] {
 /* Sticky bottom bars (trip page on phones, the trip editor's save bar) never cover a focused or
    scrolled-to element. */
 html {
-  scroll-padding-bottom: 7rem;
+  scroll-padding-bottom: max(7rem, calc(var(--compare-bar-height, 0px) + 1rem));
+}
+
+/* The trip page's phone Reserve bar with its "Compare (N)" row (spec 0008 AC-3). */
+html:has([data-compare-row]) {
+  scroll-padding-bottom: 11rem;
 }
 
 body {
