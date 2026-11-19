@@ -88,7 +88,7 @@
     },
     "home": {
       "metaTitle": "{brand} | رحلات وتجارب في جميع أنحاء مصر",
-      "supporting": "تحقق من المقاعد المتاحة مباشرة واحجز أونلاين.",
+      "supporting": "قارن الرحلات، وتحقق من المقاعد المتاحة مباشرة، واحجز أونلاين.",
       "searchLabel": "إلى أين تريد الذهاب؟",
       "searchPlaceholder": "مثلًا: Dahab أو Nile cruise",
       "searchButton": "بحث",
@@ -761,5 +761,61 @@
     "expiredBody": "لم يتم أي حجز. يمكنك الاطلاع على مواعيد أخرى في صفحة الرحلة.",
     "cancelledTitle": "تم إلغاء هذا الحجز",
     "backToTrip": "العودة إلى الرحلة"
+  },
+  "compare": {
+    "metaTitle": "قارن الرحلات",
+    "title": "قارن الرحلات",
+    "metaDescription": "قارن حتى 3 رحلات جنبًا إلى جنب: الأسعار والرسوم وما يشمله السعر والمواعيد والمقاعد المتاحة.",
+    "intro": "الحقائق جنبًا إلى جنب، كما هي في كل رحلة. لا يوجد أي ترتيب أو تفضيل.",
+    "caption": "مقارنة الرحلات المختارة",
+    "regionLabel": "جدول المقارنة",
+    "swipe": "اسحب لرؤية المزيد",
+    "rows": {
+      "trip": "الرحلة",
+      "agency": "الوكالة",
+      "destination": "الوجهة",
+      "price": "السعر",
+      "fees": "رسوم إلزامية تُدفع في المكان",
+      "duration": "المدة",
+      "transport": "المواصلات",
+      "meals": "الوجبات",
+      "accommodation": "الإقامة",
+      "activities": "الأنشطة الرئيسية",
+      "pickup": "مكان الالتقاء",
+      "inclusions": "أهم ما يشمله السعر",
+      "cancellation": "سياسة الإلغاء",
+      "dates": "المواعيد المتاحة",
+      "availability": "التوفر الحالي"
+    },
+    "included": "مشمول",
+    "notIncluded": "غير مشمول",
+    "notStated": "غير محدد",
+    "none": "لا توجد",
+    "datesUnavailable": "المواعيد غير متاحة الآن",
+    "more": "{count, plural, one {+ عنصر آخر} two {+ عنصران آخران} few {+ {countText} عناصر أخرى} many {+ {countText} عنصرًا آخر} other {+ {countText} عنصر آخر}}",
+    "viewTrip": "عرض الرحلة",
+    "remove": "إزالة",
+    "removeLabel": "إزالة {title} من المقارنة",
+    "empty": {
+      "title": "اختر رحلات للمقارنة",
+      "body": "اضغط «قارن» على ما يصل إلى 3 رحلات أثناء التصفح، ثم عُد إلى هنا.",
+      "browse": "تصفح الرحلات",
+      "saved": "قارن اختياراتك المحفوظة"
+    },
+    "addAnother": "أضف رحلة أخرى",
+    "dropped": "{count, plural, one {رحلة واحدة لم تعد متاحة وأُزيلت.} two {رحلتان لم تعودا متاحتين وأُزيلتا.} few {{countText} رحلات لم تعد متاحة وأُزيلت.} many {{countText} رحلة لم تعد متاحة وأُزيلت.} other {{countText} رحلة لم تعد متاحة وأُزيلت.}}",
+    "toggle": {
+      "label": "قارن",
+      "added": "مُضافة",
+      "name": "قارن: {title}"
+    },
+    "bar": {
+      "label": "مقارنتك",
+      "picked": "{count, plural, other {تم اختيار {countText} من {maxText}}}",
+      "open": "قارن ({countText})",
+      "clear": "مسح",
+      "addOne": "أضف رحلة أخرى للمقارنة",
+      "replaced": "استُبدلت {old} بـ {added}. يمكنك مقارنة {maxText} رحلات بحد أقصى."
+    }
   }
 }

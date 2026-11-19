@@ -48,6 +48,11 @@ export const platform = {
    */
   agencyMediaPhotosMax: 12,
   agencyMediaVideosMax: 2,
+  /** Trip comparison (spec 0008): trips compared, and how much of each list the table shows. */
+  compareMax: 3,
+  compareDatesShown: 3,
+  compareActivitiesShown: 5,
+  compareInclusionsShown: 8,
   /** Agency portal lists (spec 0007 AC-5, AC-8) and the dashboard's two sections (AC-3). */
   portalPageSize: 25,
   portalDashboardItems: 5,

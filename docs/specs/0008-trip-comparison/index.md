@@ -138,5 +138,5 @@ One slice, no migration; logic tests first (parsing and row building decide what
 ## Follow-up
 
 - [x] Amend spec 0005 AC-2 and spec 0006 AC-2 in place (cards gain the compare toggle on the cover) when this spec is accepted.
-- [ ] Tick spec 0005's follow-up about restoring "Compare trips" once AC-9 ships.
-- [ ] When 06b ships: the compare price row shows the adult price estimate with spec 0005 AC-25's note ("about", you pay in EGP, rates updated, credit link), like the trip page.
+- [x] Tick spec 0005's follow-up about restoring "Compare trips" once AC-9 ships (2026-11-19).
+- [x] (Done with position 09, 2026-11-19, since 06b had shipped.) When 06b ships: the compare price row shows the adult price estimate with spec 0005 AC-25's note ("about", you pay in EGP, rates updated, credit link), like the trip page.

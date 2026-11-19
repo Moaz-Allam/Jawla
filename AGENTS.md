@@ -22,12 +22,13 @@ privacy pages merged 2026-11-07 (PR #13). Position 08a (agency pages; spec 0006 
 2026-11-19 (PR #16, after fresh slice and security reviews in `docs/reviews/`; migrations `agency_media`
 and `agency_contact_rule_names` are on the cloud project). Position 07 (agency portal; spec 0007) merged 2026-11-19
 (PR #17, after fresh slice and security reviews; migration `agency_portal` is on the cloud project).
-Accepted specs not built yet, in build order: 09 comparison (spec 0008, **next**), 08b Verified Provider mark (spec
+Position 09 (comparison; spec 0008) built 2026-11-19 on `pos/09-comparison`, PR
+and reviews next. Accepted specs not built yet, in build order: 08b Verified Provider mark (spec
 0006, after 09), 11 admin operations (spec 0009). Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (`context/build-plan.md`). Auth model and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
-estimates → Display currency; agency list, profile, and media → Agency pages; agency portal and seat control → Agency portal. Current state and open
+estimates → Display currency; agency list, profile, and media → Agency pages; agency portal and seat control → Agency portal; comparison → Comparison. Current state and open
 questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)

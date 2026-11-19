@@ -263,7 +263,7 @@ Tracer bullet, in two lettered slices (build plan rule "split into lettered posi
 - [ ] G1 agenda: caching or rate limiting the public pages now covers `/`, `/trips`, `/destinations`; any cache must vary on the `leal_currency` cookie.
 - [ ] G3: read ExchangeRate-API's terms again before live (shared Vercel addresses can hit its 429 limit; the public `fx_rates` table should not count as redistribution, confirm); consider moving the listing into SQL with `pg_trgm` if the catalogue passes a few hundred trips.
 - [ ] Position 07: agency column grants on `trips` must leave `is_featured` out.
-- [ ] Position 09 adds the Compare checkbox to the cards and restores "Compare trips" to the hero line when it ships.
+- [x] Position 09 adds the Compare toggle to the cards and restores "Compare trips" to the hero line (2026-11-19, spec 0008).
 - [ ] Position 08 links the partner agencies row and the trip page agency block to the agency page.
 - [ ] Position 12 turns the support band into the real WhatsApp button with the final number (S7).
 - [ ] Owner: Arabic copy review for the new strings (build plan track "Arabic UI copy review").

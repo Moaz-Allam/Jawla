@@ -1,0 +1,292 @@
+import { platform } from "@/config/platform";
+import type { AppLocale } from "@/i18n/routing";
+import type { PublicDeparture } from "@/lib/departures/queries";
+import { seatState } from "@/lib/departures/seats";
+import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
+import { agencyDisplayName } from "@/lib/discovery/home";
+import { galleryOrder, groupItinerary, inclusionsWith } from "@/lib/trips/content";
+import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
+import { durationMessage, formatNumber } from "@/lib/trips/format";
+import type { ExtraCost, ItineraryStep } from "@/lib/trips/schemas";
+
+// The comparison table's rows (spec 0008 AC-5, AC-6): one column per trip in the address order, every
+// value from the database and worded as the trip page and trip card word it. Pure: the page passes a
+// translator over the whole message tree. Nothing is ranked, sorted, or highlighted (rule 2).
+
+type Inclusion = "included" | "not_included" | null;
+
+export type CompareTrip = {
+  id: string;
+  slug: string;
+  title: string;
+  price_per_person_piasters: number | null;
+  child_price_per_person_piasters: number | null;
+  child_max_age: number | null;
+  duration_hours: number | null;
+  duration_days: number | null;
+  duration_nights: number | null;
+  incl_transport: Inclusion;
+  incl_guide: Inclusion;
+  incl_meals: Inclusion;
+  incl_accommodation: Inclusion;
+  incl_equipment: Inclusion;
+  incl_entry_tickets: Inclusion;
+  included_other: string[];
+  itinerary: ItineraryStep[];
+  extra_costs: ExtraCost[];
+  pickup_area: string | null;
+  agency: { slug: string; name: string; name_ar: string | null };
+  destination: { slug: string; name: string };
+  media: {
+    id: string;
+    kind: "photo" | "video";
+    storage_path: string;
+    position: number;
+    caption: string | null;
+    created_at: string;
+  }[];
+};
+
+/** A trip's dates from `api.trip_departures`, or `failed` when that call failed. */
+export type CompareDates = { failed: true } | { failed: false; rows: PublicDeparture[] };
+
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** One line of a cell: `content` marks agency written English (rendered `lang="en" dir="auto"`). */
+export type CompareLine = { text: string; content?: boolean };
+
+export type CompareCell =
+  | { type: "trip"; title: string; href: string; cover: { path: string; alt: string } | null }
+  | { type: "link"; text: string; href: string; content?: boolean }
+  | { type: "lines"; lines: CompareLine[]; more?: { text: string; href: string } }
+  | { type: "dates"; items: { iso: string; day: string; time: string; seats: string }[] };
+
+export type CompareRow = { id: string; label: string; cells: CompareCell[]; note?: string };
+
+const text = (value: string, content = false): CompareCell => ({
+  type: "lines",
+  lines: [{ text: value, content }],
+});
+
+function seatsText(available: number, locale: AppLocale, t: Translate): string {
+  const state = seatState(available);
+  if (state.kind === "sold_out") return t("trip.dates.soldOut");
+  const values = { count: state.available, seats: formatNumber(state.available, locale) };
+  return state.kind === "low"
+    ? t("trip.dates.seatsLow", values)
+    : t("trip.dates.seatsAvailable", values);
+}
+
+function inclusionText(value: Inclusion, t: Translate): CompareCell {
+  if (value === "included") return text(t("compare.included"));
+  if (value === "not_included") return text(t("compare.notIncluded"));
+  return text(t("compare.notStated"));
+}
+
+/**
+ * The AC-5 rows for these trips (in order) and their dates (same order). `estimates` holds each adult
+ * price's display currency estimate (spec 0005 AC-21, spec 0008 follow-up for 06b), or null.
+ */
+export function buildCompareRows(
+  trips: readonly CompareTrip[],
+  dates: readonly CompareDates[],
+  locale: AppLocale,
+  t: Translate,
+  estimates: readonly (string | null)[] = [],
+): CompareRow[] {
+  const tripHref = (trip: CompareTrip) => `/trips/${trip.slug}`;
+  const hours = platform.freeCancellationHoursBeforeDeparture;
+  const notStated = () => text(t("compare.notStated"));
+
+  const dateCells = trips.map((_trip, index): { dates: CompareCell; now: CompareCell } => {
+    const result = dates[index];
+    if (!result || result.failed) {
+      const unavailable = text(t("compare.datesUnavailable"));
+      return { dates: unavailable, now: unavailable };
+    }
+    if (result.rows.length === 0) {
+      const none = text(t("discovery.card.noDates"));
+      return { dates: none, now: none };
+    }
+    const open = result.rows
+      .filter((row) => row.available > 0)
+      .slice(0, platform.compareDatesShown);
+    if (open.length === 0) {
+      const soldOut = text(t("discovery.card.soldOut"));
+      return { dates: soldOut, now: soldOut };
+    }
+    return {
+      dates: {
+        type: "dates",
+        items: open.map((row) => ({
+          iso: row.departsAt,
+          day: formatDepartureDay(row.departsAt, locale),
+          time: formatDepartureTime(row.departsAt, locale),
+          seats: seatsText(row.available, locale, t),
+        })),
+      },
+      now: text(seatsText(open[0]!.available, locale, t)),
+    };
+  });
+
+  return [
+    {
+      id: "trip",
+      label: t("compare.rows.trip"),
+      cells: trips.map((trip) => {
+        const cover = galleryOrder(trip.media).find((item) => item.kind === "photo");
+        return {
+          type: "trip",
+          title: trip.title,
+          href: tripHref(trip),
+          cover: cover
+            ? {
+                path: cover.storage_path,
+                alt: cover.caption ?? t("trip.gallery.photoAlt", { title: trip.title, number: 1 }),
+              }
+            : null,
+        };
+      }),
+    },
+    {
+      id: "agency",
+      label: t("compare.rows.agency"),
+      cells: trips.map((trip) => ({
+        type: "link",
+        text: agencyDisplayName({ name: trip.agency.name, nameAr: trip.agency.name_ar }, locale),
+        href: `/agencies/${trip.agency.slug}`,
+        content: !(locale === "ar" && trip.agency.name_ar),
+      })),
+    },
+    {
+      id: "destination",
+      label: t("compare.rows.destination"),
+      cells: trips.map((trip) => text(trip.destination.name)),
+    },
+    {
+      id: "price",
+      label: t("compare.rows.price"),
+      cells: trips.map((trip, index) => {
+        const view = priceView(trip, locale);
+        if (!view.price) return text(t("trip.price.missing"));
+        const lines: CompareLine[] = [{ text: `${view.price} ${t(`trip.${view.perUnitKey}`)}` }];
+        const estimate = estimates[index];
+        if (estimate) lines.push({ text: estimate });
+        if (view.child) lines.push({ text: t("trip.price.childLine", view.child) });
+        return { type: "lines", lines };
+      }),
+    },
+    {
+      id: "fees",
+      label: t("compare.rows.fees"),
+      cells: trips.map((trip) => {
+        const mandatory = trip.extra_costs.filter((cost) => cost.mandatory);
+        if (mandatory.length === 0) return text(t("compare.none"));
+        return {
+          type: "lines",
+          lines: mandatory.flatMap((cost) => {
+            const message = extraCostMessage(cost, locale);
+            const amount =
+              message.key === "extraCosts.varies"
+                ? t(`trip.${message.key}`)
+                : t(`trip.${message.key}`, message.values);
+            return [{ text: cost.label, content: true }, { text: amount }];
+          }),
+        };
+      }),
+    },
+    {
+      id: "duration",
+      label: t("compare.rows.duration"),
+      cells: trips.map((trip) => {
+        const duration = durationMessage(trip, locale);
+        if (!duration) return notStated();
+        return text(
+          duration.key === "hours"
+            ? t("trip.duration.hours", duration.values)
+            : t("trip.duration.daysNights", duration.values),
+        );
+      }),
+    },
+    {
+      id: "transport",
+      label: t("compare.rows.transport"),
+      cells: trips.map((trip) => inclusionText(trip.incl_transport, t)),
+    },
+    {
+      id: "meals",
+      label: t("compare.rows.meals"),
+      cells: trips.map((trip) => inclusionText(trip.incl_meals, t)),
+    },
+    {
+      id: "accommodation",
+      label: t("compare.rows.accommodation"),
+      cells: trips.map((trip) => inclusionText(trip.incl_accommodation, t)),
+    },
+    {
+      id: "activities",
+      label: t("compare.rows.activities"),
+      cells: trips.map((trip) => {
+        const groups = groupItinerary(trip.itinerary);
+        const titles = [...groups.undated, ...groups.days.flatMap((day) => day.steps)]
+          .map((step) => step.title)
+          .slice(0, platform.compareActivitiesShown);
+        if (titles.length === 0) return notStated();
+        return { type: "lines", lines: titles.map((title) => ({ text: title, content: true })) };
+      }),
+    },
+    {
+      id: "pickup",
+      label: t("compare.rows.pickup"),
+      cells: trips.map((trip) => (trip.pickup_area ? text(trip.pickup_area, true) : notStated())),
+    },
+    {
+      id: "inclusions",
+      label: t("compare.rows.inclusions"),
+      cells: trips.map((trip) => {
+        const all: CompareLine[] = [
+          ...inclusionsWith(trip, "included").map((key) => ({ text: t(`trip.inclusion.${key}`) })),
+          ...trip.included_other.map((item) => ({ text: item, content: true })),
+        ];
+        if (all.length === 0) return notStated();
+        const shown = all.slice(0, platform.compareInclusionsShown);
+        const hidden = all.length - shown.length;
+        return {
+          type: "lines",
+          lines: shown,
+          more:
+            hidden > 0
+              ? {
+                  text: t("compare.more", {
+                    count: hidden,
+                    countText: formatNumber(hidden, locale),
+                  }),
+                  href: tripHref(trip),
+                }
+              : undefined,
+        };
+      }),
+    },
+    {
+      id: "cancellation",
+      label: t("compare.rows.cancellation"),
+      cells: trips.map(() => ({
+        type: "lines",
+        lines: CANCELLATION_RULES.filter((rule) => rule !== "agency").map((rule) => ({
+          text: t(`trip.cancellation.${rule}`, { hours }),
+        })),
+      })),
+    },
+    {
+      id: "dates",
+      label: t("compare.rows.dates"),
+      cells: dateCells.map((cell) => cell.dates),
+      note: t("trip.dates.egyptTime"),
+    },
+    {
+      id: "availability",
+      label: t("compare.rows.availability"),
+      cells: dateCells.map((cell) => cell.now),
+    },
+  ];
+}

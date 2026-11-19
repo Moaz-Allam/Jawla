@@ -535,6 +535,14 @@ describe("languageSwitchQuery (AC-19)", () => {
       languageSwitchQuery("?q=anna&token=secret&ct=signed&email=a%40b.c&phone=0100&code=1&x=1"),
     ).toEqual({ q: "anna" });
     expect(languageSwitchQuery("?token=secret")).toEqual({});
+  });
+
+  it("keeps the trip list on /compare only (spec 0008 AC-8)", () => {
+    expect(languageSwitchQuery("?trips=a,b&cur=USD&q=x&token=t", "/compare")).toEqual({
+      trips: "a,b",
+      cur: "USD",
+    });
+    expect(languageSwitchQuery("?trips=a,b&q=x", "/trips")).toEqual({ q: "x" });
     expect(languageSwitchQuery("")).toEqual({});
   });
 });

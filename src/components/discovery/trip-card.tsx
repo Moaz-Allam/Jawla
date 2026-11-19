@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { CompareToggle } from "@/components/compare/compare-toggle";
 import { getTranslations } from "next-intl/server";
 import { PriceEstimate } from "@/components/fx/price-estimate";
 import { CalendarIcon, ChevronEndIcon, ClockIcon } from "@/components/ui/icons";
@@ -75,6 +76,13 @@ export async function TripCard({
             className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.02]"
           />
         )}
+        <CompareToggle
+          slug={trip.slug}
+          title={trip.title}
+          tripId={trip.id}
+          source="card"
+          className="absolute end-2 top-2 z-10"
+        />
         {trip.isFeatured && (
           <span className="absolute start-3 top-3 rounded-control bg-accent px-2 py-0.5 text-small font-semibold text-ink">
             {t("featured")}

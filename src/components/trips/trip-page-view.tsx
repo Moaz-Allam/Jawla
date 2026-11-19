@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
+import { CompareReserveRow } from "@/components/compare/compare-bar";
+import { CompareToggle } from "@/components/compare/compare-toggle";
 import { estimateText, RatesNote } from "@/components/fx/price-estimate";
 import { buttonClasses } from "@/components/ui/button";
 import {
@@ -22,7 +24,8 @@ import {
   paragraphs,
   sortExtraCosts,
 } from "@/lib/trips/content";
-import { durationMessage, formatEgp, formatNumber } from "@/lib/trips/format";
+import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
+import { durationMessage } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
 import type { ExtraCost } from "@/lib/trips/schemas";
@@ -113,31 +116,20 @@ export async function TripPageView({
   const notIncluded = inclusionsWith(trip, "not_included");
   const costs = sortExtraCosts(trip.extra_costs);
   const feesLine = hasMandatoryCosts(trip.extra_costs);
-  const price =
-    trip.price_per_person_piasters === null
-      ? null
-      : formatEgp(trip.price_per_person_piasters, locale);
   // Spec 0004 AC-8: with a child price the adult price reads "per adult" and the child line follows.
-  const childPrice =
-    trip.child_price_per_person_piasters === null || trip.child_max_age === null
-      ? null
-      : {
-          price: formatEgp(trip.child_price_per_person_piasters, locale),
-          age: formatNumber(trip.child_max_age, locale),
-        };
-  const perUnit = childPrice ? t("price.perAdult") : t("price.perPerson");
+  // Shared with the comparison page (spec 0008 AC-5).
+  const { price, child: childPrice, perUnitKey } = priceView(trip, locale);
+  const perUnit = t(perUnitKey);
   // Spec 0005 AC-21: the display currency estimate under the adult price, never in the admin preview.
   const estimate =
     preview || trip.price_per_person_piasters === null
       ? null
       : await estimateText(trip.price_per_person_piasters, locale);
 
-  const costAmount = (cost: ExtraCost) =>
-    cost.amount_piasters === undefined
-      ? t("extraCosts.varies")
-      : t(cost.per === "person" ? "extraCosts.perPerson" : "extraCosts.perBooking", {
-          amount: formatEgp(cost.amount_piasters, locale),
-        });
+  const costAmount = (cost: ExtraCost) => {
+    const message = extraCostMessage(cost, locale);
+    return message.key === "extraCosts.varies" ? t(message.key) : t(message.key, message.values);
+  };
 
   const priceBlock = (
     <div className="flex flex-col gap-1">
@@ -205,7 +197,7 @@ export async function TripPageView({
   ];
 
   return (
-    <article className="bg-surface pb-28 lg:pb-16">
+    <article className="bg-surface pb-28 has-[[data-compare-row]]:pb-44 lg:pb-16 lg:has-[[data-compare-row]]:pb-16">
       <SectionTabs sections={tabs} watchId={GALLERY_ID} label={t("sections.tabsLabel")} />
 
       <div className="mx-auto max-w-page lg:px-6 lg:pt-6">
@@ -336,7 +328,17 @@ export async function TripPageView({
               aria-labelledby="dates-title"
               className="scroll-mt-20 flex flex-col gap-4"
             >
-              <SectionHeading id="dates-title">{t("sections.dates")}</SectionHeading>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <SectionHeading id="dates-title">{t("sections.dates")}</SectionHeading>
+                {!preview && (
+                  <CompareToggle
+                    slug={trip.slug}
+                    title={trip.title}
+                    tripId={trip.id}
+                    source="trip_page"
+                  />
+                )}
+              </div>
               <DeparturePicker
                 tripId={trip.id}
                 initialDepartures={departures}
@@ -502,7 +504,7 @@ export async function TripPageView({
             <section aria-labelledby="cancellation-title" className="flex flex-col gap-4">
               <SectionHeading id="cancellation-title">{t("sections.cancellation")}</SectionHeading>
               <ul className="flex flex-col gap-2.5">
-                {(["free", "late", "agency"] as const).map((rule) => (
+                {CANCELLATION_RULES.map((rule) => (
                   <li key={rule} className="flex items-start gap-3 text-body text-ink">
                     <ShieldIcon className="mt-0.5 size-5 text-primary" />
                     {t(`cancellation.${rule}`, { hours })}
@@ -605,6 +607,7 @@ export async function TripPageView({
       <div
         className={`${preview ? "sticky" : "fixed inset-x-0"} bottom-0 z-20 border-t border-ink-muted/20 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-bar lg:hidden`}
       >
+        {!preview && <CompareReserveRow />}
         <div className="mx-auto flex max-w-page items-center justify-between gap-4">
           <div className="flex min-w-0 flex-col">
             {price ? (

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { TurnstileWidget } from "@/components/checkout/turnstile-widget";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { CalendarIcon, ClockIcon, MinusIcon, PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { useRouter } from "@/i18n/navigation";
@@ -338,9 +338,6 @@ export function DeparturePicker({
         >
           {t("reserve")}
         </Button>
-        <button type="button" disabled className={buttonClasses("secondary")}>
-          {t("compare")}
-        </button>
       </div>
       <p className="text-small text-ink-muted">
         {!bookingOpen
