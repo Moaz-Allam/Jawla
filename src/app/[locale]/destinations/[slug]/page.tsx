@@ -88,7 +88,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PublicHeader locale={locale} search="icon" currency />
+      <PublicHeader locale={locale} search="icon" currency nav />
       <main className="flex-1">
         <section
           aria-labelledby="destination-title"

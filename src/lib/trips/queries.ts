@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pageRange } from "@/lib/admin/paging";
+import type { MediaRow } from "@/lib/media/types";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ExtraCost, ItineraryStep } from "./schemas";
 
@@ -30,17 +31,8 @@ const TRIP_PAGE_COLUMNS = `
   media:trip_media(id, kind, storage_path, poster_path, position, width, height, caption, created_at)
 `;
 
-export type TripMedia = {
-  id: string;
-  kind: "photo" | "video";
-  storage_path: string;
-  poster_path: string | null;
-  position: number;
-  width: number;
-  height: number;
-  caption: string | null;
-  created_at: string;
-};
+/** A trip's photo or video row; agency media share the shape (`MediaRow`). */
+export type TripMedia = MediaRow;
 
 export type TripPage = {
   id: string;

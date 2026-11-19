@@ -120,6 +120,25 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"agency_media": {
+                  Row: {
+                    "agency_id": string,"byte_size": number,"caption": string | null,"created_at": string,"created_by": string | null,"height": number,"id": string,"kind": string,"position": number,"poster_path": string | null,"storage_path": string,"width": number
+                  }
+                  Insert: {
+                    "agency_id": string,"byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height": number,"id"?: string,"kind": string,"position"?: number,"poster_path"?: string | null,"storage_path": string,"width": number
+                  }
+                  Update: {
+                    "agency_id"?: string,"byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height"?: number,"id"?: string,"kind"?: string,"position"?: number,"poster_path"?: string | null,"storage_path"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agency_media_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"audit_log": {
                   Row: {
                     "action": string,"actor_role": string,"actor_user_id": string | null,"entity_id": string,"entity_type": string,"id": number,"new_value": Json | null,"occurred_at": string,"old_value": Json | null

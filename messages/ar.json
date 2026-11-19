@@ -8,7 +8,8 @@
       "searchLabel": "ابحث عن رحلات",
       "searchPlaceholder": "ابحث عن وجهة أو رحلة",
       "searchButton": "بحث",
-      "searchLink": "ابحث عن رحلات"
+      "searchLink": "ابحث عن رحلات",
+      "agencies": "الوكالات"
     },
     "card": {
       "featured": "مميزة",
@@ -123,14 +124,49 @@
       "supportBody": "راسل فريقنا على واتساب.",
       "supportSoon": "دعم واتساب قريبًا.",
       "supportCta": "تحدث معنا على واتساب",
-      "supportMessage": "مرحبًا {brand}، لدي سؤال عن رحلة."
+      "supportMessage": "مرحبًا {brand}، لدي سؤال عن رحلة.",
+      "allAgencies": "عرض كل الوكالات"
     },
     "footer": {
       "line": "رحلات من وكالات محلية في جميع أنحاء مصر. الأسعار بالجنيه المصري والمواعيد بتوقيت مصر.",
       "rights": "© {year} {brand}",
       "location": "الغردقة، البحر الأحمر، مصر",
       "phone": "دعم واتساب: {number}",
-      "allTrips": "كل الرحلات"
+      "allTrips": "كل الرحلات",
+      "allAgencies": "كل الوكالات"
+    },
+    "agencies": {
+      "title": "وكالات في مصر",
+      "intro": "الوكالات المحلية التي تنظم الرحلات على {brand}. افتح أي وكالة لتعرف من هي وما الرحلات التي تقدمها.",
+      "metaTitle": "وكالات في مصر | {brand}",
+      "metaDescription": "وكالات سياحة محلية على {brand}، مع مقاعد مباشرة وأسعار بالجنيه المصري.",
+      "count": "{count, plural, =0 {لا توجد وكالات} one {وكالة واحدة} two {وكالتان} few {{number} وكالات} many {{number} وكالة} other {{number} وكالة}}",
+      "searchLabel": "ابحث عن وكالة",
+      "searchPlaceholder": "الاسم أو اللقب أو المنطقة",
+      "searchButton": "بحث",
+      "tripCount": "{count, plural, one {رحلة واحدة} two {رحلتان} few {{number} رحلات} many {{number} رحلة} other {{number} رحلة}}",
+      "noMatchSearch": "لا توجد وكالات تطابق «{q}».",
+      "noMatchSearchHint": "جرّب اسمًا آخر، أو منطقة مثل دهب أو الأقصر.",
+      "englishNote": "أسماء الوكالات بالإنجليزية، لذا ابحث بكلمات إنجليزية.",
+      "clearSearch": "مسح البحث",
+      "noAgencies": "لا توجد وكالات بعد.",
+      "noAgenciesHint": "تظهر الوكالات هنا فور نشر أول رحلة لها."
+    },
+    "agency": {
+      "metaTitle": "{name} | {brand}",
+      "metaDescription": "رحلات {name} على {brand}، مع مقاعد مباشرة وأسعار بالجنيه المصري.",
+      "breadcrumb": "مسار التنقل",
+      "home": "الرئيسية",
+      "agencies": "الوكالات",
+      "operatingSince": "تعمل منذ {year}",
+      "aboutTitle": "عن الوكالة",
+      "galleryTitle": "الصور ومقاطع الفيديو",
+      "galleryLabel": "صور ومقاطع فيديو {name}",
+      "tripsTitle": "رحلات مع <agency>{name}</agency>",
+      "tripCount": "{count, plural, =0 {لا توجد رحلات بعد} one {رحلة واحدة} two {رحلتان} few {{number} رحلات} many {{number} رحلة} other {{number} رحلة}}",
+      "noTrips": "لا توجد رحلات هنا بعد.",
+      "noTripsHint": "تظهر رحلات هذه الوكالة الجديدة هنا فور نشرها.",
+      "allTrips": "عرض كل الرحلات"
     }
   },
   "legal": {
@@ -362,7 +398,9 @@
     },
     "agency": {
       "title": "عن الوكالة",
-      "operatedBy": "تنظيم"
+      "operatedBy": "تنظيم",
+      "operatingSince": "تعمل منذ {year}",
+      "viewProfile": "عرض الوكالة"
     },
     "support": "الدعم عبر واتساب قريبًا",
     "gallery": {

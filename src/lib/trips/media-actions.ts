@@ -1,13 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
-import { logger } from "@/lib/observability/logger";
-import type { Database } from "@/lib/supabase/database.types";
+import { removeMediaFiles, unreferencedFiles } from "@/lib/media/server";
 import { moveInOrder } from "./content";
 import {
   addTripMediaSchema,
@@ -24,8 +22,6 @@ import {
 // addTripMedia inserts the row, whose guard verifies the stored file (type, size, folder) under the
 // trip's row lock. Deletes remove the row first (audited), then the files.
 
-type Client = SupabaseClient<Database>;
-
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
   if (code) return fail(code);
@@ -34,18 +30,6 @@ function refusal(error: DbError, operation: string): { ok: false; code: string }
 
 function revalidateAdmin() {
   revalidatePath("/admin", "layout");
-}
-
-async function removeFiles(supabase: Client, paths: string[], context: Record<string, string>) {
-  if (paths.length === 0) return;
-  const { error } = await supabase.storage.from("media").remove(paths);
-  if (error) {
-    logger.error("trip media: removing files failed", {
-      ...context,
-      files: paths.length,
-      code: error.name,
-    });
-  }
 }
 
 export type PreparedUpload = { path: string; posterPath: string | null };
@@ -82,21 +66,6 @@ export async function prepareMediaUpload(input: unknown): Promise<ActionResult<P
   });
 }
 
-/**
- * Files of this upload that no media row uses. A refused insert removes only these: a replayed or
- * crafted call naming a registered file must never delete a live photo (security review 02a #1).
- */
-async function unreferencedFiles(supabase: Client, files: string[]): Promise<string[]> {
-  const quoted = files.map((file) => `"${file}"`).join(",");
-  const { data, error } = await supabase
-    .from("trip_media")
-    .select("storage_path, poster_path")
-    .or(`storage_path.in.(${quoted}),poster_path.in.(${quoted})`);
-  if (error) throw new Error(`Checking media references failed (${error.code ?? "unknown"}).`);
-  const used = new Set(data.flatMap((row) => [row.storage_path, row.poster_path]));
-  return files.filter((file) => !used.has(file));
-}
-
 /** Records an uploaded file. On a refusal the uploaded file (and poster) is removed again. */
 export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: string }>> {
   const guard = await requireAdmin();
@@ -120,7 +89,8 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
     .select("id")
     .single();
   if (error) {
-    await removeFiles(guard.supabase, await unreferencedFiles(guard.supabase, files), {
+    // A refused insert removes only files no media row uses (security review 02a #1).
+    await removeMediaFiles(guard.supabase, await unreferencedFiles(guard.supabase, files, "trip"), {
       tripId: media.tripId,
     });
     return refusal(error, "addTripMedia");
@@ -214,7 +184,7 @@ export async function deleteTripMedia(input: unknown): Promise<ActionResult> {
   const removed = data[0];
   if (!removed) return fail("not_found");
 
-  await removeFiles(
+  await removeMediaFiles(
     guard.supabase,
     [removed.storage_path, ...(removed.poster_path ? [removed.poster_path] : [])],
     { tripId: removed.trip_id, mediaId: mediaId.data },

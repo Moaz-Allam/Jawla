@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { containsContact } from "@/lib/agencies/contact";
 import { displayNameSchema, phoneSchema } from "@/lib/auth/schemas";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 
@@ -45,7 +46,10 @@ export const updateAgencySchema = z.object({
   nameAr: optionalArabicName,
 });
 
-/** Spec 0005 AC-13: a short public title, one line, at most 80 characters; blank clears it. */
+/**
+ * Spec 0005 AC-13: a short public title, one line, at most 80 characters; blank clears it. Spec 0006
+ * AC-7: never contact details (the database refuses them too).
+ */
 export const AGENCY_TAGLINE_MAX = 80;
 export const agencyTaglineSchema = z.object({
   id: z.uuid("not_found"),
@@ -53,6 +57,7 @@ export const agencyTaglineSchema = z.object({
     .string()
     .transform((value) => value.replace(/\s+/g, " ").trim())
     .pipe(z.string().max(AGENCY_TAGLINE_MAX, "tagline_too_long"))
+    .refine((value) => !containsContact(value), "contact_in_text")
     .transform((value) => (value === "" ? null : value)),
 });
 

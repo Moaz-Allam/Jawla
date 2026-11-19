@@ -1,0 +1,88 @@
+import type { AppLocale } from "@/i18n/routing";
+import { agencyDisplayName } from "@/lib/discovery/home";
+import type { ListingTrip } from "@/lib/discovery/listing";
+import { localeTag } from "@/lib/trips/format";
+
+// The agency list as pure functions over the visible trips (spec 0006 decision: derived from the one
+// anonymous read the discovery pages use, no new definer function). Row level security already
+// decided which trips, and so which agencies, are in the array; nothing here can widen it.
+
+export type AgencySummary = {
+  id: string;
+  slug: string;
+  name: string;
+  nameAr: string | null;
+  logoPath: string | null;
+  tagline: string | null;
+  officeArea: string | null;
+  /** The agency's visible trips (AC-2). */
+  tripCount: number;
+  /** The newest update among those trips (AC-12, sitemap). */
+  lastModified: string;
+};
+
+function newer(a: string, b: string): boolean {
+  return Date.parse(a) > Date.parse(b);
+}
+
+/** AC-1: every agency with at least one visible trip, once, with its visible trip count. */
+export function agenciesFromTrips(trips: readonly ListingTrip[]): AgencySummary[] {
+  const byId = new Map<string, AgencySummary>();
+  for (const trip of trips) {
+    const entry = byId.get(trip.agency.id);
+    if (entry) {
+      entry.tripCount += 1;
+      if (newer(trip.updatedAt, entry.lastModified)) entry.lastModified = trip.updatedAt;
+      continue;
+    }
+    byId.set(trip.agency.id, {
+      id: trip.agency.id,
+      slug: trip.agency.slug,
+      name: trip.agency.name,
+      nameAr: trip.agency.nameAr,
+      logoPath: trip.agency.logoPath,
+      tagline: trip.agency.tagline,
+      officeArea: trip.agency.officeArea,
+      tripCount: 1,
+      lastModified: trip.updatedAt,
+    });
+  }
+  return [...byId.values()];
+}
+
+/** AC-1: alphabetical by the name shown on the page, in that language's order; ties by slug. */
+export function sortAgencies(
+  agencies: readonly AgencySummary[],
+  locale: AppLocale,
+): AgencySummary[] {
+  const collator = new Intl.Collator(localeTag(locale));
+  return [...agencies].sort(
+    (a, b) =>
+      collator.compare(agencyDisplayName(a, locale), agencyDisplayName(b, locale)) ||
+      (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0),
+  );
+}
+
+/** AC-3: every word appears, ignoring case, in the name, the Arabic name, the title, or the area. */
+export function matchesAgencySearch(agency: AgencySummary, words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  const fields = [
+    agency.name,
+    agency.nameAr ?? "",
+    agency.tagline ?? "",
+    agency.officeArea ?? "",
+  ].map((field) => field.toLowerCase());
+  return words.every((word) => fields.some((field) => field.includes(word)));
+}
+
+/** AC-1, AC-3: the agencies matching the search words, in list order. */
+export function agencyList(
+  trips: readonly ListingTrip[],
+  words: readonly string[],
+  locale: AppLocale,
+): AgencySummary[] {
+  return sortAgencies(
+    agenciesFromTrips(trips).filter((agency) => matchesAgencySearch(agency, words)),
+    locale,
+  );
+}

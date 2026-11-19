@@ -12,18 +12,25 @@ import { localePath } from "@/lib/site";
 /**
  * Public page header (spec 0003; search from spec 0005 AC-19): the logo, search, and the language
  * switch. `full` (trip pages): an inline search field from 1024px and a search icon below it.
- * `icon` (destination pages, which have their own field): the icon on phones only. `none` (home,
- * listing, checkout, payment return, booking pages): nothing competes with the page.
+ * `icon` (destination and agency pages, which have their own field): the icon on phones only. `none`
+ * (home, listings, checkout, payment return, booking pages): nothing competes with the page.
  */
 export async function PublicHeader({
   locale,
   search = "none",
   currency = false,
+  nav = false,
 }: {
   locale: AppLocale;
   search?: "none" | "icon" | "full";
   /** The display currency picker (spec 0005 AC-20): discovery and trip pages only. */
   currency?: boolean;
+  /**
+   * The "Agencies" link (spec 0006 AC-6), from 640px up: phones have no room beside the search icon,
+   * the currency picker, and the language switch. Off on checkout, payment return, and booking pages,
+   * which keep their minimal header.
+   */
+  nav?: boolean;
 }) {
   const t = await getTranslations({ locale, namespace: "trip.header" });
   const ts = await getTranslations({ locale, namespace: "discovery.header" });
@@ -75,6 +82,14 @@ export async function PublicHeader({
               className="inline-flex size-11 items-center justify-center rounded-control text-primary hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden"
             >
               <SearchIcon />
+            </Link>
+          )}
+          {nav && (
+            <Link
+              href="/agencies"
+              className="hidden min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex"
+            >
+              {ts("agencies")}
             </Link>
           )}
           {currency && <CurrencyPicker locale={locale} />}

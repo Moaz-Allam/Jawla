@@ -132,3 +132,14 @@ Soundness additions applied: "N of M checked" and a confirmation when approving 
 - `trip_media` constraints used as the model: kind check, unique `storage_path` and `poster_path`, position range, caption rules, path regex per kind.
 - The event name `agency_viewed` is already declared in `src/lib/observability/analytics.ts`.
 - `src/lib/trips/media-actions.ts` (224 lines) and `media-manager.tsx` (433 lines) are the code to generalize rather than copy.
+
+## Build notes, slice 08a (2026-11-19)
+
+Calls made while building, each a default the owner may override (decision log, 2026-11-19):
+
+- **Contact rule in the guards, not a check constraint.** `private.contact_in_text` runs inside `guard_agencies` (About, title) and `guard_agency_media` (captions), both security definer, and raises `contact_in_text`. A check constraint calling a `private` function needs execute rights for every role that writes (the local seed writes agencies with the secret key), and it would also fail any unrelated update of a row whose older text breaks the rule (a rename, a disable). The guard checks a value only when it changes. Spec index amended in place (data model, AC-7 wording, invariants).
+- **What counts as a web address:** a scheme, `www.`, or a name ending in a common web suffix (`.com`, `.net`, `.org`, `.info`, `.biz`, `.eg`, `.io`, `.co`, `.me`, `.app`, `.site`, `.online`, `.world`, `.link`, `.ly`). Travel words (`.tours`, `.travel`) are left out on purpose: "boats.Tours" is a missing space, not an address. Phone runs count Arabic digits too.
+- **`moveAgencyMedia` takes `mediaId` and `direction`,** as `moveTripMedia` does, so the one admin `MediaManager` drives both owners; the spec's `agencyId, orderedIds` would have needed a second move control. API table amended in place.
+- **pgTAP files `080` and `081`** (access, guards, audit, contact rule; the two session race), numbered after the position.
+- **Shared pieces instead of copies:** `pageOf` is generic (trips and agencies), `unreferencedFiles` and file removal moved to `src/lib/media/server.ts` (agency uploads count logos as uses), `TripGallery` became a thin wrapper of `MediaGallery` (optional `label`, `overlay` for the trip page's sheet), `ListingView` takes `cardHeadingLevel` and exports `EmptyState`.
+- **Found and fixed:** the gallery's phone counter sat under the "Gallery" button on Arabic pages (trip pages since 02a): the counter carried its own `dir="ltr"`, which turned its logical start into the left. The direction now sits on the text only.

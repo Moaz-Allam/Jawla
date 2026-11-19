@@ -20,10 +20,13 @@ export type ListingTrip = {
   updatedAt: string;
   agency: {
     id: string;
+    /** Spec 0006 AC-10: the agency pages link and list from this array. */
+    slug: string;
     name: string;
     nameAr: string | null;
     logoPath: string | null;
     tagline: string | null;
+    officeArea: string | null;
   };
   destination: { id: string; slug: string; name: string; imagePath: string | null };
   cover: { path: string; caption: string | null } | null;
@@ -110,8 +113,8 @@ export function sortTrips(trips: readonly ListingTrip[], sort: SortKey): Listing
   });
 }
 
-export type ListingPage = {
-  items: ListingTrip[];
+export type PageOf<T> = {
+  items: T[];
   total: number;
   page: number;
   lastPage: number;
@@ -119,14 +122,19 @@ export type ListingPage = {
   outOfRange: boolean;
 };
 
-/** AC-1: the last page is at least 1, so an empty list is page 1 and never redirects. */
-export function pageOf(trips: readonly ListingTrip[], page: number, size: number): ListingPage {
-  const total = trips.length;
+export type ListingPage = PageOf<ListingTrip>;
+
+/**
+ * AC-1: the last page is at least 1, so an empty list is page 1 and never redirects. Shared by the
+ * trip lists and the agency list (spec 0006 AC-1).
+ */
+export function pageOf<T>(items: readonly T[], page: number, size: number): PageOf<T> {
+  const total = items.length;
   const lastPage = Math.max(1, Math.ceil(total / size));
   const outOfRange = page > lastPage;
   const from = (page - 1) * size;
   return {
-    items: outOfRange ? [] : trips.slice(from, from + size),
+    items: outOfRange ? [] : items.slice(from, from + size),
     total,
     page,
     lastPage,

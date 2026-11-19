@@ -8,6 +8,15 @@ import { ArrowDownIcon, ArrowUpIcon, PlayIcon, UploadIcon } from "@/components/u
 import { Notice } from "@/components/ui/notice";
 import { useHydrated } from "@/components/ui/use-hydrated";
 import { useRouter } from "@/i18n/navigation";
+import type { ActionResult } from "@/lib/actions/result";
+import {
+  addAgencyMedia,
+  deleteAgencyMedia,
+  moveAgencyMedia,
+  prepareAgencyMediaUpload,
+  updateAgencyMediaCaption,
+} from "@/lib/agencies/actions";
+import { AGENCY_MEDIA_LIMITS } from "@/lib/agencies/schemas";
 import {
   checkPhoto,
   checkVideo,
@@ -18,6 +27,7 @@ import {
   shrinkPhoto,
   VIDEO_TYPE,
 } from "@/lib/media/browser";
+import type { MediaOwner, MediaRow } from "@/lib/media/types";
 import { createClient } from "@/lib/supabase/client";
 import {
   addTripMedia,
@@ -27,9 +37,8 @@ import {
   updateMediaCaption,
 } from "@/lib/trips/media-actions";
 import { mediaUrl } from "@/lib/trips/media-url";
-import type { TripMedia } from "@/lib/trips/queries";
-import { CAPTION_MAX, MEDIA_LIMITS } from "@/lib/trips/schemas";
-import { useActionError } from "../../use-action-error";
+import { CAPTION_MAX, MEDIA_LIMITS, type MediaKind } from "@/lib/trips/schemas";
+import { useActionError } from "./use-action-error";
 
 const ONE_YEAR_SECONDS = String(365 * 24 * 60 * 60);
 
@@ -45,6 +54,51 @@ const PROBLEM_KEYS: Record<MediaProblem, string> = {
   video_unreadable: "videoUnreadable",
 };
 
+type Registered = {
+  kind: MediaKind;
+  path: string;
+  posterPath?: string | null;
+  width: number;
+  height: number;
+};
+
+/** The server actions for one owner's media, with the owner's id bound in. */
+type MediaActions = {
+  limits: { photo: number; video: number };
+  prepare: (
+    kind: MediaKind,
+    contentType: string,
+    byteSize: number,
+  ) => Promise<ActionResult<{ path: string; posterPath: string | null }>>;
+  add: (media: Registered) => Promise<ActionResult<{ id: string }>>;
+  caption: (mediaId: string, caption: string) => Promise<ActionResult>;
+  move: (mediaId: string, direction: "up" | "down") => Promise<ActionResult<{ order: string[] }>>;
+  remove: (mediaId: string) => Promise<ActionResult>;
+};
+
+function actionsFor(owner: MediaOwner): MediaActions {
+  if (owner.kind === "trip") {
+    return {
+      limits: MEDIA_LIMITS,
+      prepare: (kind, contentType, byteSize) =>
+        prepareMediaUpload({ target: "trip", id: owner.id, kind, contentType, byteSize }),
+      add: (media) => addTripMedia({ tripId: owner.id, ...media }),
+      caption: (mediaId, caption) => updateMediaCaption({ mediaId, caption }),
+      move: (mediaId, direction) => moveTripMedia({ mediaId, direction }),
+      remove: (mediaId) => deleteTripMedia({ mediaId }),
+    };
+  }
+  return {
+    limits: AGENCY_MEDIA_LIMITS,
+    prepare: (kind, contentType, byteSize) =>
+      prepareAgencyMediaUpload({ agencyId: owner.id, kind, contentType, byteSize }),
+    add: (media) => addAgencyMedia({ agencyId: owner.id, ...media }),
+    caption: (mediaId, caption) => updateAgencyMediaCaption({ mediaId, caption }),
+    move: (mediaId, direction) => moveAgencyMedia({ mediaId, direction }),
+    remove: (mediaId) => deleteAgencyMedia({ mediaId }),
+  };
+}
+
 /** Uploads straight from the browser to the `media` bucket with the admin's own session. */
 async function uploadFile(path: string, body: Blob, contentType: string): Promise<boolean> {
   const { error } = await createClient()
@@ -57,26 +111,34 @@ async function removeUploaded(paths: string[]) {
   await createClient().storage.from("media").remove(paths);
 }
 
-// AC-5: add photos (shrunk to 2400px JPEG in the browser) and videos (MP4 with a poster), caption,
-// reorder, delete. The first photo is the cover. Limits and file checks are enforced again by the
-// server action, the bucket, and the database.
+// Spec 0003 AC-5 (trips) and spec 0006 AC-8 (agencies): add photos (shrunk to 2400px JPEG in the
+// browser) and videos (MP4 with a poster), caption, reorder, delete. A trip's first photo is its
+// cover. Limits and file checks are enforced again by the server action, the bucket, and the
+// database.
 export function MediaManager({
-  tripId,
+  owner,
   title,
   media,
   coverId,
 }: {
-  tripId: string;
+  owner: MediaOwner;
+  /** The trip's title or the agency's name, for thumbnail alt text. */
   title: string;
-  media: TripMedia[];
+  media: MediaRow[];
   coverId: string | null;
 }) {
   const t = useTranslations("admin.trips.media");
+  // The heading, intro, and empty text say whose media this is; everything else is shared.
+  const tOwner = useTranslations(
+    owner.kind === "trip" ? "admin.trips.media" : "admin.agency.media",
+  );
   const message = useActionError();
   const router = useRouter();
   const ready = useHydrated();
   const photoInput = useId();
   const videoInput = useId();
+  const headingId = `${owner.kind}-media`;
+  const actions = actionsFor(owner);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const photos = media.filter((item) => item.kind === "photo").length;
@@ -96,19 +158,12 @@ export function MediaManager({
     } catch (error) {
       return { tone: "error", text: problem(file.name, error) };
     }
-    const prepared = await prepareMediaUpload({
-      target: "trip",
-      id: tripId,
-      kind: "photo",
-      contentType: "image/jpeg",
-      byteSize: shrunk.blob.size,
-    });
+    const prepared = await actions.prepare("photo", "image/jpeg", shrunk.blob.size);
     if (!prepared.ok) return { tone: "error", text: `${file.name}: ${message(prepared.code)}` };
     if (!(await uploadFile(prepared.data.path, shrunk.blob, "image/jpeg"))) {
       return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
     }
-    const added = await addTripMedia({
-      tripId,
+    const added = await actions.add({
       kind: "photo",
       path: prepared.data.path,
       width: shrunk.width,
@@ -127,13 +182,7 @@ export function MediaManager({
     } catch (error) {
       return { tone: "error", text: problem(file.name, error) };
     }
-    const prepared = await prepareMediaUpload({
-      target: "trip",
-      id: tripId,
-      kind: "video",
-      contentType: VIDEO_TYPE,
-      byteSize: file.size,
-    });
+    const prepared = await actions.prepare("video", VIDEO_TYPE, file.size);
     if (!prepared.ok) return { tone: "error", text: `${file.name}: ${message(prepared.code)}` };
     const { path, posterPath } = prepared.data;
     if (!posterPath) return { tone: "error", text: message("unexpected") };
@@ -144,8 +193,7 @@ export function MediaManager({
       await removeUploaded([path]);
       return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
     }
-    const added = await addTripMedia({
-      tripId,
+    const added = await actions.add({
       kind: "video",
       path,
       posterPath,
@@ -156,7 +204,7 @@ export function MediaManager({
     return { tone: "success", text: `${file.name}: ${t("uploaded")}` };
   }
 
-  async function onPick(event: ChangeEvent<HTMLInputElement>, kind: "photo" | "video") {
+  async function onPick(event: ChangeEvent<HTMLInputElement>, kind: MediaKind) {
     const files = [...(event.target.files ?? [])];
     event.target.value = "";
     if (files.length === 0) return;
@@ -181,27 +229,27 @@ export function MediaManager({
 
   const pickerClass =
     "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-control px-5 text-body font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary";
-  const photosFull = photos >= MEDIA_LIMITS.photo;
-  const videosFull = videos >= MEDIA_LIMITS.video;
+  const photosFull = photos >= actions.limits.photo;
+  const videosFull = videos >= actions.limits.video;
 
   return (
     <section
-      aria-labelledby="media"
+      aria-labelledby={headingId}
       aria-busy={busy || undefined}
       className="flex flex-col gap-5 rounded-card bg-surface p-5 shadow-card md:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 id="media" className="text-h2 font-bold text-ink md:text-h2-lg">
-            {t("title")}
+          <h2 id={headingId} className="text-h2 font-bold text-ink md:text-h2-lg">
+            {tOwner("title")}
           </h2>
-          <p className="mt-1 max-w-2xl text-small text-ink-muted">{t("intro")}</p>
+          <p className="mt-1 max-w-2xl text-small text-ink-muted">{tOwner("intro")}</p>
           <p className="mt-2 text-small font-semibold text-ink">
             {t("counts", {
               photos,
               videos,
-              maxPhotos: MEDIA_LIMITS.photo,
-              maxVideos: MEDIA_LIMITS.video,
+              maxPhotos: actions.limits.photo,
+              maxVideos: actions.limits.video,
             })}
           </p>
         </div>
@@ -254,7 +302,7 @@ export function MediaManager({
 
       {media.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink-muted/40 bg-bg p-6 text-body text-ink-muted">
-          {t("empty")}
+          {tOwner("empty")}
         </p>
       ) : (
         <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -263,6 +311,7 @@ export function MediaManager({
               key={item.id}
               item={item}
               title={title}
+              actions={actions}
               isCover={item.id === coverId}
               first={index === 0}
               last={index === media.length - 1}
@@ -280,13 +329,15 @@ export function MediaManager({
 function MediaCard({
   item,
   title,
+  actions,
   isCover,
   first,
   last,
   photoNumber,
 }: {
-  item: TripMedia;
+  item: MediaRow;
   title: string;
+  actions: MediaActions;
   isCover: boolean;
   first: boolean;
   last: boolean;
@@ -350,7 +401,7 @@ function MediaCard({
             className="flex flex-col gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              run(() => updateMediaCaption({ mediaId: item.id, caption }), t("captionSaved"));
+              run(() => actions.caption(item.id, caption), t("captionSaved"));
             }}
           >
             <label htmlFor={captionId} className="text-small font-semibold text-ink">
@@ -385,7 +436,7 @@ function MediaCard({
             type="button"
             disabled={!ready || pending || first}
             aria-label={`${t("moveUp")}: ${label}`}
-            onClick={() => run(() => moveTripMedia({ mediaId: item.id, direction: "up" }), null)}
+            onClick={() => run(() => actions.move(item.id, "up"), null)}
             className="inline-flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
           >
             <ArrowUpIcon />
@@ -394,7 +445,7 @@ function MediaCard({
             type="button"
             disabled={!ready || pending || last}
             aria-label={`${t("moveDown")}: ${label}`}
-            onClick={() => run(() => moveTripMedia({ mediaId: item.id, direction: "down" }), null)}
+            onClick={() => run(() => actions.move(item.id, "down"), null)}
             className="inline-flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
           >
             <ArrowDownIcon />
@@ -407,7 +458,7 @@ function MediaCard({
                   variant="destructive"
                   pending={pending}
                   disabled={!ready}
-                  onClick={() => run(() => deleteTripMedia({ mediaId: item.id }), null)}
+                  onClick={() => run(() => actions.remove(item.id), null)}
                 >
                   {t("delete")}
                 </Button>

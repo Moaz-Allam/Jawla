@@ -360,7 +360,28 @@ in `project-overview.md` §6).*
   Docker starts only when really needed (decision log; replaces the 2026-11-10 local merge gate). Owner
   set **target schedule 3**: 08a by 2026-11-20, 07 by 2026-11-22, 09 by 2026-11-24. Docs synced after
   06b (build plan, AGENTS.md status, launch line, and CI line, this file, project overview §1).
-- **Next:** position 08a (spec 0006 slice 08a) on `pos/08a-agency-pages` by 2026-11-20, then 07 by
+  Docs PR [#15](https://github.com/Moaz-Allam/Jawla/pull/15) merged (`bce2058`) on green GitHub checks:
+  the first Actions run since 2026-11-11, so **GitHub Actions works again**.
+- **2026-11-19:** **Position 08a built** on `pos/08a-agency-pages` (spec 0006 slice 08a, tasks 1 to 11),
+  not committed. Migration `agency_media` (table, paths, 12 photos and 2 videos under the agency row
+  lock, only position and caption change, the contact rule `private.contact_in_text` in the agency and
+  media guards, anon reads for active agencies only, audit `agency_media.created` and `.deleted`);
+  pgTAP first: new `080_agency_media` (56 checks) and `081_agency_media_race`, failing before the
+  migration; all 747 pass. `src/lib/agencies/` (contact rule, schemas, list, params, profile, loaders,
+  eight admin actions), shared media helpers (`src/lib/media/server.ts`), `/agencies` and
+  `/agencies/<slug>` (header, facts, About, gallery, trips through `ListingView`), links from the home
+  row, trip page agency block, footer, and header (`nav`, from 640px), admin profile editor, logo field
+  (browser shrink to 512px), and the shared `MediaManager` for agencies, sitemap entries,
+  `agency_viewed`. Unit 733/733 (87 new), typecheck, lint, lint:rtl clean; new e2e
+  `agencies.spec.ts` 2/2 on a production build (the full suite runs on GitHub). Checked with Playwright
+  on the dev server at 360, 390, 430, and 1280px, English and Arabic: 200s, the unknown agency 404, no
+  horizontal scroll; the admin page refused an email in About, saved the profile, and uploaded a logo
+  (kept as PNG, transparent) and a photo. Found and fixed: the gallery's phone counter sat under the
+  "Gallery" button on Arabic pages (trip pages too, since 02a). Spec 0006 amended in place (contact rule
+  in the guards, `moveAgencyMedia` signature; rationale build notes). New Arabic strings need the native
+  speaker review (build plan track). **Next:** owner says commit and PR; fresh context review before
+  merge; migration to the cloud project before the code ships (spec 0006 deploy order).
+- **Next:** finish 08a (PR, review, merge, `agency_media` on the cloud project) by 2026-11-20, then 07 by
   2026-11-22 and 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
@@ -421,6 +442,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-11-19 | Position 08a build choices: the contact rule runs in the agency and media guards (security definer, checked only when the value changes) instead of a check constraint, so no writing role needs execute rights and older text never blocks a rename or disable; a web address is a scheme, `www.`, or a common web suffix (travel words such as `.tours` left out), phone runs count Arabic digits; `moveAgencyMedia` takes `mediaId` and `direction` like `moveTripMedia` (one shared admin `MediaManager`); pgTAP `080` and `081`; `PublicHeader` `nav` and `currency` are opt in; the agency list shows no currency picker (no prices), the profile does; "View public page" only while the agency is active; agency pages search placeholder "Name, title, or area" | Default | spec 0006 (amended in place, rationale build notes), code |
 | 2026-11-19 | **Target schedule 3: 08a by 2026-11-20, 07 by 2026-11-22, 09 by 2026-11-24** (schedule 2's pace from 2026-11-19, every day counted; 09 built on 11-23 with 11-24 as buffer). Order unchanged; 08b, 11, 12, G2, and 13 after 09; the launch date is set after 09 lands (Q26) | Owner (picked in chat) | build-plan (Target schedule 3) |
 | 2026-11-19 | **CI is the remote GitHub checks; local Docker only when really needed.** Merges rely on the GitHub Actions run (typecheck, lint, lint:rtl, format:check, unit, build, pgTAP, and e2e on GitHub's runners), not a full local run. Local Docker (local Supabase) starts only when a task really needs it: a migration and its pgTAP tests, `db:types`, or the dev server against the local DB. **Supersedes the 2026-11-10 local merge gate.** Actions last failed to start on 2026-11-11 and the workflow has no manual trigger, so the next PR (or a re-run of a failed run) shows whether it runs again; if not, the owner decides how to merge | Owner (asked in chat); the "really needed" list: Default | AGENTS.md CI line |
 | 2026-11-10 | ~~**Merge gate while GitHub Actions is down:** every merge needs the full local run first (`npm run typecheck`, `lint`, `lint:rtl`, `format:check`, `test`, `test:db`, `test:e2e -- --workers=2`, `build`) with Docker running, and the PR description lists what was run and the counts.~~ Superseded 2026-11-19 (row above). The owner will not add a payment card to GitHub, so the cause (a `startup_failure` at 0 seconds, billed $0, not a quota) goes to GitHub support; if they fix it, CI returns with no change on our side | Owner (asked in chat) | AGENTS.md CI line |

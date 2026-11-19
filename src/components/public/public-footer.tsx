@@ -8,8 +8,8 @@ import type { AppLocale } from "@/i18n/routing";
 import { cairoToday } from "@/lib/departures/time";
 
 /**
- * Footer for the discovery and legal pages (spec 0005): brand, one factual line, all trips, the
- * terms and privacy links, language.
+ * Footer for the discovery and legal pages (spec 0005): brand, one factual line, all trips, all
+ * agencies (spec 0006 AC-6), the terms and privacy links, language.
  */
 export async function PublicFooter({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "discovery.footer" });
@@ -47,6 +47,13 @@ export async function PublicFooter({ locale }: { locale: AppLocale }) {
             className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {t("allTrips")}
+          </Link>
+          {/* Spec 0006 AC-6: phones reach the agency list from here (no header link below 640px). */}
+          <Link
+            href="/agencies"
+            className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t("allAgencies")}
           </Link>
           <LegalLinks locale={locale} />
           <LocaleSwitch />

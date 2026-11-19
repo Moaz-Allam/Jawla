@@ -228,3 +228,11 @@ Set at position 00 (2026-09-27):
 - Server components read the visitor's currency and fresh rates only through `displayContext()` (one read per request); show an estimate with `PriceEstimate` or `estimateText`, and the page's one note with `RatesNote`.
 - Adding a display currency is a migration (the `fx_rates.currency` check) plus `platform.displayCurrencies`; a unit test ties the two.
 - `supabase db query --local` (the e2e `localSql` helper) runs one SQL statement per call; combine steps into one statement (an upsert) or make several calls.
+
+## Agency pages (position 08a)
+
+- Public agency text (About, the title, photo captions) goes through `containsContact` (`src/lib/agencies/contact.ts`) in its Zod schema; the database refuses the same text (`private.contact_in_text` in the agency and agency media guards, code `contact_in_text`). Change one, change the other, and keep the examples in `agencies.test.ts` and pgTAP `080` in step.
+- Media actions for any owner share `src/lib/media/server.ts`: a refused registration removes only files nothing uses (`unreferencedFiles(supabase, files, owner)`; for agencies a logo counts as a use), never a file a row still points at. The admin `MediaManager` takes an `owner`; add an owner kind there instead of copying the component.
+- Agency lists and pages stay pure functions over `loadVisibleTrips()` plus the two profile reads; the agency list's URL state goes through `parseAgencyListParams` and out through `listingQuery(agencyListLink(state))`.
+- A positioned element placed with logical insets (`start-*`, `end-*`) never carries its own `dir`: its start would follow that `dir`, not the page's. Put `dir="ltr"` on an inner span (the gallery counter sat under the Gallery button on Arabic pages until 08a).
+- `PublicHeader` options are opt in (`currency`, `nav`): checkout, payment return, and booking pages pass neither, so they keep the minimal header.

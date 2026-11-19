@@ -42,6 +42,12 @@ export const platform = {
   homeDestinationsMax: 12,
   /** Home partner agencies row (AC-12). */
   partnerAgenciesMax: 8,
+  /**
+   * Agency photos and videos (spec 0006 AC-8). The database refuses more (`media_limit`), with the
+   * same numbers in `guard_agency_media`.
+   */
+  agencyMediaPhotosMax: 12,
+  agencyMediaVideosMax: 2,
   /** Search text limits (AC-4). */
   searchMaxLength: 80,
   searchMaxWords: 6,

@@ -42,6 +42,8 @@ const GUARD_CODES = new Set([
   // spec 0004 slice 05 (payment)
   "payment_window_too_short",
   "payment_attempts_exhausted",
+  // spec 0006 slice 08a (agency pages): no contact details in public agency text
+  "contact_in_text",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {
@@ -54,6 +56,8 @@ const UNIQUE_CONSTRAINTS: Record<string, string> = {
   destinations_name_lower_key: "name_taken",
   trip_media_storage_path_key: "already_added",
   trip_media_poster_path_key: "already_added",
+  agency_media_storage_path_key: "already_added",
+  agency_media_poster_path_key: "already_added",
   departures_trip_scheduled_key: "departure_exists",
 };
 
