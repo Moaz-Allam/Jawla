@@ -4,7 +4,7 @@
 -- nothing directly from the tables (now also `agency_contacts`).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(66);
 
 -- ---------------------------------------------------------------- fixtures (replica: no guards, no audit)
 set local session_replication_role = replica;
@@ -221,6 +221,12 @@ select results_eq(
   $$ select reference from api.agency_bookings(p_reference => 'BK-PRT001') $$,
   $$ values ('BK-PRT001'::text) $$,
   'an exact reference finds one booking'
+);
+select results_eq(
+  $$ select reference, lead_name from api.agency_bookings('upcoming', p_trip_id => 'c0000000-0000-4000-8000-000000000702',
+       p_reference => 'BK-PRT005') $$,
+  $$ values ('BK-PRT005'::text, 'Lead Five'::text) $$,
+  'a reference finds a past booking from the upcoming view, whatever the trip filter (AC-8, amended)'
 );
 select results_eq(
   $$ select reference from api.agency_bookings('past', p_departure_id => 'f0000000-0000-4000-8000-000000000702') $$,

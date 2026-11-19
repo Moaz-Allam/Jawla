@@ -425,8 +425,8 @@ in `project-overview.md` §6).*
   "(Egypt time)" on phone cards, the dashboard tap target, pgTAP for the write and guard by a temporary
   password and a disabled login, more guard columns, the 167 and 169 hour edge, the refund on a late
   payment, a cut racing a live hold's payment, closed Zod codes, a portal catch all 404, a test that keeps
-  Arabic portal numbers in Western digits. Open question for the owner: should a booking reference
-  search ignore Upcoming or Past (slice review nit 9)? Follow ups: ordering tie tests, table `role`
+  Arabic portal numbers in Western digits. Owner: a reference search ignores Upcoming or Past (slice review nit 9; done on
+  `fix/07-reference-search`). Follow ups: ordering tie tests, table `role`
   attributes, e2e for the past view and the refusals that remove a row.
 - **2026-11-19:** First CI run after the fixes failed in pgTAP: the edit script had turned `$$` into `$`
   in the new `070` and `071` cases; restored in `f90aa98`, then all checks green (pgTAP, e2e, build).
@@ -491,6 +491,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-11-19 | A booking reference search in the agency portal ignores Upcoming or Past and the trip filter, like the departure filter (slice review nit 9); spec 0007 AC-8 amended, migration `agency_bookings_reference_any_time` | Owner ("do it in order", answering the question in chat) | spec 0007 |
 | 2026-11-19 | The deferred contact rule hardening (invisible and bidi characters, lookalike digits, other separators; 08a security review) gates the first position that lets an agency edit public text, not position 07: in 07 the agency writes only `allocated_seats` and its profile is read only (spec 0007 AC-10) | Default | progress tracker 2026-11-19, spec 0007 |
 | 2026-11-19 | **Q27 resolved:** the "no email, web address, or phone" rule also covers the agency's office area, name, and Arabic name (public on every card, profile, and trip page agency block), in Zod and the agency guard (new migration `agency_contact_rule_names`; checked only when a value changes); spec 0006 AC-7 amended | Owner (picked in chat, both 08a reviews raised it) | spec 0006, migration, code |
 | 2026-11-19 | Position 08a build choices: the contact rule runs in the agency and media guards (security definer, checked only when the value changes) instead of a check constraint, so no writing role needs execute rights and older text never blocks a rename or disable; a web address is a scheme, `www.`, or a common web suffix (travel words such as `.tours` left out), phone runs count Arabic digits; `moveAgencyMedia` takes `mediaId` and `direction` like `moveTripMedia` (one shared admin `MediaManager`); pgTAP `080` and `081`; `PublicHeader` `nav` and `currency` are opt in; the agency list shows no currency picker (no prices), the profile does; "View public page" only while the agency is active; agency pages search placeholder "Name, title, or area" | Default | spec 0006 (amended in place, rationale build notes), code |

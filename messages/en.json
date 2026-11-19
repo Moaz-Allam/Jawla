@@ -366,7 +366,7 @@
         "trip": "Trip",
         "allTrips": "All trips",
         "ref": "Booking reference",
-        "refHint": "For example BK-7KQ2MX",
+        "refHint": "For example BK-7KQ2MX. Finds the booking whether its trip is upcoming or past.",
         "apply": "Show bookings",
         "clear": "Clear filters"
       },
