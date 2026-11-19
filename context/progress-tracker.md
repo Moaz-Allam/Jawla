@@ -428,7 +428,10 @@ in `project-overview.md` §6).*
   Arabic portal numbers in Western digits. Open question for the owner: should a booking reference
   search ignore Upcoming or Past (slice review nit 9)? Follow ups: ordering tie tests, table `role`
   attributes, e2e for the past view and the refusals that remove a row.
-- **Next:** merge PR #17 on green; then 09 by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-19:** First CI run after the fixes failed in pgTAP: the edit script had turned `$$` into `$`
+  in the new `070` and `071` cases; restored in `f90aa98`, then all checks green (pgTAP, e2e, build).
+  **PR #17 squash merged on green checks. Position 07 done**, three days ahead of target schedule 3.
+- **Next:** position 09 (comparison, spec 0008) by 2026-11-24 (target schedule 3). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
