@@ -393,9 +393,8 @@ in `project-overview.md` §6).*
   on digit runs, no count line above "No trips here yet.", logo removal errors shown, amendment markers,
   a linear time email pattern and `abort` on over long text, no pattern built from a malformed id, the
   media path from the database id. Owner (Q27): office area and both names now follow the contact
-  rule too (migration `agency_contact_rule_names`, AC-7 amended). **Deferred, gate for the first position that lets agencies edit public text** (not 07, whose
-  profile is read only; decision log 2026-11-19): harden the contact rule against invisible and bidi
-  characters, lookalike digits, and other separators, with one shared case list in vitest and pgTAP.
+  rule too (migration `agency_contact_rule_names`, AC-7 amended). ~~Deferred: harden the contact rule against invisible and bidi characters, lookalike digits, and
+  other separators~~ done 2026-11-19 (migration `contact_rule_hardening`, owner: "do it in order").
   **Still open, no gate:** run `081`'s racer as an admin session.
   Accepted: the cleanup check and delete are not atomic (two admins on the same file within
   milliseconds can break an image). Before G3 keeps any data: a read only check of stored `about` and
@@ -491,6 +490,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-11-19 | Contact rule hardened now rather than at the first agency text write (details in spec 0006 AC-7; PR #19 security review closed its three mediums): bidi overrides and marks beside an address refused; invisible characters and combining marks removed, NFKC, full stop lookalikes as `.`; phones checked with spaces removed, up to 3 other separators (never commas or colons, so prices, lists, and times pass); handles, more suffixes, spelled out addresses refused. Accepted cost: a date range such as `01/10/2026 - 30/04/2027` is refused and must be reworded | Owner ("do it in order"); details Default | spec 0006 AC-7, migration `contact_rule_hardening` |
 | 2026-11-19 | A booking reference search in the agency portal ignores Upcoming or Past and the trip filter, like the departure filter (slice review nit 9); spec 0007 AC-8 amended, migration `agency_bookings_reference_any_time` | Owner ("do it in order", answering the question in chat) | spec 0007 |
 | 2026-11-19 | The deferred contact rule hardening (invisible and bidi characters, lookalike digits, other separators; 08a security review) gates the first position that lets an agency edit public text, not position 07: in 07 the agency writes only `allocated_seats` and its profile is read only (spec 0007 AC-10) | Default | progress tracker 2026-11-19, spec 0007 |
 | 2026-11-19 | **Q27 resolved:** the "no email, web address, or phone" rule also covers the agency's office area, name, and Arabic name (public on every card, profile, and trip page agency block), in Zod and the agency guard (new migration `agency_contact_rule_names`; checked only when a value changes); spec 0006 AC-7 amended | Owner (picked in chat, both 08a reviews raised it) | spec 0006, migration, code |
