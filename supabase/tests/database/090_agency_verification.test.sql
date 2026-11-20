@@ -5,7 +5,7 @@
 -- directly, so a later grant that widens access fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(83);
+select plan(85);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -87,6 +87,12 @@ select results_eq(
   $$ select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'verification' $$,
   $$ values (false, 10485760::bigint, array['application/pdf', 'image/jpeg', 'image/png', 'image/webp']) $$,
   'the verification bucket is private, 10 MiB, PDF and images only'
+);
+
+select is(
+  private.verification_requirements(),
+  array['tourism_license', 'commercial_registration', 'company_identity', 'office_contact', 'authorized_representative'],
+  'the database requirement list equals platform.verificationRequirements (same literal in the unit test)'
 );
 
 -- ---------------------------------------------------------------- records exist (AC-15)
@@ -223,6 +229,13 @@ select throws_ok(
      where agency_id = 'a0000000-0000-4000-8000-000000000902' and requirement = 'tourism_license' $$,
   'P0001', 'verification_approved',
   'while Approved, a checked item''s value cannot change (it would clear the mark)'
+);
+select throws_ok(
+  $$ update public.agency_verification_items
+       set document_path = 'a0000000-0000-4000-8000-000000000902/d0000000-0000-4000-8000-000000000005.pdf'
+     where agency_id = 'a0000000-0000-4000-8000-000000000902' and requirement = 'company_identity' $$,
+  'P0001', 'verification_approved',
+  'while Approved, a checked item''s document cannot change (it would clear the mark)'
 );
 
 update public.agency_verifications set status = 'more_info_required' where agency_id = 'a0000000-0000-4000-8000-000000000902';

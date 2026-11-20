@@ -46,7 +46,14 @@ describe("verification statuses and config", () => {
   });
 
   it("lists the five brief §8 requirements in the database's name format", () => {
-    expect(platform.verificationRequirements).toHaveLength(5);
+    // Must equal private.verification_requirements() (pgTAP 090 pins the same literal).
+    expect([...platform.verificationRequirements]).toEqual([
+      "tourism_license",
+      "commercial_registration",
+      "company_identity",
+      "office_contact",
+      "authorized_representative",
+    ]);
     for (const name of platform.verificationRequirements) {
       expect(name).toMatch(/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/);
     }

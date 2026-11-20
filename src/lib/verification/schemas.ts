@@ -3,7 +3,8 @@ import { platform } from "@/config/platform";
 
 // Agency verification inputs (spec 0006 slice 08b, AC-15 to AC-17). Each issue message is the
 // action's result code. The database enforces the same limits (check constraints, the item guard,
-// and the `verification` bucket); the requirement list exists only here, in configuration.
+// and the `verification` bucket); the requirement list is here and in
+// `private.verification_requirements()`, which must stay equal (amended 2026-11-20).
 
 export const VERIFICATION_STATUSES = [
   "pending",

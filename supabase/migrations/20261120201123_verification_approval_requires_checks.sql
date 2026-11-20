@@ -6,7 +6,10 @@
 --   2. while a record is Approved, no item's mark can be cleared: not by unticking, a new value, or a
 --      replaced or removed document (`verification_approved`). Move the status first.
 -- The requirement list therefore lives in the database too (`private.verification_requirements`)
--- and must equal `platform.verificationRequirements`; changing it is now a migration.
+-- and must equal `platform.verificationRequirements` (pgTAP 090 and a unit test pin both to the same
+-- literal); changing it is now a migration. A migration that ADDS a requirement must also demote
+-- every Approved record to Under review, as the last statement here does: rule 1 checks only a move
+-- into Approved, so records approved before the new requirement would keep the mark without it.
 --
 -- Race: every item write locks its record row first, and a status change holds that row while its
 -- guard counts the marks, so an approval and an untick can never both succeed.
@@ -43,7 +46,13 @@ begin
     raise exception using message = 'forbidden', errcode = '42501', detail = 'Only admins change verification records.';
   end if;
 
-  if new.status = 'approved' and (tg_op = 'INSERT' or old.status is distinct from 'approved')
+  -- Records are created Pending (by the agency insert trigger). Forcing it also keeps an insert out
+  -- of the race below: the item guard can only lock a record that already exists (security review).
+  if tg_op = 'INSERT' then
+    new.status := 'pending';
+  end if;
+
+  if new.status = 'approved' and tg_op = 'UPDATE' and old.status is distinct from 'approved'
     and exists (
       select 1 from unnest(private.verification_requirements()) as r(requirement)
       where not exists (
