@@ -8,8 +8,13 @@ export const platform = {
   holdTtlMinutes: 10,
   /** Tourist cancellation earlier than this before departure → 100% refund; later → 0%. */
   freeCancellationHoursBeforeDeparture: 24,
-  /** Agency settlement becomes eligible this long before departure. */
+  /**
+   * Agency settlement becomes eligible this long before departure. Display only: the database holds
+   * the same 24 hours in the settlement guard (spec 0009; a unit test and pgTAP pin both).
+   */
   settlementEligibleHoursBeforeDeparture: 24,
+  /** "It can take up to N days" in the cancellation email (spec 0009 AC-13; XPay timing is Q24). */
+  refundDaysEstimate: 14,
   /** Online sales for a departure close this long before it leaves (spec 0004 AC-7). */
   bookingCutoffHours: 24,
   /** "Only N seats left" from this many seats down (AC-7); above it, "N seats available". */

@@ -261,7 +261,18 @@ export async function runRecheck(now: Date = new Date()): Promise<RecheckSummary
       .or(`refund_email_sent_at.is.null${ops}`)
       .order("cancelled_at", { ascending: false })
       .limit(RECHECK_BATCH);
-    for (const result of [confirmedUnsent, refundedUnsent]) {
+    // Spec 0009 AC-13: cancellation emails of cancels made by an admin for the tourist, the agency,
+    // or Leal.
+    const cancelledUnsent = await supabase
+      .from("bookings")
+      .select("id")
+      .in("status", ["CUSTOMER_CANCELLED", "AGENCY_CANCELLED", "ADMIN_CANCELLED"])
+      .in("cancelled_by", ["customer", "agency", "admin"])
+      .gte("cancelled_at", since)
+      .is("cancellation_email_sent_at", null)
+      .order("cancelled_at", { ascending: false })
+      .limit(RECHECK_BATCH);
+    for (const result of [confirmedUnsent, refundedUnsent, cancelledUnsent]) {
       if (result.error)
         throw new Error(`recheck emails read failed (${result.error.code ?? "unknown"}).`);
       for (const booking of result.data) summary.emails_sent += await sendBookingEmails(booking.id);

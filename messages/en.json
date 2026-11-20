@@ -1104,7 +1104,8 @@
           "seats_unavailable": "seats were gone when the payment arrived",
           "departure_unavailable": "departure cancelled, left, or moved",
           "amount_mismatch": "paid amount differed from the total",
-          "duplicate_payment": "second payment for a confirmed booking"
+          "duplicate_payment": "second payment for a confirmed booking",
+          "booking_cancelled": "cancelled by an admin"
         }
       }
     },
@@ -1125,13 +1126,15 @@
         "refund_started": "automatic refund ({detail})",
         "refund_failed": "refund request failed",
         "refund_stuck": "refund needs a manual refund",
-        "paid_without_amount": "paid without an amount"
+        "paid_without_amount": "paid without an amount",
+        "refunded_after_payout": "refunded after payout"
       },
       "alertBody": {
         "refund_started": "A payment for {reference} could not be confirmed ({detail}). An automatic full refund of {amount} was requested from XPay. The tourist was told by email.",
         "refund_failed": "The automatic refund of {amount} for {reference} failed at XPay ({detail}). The recheck tries again for 24 hours; if this keeps failing, refund it by hand in the XPay dashboard.",
         "refund_stuck": "The refund of {amount} for {reference} could not be requested for 24 hours. Refund it by hand in the XPay dashboard; the payment is recognized when XPay reports it.",
-        "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard."
+        "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
+        "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",
@@ -1484,6 +1487,18 @@
       "subject": "Your extra payment for {reference} is being refunded",
       "title": "Your extra payment is being refunded",
       "body": "You paid twice for booking {reference}. Your booking stays confirmed, and the extra payment of {amount} is being refunded in full."
+    },
+    "cancellation": {
+      "subject": "Your booking {reference} was cancelled",
+      "title": "Your booking was cancelled",
+      "by": {
+        "customer": "Your booking was cancelled at your request.",
+        "agency": "Your booking was cancelled by the agency.",
+        "admin": "Your booking was cancelled by {brand}."
+      },
+      "refundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
+      "refundNone": "No refund applies because it was cancelled within 24 hours of departure.",
+      "refundAlready": "Your payment was already refunded."
     }
   },
   "booking": {

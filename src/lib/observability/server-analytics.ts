@@ -23,7 +23,10 @@ function posthog(): PostHog | null {
 
 /** Sends one event and waits for it; never throws (analytics must not break a payment path). */
 export async function captureServerEvent(
-  event: Extract<AnalyticsEvent, "payment_succeeded" | "booking_confirmed">,
+  event: Extract<
+    AnalyticsEvent,
+    "payment_succeeded" | "booking_confirmed" | "cancellation_requested"
+  >,
   who: { analyticsId: string | null; bookingId: string },
   properties: Properties = {},
 ): Promise<void> {

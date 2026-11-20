@@ -67,6 +67,8 @@ export const SENSITIVE_PARAMS = [
   "token",
   "email",
   "phone",
+  // spec 0009 AC-14: the admin booking search's email, phone, or name
+  "customer",
   "code",
   "access_token",
   "refresh_token",

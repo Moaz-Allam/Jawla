@@ -48,6 +48,7 @@ const contentActions = await import("@/lib/content/actions");
 const agencyActions = await import("@/lib/agencies/actions");
 const portalActions = await import("@/lib/portal/actions");
 const verificationActions = await import("@/lib/verification/actions");
+const operationsActions = await import("@/lib/admin/operations-actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
@@ -62,6 +63,7 @@ const admin = [
   ...exported(contentActions),
   ...exported(agencyActions),
   ...exported(verificationActions),
+  ...exported(operationsActions),
 ];
 // Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
 const agencyOnly = exported(portalActions);
@@ -87,10 +89,12 @@ beforeEach(() => {
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers every staff action (positions 01 to 03, 06a, 07, 08a, and 08b)", () => {
+  it("covers every staff action (positions 01 to 03, 06a, 07, 08a, 08b, and 11)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addAgencyMedia",
+      "addBookingNote",
       "addTripMedia",
+      "cancelBooking",
       "cancelDeparture",
       "changeOwnPassword",
       "createAgency",
@@ -129,6 +133,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "updateDeparture",
       "updateMediaCaption",
       "updateOwnProfile",
+      "updateSettlements",
       "updateTrip",
     ]);
   });
