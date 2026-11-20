@@ -460,8 +460,22 @@ in `project-overview.md` §6).*
   clears an item's check even when ticked in the same save (the admin checks it again). **The mark's
   wording (EN and AR) is a draft: owner approval is the launch gate.** Local note: another project's
   `next start` held port 3100, so local e2e ran with `E2E_PORT=3150`.
-- **Next:** the owner sets the launch date (Q26); remaining accepted specs in build order: 08b Verified
-  Provider mark (spec 0006), 11 admin operations (spec 0009). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-20:** PR [#21](https://github.com/Moaz-Allam/Jawla/pull/21). Fresh reviews
+  (`docs/reviews/2026-11-20-pos-08b-reviews.md`): slice "fix then merge" (0 critical, 2 majors, 4 minors,
+  5 nits), security no critical, high, or medium (2 lows, 5 guardrails). Fixed before the migration was
+  applied: a used document cannot be deleted (no swap behind a checked mark), the stored bytes' signature
+  must match the extension, a document replace only over the path read (`item_changed`), the
+  Verification `ban_sync_failed` message, a real pgTAP check of a kept mark, hover and Enter on the "i"
+  control, comments. Migration `agency_verification` applied to the cloud project (dry run listed only
+  it; `migration list --linked` matches). **Owner launch gate:** approve the mark's wording (EN and AR)
+  and decide whether Approved should require every item checked (today 0 of 5 can be approved with a
+  confirmation tick). Accepted for G1: the signed link lifetime is a UI convention (any admin session can
+  sign longer; a link outlives a ban), no sweep of orphaned verification uploads, no e2e for link expiry
+  or the post Suspended ban, no concurrent Suspend and Enable test, replica mode race fixtures without a
+  record. Local e2e under heavy machine load (another project's video render) timed out; merge relies on
+  the remote CI checks. **PR #21 squash merged on green checks. Position 08b done.**
+- **Next:** the owner sets the launch date (Q26) and approves the Verified Provider wording (08b launch
+  gate); remaining accepted spec in build order: 11 admin operations (spec 0009). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
