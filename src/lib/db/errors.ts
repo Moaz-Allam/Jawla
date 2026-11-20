@@ -46,6 +46,8 @@ const GUARD_CODES = new Set([
   "contact_in_text",
   // spec 0007 (agency portal seat write; the floor refusal carries floor, confirmed, held)
   "departure_cancelled",
+  // spec 0006 slice 08b (verification): Enable is refused while the status is Suspended
+  "verification_suspended",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {
@@ -61,6 +63,9 @@ const UNIQUE_CONSTRAINTS: Record<string, string> = {
   agency_media_storage_path_key: "already_added",
   agency_media_poster_path_key: "already_added",
   departures_trip_scheduled_key: "departure_exists",
+  agency_verification_items_document_path_key: "already_added",
+  // Two admins creating the same item at once: the second reloads and saves again.
+  agency_verification_items_agency_id_requirement_key: "item_changed",
 };
 
 export type DbError = { code?: string; message?: string; details?: string | null };

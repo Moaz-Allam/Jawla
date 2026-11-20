@@ -18,6 +18,8 @@ export type AgencyProfile = {
   officeArea: string | null;
   foundedYear: number | null;
   tagline: string | null;
+  /** Slice 08b, AC-18: the header's Verified Provider mark shows while this is set. */
+  verifiedAt: string | null;
 };
 
 /** One active agency by slug, or null (unknown, malformed, or disabled: the page is the 404). */
@@ -25,7 +27,9 @@ export const loadAgencyBySlug = cache(async (slug: string): Promise<AgencyProfil
   if (slug.length > SLUG_MAX || !SLUG_PATTERN.test(slug)) return null;
   const { data, error } = await createPublicClient()
     .from("agencies")
-    .select("id, slug, name, name_ar, logo_path, about, office_area, founded_year, tagline")
+    .select(
+      "id, slug, name, name_ar, logo_path, about, office_area, founded_year, tagline, verified_at",
+    )
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(`loadAgencyBySlug failed (${error.code ?? "unknown"}).`);
@@ -40,6 +44,7 @@ export const loadAgencyBySlug = cache(async (slug: string): Promise<AgencyProfil
     officeArea: data.office_area,
     foundedYear: data.founded_year,
     tagline: data.tagline,
+    verifiedAt: data.verified_at,
   };
 });
 

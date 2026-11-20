@@ -66,6 +66,7 @@ function trip(agency: Partial<ListingTrip["agency"]> = {}, overrides: Partial<Li
       logoPath: null,
       tagline: null,
       officeArea: null,
+      verifiedAt: null,
       ...agency,
     },
     destination: { id: "d1", slug: "dahab", name: "Dahab", imagePath: null },

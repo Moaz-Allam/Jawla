@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import type { MediaRow } from "@/lib/media/types";
+import { asVerificationStatus } from "@/lib/verification/queries";
+import type { VerificationStatus } from "@/lib/verification/schemas";
 import { pageRange } from "./paging";
 
 // Admin reads (spec 0002, AC-13 and the admin lists). They run with the admin's own session, so RLS
@@ -37,10 +39,12 @@ export type AgencyRow = {
   disabledReason: string | null;
   createdAt: string;
   login: AgencyLogin | null;
+  /** Spec 0006 slice 08b, AC-21: the verification status pill. */
+  verificationStatus: VerificationStatus;
 };
 
 const AGENCY_COLUMNS =
-  "id, slug, name, name_ar, tagline, about, office_area, founded_year, logo_path, disabled_at, disabled_reason, created_at, login:staff_members(user_id, display_name, disabled_at)";
+  "id, slug, name, name_ar, tagline, about, office_area, founded_year, logo_path, disabled_at, disabled_reason, created_at, login:staff_members(user_id, display_name, disabled_at), verification:agency_verifications(status)";
 
 type AgencySelect = {
   id: string;
@@ -59,6 +63,7 @@ type AgencySelect = {
     | { user_id: string; display_name: string; disabled_at: string | null }
     | { user_id: string; display_name: string; disabled_at: string | null }[]
     | null;
+  verification: { status: string } | { status: string }[] | null;
 };
 
 function toAgency(row: AgencySelect): AgencyRow {
@@ -79,6 +84,7 @@ function toAgency(row: AgencySelect): AgencyRow {
     login: login
       ? { userId: login.user_id, displayName: login.display_name, disabledAt: login.disabled_at }
       : null,
+    verificationStatus: asVerificationStatus(one(row.verification)?.status),
   };
 }
 
@@ -184,6 +190,8 @@ export const AUDIT_ENTITIES = [
   "refund",
   "site_settings",
   "agency_media",
+  "agency_verification",
+  "agency_verification_item",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 
@@ -250,6 +258,20 @@ async function departuresById(
   return new Map(data.map((d) => [d.id, { tripId: d.trip_id, departsAt: d.departs_at }]));
 }
 
+/** Each verification item's agency and requirement, for naming item entries (spec 0006 AC-16). */
+async function verificationItemsById(
+  supabase: Client,
+  ids: Set<string>,
+): Promise<Map<string, { agencyId: string; requirement: string }>> {
+  if (ids.size === 0) return new Map();
+  const { data, error } = await supabase
+    .from("agency_verification_items")
+    .select("id, agency_id, requirement")
+    .in("id", [...ids]);
+  if (error) failed("listAudit verification items", error);
+  return new Map(data.map((i) => [i.id, { agencyId: i.agency_id, requirement: i.requirement }]));
+}
+
 /** Booking references for booking, payment, and refund entries (spec 0004 AC-32). */
 async function bookingReferences(
   supabase: Client,
@@ -284,7 +306,13 @@ async function bookingReferences(
  * departures, the booking reference for bookings, payments, and refunds. A deleted subject falls
  * back to the title it had in the entry.
  */
-export async function listAudit(supabase: Client, page: number, entity: AuditEntityFilter | null) {
+export async function listAudit(
+  supabase: Client,
+  page: number,
+  entity: AuditEntityFilter | null,
+  /** Spec 0006 slice 08b: a verification item is named "agency, requirement label". */
+  requirementLabel: (requirement: string) => string = (requirement) => requirement,
+) {
   const { from, to } = pageRange(page);
   let query = supabase
     .from("audit_log")
@@ -304,6 +332,7 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
   const tripIds = new Set<string>();
   const destinationIds = new Set<string>();
   const departureIds = new Set<string>();
+  const verificationItemIds = new Set<string>();
   const moneyIds = {
     booking: new Set<string>(),
     payment: new Set<string>(),
@@ -320,9 +349,14 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
     }
     if (row.actor_user_id) staffIds.add(row.actor_user_id);
     if (row.entity_type === "staff") staffIds.add(row.entity_id);
-    if (row.entity_type === "agency" || row.entity_type === "agency_contact") {
+    if (
+      row.entity_type === "agency" ||
+      row.entity_type === "agency_contact" ||
+      row.entity_type === "agency_verification"
+    ) {
       agencyIds.add(row.entity_id);
     }
+    if (row.entity_type === "agency_verification_item") verificationItemIds.add(row.entity_id);
     if (row.entity_type === "trip") tripIds.add(row.entity_id);
     if (row.entity_type === "trip_media") {
       const tripId = valueOf(row, "trip_id");
@@ -339,6 +373,8 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
 
   const departureInfo = await departuresById(supabase, departureIds);
   for (const info of departureInfo.values()) tripIds.add(info.tripId);
+  const verificationItems = await verificationItemsById(supabase, verificationItemIds);
+  for (const info of verificationItems.values()) agencyIds.add(info.agencyId);
 
   const [staffName, agencyName, tripTitle, destinationName, references] = await Promise.all([
     namesById(supabase, "staff_members", staffIds),
@@ -373,7 +409,15 @@ export async function listAudit(supabase: Client, page: number, entity: AuditEnt
     switch (row.entity_type) {
       case "agency":
       case "agency_contact":
+      case "agency_verification":
         return agencyName.get(row.entity_id) ?? null;
+      case "agency_verification_item": {
+        // Items are never deleted, so the item row names its agency and requirement.
+        const info = verificationItems.get(row.entity_id);
+        if (!info) return null;
+        const agency = agencyName.get(info.agencyId);
+        return [agency, requirementLabel(info.requirement)].filter(Boolean).join(", ");
+      }
       case "staff":
         return staffName.get(row.entity_id) ?? null;
       case "trip":

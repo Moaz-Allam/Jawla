@@ -7,6 +7,7 @@ import { parsePage } from "@/lib/admin/paging";
 import { listAgencies } from "@/lib/admin/queries";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { verificationStatusTone } from "@/lib/verification/logic";
 import { CreateAgencyForm } from "./create-agency-form";
 
 type Props = { searchParams: Promise<{ page?: string | string[] }> };
@@ -45,7 +46,7 @@ export default async function AgenciesPage({ searchParams }: Props) {
           </p>
         ) : (
           <div className="overflow-x-auto rounded-card bg-surface shadow-card">
-            <table className="w-full min-w-[40rem] text-start text-body">
+            <table className="w-full min-w-[48rem] text-start text-body">
               <thead className="border-b border-ink-muted/20 text-small text-ink-muted">
                 <tr>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
@@ -53,6 +54,9 @@ export default async function AgenciesPage({ searchParams }: Props) {
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t("agencies.columns.status")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t("agencies.columns.verification")}
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t("agencies.columns.login")}
@@ -82,6 +86,12 @@ export default async function AgenciesPage({ searchParams }: Props) {
                       ) : (
                         <StatusBadge tone="success">{t("status.active")}</StatusBadge>
                       )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {/* Spec 0006 AC-21: a text pill, never colour alone. */}
+                      <StatusBadge tone={verificationStatusTone(agency.verificationStatus)}>
+                        {t(`verification.statuses.${agency.verificationStatus}`)}
+                      </StatusBadge>
                     </td>
                     <td className="px-4 py-3 text-small">
                       {agency.login ? (

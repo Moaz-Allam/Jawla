@@ -68,6 +68,8 @@ export type PartnerAgency = {
   name: string;
   logoPath: string | null;
   tagline: string | null;
+  /** Spec 0006 slice 08b, AC-18: the plain Verified Provider mark. */
+  verifiedAt: string | null;
 };
 
 /** AC-12: active agencies with a visible trip, alphabetical by the name shown on the page. */
@@ -85,6 +87,7 @@ export function partnerAgencies(
       name: agencyDisplayName(trip.agency, locale),
       logoPath: trip.agency.logoPath,
       tagline: trip.agency.tagline,
+      verifiedAt: trip.agency.verifiedAt,
     });
   }
   return [...byId.values()]

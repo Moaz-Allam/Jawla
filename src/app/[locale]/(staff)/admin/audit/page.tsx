@@ -25,8 +25,11 @@ export default async function AuditPage({ searchParams }: Props) {
   const query = await searchParams;
   const page = parsePage(query.page);
   const entity = parseEntity(query.entityType);
-  const { rows, total, names } = await listAudit(await createClient(), page, entity);
   const t = await getTranslations({ locale: "en", namespace: "admin.audit" });
+  const tVerification = await getTranslations({ locale: "en", namespace: "admin.verification" });
+  const { rows, total, names } = await listAudit(await createClient(), page, entity, (key) =>
+    tVerification.has(`requirements.${key}`) ? tVerification(`requirements.${key}`) : key,
+  );
   const fieldLabel = (field: string) => (t.has(`fields.${field}`) ? t(`fields.${field}`) : field);
   const entityLabel = (type: string) => (t.has(`entity.${type}`) ? t(`entity.${type}`) : type);
 

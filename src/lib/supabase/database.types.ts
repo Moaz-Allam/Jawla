@@ -115,13 +115,13 @@ export type Database = {
           Tables: {
             "agencies": {
                   Row: {
-                    "about": string | null,"created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"founded_year": number | null,"id": string,"logo_path": string | null,"name": string,"name_ar": string | null,"office_area": string | null,"slug": string,"tagline": string | null,"updated_at": string
+                    "about": string | null,"created_at": string,"created_by": string | null,"disabled_at": string | null,"disabled_reason": string | null,"founded_year": number | null,"id": string,"logo_path": string | null,"name": string,"name_ar": string | null,"office_area": string | null,"slug": string,"tagline": string | null,"updated_at": string,"verified_at": string | null
                   }
                   Insert: {
-                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name": string,"name_ar"?: string | null,"office_area"?: string | null,"slug": string,"tagline"?: string | null,"updated_at"?: string
+                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name": string,"name_ar"?: string | null,"office_area"?: string | null,"slug": string,"tagline"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"name_ar"?: string | null,"office_area"?: string | null,"slug"?: string,"tagline"?: string | null,"updated_at"?: string
+                    "about"?: string | null,"created_at"?: string,"created_by"?: string | null,"disabled_at"?: string | null,"disabled_reason"?: string | null,"founded_year"?: number | null,"id"?: string,"logo_path"?: string | null,"name"?: string,"name_ar"?: string | null,"office_area"?: string | null,"slug"?: string,"tagline"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     
@@ -160,6 +160,44 @@ isOneToOne: true
       foreignKeyName: "agency_media_agency_id_fkey"
       columns: ["agency_id"]
 isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"agency_verification_items": {
+                  Row: {
+                    "agency_id": string,"checked_at": string | null,"checked_by": string | null,"created_at": string,"document_path": string | null,"id": string,"requirement": string,"updated_at": string,"value": string | null
+                  }
+                  Insert: {
+                    "agency_id": string,"checked_at"?: string | null,"checked_by"?: string | null,"created_at"?: string,"document_path"?: string | null,"id"?: string,"requirement": string,"updated_at"?: string,"value"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"checked_at"?: string | null,"checked_by"?: string | null,"created_at"?: string,"document_path"?: string | null,"id"?: string,"requirement"?: string,"updated_at"?: string,"value"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agency_verification_items_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"agency_verifications": {
+                  Row: {
+                    "agency_id": string,"created_at": string,"created_by": string | null,"notes": string | null,"status": string,"updated_at": string,"updated_by": string | null
+                  }
+                  Insert: {
+                    "agency_id": string,"created_at"?: string,"created_by"?: string | null,"notes"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"created_at"?: string,"created_by"?: string | null,"notes"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agency_verifications_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: true
       referencedRelation: "agencies"
       referencedColumns: ["id"]
     }

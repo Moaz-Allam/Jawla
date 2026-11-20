@@ -23,11 +23,13 @@ import type { ListingTrip } from "@/lib/discovery/listing";
 import { localePath } from "@/lib/site";
 import { formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
+import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { TripGrid } from "./trip-grid";
 
 // The home page sections (spec 0005 AC-9 to AC-12), in the brief's order: hero with search,
 // featured destinations, featured trips, how booking works, trust, support. Every number comes from
-// platform settings; no claim about comparison or verification (rule 2).
+// platform settings; no claim about comparison, and verification only as the per agency mark that
+// the database keeps (spec 0006 slice 08b, rule 2).
 
 const SECTION = "mx-auto w-full max-w-page px-4 lg:px-6";
 const H2 = "text-h2 font-bold text-ink md:text-h2-lg";
@@ -313,6 +315,8 @@ export async function TrustSection({
                         {agency.tagline}
                       </span>
                     )}
+                    {/* Spec 0006 slice 08b, AC-18: the plain mark (the item is one link). */}
+                    {agency.verifiedAt && <VerifiedBadge locale={locale} />}
                   </span>
                 </Link>
               </li>

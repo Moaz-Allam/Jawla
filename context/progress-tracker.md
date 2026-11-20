@@ -448,6 +448,18 @@ in `project-overview.md` §6).*
   a's rows in the e2e. Accepted for G1: no rate limit or cache on `/compare`, alert volume. Follow up:
   the Arabic journey picks from a card. **PR #20 squash merged on green checks. Position 09 done**, five
   days ahead of target schedule 3. The launch date is open (Q26): the owner sets it now that 09 has landed.
+- **2026-11-20:** Position 08b built on `position-08b-verified-provider` (spec 0006 slice 08b, tasks 12 to
+  16). Migration `agency_verification`: `agency_verifications` and `agency_verification_items` (admins
+  only), the private `verification` bucket, `agencies.verified_at` (anon readable, written only by the
+  status trigger: depth rule in `guard_agencies`), Suspended disables the agency and Enable is refused
+  while Suspended, audit without notes, values, or document paths (own writer, not `audit_row_change`).
+  App: `src/lib/verification/` (actions, reads, rules), the admin Verification section and list pill,
+  audit names, and the "Verified Provider" mark on the five surfaces (`VerifiedBadge`, `VerifiedInfo`).
+  Local: pgTAP 912 (090: 76 new), unit 864, e2e `verification.spec.ts` plus the agency, staff, and trips
+  journeys 12/12 (three scoped their Access checkbox), typecheck, lint, lint:rtl, format. A changed value
+  clears an item's check even when ticked in the same save (the admin checks it again). **The mark's
+  wording (EN and AR) is a draft: owner approval is the launch gate.** Local note: another project's
+  `next start` held port 3100, so local e2e ran with `E2E_PORT=3150`.
 - **Next:** the owner sets the launch date (Q26); remaining accepted specs in build order: 08b Verified
   Provider mark (spec 0006), 11 admin operations (spec 0009). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);

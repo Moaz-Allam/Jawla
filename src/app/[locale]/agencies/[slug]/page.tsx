@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
+import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { AgencyViewed } from "@/components/agencies/agency-viewed";
 import { ListingView } from "@/components/discovery/listing-view";
 import { type GalleryItemView, MediaGallery } from "@/components/media/media-gallery";
@@ -159,6 +160,8 @@ export default async function AgencyPage({ params, searchParams }: Props) {
                     {agency.tagline}
                   </p>
                 )}
+                {/* Spec 0006 slice 08b, AC-18: the mark with its explanation control. */}
+                {agency.verifiedAt && <VerifiedBadge locale={locale} withInfo size="body" />}
               </div>
             </div>
 

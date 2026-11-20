@@ -6,9 +6,10 @@ import type { AgencySummary } from "@/lib/agencies/listing";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { formatNumber } from "@/lib/trips/format";
 import { AgencyLogo } from "./agency-logo";
+import { VerifiedBadge } from "./verified-badge";
 
 // One agency in the list (spec 0006 AC-2): logo or initials, name, title, office area, and the
-// number of visible trips. The whole card is one link (the name's link stretches over it), so nothing
+// number of visible trips, then the plain Verified Provider mark (slice 08b). The whole card is one link (the name's link stretches over it), so nothing
 // inside is interactive. Facts only: no rating, ranking, "best", booked count, or compare control.
 
 export async function AgencyCard({
@@ -58,6 +59,7 @@ export async function AgencyCard({
             number: formatNumber(agency.tripCount, locale),
           })}
         </p>
+        {agency.verifiedAt && <VerifiedBadge locale={locale} />}
       </div>
       <ChevronEndIcon className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
     </article>
