@@ -17,6 +17,7 @@ select is(
     order by 1
   ),
   array[
+    'admin_cancel_booking(p_booking_id uuid, p_initiator text, p_reason text, p_full_refund boolean, p_expected_percent integer): authenticated',
     'admin_trip_departures(p_trip_id uuid): authenticated',
     'agency_bookings(p_view text, p_trip_id uuid, p_departure_id uuid, p_reference text, p_limit integer, p_offset integer): authenticated',
     'agency_departures(p_trip_id uuid, p_past boolean, p_departure_id uuid, p_limit integer, p_offset integer): authenticated',
