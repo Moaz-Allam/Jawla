@@ -47,6 +47,7 @@ const departureActions = await import("@/lib/departures/actions");
 const contentActions = await import("@/lib/content/actions");
 const agencyActions = await import("@/lib/agencies/actions");
 const portalActions = await import("@/lib/portal/actions");
+const verificationActions = await import("@/lib/verification/actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
@@ -60,6 +61,7 @@ const admin = [
   ...exported(departureActions),
   ...exported(contentActions),
   ...exported(agencyActions),
+  ...exported(verificationActions),
 ];
 // Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
 const agencyOnly = exported(portalActions);
@@ -85,7 +87,7 @@ beforeEach(() => {
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers every staff action (positions 01 to 03, 06a, 07, and 08a)", () => {
+  it("covers every staff action (positions 01 to 03, 06a, 07, 08a, and 08b)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addAgencyMedia",
       "addTripMedia",
@@ -102,11 +104,16 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "issueTemporaryPassword",
       "moveAgencyMedia",
       "moveTripMedia",
+      "openVerificationDocument",
       "prepareAgencyLogoUpload",
       "prepareAgencyMediaUpload",
       "prepareContentImageUpload",
       "prepareMediaUpload",
+      "prepareVerificationDocument",
+      "removeVerificationDocument",
       "renameDestination",
+      "saveAgencyVerification",
+      "saveVerificationItem",
       "setAgencyDisabled",
       "setAgencyLogo",
       "setAgencyTagline",
@@ -115,6 +122,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "setHeroImage",
       "setStaffDisabled",
       "setTripStatus",
+      "setVerificationDocument",
       "updateAgency",
       "updateAgencyMediaCaption",
       "updateAgencyProfile",

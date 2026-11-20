@@ -215,3 +215,14 @@ export function TicketIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A small "i" in a circle: opens an explanation (spec 0006 AC-18). */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5" />
+      <path d="M12 8h.01" />
+    </Icon>
+  );
+}

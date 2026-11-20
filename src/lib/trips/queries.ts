@@ -26,7 +26,7 @@ const TRIP_PAGE_COLUMNS = `
   incl_transport, incl_guide, incl_meals, incl_accommodation, incl_equipment, incl_entry_tickets,
   included_other, not_included_other, itinerary, extra_costs, pickup_area, pickup_instructions,
   status, published_at, updated_at,
-  agency:agencies!inner(id, slug, name, name_ar, logo_path, about, office_area, founded_year),
+  agency:agencies!inner(id, slug, name, name_ar, logo_path, about, office_area, founded_year, verified_at),
   destination:destinations!inner(id, slug, name),
   media:trip_media(id, kind, storage_path, poster_path, position, width, height, caption, created_at)
 `;
@@ -71,6 +71,8 @@ export type TripPage = {
     about: string | null;
     office_area: string | null;
     founded_year: number | null;
+    /** Spec 0006 slice 08b, AC-18: the mark in the agency block; never displayed as a date. */
+    verified_at: string | null;
   };
   destination: { id: string; slug: string; name: string };
   media: TripMedia[];

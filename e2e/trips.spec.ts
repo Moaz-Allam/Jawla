@@ -90,7 +90,8 @@ test("disabling the agency hides its published trip; enabling shows it again (AC
 
   await page.goto(`/admin/agencies/${agency.agencyId}`);
   await page.getByLabel("Reason (required)").fill("E2E: hide its trips");
-  await page.getByRole("checkbox").check();
+  // Scoped: the Verification section (slice 08b) has checkboxes too.
+  await page.getByRole("region", { name: "Access", exact: true }).getByRole("checkbox").check();
   await page.getByRole("button", { name: "Disable agency" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Agency disabled" })).toBeVisible();
   expect((await visitor.goto(`/trips/${trip.slug}`))?.status()).toBe(404);

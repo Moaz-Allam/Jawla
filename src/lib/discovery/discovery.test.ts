@@ -61,6 +61,7 @@ function trip(overrides: Partial<ListingTrip> = {}): ListingTrip {
       logoPath: null,
       tagline: null,
       officeArea: null,
+      verifiedAt: null,
     },
     destination: { id: "d1", slug: "dahab", name: "Dahab", imagePath: null },
     cover: { path: `trips/${id}/cover.jpg`, caption: null },
@@ -183,6 +184,7 @@ describe("filtering, sorting, paging (AC-1, AC-4 to AC-6)", () => {
         logoPath: null,
         tagline: null,
         officeArea: null,
+        verifiedAt: null,
       },
     });
     expect(matchesSearch(sample, ["hurghada", "safari"])).toBe(true);
@@ -369,6 +371,7 @@ describe("home rows (AC-10 to AC-12)", () => {
       id: "a1",
       slug: "zed-tours",
       officeArea: null,
+      verifiedAt: null,
       name: "Zed Tours",
       nameAr: "أ رحلات",
       logoPath: null,
@@ -378,6 +381,7 @@ describe("home rows (AC-10 to AC-12)", () => {
       id: "a2",
       slug: "alpha-trips",
       officeArea: null,
+      verifiedAt: null,
       name: "Alpha Trips",
       nameAr: null,
       logoPath: "agencies/a2/logo.png",

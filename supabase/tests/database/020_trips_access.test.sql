@@ -75,7 +75,7 @@ select is(
   ),
   array[
     'agencies.about', 'agencies.disabled_at', 'agencies.founded_year', 'agencies.id', 'agencies.logo_path',
-    'agencies.name', 'agencies.name_ar', 'agencies.office_area', 'agencies.slug', 'agencies.tagline',
+    'agencies.name', 'agencies.name_ar', 'agencies.office_area', 'agencies.slug', 'agencies.tagline', 'agencies.verified_at',
     'destinations.id', 'destinations.image_path', 'destinations.name', 'destinations.slug',
     'trip_media.byte_size', 'trip_media.caption', 'trip_media.created_at', 'trip_media.height', 'trip_media.id',
     'trip_media.kind', 'trip_media.position', 'trip_media.poster_path', 'trip_media.storage_path',

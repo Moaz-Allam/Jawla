@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { getTranslations } from "next-intl/server";
+import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { PriceEstimate } from "@/components/fx/price-estimate";
 import { CalendarIcon, ChevronEndIcon, ClockIcon } from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
@@ -14,7 +15,8 @@ import { mediaUrl } from "@/lib/trips/media-url";
 // One trip in a list (spec 0005 AC-2, AC-3): cover, Featured mark, destination and agency, title,
 // duration, the EGP price with its unit and the on site fees line, and the next open date with real
 // seats. The whole card is one link (the title's link stretches over it). Facts only: no rating,
-// booked count, wishlist, or compare control (rule 2).
+// booked count, or wishlist (rule 2). The plain Verified Provider mark sits in the agency line, never
+// on the image corner (spec 0006 slice 08b, AC-18).
 
 // Trip content is English (Q20); it reads correctly inside Arabic pages with these attributes.
 const CONTENT = { lang: "en", dir: "auto" } as const;
@@ -97,6 +99,14 @@ export async function TripCard({
           <span lang={locale === "ar" && trip.agency.nameAr ? "ar" : "en"} dir="auto">
             {agencyDisplayName(trip.agency, locale)}
           </span>
+          {trip.agency.verifiedAt && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="inline-block">
+                <VerifiedBadge locale={locale} />
+              </span>
+            </>
+          )}
         </p>
         <Heading className="line-clamp-2 text-body font-semibold text-ink">
           <Link

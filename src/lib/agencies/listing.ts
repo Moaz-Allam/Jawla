@@ -15,6 +15,8 @@ export type AgencySummary = {
   logoPath: string | null;
   tagline: string | null;
   officeArea: string | null;
+  /** Slice 08b, AC-18: the Verified Provider mark shows while this is set. */
+  verifiedAt: string | null;
   /** The agency's visible trips (AC-2). */
   tripCount: number;
   /** The newest update among those trips (AC-12, sitemap). */
@@ -43,6 +45,7 @@ export function agenciesFromTrips(trips: readonly ListingTrip[]): AgencySummary[
       logoPath: trip.agency.logoPath,
       tagline: trip.agency.tagline,
       officeArea: trip.agency.officeArea,
+      verifiedAt: trip.agency.verifiedAt,
       tripCount: 1,
       lastModified: trip.updatedAt,
     });

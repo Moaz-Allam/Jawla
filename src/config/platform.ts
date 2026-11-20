@@ -48,6 +48,22 @@ export const platform = {
    */
   agencyMediaPhotosMax: 12,
   agencyMediaVideosMax: 2,
+  /**
+   * Agency verification (spec 0006 slice 08b, brief §8): one item per requirement, labels in
+   * `messages` (`admin.verification.requirements`). Configuration, so the list changes without a
+   * migration (the database only checks the name's format). Items for a removed name stay stored.
+   */
+  verificationRequirements: [
+    "tourism_license",
+    "commercial_registration",
+    "company_identity",
+    "office_contact",
+    "authorized_representative",
+  ],
+  /** A verification document's limit; must equal the `verification` bucket and the item guard. */
+  verificationDocumentMaxBytes: 10 * 1024 * 1024,
+  /** Lifetime of the signed link that opens a verification document (AC-17). */
+  verificationSignedUrlSeconds: 60,
   /** Trip comparison (spec 0008): trips compared, and how much of each list the table shows. */
   compareMax: 3,
   compareDatesShown: 3,

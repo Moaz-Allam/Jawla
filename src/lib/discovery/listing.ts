@@ -27,6 +27,8 @@ export type ListingTrip = {
     logoPath: string | null;
     tagline: string | null;
     officeArea: string | null;
+    /** Spec 0006 slice 08b, AC-18: set while the agency is Verified; drives the mark, never shown. */
+    verifiedAt: string | null;
   };
   destination: { id: string; slug: string; name: string; imagePath: string | null };
   cover: { path: string; caption: string | null } | null;

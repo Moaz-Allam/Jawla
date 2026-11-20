@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
+import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { CompareReserveRow } from "@/components/compare/compare-bar";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { estimateText, RatesNote } from "@/components/fx/price-estimate";
@@ -539,8 +540,8 @@ export async function TripPageView({
             >
               <SectionHeading id="agency-title">{t("agency.title")}</SectionHeading>
               {/* Spec 0006 AC-6 (spec 0003 AC-21): logo, name, area, years operating, and a link to
-                  the agency's page. Only "View agency" is a link, so 08b can put its explanation
-                  control beside the name (AC-18). Never a contact detail. */}
+                  the agency's page. Only "View agency" is a link, so the Verified Provider mark and its
+                  explanation control sit beside the name (slice 08b, AC-18). Never a contact detail. */}
               <div className="flex flex-wrap items-center gap-4 rounded-card border border-ink-muted/20 p-5">
                 <AgencyLogo name={agencyName} logoPath={trip.agency.logo_path} size="md" />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -548,6 +549,7 @@ export async function TripPageView({
                   <p className="text-body font-semibold text-ink" lang={agencyLang} dir="auto">
                     {agencyName}
                   </p>
+                  {trip.agency.verified_at && <VerifiedBadge locale={locale} withInfo />}
                   {(trip.agency.office_area || trip.agency.founded_year !== null) && (
                     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-small text-ink-muted">
                       {trip.agency.office_area && (

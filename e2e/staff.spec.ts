@@ -93,7 +93,8 @@ test("disabling an agency cuts its signed in user off and blocks sign in (AC-9)"
   await expectPath(page, "/admin/agencies");
   await page.goto(`/admin/agencies/${login.agencyId}`);
   await page.getByLabel("Reason (required)").fill("E2E: suspended");
-  await page.getByRole("checkbox").check();
+  // Scoped: the Verification section (slice 08b) has checkboxes too.
+  await page.getByRole("region", { name: "Access", exact: true }).getByRole("checkbox").check();
   await page.getByRole("button", { name: "Disable agency" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Agency disabled" })).toBeVisible();
 
