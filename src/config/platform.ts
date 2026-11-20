@@ -50,8 +50,10 @@ export const platform = {
   agencyMediaVideosMax: 2,
   /**
    * Agency verification (spec 0006 slice 08b, brief §8): one item per requirement, labels in
-   * `messages` (`admin.verification.requirements`). Configuration, so the list changes without a
-   * migration (the database only checks the name's format). Items for a removed name stay stored.
+   * `messages` (`admin.verification.requirements`). Approved needs every one checked (amended
+   * 2026-11-20), so the database holds the same list in `private.verification_requirements()`: must
+   * be equal (pinned by a unit test and pgTAP 090), and changing it is a migration; adding one must
+   * also demote Approved records. Items for a removed name stay stored.
    */
   verificationRequirements: [
     "tourism_license",

@@ -788,12 +788,13 @@
       "invalid_about": "About can be at most 2,000 characters.",
       "invalid_office_area": "The office area can be at most 120 characters.",
       "invalid_founded_year": "Enter a year from 1900 to this year, or leave it empty.",
-      "unchecked_items": "Some items are not checked yet. Tick the box to approve anyway.",
+      "unchecked_items": "Every requirement must be checked before approving.",
       "verification_suspended": "Verification is Suspended. Change the verification status first, then enable access.",
       "unknown_requirement": "That requirement is not on the list any more. Reload the page.",
       "invalid_notes": "Notes can be up to 2000 characters.",
       "invalid_value": "A value can be up to 300 characters.",
-      "item_changed": "Someone else just saved this item. Reload the page and try again."
+      "item_changed": "Someone else just saved this item. Reload the page and try again.",
+      "verification_approved": "This agency is Approved, so its checked items are locked. Change the verification status first."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1153,13 +1154,12 @@
       "notesHint": "Up to {max} characters. Never shown to the agency or in the audit log.",
       "save": "Save verification",
       "saved": "Verification saved.",
-      "confirmUnchecked": "Approve even though {count, plural, one {# item is} other {# items are}} not checked",
       "suspendWarning": "Suspended also disables this agency at once: its trips and page disappear, its login is blocked, and new bookings stop. {count, plural, =0 {It has no upcoming confirmed bookings.} one {It has # upcoming confirmed booking, which is not cancelled.} other {It has # upcoming confirmed bookings, which are not cancelled.}}",
       "suspendedAccess": "Access is still disabled after the suspension. Change the status, then enable access when you're ready.",
       "enableLink": "Go to Access",
       "updated": "Last changed {date}",
       "requirementsTitle": "Requirements",
-      "requirementsIntro": "Changing a value or a document clears that item's check, so a check always refers to what is stored now.",
+      "requirementsIntro": "Changing a value or a document clears that item's check, so a check always refers to what is stored now. While the status is Approved, checked items are locked: change the status first.",
       "requirements": {
         "tourism_license": "Tourism license",
         "commercial_registration": "Commercial registration",
@@ -1188,7 +1188,8 @@
       "documentUploadFailed": "The upload didn't finish. Try again.",
       "documentWrongType": "Choose a PDF, JPEG, PNG, or WebP file.",
       "documentTooLarge": "That file is larger than {max} MB.",
-      "banSyncFailed": "Saved, but blocking the agency login did not finish. Save the verification again to retry."
+      "banSyncFailed": "Saved, but blocking the agency login did not finish. Save the verification again to retry.",
+      "approvalNeedsChecks": "Approving needs all {total} requirements checked ({checked} of {total} now). Check them below first."
     }
   },
   "trip": {

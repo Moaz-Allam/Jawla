@@ -3,7 +3,7 @@ import { platform } from "@/config/platform";
 import {
   checkedCount,
   matchesDocumentType,
-  needsUncheckedConfirmation,
+  approvalBlocked,
   requirementItems,
   verificationStatusTone,
 } from "./logic";
@@ -46,7 +46,14 @@ describe("verification statuses and config", () => {
   });
 
   it("lists the five brief §8 requirements in the database's name format", () => {
-    expect(platform.verificationRequirements).toHaveLength(5);
+    // Must equal private.verification_requirements() (pgTAP 090 pins the same literal).
+    expect([...platform.verificationRequirements]).toEqual([
+      "tourism_license",
+      "commercial_registration",
+      "company_identity",
+      "office_contact",
+      "authorized_representative",
+    ]);
     for (const name of platform.verificationRequirements) {
       expect(name).toMatch(/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/);
     }
@@ -63,14 +70,13 @@ describe("verification statuses and config", () => {
 });
 
 describe("saveVerificationSchema (AC-15, AC-16)", () => {
-  const base = { agencyId: AGENCY, status: "approved", notes: "", confirmUnchecked: "" };
+  const base = { agencyId: AGENCY, status: "approved", notes: "" };
 
   it("trims notes, keeps line breaks, and stores blank notes as none", () => {
     expect(saveVerificationSchema.parse({ ...base, notes: "  seen\r\nat the office " })).toEqual({
       agencyId: AGENCY,
       status: "approved",
       notes: "seen\nat the office",
-      confirmUnchecked: false,
     });
     expect(saveVerificationSchema.parse(base).notes).toBeNull();
   });
@@ -81,12 +87,6 @@ describe("saveVerificationSchema (AC-15, AC-16)", () => {
     expect(issue({ status: "verified" })).toBe("invalid_input");
     expect(issue({ notes: "n".repeat(2001) })).toBe("invalid_notes");
     expect(issue({ agencyId: "nope" })).toBe("not_found");
-  });
-
-  it("reads the confirmation tick", () => {
-    expect(saveVerificationSchema.parse({ ...base, confirmUnchecked: "on" }).confirmUnchecked).toBe(
-      true,
-    );
   });
 });
 
@@ -150,7 +150,7 @@ describe("document inputs (AC-17)", () => {
   });
 });
 
-describe("checked count and the approval confirmation (AC-15)", () => {
+describe("checked count and the approval rule (AC-15)", () => {
   it("counts checked items of configured requirements only", () => {
     const items = [
       item("tourism_license", true),
@@ -170,17 +170,11 @@ describe("checked count and the approval confirmation (AC-15)", () => {
     expect(rows.find((row) => row.requirement === "tourism_license")?.item).toBeNull();
   });
 
-  it("asks only when moving into Approved with an unchecked item", () => {
-    expect(needsUncheckedConfirmation({ from: "under_review", to: "approved", checked: 4 })).toBe(
-      true,
-    );
-    expect(needsUncheckedConfirmation({ from: "under_review", to: "approved", checked: 5 })).toBe(
-      false,
-    );
-    expect(needsUncheckedConfirmation({ from: "approved", to: "approved", checked: 0 })).toBe(
-      false,
-    );
-    expect(needsUncheckedConfirmation({ from: "pending", to: "rejected", checked: 0 })).toBe(false);
+  it("blocks only a move into Approved with an unchecked requirement (amended 2026-11-20)", () => {
+    expect(approvalBlocked({ from: "under_review", to: "approved", checked: 4 })).toBe(true);
+    expect(approvalBlocked({ from: "under_review", to: "approved", checked: 5 })).toBe(false);
+    expect(approvalBlocked({ from: "approved", to: "approved", checked: 0 })).toBe(false);
+    expect(approvalBlocked({ from: "pending", to: "rejected", checked: 0 })).toBe(false);
   });
 });
 

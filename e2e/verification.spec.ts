@@ -24,7 +24,7 @@ function item(section: Locator, page: Page, label: string): Locator {
     .filter({ has: page.getByRole("heading", { name: label, exact: true }) });
 }
 
-test("an admin verifies an agency: the mark shows on all five surfaces while Approved, Suspended hides the agency and blocks Enable, and documents open only by signed link (spec 0006 AC-15 to AC-21)", async ({
+test("an admin verifies an agency: the mark shows on all five surfaces while Approved, Suspended hides the agency and blocks Enable, and documents open only by signed link (spec 0006 AC-15 to AC-21, amended 2026-11-20)", async ({
   page,
   browser,
   request,
@@ -78,20 +78,40 @@ test("an admin verifies an agency: the mark shows on all five surfaces while App
     (await request.get(`${base}/storage/v1/object/verification/${objectPath}`, { headers })).ok(),
   ).toBe(false);
 
-  // Approving with unchecked items asks first (AC-15), then sets the mark (AC-18).
+  // Approving needs every requirement checked (AC-15, amended 2026-11-20), then sets the mark (AC-18).
   await page.goto(`/admin/agencies/${login.agencyId}`);
   await license.getByRole("checkbox", { name: "Checked" }).check();
   await license.getByRole("button", { name: "Save item" }).click();
   await expect(license.getByText("Item saved.")).toBeVisible();
   await verification.getByLabel("Status").selectOption("approved");
+  await expect(verification).toContainText(
+    "Approving needs all 5 requirements checked (1 of 5 now).",
+  );
   await verification.getByLabel("Internal notes").fill("E2E-NOTE-SECRET seen at the office");
   await verification.getByRole("button", { name: "Save verification" }).click();
-  await expect(verification.getByText("Some items are not checked yet.")).toBeVisible();
-  await verification
-    .getByRole("checkbox", { name: /Approve even though 4 items are not checked/ })
-    .check();
+  await expect(
+    verification.getByText("Every requirement must be checked before approving."),
+  ).toBeVisible();
+  for (const label of [
+    "Commercial registration",
+    "Company identity",
+    "Office and contact information",
+    "Authorized representative",
+  ]) {
+    const row = item(verification, page, label);
+    await row.getByRole("checkbox", { name: "Checked" }).check();
+    await row.getByRole("button", { name: "Save item" }).click();
+    await expect(row.getByText("Item saved.")).toBeVisible();
+  }
+  await expect(verification).toContainText("5 of 5 checked");
+  await verification.getByLabel("Status").selectOption("approved");
   await verification.getByRole("button", { name: "Save verification" }).click();
   await expect(verification.getByText("Verification saved.")).toBeVisible();
+
+  // While Approved, a checked item is locked: a new value would clear its check (amended 2026-11-20).
+  await license.getByLabel("Details").fill("TL-E2E-0043");
+  await license.getByRole("button", { name: "Save item" }).click();
+  await expect(license.getByText("its checked items are locked")).toBeVisible();
   await page.goto("/admin/agencies");
   await expect(page.getByRole("row").filter({ hasText: name })).toContainText("Approved");
 

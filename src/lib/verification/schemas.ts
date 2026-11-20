@@ -3,7 +3,8 @@ import { platform } from "@/config/platform";
 
 // Agency verification inputs (spec 0006 slice 08b, AC-15 to AC-17). Each issue message is the
 // action's result code. The database enforces the same limits (check constraints, the item guard,
-// and the `verification` bucket); the requirement list exists only here, in configuration.
+// and the `verification` bucket); the requirement list is here and in
+// `private.verification_requirements()`, which must stay equal (amended 2026-11-20).
 
 export const VERIFICATION_STATUSES = [
   "pending",
@@ -38,12 +39,11 @@ function optionalText(max: number, code: string) {
     .transform((value) => (value === "" ? null : value));
 }
 
-/** AC-15, AC-16: the record form (status and notes), with the unchecked items confirmation. */
+/** AC-15, AC-16: the record form (status and notes). */
 export const saveVerificationSchema = z.object({
   agencyId,
   status: z.enum(VERIFICATION_STATUSES, { error: "invalid_input" }),
   notes: optionalText(NOTES_MAX, "invalid_notes"),
-  confirmUnchecked: tick,
 });
 
 /** AC-15: one requirement's value and mark (the document has its own actions). */

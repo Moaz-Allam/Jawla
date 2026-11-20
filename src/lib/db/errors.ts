@@ -48,6 +48,9 @@ const GUARD_CODES = new Set([
   "departure_cancelled",
   // spec 0006 slice 08b (verification): Enable is refused while the status is Suspended
   "verification_suspended",
+  // amended 2026-11-20: Approved needs every requirement checked, and locks checked items
+  "unchecked_items",
+  "verification_approved",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

@@ -1,8 +1,8 @@
 # AGENTS.md
 
 **Leal** (`leal.world`): pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
-pay in EGP, instant confirmation. Launch date **open** (Q26): October 21, 2026 passed, and the owner sets
-a new date now that position 09 has landed (2026-11-19; 08b landed 2026-11-20). Priority: working
+pay in EGP, instant confirmation. Launch **November 28, 2026** (owner, 2026-11-20; Q26 closed): positions
+11, 12, gate G2, and 13 before it, and it needs XPay test mode verified end to end. Priority: working
 transactions > perfect design > advanced features.
 Product brief: `docs/brief/pilot-features.md`.
 
@@ -25,7 +25,8 @@ and `agency_contact_rule_names` are on the cloud project). Position 07 (agency p
 Position 09 (comparison; spec 0008) merged 2026-11-19 (PR #20, after fresh slice and
 security reviews; no migration). Position 08b (agency verification and the Verified Provider mark; spec 0006
 slice 08b) merged 2026-11-20 (PR #21, after fresh reviews; migration `agency_verification` is on the cloud
-project; the mark's wording awaits owner approval, a launch gate). Accepted spec not built yet: 11 admin
+project; wording owner approved 2026-11-20; follow-up migration `verification_approval_requires_checks`:
+Approved needs every requirement checked). Accepted spec not built yet: 11 admin
 operations (spec 0009). Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →

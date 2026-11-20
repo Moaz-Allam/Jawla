@@ -73,10 +73,11 @@ export function requirementItems(
 }
 
 /**
- * AC-15: saving Approved with an unchecked item asks first (it is not blocked). Only a move into
- * Approved asks; re saving an approved record (a notes edit) does not.
+ * AC-15 (amended 2026-11-20, owner): a move into Approved needs every requirement checked; the
+ * database refuses it otherwise (`unchecked_items`). Re saving an approved record (a notes edit) is
+ * not a move. Must agree with `private.verification_requirements()`.
  */
-export function needsUncheckedConfirmation(input: {
+export function approvalBlocked(input: {
   from: VerificationStatus;
   to: VerificationStatus;
   checked: number;

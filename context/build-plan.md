@@ -29,8 +29,10 @@ that position's migration. No position inherits write access a slice didn't earn
 
 **Too big for one slice?** Split into lettered positions (`04a`, `04b`, ...), each complete and tested.
 
-**Deadline pressure:** launch was **October 21, 2026** (moved from October 7 on 2026-10-07) and has passed;
-the new launch date is open (Q26). The owner's target of 2026-11-10 (**06b, 08a, 07, and 09 done by
+**Deadline pressure:** launch was **October 21, 2026** (moved from October 7 on 2026-10-07) and passed;
+**the new launch date is November 28, 2026** (owner, 2026-11-20, Q26 closed). Target schedule 4: 11 admin
+operations by 11-23, 12 WhatsApp and analytics audit by 11-24, gate G2 on 11-25, 13 launch prep and gate G3
+by 11-27, launch 11-28. XPay test mode verified end to end (owner step) is a launch condition. The owner's target of 2026-11-10 (**06b, 08a, 07, and 09 done by
 2026-11-16**, schedule 2 below) was **missed**: only 06b landed (2026-11-10). **Target schedule 3 (owner
 2026-11-19): 08a by 2026-11-20, 07 by 2026-11-22, 09 by 2026-11-24**; 08b stays after 09. If the old
 rule is still needed: if launch is
@@ -122,8 +124,9 @@ time is needed; the pace assumption is one position per working day (spec writin
 | 5 | Sun 11-15 | **07** second half: portal frame, dashboard, trips and departures with the seat editor, bookings, profile; verify, security review (tourist name and phone, `agency_contacts` change), merge | |
 | 6 | Mon 11-16 | **09** comparison (spec 0008, no migration): store, toggles, bar, `/compare`, row builder, phone table; verify, review, merge. Buffer for any spill from days 1 to 5 | Look over the live site on a phone, English and Arabic |
 
-**After 09 (not in this window):** 08b verified mark, then 11 admin operations (spec 0009), then 12
-WhatsApp and analytics audit, gate G2, 13 launch prep and gate G3. The launch date is set after 09 (Q26).
+**After 09 (not in this window):** 08b verified mark (done 2026-11-20), then 11 admin operations (spec
+0009), then 12 WhatsApp and analytics audit, gate G2, 13 launch prep and gate G3. Launch November 28, 2026
+(target schedule 4 above).
 
 **Risks that can break this schedule:**
 1. **GitHub Actions is down**, so nothing is tested on GitHub. Until fixed, every merge needs the full local

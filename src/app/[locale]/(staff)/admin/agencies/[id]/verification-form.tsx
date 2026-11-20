@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { useFormAction } from "@/components/ui/use-form-action";
 import type { FormState } from "@/lib/actions/result";
 import { saveAgencyVerification } from "@/lib/verification/actions";
-import { needsUncheckedConfirmation } from "@/lib/verification/logic";
+import { approvalBlocked } from "@/lib/verification/logic";
 import {
   NOTES_MAX,
   VERIFICATION_STATUSES,
@@ -17,7 +17,8 @@ import {
 import { useActionError } from "../../use-action-error";
 
 // Spec 0006 slice 08b, AC-15, AC-16, AC-19: the record's status and internal notes. Choosing Approved
-// with unchecked items shows a confirmation tick (it is not blocked); choosing Suspended says what it
+// before every requirement is checked says so (the database refuses it, amended 2026-11-20);
+// choosing Suspended says what it
 // does, with the agency's upcoming confirmed bookings. A Suspended save also re syncs the login's
 // ban, so saving again after `ban_sync_failed` finishes the job.
 
@@ -45,13 +46,13 @@ export function VerificationForm({
     null,
   );
   const error = state && !state.ok ? state.code : null;
-  const askConfirm = needsUncheckedConfirmation({ from: status, to: selected, checked });
+  const blocked = approvalBlocked({ from: status, to: selected, checked });
 
   return (
     <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
       <input type="hidden" name="agencyId" value={agencyId} />
       {state?.ok && <Notice tone="success">{t("verification.saved")}</Notice>}
-      {error && error !== "invalid_notes" && error !== "unchecked_items" && (
+      {error && error !== "invalid_notes" && (
         <Notice tone="error">
           {/* Saving again re syncs the block (AC-19); the Access form's retry button is not shown here. */}
           {error === "ban_sync_failed" ? t("verification.banSyncFailed") : message(error)}
@@ -72,22 +73,8 @@ export function VerificationForm({
         ))}
       </SelectField>
 
-      {askConfirm && (
-        <label className="flex items-start gap-3 text-small text-ink">
-          <input
-            type="checkbox"
-            name="confirmUnchecked"
-            value="on"
-            aria-invalid={error === "unchecked_items" || undefined}
-            className="mt-0.5 size-5 shrink-0 accent-primary"
-          />
-          <span>
-            {t("verification.confirmUnchecked", { count: total - checked })}
-            {error === "unchecked_items" && (
-              <span className="block font-semibold text-danger">{message(error)}</span>
-            )}
-          </span>
-        </label>
+      {blocked && (
+        <Notice tone="info">{t("verification.approvalNeedsChecks", { checked, total })}</Notice>
       )}
 
       {selected === "suspended" && (

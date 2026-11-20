@@ -8,7 +8,7 @@ every session. Section refs like "brief §12" point into that file.*
 A **pilot marketplace connecting tourists with Egyptian tourism agencies**. We sell seats on trips;
 agencies deliver the trips. We never operate trips ourselves.
 
-**Launch: date open** (Q26 in `progress-tracker.md`). October 21, 2026 (moved from October 7 by the owner on 2026-10-07) has passed; the owner sets the new date after position 09 lands. Priority is *working transactions > perfect design > advanced features*.
+**Launch: November 28, 2026** (owner, 2026-11-20; Q26 in `progress-tracker.md`). October 21, 2026 (moved from October 7 by the owner on 2026-10-07) passed; positions 11, 12, gate G2, and 13 come first, and XPay test mode must be verified end to end. Priority is *working transactions > perfect design > advanced features*.
 A feature is in scope only if it directly helps sell a trip, manage availability, confirm a booking,
 operate the booking, or learn from real customers (brief, Project goal).
 
