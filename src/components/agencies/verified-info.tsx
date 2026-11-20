@@ -4,8 +4,9 @@ import { type FocusEvent, type PointerEvent, type ReactNode, useId, useState } f
 import { InfoIcon } from "@/components/ui/icons";
 
 // The "i" control beside the Verified Provider mark (spec 0006 AC-18): the explanation opens on
-// mouse hover, on keyboard focus, and on tap or click, never on hover only. A tap pins it open
-// until the next tap; Escape or leaving the control closes it. The text sits on its own line under
+// mouse hover, on keyboard focus, and on tap or click, never on hover only. Hover covers the mark,
+// the button, and the opened text, so moving onto the text keeps it open (WCAG 1.4.13). A tap or
+// Enter toggles it; Escape or leaving the control closes it. The text sits on its own line under
 // the mark (in the flow, not floating), so it never runs off a 360 pixel screen.
 
 export function VerifiedInfo({
@@ -28,7 +29,7 @@ export function VerifiedInfo({
     if (event.currentTarget.matches(":focus-visible")) setKeyboardFocus(true);
   }
 
-  function onPointer(event: PointerEvent<HTMLButtonElement>, inside: boolean) {
+  function onPointer(event: PointerEvent<HTMLSpanElement>, inside: boolean) {
     if (event.pointerType === "mouse") setHovered(inside);
   }
 
@@ -41,6 +42,8 @@ export function VerifiedInfo({
   return (
     <span
       className="inline-flex flex-wrap items-center gap-x-0.5"
+      onPointerEnter={(event) => onPointer(event, true)}
+      onPointerLeave={(event) => onPointer(event, false)}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) close();
       }}
@@ -51,11 +54,14 @@ export function VerifiedInfo({
         aria-label={label}
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setPinned((value) => !value)}
+        onClick={() => {
+          // Closes whatever opened it (hover aside, which follows the pointer), so Enter after
+          // keyboard focus closes it too and aria-expanded stays true to what shows.
+          setKeyboardFocus(false);
+          setPinned(!open);
+        }}
         onFocus={onFocus}
         onBlur={close}
-        onPointerEnter={(event) => onPointer(event, true)}
-        onPointerLeave={(event) => onPointer(event, false)}
         className="-my-2 inline-flex size-11 items-center justify-center rounded-full text-ink-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <InfoIcon className="size-5" />

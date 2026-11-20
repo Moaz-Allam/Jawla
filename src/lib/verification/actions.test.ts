@@ -21,6 +21,8 @@ const state = {
   updated: [] as Row[],
   insertError: null as { code: string; message: string } | null,
   signError: null as { name: string } | null,
+  /** The stored upload's first bytes (a PNG by default, matching NEW_DOC). */
+  fileHead: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as number[] | null,
 };
 const writes = vi.fn<(table: string, kind: string, values: Row) => void>();
 const removed = vi.fn<(paths: string[]) => Promise<{ error: null }>>(async () => ({ error: null }));
@@ -52,7 +54,7 @@ function from(table: string) {
         state.updateError
           ? { data: null, error: state.updateError }
           : { data: state.updated, error: null };
-      const updateChain = { eq: () => updateChain, select: result };
+      const updateChain = { eq: () => updateChain, is: () => updateChain, select: result };
       return updateChain;
     },
     insert: (values: Row) => {
@@ -71,7 +73,16 @@ function from(table: string) {
 
 const supabase = {
   from,
-  storage: { from: () => ({ remove: removed, createSignedUrl: signed }) },
+  storage: {
+    from: () => ({
+      remove: removed,
+      createSignedUrl: signed,
+      download: async () =>
+        state.fileHead
+          ? { data: new Blob([new Uint8Array(state.fileHead)]), error: null }
+          : { data: null, error: { name: "StorageError" } },
+    }),
+  },
 };
 
 vi.mock("@/lib/auth/session", () => ({
@@ -106,6 +117,7 @@ beforeEach(() => {
   state.updated = [{ agency_id: AGENCY, checked_at: null }];
   state.insertError = null;
   state.signError = null;
+  state.fileHead = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   writes.mockClear();
   removed.mockClear();
   signed.mockClear();
@@ -149,7 +161,7 @@ describe("saveAgencyVerification (AC-15, AC-16, AC-19)", () => {
     expect(syncBans).toHaveBeenCalledTimes(2);
   });
 
-  it("returns the guard's code and not_found for a missing record", async () => {
+  it("returns not_found for a missing record", async () => {
     state.record = null;
     await expect(
       saveAgencyVerification(null, form({ agencyId: AGENCY, status: "rejected", notes: "" })),
@@ -245,6 +257,26 @@ describe("verification documents (AC-17)", () => {
       path: NEW_DOC,
     });
     expect(removed).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file whose bytes do not match its extension, and removes the upload", async () => {
+    state.item = { id: "i1", document_path: OLD_DOC };
+    state.fileHead = [0x3c, 0x68, 0x74, 0x6d, 0x6c]; // "<html", labelled image/png
+    await expect(
+      setVerificationDocument({ agencyId: AGENCY, requirement: "company_identity", path: NEW_DOC }),
+    ).resolves.toEqual({ ok: false, code: "invalid_type" });
+    expect(writes).not.toHaveBeenCalled();
+    expect(removed).toHaveBeenCalledWith([NEW_DOC]);
+  });
+
+  it("changes nothing when another admin replaced the document first", async () => {
+    state.item = { id: "i1", document_path: OLD_DOC };
+    state.updated = [];
+    await expect(
+      setVerificationDocument({ agencyId: AGENCY, requirement: "company_identity", path: NEW_DOC }),
+    ).resolves.toEqual({ ok: false, code: "item_changed" });
+    expect(removed).toHaveBeenCalledWith([NEW_DOC]);
+    expect(removed).not.toHaveBeenCalledWith([OLD_DOC]);
   });
 
   it("removes a document's path, then its file", async () => {

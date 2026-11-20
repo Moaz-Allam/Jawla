@@ -8,7 +8,8 @@
 --   anon           agencies.verified_at of active agencies (column grant); nothing else from here.
 --   agency user    nothing: not its own record, items, or documents.
 --   admin          read and write, through RLS, column grants, and the guards below.
---   secret key     nothing (no slice earned it).
+--   secret key     nothing on the tables (no slice earned it). It bypasses RLS on storage.objects,
+--                  so it could read the bucket; no code path does.
 --
 -- Guard codes (P0001, the code as message): verification_suspended, forbidden_column, upload_missing,
 -- immutable_column, forbidden (42501). src/lib/db/errors.ts maps them.
@@ -81,6 +82,9 @@ grant update (value, document_path, checked_at) on public.agency_verification_it
 -- `agency_contact_rule_names`'s guard_agencies (0002's rules, 0003's logo rule, 08a's contact rule)
 -- plus two: verified_at changes only inside the status trigger (depth 2: this guard fires from the
 -- trigger's own update) and is null on insert; Enable is refused while the status is Suspended.
+-- WARNING: the depth rule trusts every trigger that updates agencies. Today only
+-- private.sync_agency_verification does; a new trigger that writes agencies must never copy a
+-- caller's value into verified_at (security review 08b).
 create or replace function private.guard_agencies()
 returns trigger
 language plpgsql
@@ -432,9 +436,20 @@ create policy verification_admin_insert on storage.objects
     and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|jpg|png|webp)$'
     and (select private.is_admin())
   );
+-- A file an item still points at cannot be deleted: deleting and re uploading under the same name
+-- would swap a checked document without the guard or the audit log seeing it (security review 08b).
+-- The actions clear or replace the path first, then delete the old file.
 create policy verification_admin_delete on storage.objects
   for delete to authenticated
-  using (bucket_id = 'verification' and (select private.is_admin()));
+  using (
+    bucket_id = 'verification'
+    and (select private.is_admin())
+    and not exists (select 1 from public.agency_verification_items i where i.document_path = name)
+  );
+
+-- The audit log now has a second writer.
+comment on table public.audit_log is
+  'Append only record of consequential changes (rule 7). Written only by private.audit_row_change() and private.audit_agency_verification() (no values for verification notes or items).';
 
 -- ============================================================================ function privileges
 -- PUBLIC gets execute on every new function by a global default: revoke it from each new one.

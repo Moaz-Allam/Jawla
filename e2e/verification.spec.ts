@@ -29,6 +29,8 @@ test("an admin verifies an agency: the mark shows on all five surfaces while App
   browser,
   request,
 }) => {
+  // A long journey: a trip, five public surfaces, two languages, and four status changes.
+  test.setTimeout(180_000);
   const login = await freshAgencyLogin("verified");
   // The home partner row lists 8 agencies alphabetically: a name that sorts first keeps this one in
   // it (the journey ends with the agency disabled, so it leaves the row again).

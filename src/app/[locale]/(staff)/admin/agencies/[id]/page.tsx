@@ -11,7 +11,12 @@ import { getAgency, listAgencyMedia } from "@/lib/admin/queries";
 import { foundedYearMax } from "@/lib/agencies/schemas";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { checkedCount, requirementItems, verificationStatusTone } from "@/lib/verification/logic";
+import {
+  checkedCount,
+  requirementItems,
+  SUSPENDED_REASON,
+  verificationStatusTone,
+} from "@/lib/verification/logic";
 import { getVerification, upcomingConfirmedBookings } from "@/lib/verification/queries";
 import { AccessToggleForm } from "../../access-toggle-form";
 import { MediaManager } from "../../media-manager";
@@ -23,9 +28,6 @@ import { VerificationForm } from "./verification-form";
 import { VerificationItem } from "./verification-item";
 
 type Props = { params: Promise<{ id: string }> };
-
-/** The disable reason the status trigger writes (spec 0006 AC-19); the migration holds the same text. */
-const SUSPENDED_REASON = "Verification suspended";
 
 export default async function AgencyPage({ params }: Props) {
   setRequestLocale("en");

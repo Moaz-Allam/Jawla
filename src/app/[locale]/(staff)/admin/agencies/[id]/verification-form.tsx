@@ -52,7 +52,10 @@ export function VerificationForm({
       <input type="hidden" name="agencyId" value={agencyId} />
       {state?.ok && <Notice tone="success">{t("verification.saved")}</Notice>}
       {error && error !== "invalid_notes" && error !== "unchecked_items" && (
-        <Notice tone="error">{message(error)}</Notice>
+        <Notice tone="error">
+          {/* Saving again re syncs the block (AC-19); the Access form's retry button is not shown here. */}
+          {error === "ban_sync_failed" ? t("verification.banSyncFailed") : message(error)}
+        </Notice>
       )}
       <SelectField
         label={t("verification.status")}

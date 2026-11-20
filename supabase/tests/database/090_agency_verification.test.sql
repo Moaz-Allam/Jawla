@@ -5,7 +5,7 @@
 -- directly, so a later grant that widens access fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(76);
+select plan(79);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -258,12 +258,23 @@ select throws_ok(
   'an item''s requirement never changes'
 );
 
+-- now() is fixed inside this transaction, so give the mark a known past time first (guard and audit
+-- off for that one write), then re tick as the admin.
+reset role;
+alter table public.agency_verification_items disable trigger agency_verification_items_guard;
+alter table public.agency_verification_items disable trigger agency_verification_items_audit;
+update public.agency_verification_items set checked_at = '2026-01-01T00:00:00Z'
+  where agency_id = 'a0000000-0000-4000-8000-000000000901' and requirement = 'tourism_license';
+alter table public.agency_verification_items enable trigger agency_verification_items_guard;
+alter table public.agency_verification_items enable trigger agency_verification_items_audit;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated"}', true);
+set local role authenticated;
 update public.agency_verification_items set checked_at = '2000-01-01'
   where agency_id = 'a0000000-0000-4000-8000-000000000901' and requirement = 'tourism_license';
 select is(
-  (select checked_at = now() from public.agency_verification_items
+  (select checked_at from public.agency_verification_items
    where agency_id = 'a0000000-0000-4000-8000-000000000901' and requirement = 'tourism_license'),
-  true,
+  '2026-01-01T00:00:00Z'::timestamptz,
   'keeping an item checked keeps its original mark'
 );
 
@@ -335,8 +346,23 @@ select throws_ok(
   '23505', null,
   'one document belongs to one item'
 );
+-- A file an item points at cannot be deleted (a delete and re upload would swap a checked document).
+-- The Storage API sets this flag for its own deletes; storage.protect_delete refuses without it.
+select set_config('storage.allow_delete_query', 'true', true);
+select is_empty(
+  $$ delete from storage.objects
+     where bucket_id = 'verification' and name = 'a0000000-0000-4000-8000-000000000901/d0000000-0000-4000-8000-000000000002.png'
+     returning name $$,
+  'a document an item still uses cannot be deleted'
+);
 update public.agency_verification_items set document_path = null
   where agency_id = 'a0000000-0000-4000-8000-000000000901' and requirement = 'tourism_license';
+select isnt_empty(
+  $$ delete from storage.objects
+     where bucket_id = 'verification' and name = 'a0000000-0000-4000-8000-000000000901/d0000000-0000-4000-8000-000000000002.png'
+     returning name $$,
+  'once no item uses it, the file can be deleted'
+);
 select is(
   (select document_path from public.agency_verification_items
    where agency_id = 'a0000000-0000-4000-8000-000000000901' and requirement = 'tourism_license'),
@@ -375,7 +401,7 @@ select throws_ok(
 );
 select is(
   (select count(*)::int from storage.objects where bucket_id = 'verification'),
-  6,
+  5,
   'an admin can read the verification bucket (to sign a link)'
 );
 select is_empty(
@@ -465,6 +491,10 @@ set local role authenticated;
 select is((select count(*)::int from public.agency_verifications), 0, 'an agency login reads no verification record, not even its own');
 select is((select count(*)::int from public.agency_verification_items), 0, 'an agency login reads no verification item');
 select is((select count(*)::int from storage.objects where bucket_id = 'verification'), 0, 'an agency login sees no verification document');
+select is_empty(
+  $$ delete from storage.objects where bucket_id = 'verification' returning name $$,
+  'an agency login cannot delete a verification document'
+);
 select is_empty(
   $$ update public.agency_verifications set status = 'approved'
      where agency_id = 'a0000000-0000-4000-8000-000000000901' returning agency_id $$,

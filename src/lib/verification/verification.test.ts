@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { platform } from "@/config/platform";
 import {
   checkedCount,
+  matchesDocumentType,
   needsUncheckedConfirmation,
   requirementItems,
   verificationStatusTone,
@@ -180,5 +181,35 @@ describe("checked count and the approval confirmation (AC-15)", () => {
       false,
     );
     expect(needsUncheckedConfirmation({ from: "pending", to: "rejected", checked: 0 })).toBe(false);
+  });
+});
+
+describe("matchesDocumentType (AC-17, security review 08b)", () => {
+  const bytes = (...values: number[]) => new Uint8Array(values);
+  it("accepts each type by its signature", () => {
+    expect(matchesDocumentType(bytes(0x25, 0x50, 0x44, 0x46, 0x2d, 0x31), "pdf")).toBe(true);
+    expect(matchesDocumentType(bytes(0xff, 0xd8, 0xff, 0xe0), "jpg")).toBe(true);
+    expect(matchesDocumentType(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a), "png")).toBe(
+      true,
+    );
+    expect(
+      matchesDocumentType(
+        bytes(0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50),
+        "webp",
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses other bytes, a type under another name, and unknown extensions", () => {
+    expect(matchesDocumentType(bytes(0x3c, 0x68, 0x74, 0x6d, 0x6c), "pdf")).toBe(false);
+    expect(matchesDocumentType(bytes(0xff, 0xd8, 0xff, 0xe0), "png")).toBe(false);
+    expect(
+      matchesDocumentType(
+        bytes(0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x41, 0x56, 0x49, 0x20),
+        "webp",
+      ),
+    ).toBe(false);
+    expect(matchesDocumentType(bytes(0x25, 0x50, 0x44, 0x46, 0x2d), "exe")).toBe(false);
+    expect(matchesDocumentType(bytes(), "pdf")).toBe(false);
   });
 });

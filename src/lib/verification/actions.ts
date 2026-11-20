@@ -8,7 +8,7 @@ import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
-import { checkedCount, needsUncheckedConfirmation } from "./logic";
+import { checkedCount, matchesDocumentType, needsUncheckedConfirmation } from "./logic";
 import {
   DOCUMENT_EXTENSIONS,
   documentRefSchema,
@@ -71,6 +71,17 @@ async function removeIfUnused(supabase: Supabase, path: string, agencyId: string
     .in("document_path", [path]);
   if (error) throw new Error(`Checking document references failed (${error.code ?? "unknown"}).`);
   if (data.length === 0) await removeDocuments(supabase, [path], agencyId);
+}
+
+/** The upload's first bytes against its extension: "ok", or the refusal code. */
+async function checkStoredType(
+  supabase: Supabase,
+  path: string,
+): Promise<"ok" | "upload_missing" | "invalid_type"> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(path);
+  if (error || !data) return "upload_missing";
+  const head = new Uint8Array(await data.slice(0, 16).arrayBuffer());
+  return matchesDocumentType(head, path.slice(path.lastIndexOf(".") + 1)) ? "ok" : "invalid_type";
 }
 
 async function readItem(supabase: Supabase, agencyId: string, requirement: string) {
@@ -249,20 +260,41 @@ export async function setVerificationDocument(input: unknown): Promise<ActionRes
   const { agencyId, requirement, path } = parsed.data;
 
   const existing = await readItem(guard.supabase, agencyId, requirement);
-  const { error } = existing
-    ? await guard.supabase
-        .from("agency_verification_items")
-        .update({ document_path: path })
-        .eq("id", existing.id)
-        .select("id")
-    : await guard.supabase
-        .from("agency_verification_items")
-        .insert({ agency_id: agencyId, requirement, document_path: path })
-        .select("id")
-        .single();
-  if (error) {
-    if (path !== existing?.document_path) await removeIfUnused(guard.supabase, path, agencyId);
-    return refusal(error, "setVerificationDocument");
+  if (existing?.document_path === path) return ok(undefined);
+
+  // The stored bytes must match the extension (Storage keeps the declared type only).
+  const content = await checkStoredType(guard.supabase, path);
+  if (content !== "ok") {
+    await removeIfUnused(guard.supabase, path, agencyId);
+    return fail(content);
+  }
+
+  let refused: { ok: false; code: string } | null = null;
+  if (existing) {
+    // Only over the path that was read: a parallel replace makes this change nothing, and the
+    // other save's file is never orphaned or deleted by this one.
+    const update = guard.supabase
+      .from("agency_verification_items")
+      .update({ document_path: path })
+      .eq("id", existing.id);
+    const { data, error } = await (
+      existing.document_path === null
+        ? update.is("document_path", null)
+        : update.eq("document_path", existing.document_path)
+    ).select("id");
+    if (error) refused = refusal(error, "setVerificationDocument");
+    else if (data.length === 0) refused = fail("item_changed");
+  } else {
+    const { error } = await guard.supabase
+      .from("agency_verification_items")
+      .insert({ agency_id: agencyId, requirement, document_path: path })
+      .select("id")
+      .single();
+    if (error) refused = refusal(error, "setVerificationDocument");
+  }
+  if (refused) {
+    await removeIfUnused(guard.supabase, path, agencyId);
+    return refused;
   }
 
   if (existing?.document_path && existing.document_path !== path) {

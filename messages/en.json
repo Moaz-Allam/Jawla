@@ -1187,7 +1187,8 @@
       "documentRemoved": "Document removed.",
       "documentUploadFailed": "The upload didn't finish. Try again.",
       "documentWrongType": "Choose a PDF, JPEG, PNG, or WebP file.",
-      "documentTooLarge": "That file is larger than {max} MB."
+      "documentTooLarge": "That file is larger than {max} MB.",
+      "banSyncFailed": "Saved, but blocking the agency login did not finish. Save the verification again to retry."
     }
   },
   "trip": {
