@@ -8,8 +8,8 @@ in `project-overview.md` §6).*
 - **2026-09-26:** Bootstrap complete for docs: `AGENTS.md`, `CLAUDE.md`, `context/` (overview,
   architecture, code-standards, build-plan, progress-tracker, ui-tokens/rules/registry), spec 0001,
   brief imported to `docs/brief/`. No application code, no commits, no git remote.
-- **Launch:** ~~October 7, 2026~~ → ~~October 21, 2026~~ (owner, 2026-10-07; passed) → **open (Q26)**,
-  set by the owner after 09 lands. Cut order if at risk: 09, then 08b.
+- **Launch:** ~~October 7, 2026~~ → ~~October 21, 2026~~ (owner, 2026-10-07; passed) → **November 28,
+  2026** (owner, 2026-11-20). Needs 11, 12, G2, 13, and XPay test mode verified end to end.
 - **2026-09-27:** Owner ran the Sentry and PostHog wizards in the repo (npm, JS config files, root `app/`). Claude fixed the duplicated `next.config.js`, made Sentry PII-safe with DSN from env, merged Sentry into `instrumentation-client.ts` and `app/global-error.tsx`, fixed `.gitignore` (node_modules, `.env.example`), installed `posthog-js` 1.434.15. Build not yet verified: TypeScript/tsconfig come with position 00.
 - **2026-09-27:** Added pinned `next` 16.3.6, `react`/`react-dom` 19.3.0, `typescript` 6.0.3, `@types/*` (npm) + dev/build/start scripts; Next auto-created `tsconfig.json`. Verified in dev: `/sentry-example-page` browser + API errors reach Sentry through the `/monitoring` tunnel (all 200); PostHog pageview + replay sent. Sentry MCP connector only sees an empty org `jawla-0q` (stray; delete it and reconnect the connector to `jawla-i1` so Claude can read issues).
 - **2026-09-27:** Owner connected GitHub ↔ Vercel ↔ Sentry ↔ PostHog ↔ Supabase and pulled env locally. First commit `8f999a6` pushed to `Moaz-Allam/Jawla` `main` (on top of GitHub's LICENSE commit; repo is **MIT-licensed**, owner to confirm that's intended). Vercel production build **Ready**, Sentry source maps uploaded. Functions currently in `iad1`, must move to `fra1`.
@@ -474,8 +474,16 @@ in `project-overview.md` §6).*
   or the post Suspended ban, no concurrent Suspend and Enable test, replica mode race fixtures without a
   record. Local e2e under heavy machine load (another project's video render) timed out; merge relies on
   the remote CI checks. **PR #21 squash merged on green checks. Position 08b done.**
-- **Next:** the owner sets the launch date (Q26) and approves the Verified Provider wording (08b launch
-  gate); remaining accepted spec in build order: 11 admin operations (spec 0009). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-20:** Owner picked in chat ("go with yours"): keep the mark's draft wording (approved), Approved
+  needs every requirement checked, then position 11, and launch November 28, 2026. Follow-up branch
+  `fix/08b-approval-needs-all-checks`: migration `verification_approval_requires_checks` (the requirement
+  list in `private.verification_requirements()`, approval refused until all are checked, checked items
+  locked while Approved, item writes lock the record row so an approval and an untick cannot both pass,
+  approved records without every check moved to Under review). App: the confirmation tick is gone; the
+  form says how many are checked; `unchecked_items` and `verification_approved` messages. pgTAP 090 (83).
+- **Next:** position 11 admin operations (spec 0009), then 12, G2, 13; launch November 28, 2026. Owner
+  checks still open: XPay test mode end to end (launch condition), Q24 reply, S15 Vault secret, the
+  WhatsApp number in Preview (S7), Auth minimum password length 12. Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
@@ -535,6 +543,8 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-11-20 | **Launch November 28, 2026** (Q26 closed). Target schedule 4: 11 by 11-23, 12 by 11-24, G2 11-25, 13 and G3 by 11-27. XPay test mode verified end to end is a launch condition | Owner (picked in chat) | AGENTS.md, project-overview, build-plan |
+| 2026-11-20 | **Verified Provider: Approved needs every requirement checked**, and checked items are locked while Approved (replaces the confirmation tick of spec 0006 AC-15); the requirement list is in the database too, so changing it is a migration. The draft wording of the mark and its explanation is approved (EN and AR; native review still applies) | Owner (picked in chat) | spec 0006 AC-15, AC-18 |
 | 2026-11-19 | Contact rule hardened now rather than at the first agency text write (details in spec 0006 AC-7; PR #19 security review closed its three mediums): bidi overrides and marks beside an address refused; invisible characters and combining marks removed, NFKC, full stop lookalikes as `.`; phones checked with spaces removed, up to 3 other separators (never commas or colons, so prices, lists, and times pass); handles, more suffixes, spelled out addresses refused. Accepted cost: a date range such as `01/10/2026 - 30/04/2027` is refused and must be reworded | Owner ("do it in order"); details Default | spec 0006 AC-7, migration `contact_rule_hardening` |
 | 2026-11-19 | A booking reference search in the agency portal ignores Upcoming or Past and the trip filter, like the departure filter (slice review nit 9); spec 0007 AC-8 amended, migration `agency_bookings_reference_any_time` | Owner ("do it in order", answering the question in chat) | spec 0007 |
 | 2026-11-19 | The deferred contact rule hardening (invisible and bidi characters, lookalike digits, other separators; 08a security review) gates the first position that lets an agency edit public text, not position 07: in 07 the agency writes only `allocated_seats` and its profile is read only (spec 0007 AC-10) | Default | progress tracker 2026-11-19, spec 0007 |
@@ -649,7 +659,7 @@ they block soonest.
 | # | Question | Blocks |
 |---|---|---|
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
-| Q26 | **New launch date.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
+| Q26 | ~~**New launch date.**~~ **Closed 2026-11-20: November 28, 2026.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
 | Q24 | **XPay for a marketplace:** may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10; the public docs do not answer it, section 9 lists what is still open; **email sent to XPay 2026-10-12, no reply yet**) | 05 live |
 | Q22 | ~~Terms and privacy published 2026-11-07 (PR #13).~~ Still open: the Terms name a separate "Cancellation and Refund Policy" that does not exist as its own page, and both documents are drafts for legal review. | XPay live review; wording of the "Verified Provider" mark (spec 0006, launch gate for 08b) |

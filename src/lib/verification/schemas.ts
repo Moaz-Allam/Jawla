@@ -38,12 +38,11 @@ function optionalText(max: number, code: string) {
     .transform((value) => (value === "" ? null : value));
 }
 
-/** AC-15, AC-16: the record form (status and notes), with the unchecked items confirmation. */
+/** AC-15, AC-16: the record form (status and notes). */
 export const saveVerificationSchema = z.object({
   agencyId,
   status: z.enum(VERIFICATION_STATUSES, { error: "invalid_input" }),
   notes: optionalText(NOTES_MAX, "invalid_notes"),
-  confirmUnchecked: tick,
 });
 
 /** AC-15: one requirement's value and mark (the document has its own actions). */

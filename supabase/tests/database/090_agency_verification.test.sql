@@ -5,7 +5,7 @@
 -- directly, so a later grant that widens access fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(79);
+select plan(83);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -145,34 +145,44 @@ select throws_ok(
   'notes stop at 2000 characters'
 );
 
-update public.agency_verifications set status = 'under_review' where agency_id = 'a0000000-0000-4000-8000-000000000901';
+update public.agency_verifications set status = 'under_review' where agency_id = 'a0000000-0000-4000-8000-000000000902';
 select results_eq(
   $$ select actor_user_id, actor_role, old_value, new_value from public.audit_log
-     where action = 'agency_verification.under_review' and entity_id = 'a0000000-0000-4000-8000-000000000901' $$,
+     where action = 'agency_verification.under_review' and entity_id = 'a0000000-0000-4000-8000-000000000902' $$,
   $$ values ('00000000-0000-4000-8000-0000000090a1'::uuid, 'admin', '{"status": "pending"}'::jsonb, '{"status": "under_review"}'::jsonb) $$,
   'a status change is audited with the house verb, old and new status, and the admin'
 );
 select is(
-  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000901'),
+  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000902'),
   null,
   'Under review shows no mark'
 );
 
-update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000901';
+-- Amended 2026-11-20 (owner): Approved needs every requirement checked.
+select throws_ok(
+  $$ update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000902' $$,
+  'P0001', 'unchecked_items',
+  'approving with an unchecked requirement is refused'
+);
+insert into public.agency_verification_items (agency_id, requirement, checked_at)
+  select 'a0000000-0000-4000-8000-000000000902', r, now()
+  from unnest(array['tourism_license', 'commercial_registration', 'company_identity', 'office_contact', 'authorized_representative']) r;
+
+update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000902';
 select isnt(
-  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000901'),
+  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000902'),
   null,
   'Approved sets verified_at in the same transaction'
 );
 select is(
   (select count(*)::int from public.audit_log
-   where action = 'agency_verification.approved' and entity_id = 'a0000000-0000-4000-8000-000000000901'),
+   where action = 'agency_verification.approved' and entity_id = 'a0000000-0000-4000-8000-000000000902'),
   1,
   'approving writes agency_verification.approved'
 );
 select is(
   (select count(*)::int from public.audit_log
-   where entity_type = 'agency' and entity_id = 'a0000000-0000-4000-8000-000000000901'
+   where entity_type = 'agency' and entity_id = 'a0000000-0000-4000-8000-000000000902'
      and (old_value ? 'verified_at' or new_value ? 'verified_at')),
   0,
   'the mark itself adds no agency audit entry (the status entry records it)'
@@ -180,36 +190,57 @@ select is(
 
 create temporary table audit_count on commit drop as
   select count(*) as n from public.audit_log where entity_type like 'agency_verification%';
-update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000901';
+update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000902';
 select is(
   (select count(*) from public.audit_log where entity_type like 'agency_verification%'),
   (select n from audit_count),
   're saving the same status writes nothing'
 );
 
-update public.agency_verifications set notes = 'NOTE-SECRET-901 license seen at the office'
-  where agency_id = 'a0000000-0000-4000-8000-000000000901';
+update public.agency_verifications set notes = 'NOTE-SECRET-902 license seen at the office'
+  where agency_id = 'a0000000-0000-4000-8000-000000000902';
 select results_eq(
   $$ select old_value, new_value from public.audit_log
-     where action = 'agency_verification.updated' and entity_id = 'a0000000-0000-4000-8000-000000000901' $$,
+     where action = 'agency_verification.updated' and entity_id = 'a0000000-0000-4000-8000-000000000902' $$,
   $$ values (null::jsonb, null::jsonb) $$,
   'a notes only save writes agency_verification.updated with no values'
 );
 select is(
-  (select updated_by from public.agency_verifications where agency_id = 'a0000000-0000-4000-8000-000000000901'),
+  (select updated_by from public.agency_verifications where agency_id = 'a0000000-0000-4000-8000-000000000902'),
   '00000000-0000-4000-8000-0000000090a1'::uuid,
   'a change records who made it'
 );
 
-update public.agency_verifications set status = 'more_info_required' where agency_id = 'a0000000-0000-4000-8000-000000000901';
+-- While Approved, no mark can be cleared (amended 2026-11-20).
+select throws_ok(
+  $$ update public.agency_verification_items set checked_at = null
+     where agency_id = 'a0000000-0000-4000-8000-000000000902' and requirement = 'office_contact' $$,
+  'P0001', 'verification_approved',
+  'while Approved, an item cannot be unchecked'
+);
+select throws_ok(
+  $$ update public.agency_verification_items set value = 'a new license number'
+     where agency_id = 'a0000000-0000-4000-8000-000000000902' and requirement = 'tourism_license' $$,
+  'P0001', 'verification_approved',
+  'while Approved, a checked item''s value cannot change (it would clear the mark)'
+);
+
+update public.agency_verifications set status = 'more_info_required' where agency_id = 'a0000000-0000-4000-8000-000000000902';
 select is(
-  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000901'),
+  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000902'),
   null,
   'leaving Approved removes the mark at once'
 );
-update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000901';
+select lives_ok(
+  $$ update public.agency_verification_items set checked_at = null
+     where agency_id = 'a0000000-0000-4000-8000-000000000902' and requirement = 'office_contact' $$,
+  'off Approved, an item can be unchecked again'
+);
+update public.agency_verification_items set checked_at = now()
+  where agency_id = 'a0000000-0000-4000-8000-000000000902' and requirement = 'office_contact';
+update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000902';
 select isnt(
-  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000901'),
+  (select verified_at from public.agencies where id = 'a0000000-0000-4000-8000-000000000902'),
   null,
   'approving again brings the mark back'
 );
@@ -542,6 +573,9 @@ select results_eq(
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated"}', true);
 set local role authenticated;
+insert into public.agency_verification_items (agency_id, requirement, checked_at)
+  select 'a0000000-0000-4000-8000-000000000903', r, now()
+  from unnest(array['tourism_license', 'commercial_registration', 'company_identity', 'office_contact', 'authorized_representative']) r;
 update public.agency_verifications set status = 'approved' where agency_id = 'a0000000-0000-4000-8000-000000000903';
 reset role;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);

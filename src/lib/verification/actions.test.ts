@@ -126,18 +126,25 @@ beforeEach(() => {
 });
 
 describe("saveAgencyVerification (AC-15, AC-16, AC-19)", () => {
-  it("asks before approving with unchecked items, then saves once confirmed", async () => {
+  it("refuses approving with an unchecked requirement, and approves once all are checked", async () => {
     state.items = [{ requirement: "tourism_license", checked_at: "2026-11-20T10:00:00Z" }];
-    const asked = await saveAgencyVerification(
-      null,
-      form({ agencyId: AGENCY, status: "approved", notes: "" }),
-    );
-    expect(asked).toEqual({ ok: false, code: "unchecked_items" });
-    expect(writes).not.toHaveBeenCalled();
-
-    const saved = await saveAgencyVerification(
+    const refused = await saveAgencyVerification(
       null,
       form({ agencyId: AGENCY, status: "approved", notes: "", confirmUnchecked: "on" }),
+    );
+    expect(refused).toEqual({ ok: false, code: "unchecked_items" });
+    expect(writes).not.toHaveBeenCalled();
+
+    state.items = [
+      "tourism_license",
+      "commercial_registration",
+      "company_identity",
+      "office_contact",
+      "authorized_representative",
+    ].map((requirement) => ({ requirement, checked_at: "2026-11-20T10:00:00Z" }));
+    const saved = await saveAgencyVerification(
+      null,
+      form({ agencyId: AGENCY, status: "approved", notes: "" }),
     );
     expect(saved).toEqual({ ok: true, data: { status: "approved" } });
     expect(writes).toHaveBeenCalledWith("agency_verifications", "update", {
@@ -159,6 +166,14 @@ describe("saveAgencyVerification (AC-15, AC-16, AC-19)", () => {
       code: "ban_sync_failed",
     });
     expect(syncBans).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes the database's approval refusal through", async () => {
+    state.record = { status: "approved" };
+    state.updateError = { code: "P0001", message: "unchecked_items" };
+    await expect(
+      saveAgencyVerification(null, form({ agencyId: AGENCY, status: "approved", notes: "x" })),
+    ).resolves.toEqual({ ok: false, code: "unchecked_items" });
   });
 
   it("returns not_found for a missing record", async () => {

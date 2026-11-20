@@ -8,7 +8,7 @@ import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
-import { checkedCount, matchesDocumentType, needsUncheckedConfirmation } from "./logic";
+import { approvalBlocked, checkedCount, matchesDocumentType } from "./logic";
 import {
   DOCUMENT_EXTENSIONS,
   documentRefSchema,
@@ -98,8 +98,8 @@ async function readItem(supabase: Supabase, agencyId: string, requirement: strin
 // ------------------------------------------------------------------------------- record
 
 /**
- * AC-15, AC-16, AC-19: status and notes. Moving into Approved with an unchecked item needs the
- * confirmation tick. Every save with status Suspended re syncs the agency login's ban (the trigger
+ * AC-15, AC-16, AC-19: status and notes. Moving into Approved needs every requirement checked
+ * (amended 2026-11-20). Every save with status Suspended re syncs the agency login's ban (the trigger
  * disabled the agency in the same transaction), so a retry after `ban_sync_failed` converges.
  */
 export async function saveAgencyVerification(
@@ -113,10 +113,9 @@ export async function saveAgencyVerification(
     agencyId: field(formData, "agencyId"),
     status: field(formData, "status"),
     notes: field(formData, "notes"),
-    confirmUnchecked: field(formData, "confirmUnchecked") || undefined,
   });
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
-  const { agencyId, status, notes, confirmUnchecked } = parsed.data;
+  const { agencyId, status, notes } = parsed.data;
 
   const { data: record, error: recordError } = await guard.supabase
     .from("agency_verifications")
@@ -126,7 +125,8 @@ export async function saveAgencyVerification(
   if (recordError) return refusal(recordError, "saveAgencyVerification read");
   if (!record) return fail("not_found");
 
-  if (status === "approved" && !confirmUnchecked) {
+  // The database refuses it too (`unchecked_items`); asking first skips a doomed write.
+  if (status === "approved" && record.status !== "approved") {
     const { data: items, error: itemsError } = await guard.supabase
       .from("agency_verification_items")
       .select("requirement, checked_at")
@@ -141,13 +141,7 @@ export async function saveAgencyVerification(
         checkedAt: item.checked_at,
       })),
     );
-    if (
-      needsUncheckedConfirmation({
-        from: record.status as VerificationStatus,
-        to: status,
-        checked,
-      })
-    ) {
+    if (approvalBlocked({ from: record.status as VerificationStatus, to: status, checked })) {
       return fail("unchecked_items");
     }
   }
