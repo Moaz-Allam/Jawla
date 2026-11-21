@@ -481,7 +481,20 @@ in `project-overview.md` §6).*
   locked while Approved, item writes lock the record row so an approval and an untick cannot both pass,
   approved records without every check moved to Under review). App: the confirmation tick is gone; the
   form says how many are checked; `unchecked_items` and `verification_approved` messages. pgTAP 090 (83).
-- **Next:** position 11 admin operations (spec 0009), then 12, G2, 13; launch November 28, 2026. Owner
+- **2026-11-21:** Position 11 built on `pos/11-admin-operations` (spec 0009, one slice, migration
+  `admin_operations`): settlements with their trigger, payments hold trigger, guard, backfill, and batch
+  function; append only booking notes; the operations job (eligibility, CONFIRMED -> COMPLETED);
+  `api.admin_cancel_booking` with admin branches in the bookings, payments, and refunds guards;
+  `admin_search_bookings`, `admin_payment_counts`, `admin_list_settlements`; the cancellation email kind.
+  App: `/admin/bookings` and its detail page, `/admin/payments`, `/admin/settlements`, the audit booking
+  filter, the tourist booking page refund line for these cancels, `customer` stripped from analytics.
+  pgTAP 1027 (100: 98, 101 race: 8). The race test caught a real bug before review: the refund guard's
+  new "only an admin cancel creates `booking_cancelled` refunds" check also blocked the system's later
+  updates of those refunds (provider id, REFUNDED); fixed to inserts only, with a pgTAP case. Calls made
+  without asking: the backfill covers only bookings that reached CONFIRMED (system cancels before
+  confirming get none); test files are `100` and `101` (`080`, `081` taken); a settlements list function
+  (totals in SQL, as the spec's value sourcing asks).
+- **Next:** finish position 11 (reviews, merge), then 12, G2, 13; launch November 28, 2026. Owner
   checks still open: XPay test mode end to end (launch condition), Q24 reply, S15 Vault secret, the
   WhatsApp number in Preview (S7), Auth minimum password length 12. Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);

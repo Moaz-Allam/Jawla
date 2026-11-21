@@ -11,6 +11,8 @@ import { SupportLine } from "@/components/checkout/support-line";
 import { LegalFooter } from "@/components/legal/legal-links";
 import { PublicHeader } from "@/components/public/public-header";
 import { Itinerary } from "@/components/trips/itinerary";
+import { brand } from "@/config/brand";
+import { platform } from "@/config/platform";
 import { buttonClasses } from "@/components/ui/button";
 import { CalendarIcon, ClockIcon } from "@/components/ui/icons";
 import { Link, redirect } from "@/i18n/navigation";
@@ -156,6 +158,35 @@ export default async function BookingPage({ params, searchParams }: Props) {
     content = (
       <Card>
         <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("cancelledTitle")}</h1>
+        {booking.cancelRefund &&
+          (booking.cancelledBy === "customer" ||
+            booking.cancelledBy === "agency" ||
+            booking.cancelledBy === "admin") && (
+            <>
+              {/* Spec 0009 AC-13: who cancelled and the same refund line as the email. */}
+              <p className="text-body text-ink">
+                {t(`cancelledBy.${booking.cancelledBy}`, { brand: brand.name[locale] })}
+              </p>
+              <p role="status" className="text-body text-ink">
+                <span dir="auto">
+                  {booking.cancelRefund === "full"
+                    ? t("cancelRefundFull", {
+                        amount: money(
+                          booking.refund ?? {
+                            amountPiasters: booking.totalPiasters,
+                            currency: "EGP",
+                          },
+                          locale,
+                        ),
+                        days: formatNumber(platform.refundDaysEstimate, locale),
+                      })
+                    : booking.cancelRefund === "already"
+                      ? t("cancelRefundAlready")
+                      : t("cancelRefundNone")}
+                </span>
+              </p>
+            </>
+          )}
         <p className="text-small text-ink-muted" dir="auto">
           {t("reference")}: {booking.reference}
         </p>

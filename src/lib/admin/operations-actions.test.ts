@@ -12,7 +12,7 @@ const state = {
   rpcError: null as { code: string; message: string; details?: string } | null,
   insertError: null as { code: string; message: string } | null,
 };
-const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) =>
+const rpc = vi.fn<(name: string, args: Record<string, unknown>) => Promise<unknown>>(async () =>
   state.rpcError ? { data: null, error: state.rpcError } : { data: state.rpcResult, error: null },
 );
 const inserted = vi.fn();
@@ -35,7 +35,9 @@ const supabase = {
   }),
 };
 
-const requestRefund = vi.fn(async (_id: string) => "requested" as const);
+const requestRefund = vi.fn<(id: string) => Promise<"requested" | "failed">>(
+  async () => "requested",
+);
 const sendBookingEmails = vi.fn(async () => 1);
 const sendOpsAlert = vi.fn(async () => undefined);
 const raiseAlert = vi.fn();

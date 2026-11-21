@@ -4,12 +4,17 @@ import { buttonClasses } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { describeChanges, formatCairo } from "@/lib/admin/audit-format";
 import { parsePage } from "@/lib/admin/paging";
+import { bookingAuditIds } from "@/lib/admin/operations-queries";
 import { AUDIT_ENTITIES, type AuditEntityFilter, listAudit } from "@/lib/admin/queries";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = {
-  searchParams: Promise<{ page?: string | string[]; entityType?: string | string[] }>;
+  searchParams: Promise<{
+    page?: string | string[];
+    entityType?: string | string[];
+    booking?: string | string[];
+  }>;
 };
 
 function parseEntity(raw: string | string[] | undefined): AuditEntityFilter | null {
@@ -25,10 +30,21 @@ export default async function AuditPage({ searchParams }: Props) {
   const query = await searchParams;
   const page = parsePage(query.page);
   const entity = parseEntity(query.entityType);
+  // Spec 0009 AC-3: every entry of one booking, its payments, refunds, and settlement.
+  const rawBooking =
+    (Array.isArray(query.booking) ? query.booking[0] : query.booking)?.trim().toUpperCase() ?? "";
+  const booking = /^BK-[0-9A-HJKMNP-TV-Z]{6}$/.test(rawBooking) ? rawBooking : null;
+  const supabase = await createClient();
+  const entityIds = booking ? await bookingAuditIds(supabase, booking) : null;
   const t = await getTranslations({ locale: "en", namespace: "admin.audit" });
   const tVerification = await getTranslations({ locale: "en", namespace: "admin.verification" });
-  const { rows, total, names } = await listAudit(await createClient(), page, entity, (key) =>
-    tVerification.has(`requirements.${key}`) ? tVerification(`requirements.${key}`) : key,
+  const { rows, total, names } = await listAudit(
+    supabase,
+    page,
+    entity,
+    (key) =>
+      tVerification.has(`requirements.${key}`) ? tVerification(`requirements.${key}`) : key,
+    entityIds,
   );
   const fieldLabel = (field: string) => (t.has(`fields.${field}`) ? t(`fields.${field}`) : field);
   const entityLabel = (type: string) => (t.has(`entity.${type}`) ? t(`entity.${type}`) : type);
@@ -38,6 +54,11 @@ export default async function AuditPage({ searchParams }: Props) {
       <header>
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("title")}</h1>
         <p className="mt-2 max-w-2xl text-body text-ink-muted">{t("intro")}</p>
+        {booking && (
+          <p className="mt-2 text-body font-semibold text-ink">
+            {t("bookingFilter", { reference: booking })}
+          </p>
+        )}
       </header>
 
       <form method="get" className="flex flex-wrap items-end gap-3">
@@ -51,6 +72,7 @@ export default async function AuditPage({ searchParams }: Props) {
             ))}
           </SelectField>
         </div>
+        {booking && <input type="hidden" name="booking" value={booking} />}
         <button type="submit" className={buttonClasses("secondary")}>
           {t("apply")}
         </button>
@@ -131,7 +153,7 @@ export default async function AuditPage({ searchParams }: Props) {
         page={page}
         total={total}
         path="/admin/audit"
-        query={entity ? { entityType: entity } : {}}
+        query={{ ...(entity ? { entityType: entity } : {}), ...(booking ? { booking } : {}) }}
       />
     </div>
   );

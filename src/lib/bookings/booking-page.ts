@@ -40,6 +40,11 @@ export type BookingPageData = {
   agencyName: string;
   latestPayment: { status: PaymentStatus; createdAt: string } | null;
   refund: { amountPiasters: number; currency: string } | null;
+  /**
+   * Spec 0009 AC-13: for a cancel made by an admin for the tourist, the agency, or Leal, which refund
+   * line applies (the same as the cancellation email); null otherwise.
+   */
+  cancelRefund: "full" | "none" | "already" | null;
 };
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
@@ -47,7 +52,7 @@ const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, 
   trip:trips(title, slug, pickup_area, pickup_instructions, itinerary),
   agency:agencies(name),
   payments(status, created_at),
-  refunds(amount_piasters, currency, created_at)`;
+  refunds(amount_piasters, currency, created_at, reason)`;
 
 /** The booking when one of the two tokens matches, else null (the page renders the 404 page). */
 export async function loadBookingPage(
@@ -111,6 +116,14 @@ export async function loadBookingPage(
         ? { status: latest.status as PaymentStatus, createdAt: latest.created_at }
         : null,
       refund: refund ? { amountPiasters: refund.amount_piasters, currency: refund.currency } : null,
+      cancelRefund:
+        data.cancelled_by && data.cancelled_by !== "system" && data.status.endsWith("_CANCELLED")
+          ? (data.refunds ?? []).some((row) => row.reason === "booking_cancelled")
+            ? "full"
+            : (data.refunds ?? []).some((row) => row.reason !== "duplicate_payment")
+              ? "already"
+              : "none"
+          : null,
     },
   };
 }

@@ -192,6 +192,7 @@ export const AUDIT_ENTITIES = [
   "agency_media",
   "agency_verification",
   "agency_verification_item",
+  "settlement",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 
@@ -312,6 +313,8 @@ export async function listAudit(
   entity: AuditEntityFilter | null,
   /** Spec 0006 slice 08b: a verification item is named "agency, requirement label". */
   requirementLabel: (requirement: string) => string = (requirement) => requirement,
+  /** Spec 0009 AC-3: only the entries of one booking (its payments, refunds, and settlement). */
+  entityIds: string[] | null = null,
 ) {
   const { from, to } = pageRange(page);
   let query = supabase
@@ -324,6 +327,7 @@ export async function listAudit(
     .order("id", { ascending: false })
     .range(from, to);
   if (entity) query = query.eq("entity_type", entity);
+  if (entityIds) query = query.in("entity_id", entityIds.length > 0 ? entityIds : ["none"]);
   const { data, count, error } = await query;
   if (error) failed("listAudit", error);
 
@@ -346,6 +350,10 @@ export async function listAudit(
       row.entity_type === "refund"
     ) {
       moneyIds[row.entity_type].add(row.entity_id);
+    }
+    if (row.entity_type === "settlement") {
+      const bookingId = valueOf(row, "booking_id");
+      if (bookingId) moneyIds.booking.add(bookingId);
     }
     if (row.actor_user_id) staffIds.add(row.actor_user_id);
     if (row.entity_type === "staff") staffIds.add(row.entity_id);
@@ -443,6 +451,10 @@ export async function listAudit(
       case "payment":
       case "refund":
         return references.get(row.entity_id) ?? null;
+      case "settlement": {
+        const bookingId = valueOf(row, "booking_id");
+        return bookingId ? (references.get(bookingId) ?? null) : null;
+      }
       default:
         return null;
     }

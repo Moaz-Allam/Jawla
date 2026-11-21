@@ -428,7 +428,7 @@ Tracer bullet, in three lettered slices that match build plan positions 03, 04, 
 - [ ] Q17 stays open for position 10: cancelling a departure that has bookings
 - [ ] Position 07: agency read access to its departures and bookings (names and counts only, brief §23), and the inventory UI for brief tests 5 and 6
 - [ ] Position 10 (deferred): reference plus email lookup, customer cancellation, `token_version` revocation
-- [ ] Position 11: settlement records for confirmed bookings (backfill), marking manual refunds `REFUNDED`, `COMPLETED` after departure, booking search that applies the expiry rule
+- [x] Position 11: settlement records for confirmed bookings (backfill), marking manual refunds `REFUNDED`, `COMPLETED` after departure, booking search that applies the expiry rule (spec 0009, 2026-11-21)
 - [ ] Apple Pay through XPay: it works on hosted checkout once XPay turns it on for the account, with no domain step for hosted (`apple_pay` method)
 - [x] Gate G1 fresh security review (2026-10-11, `docs/reviews/2026-10-11-g1-security-review.md`): the service role checkout path, token derivation, webhook verification, refund paths, rate limits, grants on the new tables and functions; the code side findings were fixed on 2026-10-12
 - [ ] `/sync`: `posthog-node` 5.54.1 moves from planned to installed; vendored skills with commits; Resend and Cloudflare MCP; the email and payment lint rules; `pg_net` and the two pg_cron jobs
