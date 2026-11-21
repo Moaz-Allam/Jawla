@@ -72,6 +72,7 @@ function due(row: {
 /** AC-13: the refund line of a cancellation, from the booking's refunds. */
 function cancellationRefund(
   refunds: { amount_piasters: number; currency: string; reason: string | null }[],
+  freeCancellationHours: number,
 ): Parameters<typeof cancellationEmail>[0]["refund"] {
   const ours = refunds.find((refund) => refund.reason === "booking_cancelled");
   if (ours) {
@@ -83,7 +84,7 @@ function cancellationRefund(
   }
   return refunds.some((refund) => refund.reason !== "duplicate_payment")
     ? { kind: "already" }
-    : { kind: "none" };
+    : { kind: "none", hours: freeCancellationHours };
 }
 
 function supportUrl(reference: string, locale: "en" | "ar"): string | null {
@@ -206,7 +207,7 @@ export async function sendBookingEmails(
             : row.cancelled_by === "agency"
               ? "agency"
               : "admin",
-        refund: cancellationRefund(row.refunds ?? []),
+        refund: cancellationRefund(row.refunds ?? [], row.free_cancellation_hours),
         bookingUrl,
         supportUrl: support,
       });

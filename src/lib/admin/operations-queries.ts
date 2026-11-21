@@ -387,6 +387,20 @@ export async function listSettlements(
     p_offset: from,
   });
   if (error) failed("listSettlements", error);
+  // A page past the end has no rows to carry the totals: read them from the first row instead.
+  let totals = data[0];
+  if (!totals && from > 0) {
+    const first = await supabase.rpc("admin_list_settlements", {
+      p_status: query.status === "all" ? undefined : query.status,
+      p_agency_id: query.agency ?? undefined,
+      p_from: query.from ?? undefined,
+      p_to: query.to ?? undefined,
+      p_limit: 1,
+      p_offset: 0,
+    });
+    if (first.error) failed("listSettlements totals", first.error);
+    totals = first.data[0];
+  }
   return {
     rows: data.map((row) => ({
       id: row.id,
@@ -406,8 +420,8 @@ export async function listSettlements(
       payoutReference: row.payout_reference,
       paidOn: row.paid_on,
     })),
-    total: data[0]?.total_count ?? 0,
-    totalAmountPiasters: data[0]?.total_amount_piasters ?? 0,
+    total: totals?.total_count ?? 0,
+    totalAmountPiasters: totals?.total_amount_piasters ?? 0,
   };
 }
 

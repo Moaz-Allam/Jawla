@@ -83,10 +83,10 @@ alter table public.booking_notes enable row level security;
 revoke all on public.settlements, public.booking_notes from anon, authenticated, service_role;
 
 -- authenticated: RLS (admins only) and the guards decide. booking_refunded_at is never in the
--- update grant: only the payments trigger sets it (AC-8).
+-- update grant: only the payments trigger sets it (AC-8). processing_at and settled_at belong to the
+-- guard too (security review 11): an admin's own times could never forge a payout date.
 grant select on public.settlements to authenticated;
-grant update (status, hold_reason, payout_reference, paid_on, processing_at, settled_at)
-  on public.settlements to authenticated;
+grant update (status, hold_reason, payout_reference, paid_on) on public.settlements to authenticated;
 grant select, insert on public.booking_notes to authenticated;
 
 -- ============================================================================ settlement guard
@@ -181,6 +181,9 @@ begin
   end if;
 
   if new.status is distinct from old.status then
+    -- The guard owns these times: each move below sets only its own.
+    new.processing_at := old.processing_at;
+    new.settled_at := old.settled_at;
     if v_caller = 'system' then
       if not (old.status = 'NOT_ELIGIBLE' and new.status = 'ELIGIBLE' and old.eligible_at <= now()) then
         raise exception using message = 'invalid_transition', detail = 'The job only makes a settlement eligible, on time.';
@@ -311,8 +314,12 @@ begin
     if old.status <> 'CONFIRMED'
       or (new.status, new.cancelled_by) not in (
         ('CUSTOMER_CANCELLED', 'customer'), ('AGENCY_CANCELLED', 'agency'), ('ADMIN_CANCELLED', 'admin'))
+      or new.cancelled_by is null
       or new.cancellation_reason is null
-      or old.departs_at + interval '24 hours' <= clock_timestamp() then
+      or old.departs_at + interval '24 hours' <= clock_timestamp()
+      -- Set only by api.admin_cancel_booking for this booking (security review 11): a future write
+      -- grant on bookings could never reach this branch.
+      or current_setting('leal.admin_cancel', true) is distinct from new.id::text then
       raise exception using message = 'invalid_transition', detail = 'An admin only cancels a confirmed booking before departure + 24 hours.';
     end if;
     if (to_jsonb(new) - v_fixed) is distinct from (to_jsonb(old) - v_fixed) then
@@ -462,6 +469,7 @@ begin
   -- transaction cancels the booking (its cancelled_at is this transaction's now()).
   if v_caller = 'admin' then
     if not (old.status = 'PAID' and new.status = 'REFUND_PENDING')
+      or current_setting('leal.admin_cancel', true) is distinct from new.booking_id::text
       or (to_jsonb(new) - array['status', 'updated_at']) is distinct from (to_jsonb(old) - array['status', 'updated_at'])
       or not exists (
         select 1 from public.bookings b
@@ -569,6 +577,7 @@ begin
   -- this same transaction cancels the booking. The snapshot checks below still apply.
   if v_caller = 'admin' and (
     new.reason is distinct from 'booking_cancelled' or new.created_by is distinct from auth.uid()
+    or current_setting('leal.admin_cancel', true) is distinct from new.booking_id::text
     or not exists (
       select 1 from public.bookings b
       where b.id = new.booking_id
@@ -627,6 +636,113 @@ begin
 
   new.updated_at := now();
   return new;
+end;
+$$;
+
+-- ============================================================================ refund results
+-- `payments`'s apply_refund_result, unchanged except one rule: a dashboard refund copies the
+-- booking's cancellation reason only for a system cancel. An admin's cancel reason is free text
+-- and must never be read as a system code (security review 11).
+create or replace function api.apply_refund_result(
+  p_provider text,
+  p_provider_refund_id text,
+  p_payment_intent_id text,
+  p_succeeded boolean,
+  p_event_id text,
+  p_event_type text,
+  p_livemode boolean
+)
+returns table (outcome text, booking_id uuid, refund_id uuid)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  v_refund_id uuid;
+  v_payment_id uuid;
+  v_booking_id uuid;
+  v_booking public.bookings;
+  v_payment public.payments;
+  v_refund public.refunds;
+  v_event_row uuid;
+  v_duplicate boolean := false;
+  v_outcome text := 'noop';
+begin
+  if p_provider is null or p_provider not in ('xpay', 'fake') or p_succeeded is null
+    or (p_provider_refund_id is null and p_payment_intent_id is null) then
+    raise exception using message = 'invalid_result', detail = 'A refund result names its provider, a refund or payment, and success.';
+  end if;
+
+  if p_provider_refund_id is not null then
+    select r.id, r.payment_id, r.booking_id into v_refund_id, v_payment_id, v_booking_id
+    from public.refunds r join public.payments p on p.id = r.payment_id
+    where r.provider_refund_id = p_provider_refund_id and p.provider = p_provider;
+  end if;
+  if v_payment_id is null and p_payment_intent_id is not null then
+    select p.id, p.booking_id into v_payment_id, v_booking_id
+    from public.payments p where p.provider = p_provider and p.provider_payment_id = p_payment_intent_id;
+  end if;
+  if v_payment_id is null then
+    raise exception using message = 'payment_not_found', detail = 'No payment matches this refund.';
+  end if;
+
+  if p_event_id is not null then
+    insert into public.payment_events (provider, event_id, event_type, payment_id, livemode, outcome)
+      values (p_provider, p_event_id, coalesce(p_event_type, 'unknown'), v_payment_id, coalesce(p_livemode, false), 'applied')
+      on conflict (provider, event_id) do nothing
+      returning id into v_event_row;
+    v_duplicate := v_event_row is null;
+  end if;
+
+  -- Lock order: booking, payment, refund.
+  select b.* into v_booking from public.bookings b where b.id = v_booking_id for update;
+  select p.* into v_payment from public.payments p where p.id = v_payment_id for update;
+  if v_refund_id is null then
+    select r.id into v_refund_id from public.refunds r
+    where r.payment_id = v_payment_id and r.status = 'REFUND_PENDING'
+      and (r.provider_refund_id is null or p_provider_refund_id is null or r.provider_refund_id = p_provider_refund_id);
+  end if;
+  if v_refund_id is not null then
+    select r.* into v_refund from public.refunds r where r.id = v_refund_id for update;
+  end if;
+
+  if not v_duplicate then
+    if v_refund.id is null and v_payment.status = 'PAID' then
+      -- Not ours: a refund made in the provider's dashboard.
+      update public.payments p set status = 'REFUND_PENDING' where p.id = v_payment_id returning * into v_payment;
+      insert into public.refunds (payment_id, booking_id, amount_piasters, currency, status, reason, provider_refund_id, requested_at)
+        values (
+          v_payment_id, v_booking_id, v_payment.paid_amount_piasters, v_payment.paid_currency, 'REFUND_PENDING',
+          case when v_booking.cancelled_by = 'system'
+              and v_booking.cancellation_reason in ('seats_unavailable', 'departure_unavailable', 'amount_mismatch', 'duplicate_payment')
+            then v_booking.cancellation_reason end,
+          p_provider_refund_id, now()
+        )
+        returning * into v_refund;
+      v_outcome := 'recorded';
+    elsif v_refund.id is not null and v_refund.provider_refund_id is null and p_provider_refund_id is not null then
+      update public.refunds r
+        set provider_refund_id = p_provider_refund_id, requested_at = coalesce(r.requested_at, now())
+        where r.id = v_refund.id
+        returning * into v_refund;
+      v_outcome := 'recorded';
+    end if;
+
+    if p_succeeded and v_refund.id is not null and v_refund.status = 'REFUND_PENDING' then
+      update public.refunds r set status = 'REFUNDED' where r.id = v_refund.id returning * into v_refund;
+      update public.payments p set status = 'REFUNDED' where p.id = v_payment_id and p.status = 'REFUND_PENDING';
+      v_outcome := 'refunded';
+    end if;
+  end if;
+
+  if v_event_row is not null then
+    update public.payment_events e
+      set outcome = case when v_outcome <> 'noop' then 'applied' else 'duplicate' end, processed_at = now()
+      where e.id = v_event_row;
+  end if;
+
+  return query select v_outcome, v_booking_id, v_refund.id;
 end;
 $$;
 
@@ -1043,8 +1159,10 @@ begin
   if p_initiator is null or p_initiator not in ('customer', 'agency', 'admin') then
     raise exception using message = 'invalid_initiator', detail = 'Customer, agency, or admin.';
   end if;
-  if v_reason is null or char_length(v_reason) not between 1 and 500 then
-    raise exception using message = 'invalid_reason', detail = 'A reason has 1 to 500 characters.';
+  if v_reason is null or char_length(v_reason) not between 1 and 500
+    -- A system code would be read as one (refund labels, dashboard refund adoption).
+    or lower(v_reason) in ('seats_unavailable', 'departure_unavailable', 'amount_mismatch', 'duplicate_payment', 'booking_cancelled') then
+    raise exception using message = 'invalid_reason', detail = 'A reason has 1 to 500 characters of your own words.';
   end if;
 
   select b.* into v_booking from public.bookings b where b.id = p_booking_id for update;
@@ -1078,6 +1196,9 @@ begin
     raise exception using message = 'outcome_changed', detail = json_build_object('percent', v_percent)::text;
   end if;
 
+  -- The guards' admin branches accept this booking only while this marker names it.
+  perform set_config('leal.admin_cancel', v_booking.id::text, true);
+
   update public.bookings b
   set status = case p_initiator
       when 'customer' then 'CUSTOMER_CANCELLED'
@@ -1097,6 +1218,7 @@ begin
     select s.status in ('PROCESSING', 'SETTLED') into v_after
     from public.settlements s where s.booking_id = v_booking.id;
   end if;
+  perform set_config('leal.admin_cancel', '', true);
 
   return query select
     'cancelled'::text, v_refund_id, v_percent,

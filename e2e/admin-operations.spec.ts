@@ -137,3 +137,30 @@ test("an admin finds, notes, and cancels a booking with a refund, and marks anot
   await page.goto("/admin/payments?tab=refunded");
   await expect(page.getByRole("row").filter({ hasText: cancelled })).toBeVisible();
 });
+
+// AC-16 also asks for desktop: the three operations pages at 1280 pixels, with their filters and
+// navigation in place.
+test.describe("desktop", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, hasTouch: false });
+
+  test("the admin operations pages work at desktop width (spec 0009 AC-1, AC-4, AC-9, AC-16)", async ({
+    page,
+  }) => {
+    await signIn(page, seeded.admin.email, seeded.admin.password());
+    await expectPath(page, "/admin/agencies");
+    const nav = page.getByRole("navigation", { name: "Admin" });
+    await nav.getByRole("link", { name: "Bookings" }).click();
+    await expectPath(page, "/admin/bookings");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bookings");
+    await expect(page.getByLabel("Status")).toBeVisible();
+    await nav.getByRole("link", { name: "Payments" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payments");
+    await expect(page.getByRole("link", { name: /^All \(\d+\)$/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await nav.getByRole("link", { name: "Settlements" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settlements");
+    await expect(page.getByLabel("Status")).toHaveValue("ELIGIBLE");
+  });
+});

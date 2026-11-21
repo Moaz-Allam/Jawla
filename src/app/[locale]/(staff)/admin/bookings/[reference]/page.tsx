@@ -7,7 +7,7 @@ import { bookingDetail, type SettlementView } from "@/lib/admin/operations-queri
 import { requireStaffPage } from "@/lib/auth/session";
 import { confirmingPayment, isCancellable } from "@/lib/bookings/cancellation";
 import { REFERENCE_PATTERN } from "@/lib/bookings/schemas";
-import { displayStatus } from "@/lib/bookings/status";
+import { holdEndedWithoutPayment } from "@/lib/bookings/status";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
@@ -68,7 +68,18 @@ export default async function AdminBookingPage({ params }: Props) {
   const tCancel = await getTranslations({ locale: "en", namespace: "admin.ops.cancel" });
   const tDeparture = await getTranslations({ locale: "en", namespace: "admin.departure" });
 
-  const status = displayStatus(booking.status, booking.holdExpiresAt);
+  // AC-2: "Expired" exactly as the list and the database say it (a hold past its time with no open
+  // payment), never the plain hold time.
+  const latestPayment = booking.payments.at(-1);
+  const status = holdEndedWithoutPayment(
+    booking.status,
+    booking.holdExpiresAt,
+    latestPayment
+      ? { status: latestPayment.status, createdAt: latestPayment.createdAt }
+      : undefined,
+  )
+    ? "EXPIRED"
+    : booking.status;
   const confirming = confirmingPayment(booking.payments);
   const refundedOutside =
     booking.status === "CONFIRMED" &&
@@ -400,6 +411,7 @@ export default async function AdminBookingPage({ params }: Props) {
               confirming.paid ?? { amountPiasters: booking.totalPiasters, currency: "EGP" },
             )}
             alreadyRefunded={refundedOutside}
+            renderedAt={new Date().toISOString()}
           />
         ) : (
           <p className="text-body text-ink-muted">{tCancel("notCancellable")}</p>

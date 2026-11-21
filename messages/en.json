@@ -810,7 +810,7 @@
       "settlement_refunded": "Booking {reference} was refunded, so its settlement cannot be processed, settled, or released.",
       "invalid_reference": "Enter a payout reference of 1 to 120 characters.",
       "invalid_paid_on": "Pick a payout date between the booking date and today.",
-      "invalid_reason": "Enter a reason of 1 to 500 characters.",
+      "invalid_reason": "Enter a reason of 1 to 500 characters in your own words.",
       "invalid_action": "Choose an action.",
       "too_many": "Pick at most 100 settlements at a time.",
       "mixed_agencies": "Pick settlements of one agency at a time, so one transfer covers them.",
@@ -1332,7 +1332,8 @@
         "added": "Note added.",
         "empty": "No notes yet.",
         "by": "{author}, {date}",
-        "former": "Former staff member"
+        "former": "Former staff member",
+        "hint": "Up to 1000 characters. Don't paste the tourist's phone or email: notes are kept after their details are erased."
       },
       "cancel": {
         "title": "Cancel booking",
@@ -1347,7 +1348,7 @@
         "reasonHint": "Up to 500 characters. Never shown to the tourist.",
         "fullRefund": "Refund in full anyway",
         "outcomeFull": "Outcome: full refund of {amount}, requested from XPay. The seats are freed at once.",
-        "outcomeNone": "Outcome: no refund (cancelled within 24 hours of departure). The seats are freed at once and the agency is still owed.",
+        "outcomeNone": "Outcome: no refund (cancelled within {hours} hours of departure). The seats are freed at once and the agency is still owed.",
         "outcomeAlready": "Outcome: already refunded in XPay; no new refund. The seats are freed at once.",
         "submit": "Cancel booking",
         "confirmTitle": "Cancel {reference}?",
@@ -1714,7 +1715,7 @@
         "admin": "Your booking was cancelled by {brand}."
       },
       "refundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
-      "refundNone": "No refund applies because it was cancelled within 24 hours of departure.",
+      "refundNone": "No refund applies because it was cancelled within {hours} hours of departure.",
       "refundAlready": "Your payment was already refunded."
     }
   },
@@ -1759,7 +1760,7 @@
       "admin": "Your booking was cancelled by {brand}."
     },
     "cancelRefundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
-    "cancelRefundNone": "No refund applies because it was cancelled within 24 hours of departure.",
+    "cancelRefundNone": "No refund applies because it was cancelled within {hours} hours of departure.",
     "cancelRefundAlready": "Your payment was already refunded."
   },
   "compare": {

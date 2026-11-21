@@ -23,6 +23,7 @@ export function NoteForm({ bookingId }: { bookingId: string }) {
       {state?.ok && <Notice tone="success">{t("added")}</Notice>}
       <TextAreaField
         label={t("label")}
+        hint={t("hint")}
         name="body"
         id={`note-${bookingId}`}
         rows={3}

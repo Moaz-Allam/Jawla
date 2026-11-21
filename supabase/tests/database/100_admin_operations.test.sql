@@ -5,7 +5,7 @@
 -- the guards' admin branches, the backfill, and who may read or call what. Races live in 101.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(98);
+select plan(111);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -131,8 +131,15 @@ insert into ids select 'h1', h.booking_id
 from api.checkout_create_hold('f0000000-0000-4000-8000-000000000111', 1, 0, encode(sha256(convert_to('121', 'UTF8')), 'hex'), 'en', 10, 24, 10, 2, 0, 24, null) h;
 insert into ids select 'h2', h.booking_id
 from api.checkout_create_hold('f0000000-0000-4000-8000-000000000111', 1, 0, encode(sha256(convert_to('122', 'UTF8')), 'hex'), 'en', 10, 24, 10, 2, 0, 24, null) h;
+insert into ids select 'h3', h.booking_id
+from api.checkout_create_hold('f0000000-0000-4000-8000-000000000111', 1, 0, encode(sha256(convert_to('123', 'UTF8')), 'hex'), 'en', 10, 24, 10, 2, 0, 24, null) h;
+select api.checkout_save_details((select id from ids where name = 'h3'), 'lead.123@example.com', '+201001230123', 'EG',
+  '[{"full_name": "Traveler 123 1", "type": "adult"}]');
+insert into ids select 'h3p', s.payment_id from api.checkout_start_payment((select id from ids where name = 'h3'), 'fake', 3, 10, 3) s;
+select api.checkout_payment_session((select id from ids where name = 'h3p'), 's-123', 'https://pay.example/s-123');
 set local session_replication_role = replica;
-update public.bookings set hold_expires_at = now() - interval '1 minute' where id = (select id from ids where name = 'h2');
+update public.bookings set hold_expires_at = now() - interval '1 minute'
+  where id in ((select id from ids where name = 'h2'), (select id from ids where name = 'h3'));
 set local session_replication_role = origin;
 
 -- ---------------------------------------------------------------- privileges (AC-15, rule 3)
@@ -151,8 +158,8 @@ select is(
       and has_column_privilege('authenticated', 'public.settlements', c.column_name, 'UPDATE')
     order by 1
   ),
-  array['hold_reason', 'paid_on', 'payout_reference', 'processing_at', 'settled_at', 'status'],
-  'admins update only the settlement workflow columns, never booking_refunded_at or amounts'
+  array['hold_reason', 'paid_on', 'payout_reference', 'status'],
+  'admins update only the settlement workflow columns, never booking_refunded_at, times, or amounts'
 );
 select ok(
   not has_table_privilege('authenticated', 'public.settlements', 'INSERT')
@@ -268,19 +275,18 @@ select throws_ok(
   'not even the system makes a settlement eligible early'
 );
 
--- ---------------------------------------------------------------- the expiry rule (AC-2)
-select results_eq(
-  $$ select ids.name, (b.status in ('CHECKOUT_HOLD', 'PAYMENT_PENDING') and b.hold_expires_at <= now()
-       and not exists (select 1 from public.payments p where p.booking_id = b.id
-         and (p.status = 'PENDING' or (p.status = 'CREATED' and p.created_at > now() - interval '60 seconds'))))
-     from ids join public.bookings b on b.id = ids.id where ids.name in ('h1', 'h2', 'b1') order by ids.name $$,
-  $$ values ('b1', false), ('h1', false), ('h2', true) $$,
-  'expired: a hold past its time with no open payment (the same fixtures as status.test.ts)'
-);
-
 -- ---------------------------------------------------------------- admin session
 select pg_temp.as_admin();
 set local role authenticated;
+
+-- The expiry rule (AC-2), read from the search itself: a hold past its time with an open payment is not
+-- expired (exactly holdEndedWithoutPayment; the same cases as operations.test.ts).
+select results_eq(
+  $$ select ids.name, s.expired from ids join public.admin_search_bookings(p_limit => 100) s on s.id = ids.id
+     where ids.name in ('b1', 'h1', 'h3') order by ids.name $$,
+  $$ values ('b1', false), ('h1', false), ('h3', false) $$,
+  'a hold past its time with an open payment is not expired; listed by default'
+);
 
 -- The search (AC-1).
 select is(
@@ -515,6 +521,11 @@ select throws_ok(
   'a cancel needs a reason'
 );
 select throws_ok(
+  $$ select api.admin_cancel_booking((select id from ids where name = 'b2'), 'agency', 'Duplicate_Payment', false, 100) $$,
+  'P0001', 'invalid_reason',
+  'a system code is never accepted as an admin''s reason'
+);
+select throws_ok(
   $$ select api.admin_cancel_booking((select id from ids where name = 'b10'), 'customer', 'Too late', false, 0) $$,
   'P0001', 'booking_not_cancellable',
   'a completed booking cannot be cancelled'
@@ -591,6 +602,31 @@ select throws_ok(
 );
 select pg_temp.as_admin();
 set local role authenticated;
+
+-- The settlement guard refuses on its own, without update_settlements (admins can write the table).
+select throws_ok(
+  $$ update public.settlements set status = 'NOT_ELIGIBLE' where booking_id = (select id from ids where name = 'b2') $$,
+  'P0001', 'settlement_refunded',
+  'the guard itself never releases a refunded settlement'
+);
+select throws_ok(
+  $$ update public.settlements set status = 'SETTLED', payout_reference = 'TX-H', paid_on = current_date
+     where booking_id = (select id from ids where name = 'b2') $$,
+  'P0001', 'invalid_transition',
+  'the guard itself never settles a held settlement'
+);
+update public.settlements set status = 'HELD', hold_reason = 'Direct hold' where booking_id = (select id from ids where name = 'b1');
+select throws_ok(
+  $$ update public.settlements set status = 'ELIGIBLE' where booking_id = (select id from ids where name = 'b1') $$,
+  'P0001', 'invalid_transition',
+  'the guard itself releases only to the state the clock gives'
+);
+update public.settlements set status = 'NOT_ELIGIBLE' where booking_id = (select id from ids where name = 'b1');
+select results_eq(
+  $$ select status, hold_reason, processing_at, settled_at from public.settlements where booking_id = (select id from ids where name = 'b1') $$,
+  $$ values ('NOT_ELIGIBLE', null::text, null::timestamptz, null::timestamptz) $$,
+  'a direct release clears the hold and leaves no payout times'
+);
 
 -- b3: customer, within 24 hours: no refund; the settlement is unchanged.
 reset role;
@@ -690,6 +726,18 @@ select throws_ok(
   '42501', null,
   'an admin cannot cancel by writing the booking'
 );
+select throws_ok(
+  $$ update public.payments set status = 'REFUND_PENDING' where booking_id = (select id from ids where name = 'b1') $$,
+  '42501', null,
+  'an admin cannot refund by writing the payment'
+);
+select throws_ok(
+  $$ insert into public.refunds (payment_id, booking_id, amount_piasters, currency, status, reason, created_by)
+     select p.id, p.booking_id, p.paid_amount_piasters, p.paid_currency, 'REFUND_PENDING', 'booking_cancelled', '00000000-0000-4000-8000-0000000011a1'
+     from public.payments p where p.booking_id = (select id from ids where name = 'b1') $$,
+  '42501', null,
+  'an admin cannot write a refund directly'
+);
 
 -- ---------------------------------------------------------------- agency login and anon (AC-15)
 reset role;
@@ -700,6 +748,13 @@ set local role authenticated;
 select is((select count(*)::int from public.settlements), 0, 'an agency login reads no settlement');
 select is((select count(*)::int from public.booking_notes), 0, 'an agency login reads no note');
 select is((select count(*)::int from public.admin_search_bookings() s), 0, 'an agency login finds nothing in the admin search');
+select is((select count(*)::int from public.admin_list_settlements() s), 0, 'an agency login lists no settlement');
+select is((select c.all_count::int from public.admin_payment_counts() c), 0, 'an agency login counts no payment');
+select throws_ok(
+  $$ select public.update_settlements(array[(select id from ids where name = 'b1')], 'hold', p_reason => 'x') $$,
+  'P0001', 'not_found',
+  'an agency login cannot move a settlement'
+);
 select throws_ok(
   $$ select api.admin_cancel_booking((select id from ids where name = 'b1'), 'agency', 'We cancel', false, 100) $$,
   '42501', 'forbidden',
@@ -728,6 +783,21 @@ select throws_ok(
   $$ select public.admin_search_bookings() $$,
   '42501', null,
   'anon cannot call the search'
+);
+select throws_ok(
+  $$ select public.admin_list_settlements() $$,
+  '42501', null,
+  'anon cannot list settlements'
+);
+select throws_ok(
+  $$ select public.admin_payment_counts() $$,
+  '42501', null,
+  'anon cannot count payments'
+);
+select throws_ok(
+  $$ select public.update_settlements(array['00000000-0000-4000-8000-000000000999'::uuid], 'process') $$,
+  '42501', null,
+  'anon cannot move settlements'
 );
 
 -- ---------------------------------------------------------------- email mark and backfill

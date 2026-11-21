@@ -49,6 +49,7 @@ Admin cancel with a refund through the API (brief §19 policy, override to full 
 - **`cancellation_requested` server event** for admin cancels, carrying initiator and refund percent; position 12 audits it.
 - **Refund days estimate (14) in config** for the email line, since XPay's real timing is still Q24.
 - **A payment refunded outside the app** gets no second refund on cancel; the settlement is treated as refunded.
+- **Backfill scope** (2026-11-21, while building): only bookings that reached CONFIRMED get a settlement. AC-5 also names "admin cancelled" bookings with a confirming payment; the system cancels before confirming (seats gone, amount mismatch) never owed an agency, so they get none, matching the key invariant. For the owner to confirm.
 - **References**: none.
 
 ## Cross check (2026-10-14, Sonnet, read only)

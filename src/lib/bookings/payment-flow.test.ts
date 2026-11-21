@@ -505,3 +505,52 @@ describe("lookupAndApply (AC-27)", () => {
     expect(db.calls("apply_payment_result")).toHaveLength(0);
   });
 });
+
+describe("applyRefundResult after a payout (spec 0009 AC-7)", () => {
+  const result = (outcome: string) => ({
+    data: [{ outcome, booking_id: BOOKING_ID, refund_id: REFUND_ID }],
+    error: null,
+  });
+  const input = {
+    provider: "fake" as const,
+    providerRefundId: "re_dash_1",
+    paymentIntentId: "pi_1",
+    succeeded: false,
+    event: null,
+  };
+
+  it("alerts the team once when the adopted refund lands on a settled payout", async () => {
+    db.reset();
+    raiseAlert.mockClear();
+    sendOpsAlert.mockClear();
+    db.answerRpc("apply_refund_result", result("recorded"));
+    db.queue("settlements", {
+      status: "SETTLED",
+      booking_refunded_at: "2026-11-21T10:00:00Z",
+      booking: { reference: "BK-7H3K9Q" },
+    });
+    await flow.applyRefundResult(input);
+    expect(raiseAlert).toHaveBeenCalledWith("Booking refunded after payout", {
+      reference: "BK-7H3K9Q",
+    });
+    expect(sendOpsAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "refunded_after_payout", reference: "BK-7H3K9Q" }),
+      `${BOOKING_ID}:refunded_after_payout`,
+    );
+  });
+
+  it("stays quiet for a held settlement or a no-op result", async () => {
+    db.reset();
+    raiseAlert.mockClear();
+    db.answerRpc("apply_refund_result", result("recorded"));
+    db.queue("settlements", {
+      status: "HELD",
+      booking_refunded_at: "2026-11-21T10:00:00Z",
+      booking: { reference: "BK-7H3K9Q" },
+    });
+    await flow.applyRefundResult(input);
+    db.answerRpc("apply_refund_result", result("noop"));
+    await flow.applyRefundResult(input);
+    expect(raiseAlert).not.toHaveBeenCalledWith("Booking refunded after payout", expect.anything());
+  });
+});

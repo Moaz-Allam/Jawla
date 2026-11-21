@@ -177,7 +177,7 @@ One slice (owner choice), one migration, tests first on the money and state path
 
 ## Follow-up
 
-- [ ] Decision log: owner decisions of 2026-10-14 for this spec; Q14 resolved for admin cancels (refund through the API); Q17 stays open.
+- [x] Decision log: owner decisions of 2026-10-14 for this spec; Q14 resolved for admin cancels (refund through the API); Q17 stays open. (Recorded 2026-11-21.)
 - [x] Tick spec 0004's position 11 follow up and spec 0007's `COMPLETED` follow up when this ships.
 - [ ] G2 review: the guard branches, `admin_cancel_booking`, both triggers, the settlement guard, and the job.
 - [ ] Position 10 (deferred) reuses `admin_cancel_booking`'s refund rule for tourist self service cancels.

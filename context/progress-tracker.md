@@ -494,7 +494,17 @@ in `project-overview.md` §6).*
   without asking: the backfill covers only bookings that reached CONFIRMED (system cancels before
   confirming get none); test files are `100` and `101` (`080`, `081` taken); a settlements list function
   (totals in SQL, as the spec's value sourcing asks).
-- **Next:** finish position 11 (reviews, merge), then 12, G2, 13; launch November 28, 2026. Owner
+- **2026-11-21:** PR [#23](https://github.com/Moaz-Allam/Jawla/pull/23). Fresh reviews
+  (`docs/reviews/2026-11-21-pos-11-reviews.md`): slice "fix then merge" (CI never ran; 5 majors),
+  security no critical or high (2 medium, 3 low). All fixed in the migration before it is applied (a
+  dashboard refund after payout now alerts, after commit steps are isolated, admin reasons can never be
+  read as system codes, payout times belong to the guard, the admin branches need a transaction marker
+  only the cancel sets, the detail page uses the exact expiry rule) with more pgTAP (100: 111, 101: 13).
+  **Blocked:** GitHub Actions does not start ("recent account payments have failed or your spending
+  limit needs to be increased", also on `main` since PR #22); the host had about 1.3 GB free memory, so
+  pgTAP and e2e after the fixes have not run. Migration `admin_operations` is not on the cloud project.
+- **Next:** owner fixes GitHub billing; then CI on PR #23, migration to the cloud, merge; then 12, G2, 13;
+  launch November 28, 2026. Owner
   checks still open: XPay test mode end to end (launch condition), Q24 reply, S15 Vault secret, the
   WhatsApp number in Preview (S7), Auth minimum password length 12. Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
@@ -556,6 +566,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-10-14 | **Spec 0009 (position 11) decisions**: admin cancel with a refund through the API (brief section 19 policy, a full refund override for a late customer cancel); one settlement per confirmed booking; eligibility by a 15 minute job; append only notes; a refunded booking's settlement held; a refund after payout allowed, flagged, alerted; COMPLETED by the same job 24 hours after departure; one slice. Q14 resolved for admin cancels; Q17 stays open (recorded 2026-11-21) | Owner (asked in chat) | spec 0009 |
 | 2026-11-20 | **Launch November 28, 2026** (Q26 closed). Target schedule 4: 11 by 11-23, 12 by 11-24, G2 11-25, 13 and G3 by 11-27. XPay test mode verified end to end is a launch condition | Owner (picked in chat) | AGENTS.md, project-overview, build-plan |
 | 2026-11-20 | **Verified Provider: Approved needs every requirement checked**, and checked items are locked while Approved (replaces the confirmation tick of spec 0006 AC-15); the requirement list is in the database too, so changing it is a migration. The draft wording of the mark and its explanation is approved (EN and AR; native review still applies) | Owner (picked in chat) | spec 0006 AC-15, AC-18 |
 | 2026-11-19 | Contact rule hardened now rather than at the first agency text write (details in spec 0006 AC-7; PR #19 security review closed its three mediums): bidi overrides and marks beside an address refused; invisible characters and combining marks removed, NFKC, full stop lookalikes as `.`; phones checked with spaces removed, up to 3 other separators (never commas or colons, so prices, lists, and times pass); handles, more suffixes, spelled out addresses refused. Accepted cost: a date range such as `01/10/2026 - 30/04/2027` is refused and must be reworded | Owner ("do it in order"); details Default | spec 0006 AC-7, migration `contact_rule_hardening` |

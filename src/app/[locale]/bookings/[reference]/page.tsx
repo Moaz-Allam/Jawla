@@ -182,7 +182,9 @@ export default async function BookingPage({ params, searchParams }: Props) {
                       })
                     : booking.cancelRefund === "already"
                       ? t("cancelRefundAlready")
-                      : t("cancelRefundNone")}
+                      : t("cancelRefundNone", {
+                          hours: formatNumber(booking.freeCancellationHours, locale),
+                        })}
                 </span>
               </p>
             </>

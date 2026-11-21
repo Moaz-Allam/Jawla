@@ -11,7 +11,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
-select plan(8);
+select plan(13);
 
 create temporary table race_connection as
   select format(
@@ -78,7 +78,8 @@ insert into race_sql values
         100000, 100000, 200000, 0, d.departs_at, 24, now() - interval '1 hour', true, 'en', 'race@example.com', '+201001234567', 'EG', now()
       from (values
         ('b0000000-0000-4000-8000-000000ace111', 'BK-CNCR01'),
-        ('b0000000-0000-4000-8000-000000ace112', 'BK-CNCR02')
+        ('b0000000-0000-4000-8000-000000ace112', 'BK-CNCR02'),
+        ('b0000000-0000-4000-8000-000000ace113', 'BK-CNCR03')
       ) as v(id, ref)
       cross join public.departures d where d.id = 'f0000000-0000-4000-8000-000000ace111';
     insert into public.payments (booking_id, provider, provider_session_id, checkout_url, provider_payment_id,
@@ -86,6 +87,9 @@ insert into race_sql values
       select b.id, 'fake', 'cs_cancel_race_' || right(b.reference, 1), 'https://pay.example/race', 'pi_cancel_race_' || right(b.reference, 1),
         'PAID', 200000, 200000, 'EGP', now()
       from public.bookings b where b.trip_id = 'c0000000-0000-4000-8000-0000000ace11';
+    -- 3 also has a second payment still open: its late paid result races the cancel.
+    insert into public.payments (booking_id, provider, provider_session_id, checkout_url, status, amount_piasters)
+      values ('b0000000-0000-4000-8000-000000ace113', 'fake', 'cs_cancel_race_3b', 'https://pay.example/race', 'PENDING', 200000);
     insert into public.settlements (booking_id, agency_id, gross_piasters, commission_piasters, amount_piasters, status, eligible_at)
       select b.id, b.agency_id, 200000, 0, 200000, 'NOT_ELIGIBLE', b.departs_at - interval '24 hours'
       from public.bookings b where b.trip_id = 'c0000000-0000-4000-8000-0000000ace11';
@@ -185,6 +189,42 @@ select is(
      select c.confirmed::text from private.departure_seat_counts('f0000000-0000-4000-8000-000000ace111') c $q$) as t(v text)),
   '0',
   'neither cancelled booking counts against the departure'
+);
+
+-- ---------------------------------------------------------------- 3. the cancel first, then a late payment
+select extensions.dblink_exec('holder', 'begin');
+select extensions.dblink_exec('holder', 'set local role authenticated');
+select * from extensions.dblink('holder',
+  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated"}', true) $$) as t(v text);
+select * from extensions.dblink('holder', $$
+  select c.outcome from api.admin_cancel_booking('b0000000-0000-4000-8000-000000ace113', 'customer', 'race-cancel-3', false, 100) c
+$$) as t(outcome text);
+select extensions.dblink_send_query('racer', $$
+  select r.outcome from api.apply_payment_result('fake', 'cs_cancel_race_3b', null, true, null, 200000, 'EGP',
+    'pi_cancel_race_3b', 'evt_cancel_race_3', 'checkout.session.completed', false) r -- race-pay-3
+$$);
+select is(pg_temp.waits_on_lock('race-pay-3'), true, 'the late payment waits for the cancel on the booking lock');
+select extensions.dblink_exec('holder', 'commit');
+select is(pg_temp.racer_result(), 'refund_needed', 'the late payment is refunded as a duplicate, never confirming');
+select is(
+  (select v from extensions.dblink('setup', $q$
+     select string_agg(r.reason, ',' order by r.reason) from public.refunds r
+     where r.booking_id = 'b0000000-0000-4000-8000-000000ace113' $q$) as t(v text)),
+  'booking_cancelled,duplicate_payment',
+  'one refund for the cancel and one for the duplicate, never two for one payment'
+);
+select is(
+  (select v from extensions.dblink('setup', $q$
+     select b.status || '/' || s.status from public.bookings b join public.settlements s on s.booking_id = b.id
+     where b.id = 'b0000000-0000-4000-8000-000000ace113' $q$) as t(v text)),
+  'CUSTOMER_CANCELLED/HELD',
+  'the booking stays cancelled and its settlement held'
+);
+select is(
+  (select v from extensions.dblink('setup', $q$
+     select c.confirmed::text from private.departure_seat_counts('f0000000-0000-4000-8000-000000ace111') c $q$) as t(v text)),
+  '0',
+  'no cancelled booking counts against the departure, after the late payment too'
 );
 
 select extensions.dblink_exec('setup', (select body from race_sql where name = 'cleanup'));

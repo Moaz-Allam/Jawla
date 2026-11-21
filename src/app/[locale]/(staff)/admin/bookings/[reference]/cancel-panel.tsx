@@ -27,6 +27,7 @@ export function CancelPanel({
   freeCancellationHours,
   refundAmount,
   alreadyRefunded,
+  renderedAt,
 }: {
   bookingId: string;
   reference: string;
@@ -35,6 +36,8 @@ export function CancelPanel({
   /** The confirming payment's captured amount, formatted. */
   refundAmount: string;
   alreadyRefunded: boolean;
+  /** The server's clock when the page rendered: the same outcome on the server and in the browser. */
+  renderedAt: string;
 }) {
   const t = useTranslations("admin.ops.cancel");
   const tStaff = useTranslations("staff");
@@ -48,16 +51,17 @@ export function CancelPanel({
     null,
   );
 
-  // The clock at render; the database checks again at submit.
-  const percent = refundPercent({ initiator, departsAt, freeCancellationHours, fullRefund });
+  // The page's render time; the database checks again with its own clock at submit.
+  const now = new Date(renderedAt);
+  const percent = refundPercent({ initiator, departsAt, freeCancellationHours, fullRefund, now });
   const lateCustomer =
     initiator === "customer" &&
-    refundPercent({ initiator, departsAt, freeCancellationHours, fullRefund: false }) === 0;
+    refundPercent({ initiator, departsAt, freeCancellationHours, fullRefund: false, now }) === 0;
   const outcome = alreadyRefunded
     ? t("outcomeAlready")
     : percent === 100
       ? t("outcomeFull", { amount: refundAmount })
-      : t("outcomeNone");
+      : t("outcomeNone", { hours: freeCancellationHours });
 
   if (state?.ok) {
     const done = state.data.alreadyRefunded

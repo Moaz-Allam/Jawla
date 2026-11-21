@@ -434,7 +434,7 @@ export type CancellationEmailData = {
   by: "customer" | "agency" | "admin";
   refund:
     | { kind: "full"; amount: { amountPiasters: number; currency: string }; days: number }
-    | { kind: "none" }
+    | { kind: "none"; hours: number }
     | { kind: "already" };
   bookingUrl: string;
   supportUrl: string | null;
@@ -454,7 +454,9 @@ export function cancellationEmail(data: CancellationEmailData): RenderedEmail {
         })
       : data.refund.kind === "already"
         ? t("cancellation.refundAlready")
-        : t("cancellation.refundNone");
+        : t("cancellation.refundNone", {
+            hours: new Intl.NumberFormat(localeTag(data.locale)).format(data.refund.hours),
+          });
   const when = t("dateTime", {
     date: departureDate(data.departsAt, data.locale),
     time: formatDepartureTime(data.departsAt, data.locale),

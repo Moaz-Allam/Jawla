@@ -135,37 +135,59 @@ export async function cancelBooking(
   const result = data[0];
   if (!result) throw new Error("cancelBooking returned no row.");
 
-  // After the commit (rule 8: never "refunded" here; only a verified result says so).
-  let refund: CancelOutcome["refund"] = "none";
-  if (result.refund_id)
-    refund = (await requestRefund(result.refund_id)) === "requested" ? "requested" : "failed";
-
+  // After the commit. Each step is on its own: a failure is logged and alerted (no personal data) and
+  // never undoes the cancel or skips the next step; the recheck retries refunds and emails. Rule 8:
+  // never "refunded" here, only a verified result says so.
   const { data: booking } = await guard.supabase
     .from("bookings")
     .select("reference, analytics_id")
     .eq("id", input.bookingId)
     .maybeSingle();
   const reference = booking?.reference ?? input.bookingId;
+  const step = async (name: string, work: () => Promise<unknown>) => {
+    try {
+      await work();
+    } catch (error) {
+      raiseAlert("Admin cancel follow-up failed", {
+        reference,
+        step: name,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+    }
+  };
 
-  await sendBookingEmails(input.bookingId, {
-    confirmation: false,
-    ops: false,
-    refund: false,
-    cancellation: true,
-  });
-
+  // First: nothing retries this alert, so it goes out before anything else can fail.
   if (result.refunded_after_payout) {
-    raiseAlert("Booking refunded after payout", { reference });
-    await sendOpsAlert(
-      { reason: "refunded_after_payout", reference, detail: null, amount: null, adminUrl: null },
-      `${input.bookingId}:refunded_after_payout`,
-    );
+    await step("payout_alert", async () => {
+      raiseAlert("Booking refunded after payout", { reference });
+      await sendOpsAlert(
+        { reason: "refunded_after_payout", reference, detail: null, amount: null, adminUrl: null },
+        `${input.bookingId}:refunded_after_payout`,
+      );
+    });
   }
 
-  await captureServerEvent(
-    "cancellation_requested",
-    { analyticsId: booking?.analytics_id ?? null, bookingId: input.bookingId },
-    { initiator: input.initiator, refund_percent: result.refund_percent },
+  let refund: CancelOutcome["refund"] = result.refund_id ? "failed" : "none";
+  if (result.refund_id) {
+    const refundId = result.refund_id;
+    await step("refund", async () => {
+      refund = (await requestRefund(refundId)) === "requested" ? "requested" : "failed";
+    });
+  }
+  await step("email", () =>
+    sendBookingEmails(input.bookingId, {
+      confirmation: false,
+      ops: false,
+      refund: false,
+      cancellation: true,
+    }),
+  );
+  await step("event", () =>
+    captureServerEvent(
+      "cancellation_requested",
+      { analyticsId: booking?.analytics_id ?? null, bookingId: input.bookingId },
+      { initiator: input.initiator, refund_percent: result.refund_percent },
+    ),
   );
   logger.info("booking.admin_cancelled", { reference, initiator: input.initiator, refund });
 
