@@ -63,8 +63,9 @@ entries are mandatory (rule 7).
   `insufficient_aal`; the verified factor stays the only one. An `aal2` session stays `aal2` after
   `refreshSession`, and an `aal1` session stays `aal1`. **Code reuse is accepted**: the same code
   verifies a second challenge within its 30 second step (Supabase keeps no used code list), so a code
-  seen over a shoulder works for about 30 seconds; recorded in the tracker as an accepted pilot risk,
-  and parallel e2e sign ins of the seeded admin need no separate admins. The local
+  seen over a shoulder works for about 30 seconds; recorded in the tracker as an accepted pilot risk.
+  Found later in the build (see Build notes): a passed code ends the user's other `aal1` sessions,
+  and two verifies of one factor at once fail one of them. The local
   `auth.mfa_factors.secret` holds the plain base32 key (no column encryption locally), so `db:seed`
   can insert a fixed key. Both refusals hold: the build continues.
 - **AC-1**: `private.is_admin()` returns true only when the caller is an active admin (as today)
@@ -333,3 +334,52 @@ then tooling.
 - [ ] Later, if agencies ask: optional two step login for agency logins (not in G2).
 - [ ] Later: per account code attempt limits (a Supabase MFA verification hook) if the per IP limit
       proves too weak.
+
+## Build notes
+
+Recorded during `/develop` (2026-11-29/30, branch `pos/g2-admin-two-step`).
+
+- **Reset functions are in `api`, not `private`.** `private` is not exposed to the Data API, so the
+  owner script could not call `private.end_user_sessions` or `private.record_two_step_reset`. They are
+  `api.end_user_sessions(uuid)` and `api.record_two_step_reset(uuid)`, execute for `service_role` only
+  (same pattern as `api.apply_fx_rates`; owner decision 2026-10-09 puts definer functions in `api`).
+  `api.record_two_step_reset` also refuses while any factor or session is left (`factors_remain`,
+  `sessions_remain`), so the audit entry can only follow a finished reset.
+- **The code comes before a password change for an admin who already has an authenticator.** The
+  spec's routing order (password mark, then the two step page) would loop for an admin whose password
+  was reissued by another admin: the password page's action needs `aal2` once a factor exists, and
+  the two step page would send them back to the password page. So for an admin with a verified factor
+  at `aal1`, every staff page (the password page included) goes to `/account/two-step`, and
+  `checkAccess` returns `two_step_required` before `must_change_password`. An admin with no factor
+  still changes a temporary password first, then sets up (as the spec says).
+- **`/account/two-step` is English only in `proxy.ts`** like `/admin` (`/ar/account/two-step` goes to
+  the English page, and Arabic is never auto detected there), else the language cookie would bounce it.
+- **MFA rate limit:** Supabase CLI 2.118 has no `config.toml` key for it (`GOTRUE_MFA_RATE_LIMIT_CHALLENGE_AND_VERIFY`
+  is not passed to the local Auth container). The local default (15 per minute per address with a
+  burst of 30, for challenge and for verify separately) covers the e2e suite at 2 workers.
+- **Two more Supabase Auth facts (found by the parallel e2e run, then checked with a direct script):**
+  when one session passes the code, Supabase ends every other `aal1` session of that user (its
+  `aal2` sessions stay), and two verifies of the same factor at the same moment fail one with a 500.
+  The first is good for security (a password only session dies when the real admin signs in), but a
+  second browser that was waiting at the code page is signed out: the page then says "This sign in
+  has ended ... Sign in again." with a link to the login page, and `getStaffSession` treats a
+  refused authenticator lookup (4xx) as signed out (fail closed) instead of an error page. In e2e,
+  sign ins of the shared seeded admin take turns across workers (a lock file from the password to
+  the code in `e2e/support/staff.ts`); journeys with their own admin need no lock.
+- **`Cache-Control: no-store`:** the page reads the session cookie, so Next serves it dynamic with
+  `no-store` (Next overwrites page cache headers set in `next.config`); the e2e journey asserts it.
+- **AC-1 grep:** the functions whose body calls `is_admin()` are `private.caller_kind`,
+  `api.admin_trip_departures`, `api.admin_cancel_booking`, and `api.record_two_step_enrolled`, plus
+  the policies. The four pg_cron jobs (`purge_abandoned_checkouts`, `reconcile_tick`,
+  `fx_refresh_tick`, `operations_tick`) never call it, and `caller_kind()` returns `system` before
+  evaluating it when there is no user. Without a user JWT `is_admin()` was already false (no staff
+  row), so no system path changes.
+- **Secret key use behind the staff guards (AC-2):** `src/lib/admin/actions.ts`,
+  `src/lib/auth/access-sync.ts` (called from admin actions after their guard), and
+  `src/lib/auth/actions.ts` (clearing the password mark after `changeOwnPassword`'s guard). The other
+  secret key users (`src/lib/bookings/*`, `src/lib/fx/rates.ts`) are tourist checkout and cron paths
+  that never run as staff. `src/lib/actions/guards.test.ts` runs every admin action at `aal1` (claim
+  missing and `aal1`, with and without a factor) and asserts `two_step_required` with no secret key
+  call.
+- **pgTAP claims:** there is no shared claims helper; each test sets `request.jwt.claims` inline, so
+  every admin claim in the existing tests now carries `"aal":"aal2"` (agency claims unchanged).
