@@ -100,10 +100,11 @@ export default defineConfig([
   },
   // Documented exceptions (spec 0002): plain Node scripts can't load the server-only door, so they
   // create their own secret key client. db:seed and the e2e wrapper refuse non local URLs;
-  // admin:create prints the target host and requires --production for a cloud project.
+  // admin:create and admin:reset-two-step (spec 0011) print the target host and require
+  // --production for a cloud project.
   // Only the secret-key and Supabase-client rules are lifted; the payments/email door rules stay.
   {
-    files: ["scripts/db-seed.mjs", "scripts/admin-create.mjs"],
+    files: ["scripts/db-seed.mjs", "scripts/admin-create.mjs", "scripts/admin-reset-two-step.mjs"],
     rules: {
       "no-restricted-syntax": ["error", ...xpaySyntax, ...resendSyntax, doorImportSyntax],
       "no-restricted-imports": ["error", { patterns: doorImportPatterns }],

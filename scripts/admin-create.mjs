@@ -57,7 +57,8 @@ export function checkTarget(url, production) {
   return { host, local };
 }
 
-function readTarget(envFile) {
+/** The env file's Supabase URL and secret key (also used by admin:reset-two-step). */
+export function readTarget(envFile) {
   const env = parseEnv(readFileSync(envFile, "utf8"));
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const secretKey = env.SUPABASE_SECRET_KEY;

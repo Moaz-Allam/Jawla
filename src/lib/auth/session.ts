@@ -41,9 +41,15 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
   if (error) throw new Error(`Reading the staff session failed (${error.code}).`);
   if (!row) return { status: "inactive" };
 
-  let hasVerifiedFactor = false;
-  if (row.role === "admin") {
+  // An aal2 session has passed a verified authenticator, so only an aal1 admin needs the lookup.
+  let hasVerifiedFactor = row.role === "admin" && aal === "aal2";
+  if (row.role === "admin" && aal !== "aal2") {
     const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+    // A session Supabase Auth already ended (finished in another browser, or an owner reset) is
+    // treated as signed out: fail closed, back to the login page.
+    if (factorsError && factorsError.status !== undefined && factorsError.status < 500) {
+      return { status: "anonymous" };
+    }
     if (factorsError) {
       throw new Error(
         `Reading the authenticator list failed (${factorsError.code ?? factorsError.status ?? "unknown"}).`,

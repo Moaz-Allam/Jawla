@@ -14,7 +14,8 @@ export function isSixDigitCode(code: string): boolean {
   return /^[0-9]{6}$/.test(code);
 }
 
-export type TwoStepError = "invalid_code" | "rate_limited" | "replaced" | "unexpected";
+export type TwoStepError =
+  "invalid_code" | "rate_limited" | "replaced" | "signed_out" | "unexpected";
 
 /**
  * Maps a Supabase Auth MFA error to the page's message (AC-3, AC-5). A wrong or expired code keeps
@@ -22,9 +23,14 @@ export type TwoStepError = "invalid_code" | "rate_limited" | "replaced" | "unexp
  * setup removes the pending ones first).
  */
 export function mapTwoStepError(
-  error: { code?: string; status?: number },
+  error: { code?: string; status?: number; name?: string },
   mode: "setup" | "code",
 ): TwoStepError {
+  // Finishing the code in another browser ends this user's other password only sessions
+  // (Supabase Auth); so does an owner reset. The admin signs in again.
+  if (error.code === "session_not_found" || error.name === "AuthSessionMissingError") {
+    return "signed_out";
+  }
   if (error.status === 429 || error.code === "over_request_rate_limit") return "rate_limited";
   if (error.code === "mfa_verification_failed" || error.code === "mfa_challenge_expired") {
     return "invalid_code";
@@ -45,6 +51,8 @@ export function setupFriendlyName(brandName: string, now: Date): string {
  */
 export function qrImageSource(qrCode: string): string {
   const svg = qrCode.replace(/^data:image\/svg\+xml;[^,]*,/, "");
-  if (!svg.trimStart().startsWith("<svg")) throw new Error("Unexpected QR code format.");
+  // Supabase's SVG starts with an XML declaration and a generator comment.
+  const body = svg.replace(/^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*/, "");
+  if (!body.startsWith("<svg")) throw new Error("Unexpected QR code format.");
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

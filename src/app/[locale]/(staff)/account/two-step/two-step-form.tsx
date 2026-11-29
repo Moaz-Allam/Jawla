@@ -2,11 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { useHydrated } from "@/components/ui/use-hydrated";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import {
   CODE_LENGTH,
   isSixDigitCode,
@@ -44,7 +44,10 @@ export function TwoStepForm({ mode, brandName }: { mode: "setup" | "code"; brand
     void (async () => {
       const supabase = createClient();
       const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
-      if (listError) return setSetupFailed(true);
+      if (listError) {
+        if (mapTwoStepError(listError, "setup") === "signed_out") return setProblem("signed_out");
+        return setSetupFailed(true);
+      }
       for (const factor of factors.all) {
         if (factor.factor_type === "totp" && factor.status === "unverified") {
           // A factor another tab already removed is fine.
@@ -88,6 +91,18 @@ export function TwoStepForm({ mode, brandName }: { mode: "setup" | "code"; brand
     }
   }
 
+  if (problem === "signed_out") {
+    return (
+      <div className="mt-6 flex flex-col gap-4">
+        <Notice tone="error">{t("errors.signed_out")}</Notice>
+        <div>
+          <Link href="/login" className={buttonClasses("primary")}>
+            {t("signInAgain")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (mode === "setup" && setupFailed) {
     return (
       <div className="mt-6 flex flex-col gap-4">
@@ -144,7 +159,6 @@ export function TwoStepForm({ mode, brandName }: { mode: "setup" | "code"; brand
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="[0-9 ]*"
             maxLength={CODE_LENGTH + 2}
             dir="ltr"
             required
