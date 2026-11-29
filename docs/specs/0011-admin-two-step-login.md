@@ -1,7 +1,7 @@
 # 0011. Admin two step login with an authenticator app (gate G2)
 
 **Date**: 2026-11-29
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -56,6 +56,17 @@ entries are mandatory (rule 7).
   within its 30 second step, and the format the local `auth.mfa_factors.secret` uses. Results are
   written into this spec (a short "Proved" note under AC-0). If either refusal does not hold, the
   build stops and a database side guard is designed first (back to `/architect`).
+
+  **Proved** (2026-11-29, local stack, Supabase Auth `gotrue v2.197.0`, `e2e/two-step-platform.spec.ts`,
+  kept in the e2e suite so a platform change fails loudly): for an `aal1` session of a user with a
+  verified TOTP factor, `mfa.unenroll` of that factor and `mfa.enroll` of another are both refused with
+  `insufficient_aal`; the verified factor stays the only one. An `aal2` session stays `aal2` after
+  `refreshSession`, and an `aal1` session stays `aal1`. **Code reuse is accepted**: the same code
+  verifies a second challenge within its 30 second step (Supabase keeps no used code list), so a code
+  seen over a shoulder works for about 30 seconds; recorded in the tracker as an accepted pilot risk,
+  and parallel e2e sign ins of the seeded admin need no separate admins. The local
+  `auth.mfa_factors.secret` holds the plain base32 key (no column encryption locally), so `db:seed`
+  can insert a fixed key. Both refusals hold: the build continues.
 - **AC-1**: `private.is_admin()` returns true only when the caller is an active admin (as today)
   **and** `auth.jwt() ->> 'aal' = 'aal2'` (a missing claim counts as `aal1`). Every policy and
   `api`/`public` function that relies on it therefore refuses an `aal1` admin session. Agency checks

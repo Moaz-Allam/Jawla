@@ -58,9 +58,21 @@ async function ensureStaff(admin, row) {
   if (error) throw error;
 }
 
-function localAdminClient() {
+/** A secret key client for the LOCAL stack only (refuses any other URL). */
+export function localAdminClient() {
   const local = readLocalSupabase();
   return createClient(local.url, local.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
+ * A publishable key client for the LOCAL stack, with no stored session: e2e checks that call Supabase
+ * Auth directly, as a person holding only a password would (spec 0011 AC-0).
+ */
+export function localPublicClient() {
+  const local = readLocalSupabase();
+  return createClient(local.url, local.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
