@@ -148,7 +148,7 @@ select is_empty(
 );
 
 -- ---------------------------------------------------------------- admin session
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000080a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000080a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 -- files and paths (AC-8)

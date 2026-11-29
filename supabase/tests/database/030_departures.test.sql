@@ -90,7 +90,7 @@ select ok(has_column_privilege('anon', 'public.trips', 'child_price_per_person_p
 select ok(has_column_privilege('anon', 'public.trips', 'child_max_age', 'select'), 'anon may read the child age');
 
 -- ---------------------------------------------------------------- admin: create (AC-1, AC-2)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select results_eq(
@@ -384,7 +384,7 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------- draft delete cascades
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select lives_ok(
   $$ delete from public.trips where id = 'c0000000-0000-4000-8000-000000000002' $$,

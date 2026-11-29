@@ -200,7 +200,7 @@ select throws_ok(
 );
 
 -- ---------------------------------------------------------------- admin writes (AC-10, AC-13)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select lives_ok(
@@ -455,7 +455,7 @@ select is_empty(
 
 -- An admin's session gets no execute right: public pages read as anon.
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select throws_ok(
   $$ select * from api.trips_next_departures(array['c0000000-0000-4000-8000-000000000001']::uuid[], 24) $$,

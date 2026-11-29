@@ -98,7 +98,7 @@ end;
 $$;
 
 create function pg_temp.as_admin() returns void language sql as $$
-  select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011a1","role":"authenticated"}', true);
+  select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011a1","role":"authenticated","aal":"aal2"}', true);
 $$;
 
 insert into ids select 'b1', pg_temp.confirmed('f0000000-0000-4000-8000-000000000111', 2, '101', 1000);

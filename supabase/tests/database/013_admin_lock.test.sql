@@ -28,7 +28,7 @@ select is(
   'a second session holds the last admin lock'
 );
 
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 set local lock_timeout = '300ms';
 

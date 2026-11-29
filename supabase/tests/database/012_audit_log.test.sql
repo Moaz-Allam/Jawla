@@ -29,7 +29,7 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------- admin A changes an agency
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 insert into public.agencies (id, slug, name) values ('a0000000-0000-4000-8000-0000000000aa', 'audit-agency', 'Audit Agency');
@@ -61,7 +61,7 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------- staff accounts
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 insert into public.staff_members (user_id, role, agency_id, email, display_name, phone, password_issued_at)
@@ -87,7 +87,7 @@ update public.staff_members set display_name = 'User One Renamed' where user_id 
 
 -- A refused change (self disable) must leave no entry
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select throws_ok(
   $$ update public.staff_members set disabled_at = now(), disabled_reason = 'x'

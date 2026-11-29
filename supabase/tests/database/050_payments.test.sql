@@ -678,7 +678,7 @@ select is(
 );
 
 -- ---------------------------------------------------------------- reads (AC-18)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000005a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000005a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select ok(
   exists (select 1 from public.payments) and exists (select 1 from public.refunds) and exists (select 1 from public.payment_events),

@@ -46,7 +46,7 @@ from generate_series(1, 3) n,
   (values ('.mp4', 'video/mp4'), ('-poster.jpg', 'image/jpeg')) as v(suffix, mime);
 
 -- ---------------------------------------------------------------- admin session from here on
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 -- ---------------------------------------------------------------- destinations (AC-1)

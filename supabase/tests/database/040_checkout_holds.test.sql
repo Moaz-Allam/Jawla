@@ -493,7 +493,7 @@ select is(api.consume_rate_limit('hold:old', 5, 600), 0, 'attempts in an earlier
 
 -- ---------------------------------------------------------------- reads (AC-18, rule 3)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select isnt_empty($$ select id from public.bookings $$, 'an admin reads bookings');
 select isnt_empty($$ select id from public.booking_travelers $$, 'an admin reads travelers');
@@ -536,7 +536,7 @@ set local role service_role;
 insert into ids values ('guard', pg_temp.hold('f0000000-0000-4000-8000-000000000018', 3, 0, repeat('5', 64)));
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 select results_eq(
   $$ select confirmed_seats, held_seats, available_seats

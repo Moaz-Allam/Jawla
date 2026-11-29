@@ -42,7 +42,7 @@ update public.staff_members set disabled_at = now(), disabled_reason = 'pgTAP is
     and user_id not in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2');
 
 -- ---------------------------------------------------------------- as admin A
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 -- Fixed after creation (AC-5, AC-10)
@@ -158,7 +158,7 @@ select throws_ok(
 );
 
 -- The password mark: admins may set it, only the service role (system) may clear it (AC-7, AC-8)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 select lives_ok(

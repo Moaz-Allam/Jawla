@@ -27,7 +27,7 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------- admin changes
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 
 insert into public.trips (id, agency_id, destination_id, slug, title, summary, description, price_per_person_piasters,
@@ -138,7 +138,7 @@ select results_eq(
 );
 
 -- contacts update after a real change
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
 set local role authenticated;
 -- updated_at moves only once per transaction (now()), so backdate it first to see the change.
 reset role;
