@@ -5,11 +5,13 @@ import type { RenderedEmail } from "./templates";
 
 // The single door to email (rule 4). Everything outside src/lib/email/ imports from here only.
 export {
+  cancellationEmail,
   confirmationEmail,
   opsAlertEmail,
   opsBookingEmail,
   opsRecheckEmail,
   refundEmail,
+  type CancellationEmailData,
   type ConfirmationEmailData,
   type OpsAlertEmailData,
   type OpsAlertReason,

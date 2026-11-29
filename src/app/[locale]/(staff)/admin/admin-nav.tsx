@@ -4,6 +4,9 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 
 const LINKS = [
+  { href: "/admin/bookings", key: "bookings" },
+  { href: "/admin/payments", key: "payments" },
+  { href: "/admin/settlements", key: "settlements" },
   { href: "/admin/agencies", key: "agencies" },
   { href: "/admin/trips", key: "trips" },
   { href: "/admin/destinations", key: "destinations" },

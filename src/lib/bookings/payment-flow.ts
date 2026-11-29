@@ -261,9 +261,11 @@ export async function requestRefund(refundId: string): Promise<"requested" | "fa
     else logger.warn("refund.request_failed_again", { reference, refundId: refund.id, detail });
   };
 
-  const provider = getPaymentProvider();
   const paymentIntentId = refund.payment.provider_payment_id;
   try {
+    // Inside the try: a provider misconfiguration is a failed request (recorded, retried), never a
+    // throw after the caller's commit (security review 11).
+    const provider = getPaymentProvider();
     if (refund.payment.provider !== provider.name || !paymentIntentId) {
       throw new PaymentProviderError("No payment intent to refund with the active provider.");
     }
@@ -338,7 +340,32 @@ export async function applyRefundResult(input: {
       throw new PaymentNotFoundError();
     throw new Error(`apply_refund_result failed (${error.code ?? "unknown"}).`);
   }
-  return { outcome: data[0]?.outcome ?? "noop", bookingId: data[0]?.booking_id ?? null };
+  const outcome = data[0]?.outcome ?? "noop";
+  const bookingId = data[0]?.booking_id ?? null;
+  if (bookingId && outcome !== "noop") await alertRefundAfterPayout(bookingId);
+  return { outcome, bookingId };
+}
+
+/**
+ * Spec 0009 AC-7: a refund adopted here (an XPay dashboard refund, or ours confirmed) after the
+ * agency was already paid keeps the settlement Settled with `booking_refunded_at`; the team recovers
+ * the money by hand. The ops email is sent once per booking (its idempotency key); reference only.
+ */
+async function alertRefundAfterPayout(bookingId: string): Promise<void> {
+  const { data } = await createAdminClient()
+    .from("settlements")
+    .select("status, booking_refunded_at, booking:bookings(reference)")
+    .eq("booking_id", bookingId)
+    .maybeSingle();
+  if (!data?.booking_refunded_at || (data.status !== "PROCESSING" && data.status !== "SETTLED")) {
+    return;
+  }
+  const reference = data.booking?.reference ?? bookingId;
+  raiseAlert("Booking refunded after payout", { reference });
+  await sendOpsAlert(
+    { reason: "refunded_after_payout", reference, detail: null, amount: null, adminUrl: null },
+    `${bookingId}:refunded_after_payout`,
+  );
 }
 
 /**

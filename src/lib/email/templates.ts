@@ -65,7 +65,12 @@ export type OpsBookingEmailData = {
 };
 
 export type OpsAlertReason =
-  "refund_started" | "refund_failed" | "refund_stuck" | "paid_without_amount";
+  | "refund_started"
+  | "refund_failed"
+  | "refund_stuck"
+  | "paid_without_amount"
+  // spec 0009 AC-7: a booking refunded after its agency was paid; the money is recovered by hand
+  | "refunded_after_payout";
 
 export type OpsAlertEmailData = {
   reason: OpsAlertReason;
@@ -416,6 +421,85 @@ export function opsAlertEmail(data: OpsAlertEmailData): RenderedEmail {
   return {
     subject,
     html: layout({ locale: "en", title: subject, brand: brand.name.en, bodyHtml, footer }),
+    text,
+  };
+}
+
+export type CancellationEmailData = {
+  locale: Locale;
+  reference: string;
+  tripTitle: string;
+  departsAt: string;
+  /** Who cancelled (spec 0009 AC-13): the tourist, the agency, or Leal. */
+  by: "customer" | "agency" | "admin";
+  refund:
+    | { kind: "full"; amount: { amountPiasters: number; currency: string }; days: number }
+    | { kind: "none"; hours: number }
+    | { kind: "already" };
+  bookingUrl: string;
+  supportUrl: string | null;
+};
+
+/** Spec 0009 AC-13: a cancel made by an admin for the tourist, the agency, or Leal. */
+export function cancellationEmail(data: CancellationEmailData): RenderedEmail {
+  const t = translator(data.locale);
+  const subject = t("cancellation.subject", { reference: data.reference });
+  const title = t("cancellation.title");
+  const by = t(`cancellation.by.${data.by}`, { brand: brand.name[data.locale] });
+  const refundLine =
+    data.refund.kind === "full"
+      ? t("cancellation.refundFull", {
+          amount: formatMoney(data.refund.amount, data.locale),
+          days: new Intl.NumberFormat(localeTag(data.locale)).format(data.refund.days),
+        })
+      : data.refund.kind === "already"
+        ? t("cancellation.refundAlready")
+        : t("cancellation.refundNone", {
+            hours: new Intl.NumberFormat(localeTag(data.locale)).format(data.refund.hours),
+          });
+  const when = t("dateTime", {
+    date: departureDate(data.departsAt, data.locale),
+    time: formatDepartureTime(data.departsAt, data.locale),
+  });
+  const support = supportLine(t, data.supportUrl);
+
+  const bodyHtml = [
+    `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(title)}</h1>`,
+    paragraph(by),
+    paragraph(refundLine),
+    table([
+      row(t("reference"), `<strong>${escapeHtml(data.reference)}</strong>`),
+      row(t("trip"), content(data.tripTitle)),
+      row(t("date"), escapeHtml(when)),
+    ]),
+    button(t("viewBooking"), data.bookingUrl),
+    paragraph(support),
+  ].join("");
+
+  const text = [
+    title,
+    by,
+    refundLine,
+    "",
+    `${t("reference")}: ${data.reference}`,
+    `${t("trip")}: ${data.tripTitle}`,
+    `${t("date")}: ${when}`,
+    "",
+    `${t("viewBooking")}: ${data.bookingUrl}`,
+    support,
+    "",
+    t("footer", { brand: brand.name[data.locale] }),
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({
+      locale: data.locale,
+      title: subject,
+      brand: brand.name[data.locale],
+      bodyHtml,
+      footer: t("footer", { brand: brand.name[data.locale] }),
+    }),
     text,
   };
 }

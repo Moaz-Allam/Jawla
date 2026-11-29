@@ -447,7 +447,10 @@
       "changePassword": "Change password",
       "destinations": "Destinations",
       "homePage": "Home page",
-      "label": "Admin"
+      "label": "Admin",
+      "bookings": "Bookings",
+      "payments": "Payments",
+      "settlements": "Settlements"
     },
     "pagination": {
       "label": "Pages",
@@ -623,7 +626,7 @@
     },
     "audit": {
       "title": "Audit log",
-      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, agency verification, departures, bookings, payments, refunds, and the home page settings, newest first. Times are Cairo time; amounts are in EGP.",
+      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, agency verification, departures, bookings, payments, refunds, settlements, and the home page settings, newest first. Times are Cairo time; amounts are in EGP.",
       "filter": "Show",
       "filterAll": "All changes",
       "entities": {
@@ -640,7 +643,8 @@
         "site_settings": "Site settings",
         "agency_media": "Agency media",
         "agency_verification": "Agency verification",
-        "agency_verification_item": "Verification items"
+        "agency_verification_item": "Verification items",
+        "settlement": "Settlements"
       },
       "entity": {
         "agency": "Agency",
@@ -656,7 +660,8 @@
         "site_settings": "Site settings",
         "agency_media": "Agency media",
         "agency_verification": "Verification",
-        "agency_verification_item": "Verification item"
+        "agency_verification_item": "Verification item",
+        "settlement": "Settlement"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -710,8 +715,14 @@
         "tagline": "Title",
         "hero_image_path": "Hero image",
         "agency_id": "Agency",
-        "checked": "Checked"
-      }
+        "checked": "Checked",
+        "hold_reason": "Hold reason",
+        "payout_reference": "Payout reference",
+        "paid_on": "Paid on",
+        "booking_refunded_at": "Booking refunded",
+        "booking_id": "Booking"
+      },
+      "bookingFilter": "Showing every change to booking {reference}, its payments, refunds, and settlement."
     },
     "errors": {
       "invalid_input": "Check the highlighted fields and try again.",
@@ -794,7 +805,18 @@
       "invalid_notes": "Notes can be up to 2000 characters.",
       "invalid_value": "A value can be up to 300 characters.",
       "item_changed": "Someone else just saved this item. Reload the page and try again.",
-      "verification_approved": "This agency is Approved, so its checked items are locked. Change the verification status first."
+      "verification_approved": "This agency is Approved, so its checked items are locked. Change the verification status first.",
+      "invalid_note": "Write a note of 1 to 1000 characters.",
+      "settlement_refunded": "Booking {reference} was refunded, so its settlement cannot be processed, settled, or released.",
+      "invalid_reference": "Enter a payout reference of 1 to 120 characters.",
+      "invalid_paid_on": "Pick a payout date between the booking date and today.",
+      "invalid_reason": "Enter a reason of 1 to 500 characters in your own words.",
+      "invalid_action": "Choose an action.",
+      "too_many": "Pick at most 100 settlements at a time.",
+      "mixed_agencies": "Pick settlements of one agency at a time, so one transfer covers them.",
+      "booking_not_cancellable": "Only a confirmed booking can be cancelled, until 24 hours after departure.",
+      "invalid_initiator": "Choose who is cancelling.",
+      "outcome_changed": "The refund outcome changed while the page was open. Check the new outcome and confirm again."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1104,7 +1126,8 @@
           "seats_unavailable": "seats were gone when the payment arrived",
           "departure_unavailable": "departure cancelled, left, or moved",
           "amount_mismatch": "paid amount differed from the total",
-          "duplicate_payment": "second payment for a confirmed booking"
+          "duplicate_payment": "second payment for a confirmed booking",
+          "booking_cancelled": "cancelled by an admin"
         }
       }
     },
@@ -1125,13 +1148,15 @@
         "refund_started": "automatic refund ({detail})",
         "refund_failed": "refund request failed",
         "refund_stuck": "refund needs a manual refund",
-        "paid_without_amount": "paid without an amount"
+        "paid_without_amount": "paid without an amount",
+        "refunded_after_payout": "refunded after payout"
       },
       "alertBody": {
         "refund_started": "A payment for {reference} could not be confirmed ({detail}). An automatic full refund of {amount} was requested from XPay. The tourist was told by email.",
         "refund_failed": "The automatic refund of {amount} for {reference} failed at XPay ({detail}). The recheck tries again for 24 hours; if this keeps failing, refund it by hand in the XPay dashboard.",
         "refund_stuck": "The refund of {amount} for {reference} could not be requested for 24 hours. Refund it by hand in the XPay dashboard; the payment is recognized when XPay reports it.",
-        "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard."
+        "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
+        "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",
@@ -1190,6 +1215,202 @@
       "documentTooLarge": "That file is larger than {max} MB.",
       "banSyncFailed": "Saved, but blocking the agency login did not finish. Save the verification again to retry.",
       "approvalNeedsChecks": "Approving needs all {total} requirements checked ({checked} of {total} now). Check them below first."
+    },
+    "ops": {
+      "bookings": {
+        "title": "Bookings",
+        "intro": "Find a booking by reference, customer, agency, trip, departure date, or status. Times are Egypt time.",
+        "reference": "Reference",
+        "referenceHint": "BK- is optional.",
+        "customer": "Customer",
+        "customerHint": "Email, phone, or lead traveler name.",
+        "agency": "Agency",
+        "trip": "Trip",
+        "any": "Any",
+        "from": "Departs from",
+        "to": "Departs to",
+        "status": "Status",
+        "statusDefault": "Any (expired holds hidden)",
+        "search": "Search",
+        "clear": "Clear filters",
+        "empty": "No bookings match.",
+        "count": "{count, plural, one {# booking} other {# bookings}}",
+        "columns": {
+          "reference": "Reference",
+          "trip": "Trip",
+          "agency": "Agency",
+          "departure": "Departure",
+          "travelers": "Travelers",
+          "total": "Total",
+          "status": "Status",
+          "payment": "Payment",
+          "created": "Created"
+        },
+        "noPayment": "None"
+      },
+      "detail": {
+        "back": "All bookings",
+        "notFound": "That booking does not exist.",
+        "created": "Created {date}",
+        "confirmed": "Confirmed {date}",
+        "cancelled": "Cancelled {date} by {by}",
+        "cancelledBy": {
+          "customer": "the tourist",
+          "agency": "the agency",
+          "admin": "Leal",
+          "system": "the system"
+        },
+        "actingAdmin": "Recorded by {name}",
+        "reason": "Reason: {reason}",
+        "outsideRefund": "Refunded in XPay while still confirmed. Cancel the booking to free its seats.",
+        "tripTitle": "Trip",
+        "openTrip": "Open the trip",
+        "openDeparture": "Open the departure",
+        "agency": "Agency",
+        "departure": "Departure",
+        "pricesTitle": "Price (booking snapshot)",
+        "adults": "{count, plural, one {# adult} other {# adults}} × {price}",
+        "children": "{count, plural, one {# child} other {# children}} × {price}",
+        "total": "Total",
+        "commission": "Commission",
+        "commissionValue": "{percent}% ({amount})",
+        "fees": "Paid on site",
+        "feePer": {
+          "person": "{label}: {amount} per person",
+          "booking": "{label}: {amount} per booking"
+        },
+        "noFees": "None",
+        "contactTitle": "Tourist",
+        "email": "Email",
+        "phone": "Phone",
+        "nationality": "Nationality",
+        "travelers": "Travelers",
+        "erased": "Erased",
+        "lead": "lead",
+        "child": "child",
+        "moneyTitle": "Payments and refunds",
+        "payments": "Payments",
+        "refunds": "Refunds",
+        "auditLink": "Audit history"
+      },
+      "settlement": {
+        "title": "Settlement",
+        "none": "No settlement: this booking never reached Confirmed.",
+        "gross": "Gross",
+        "commission": "Commission",
+        "amount": "Owed to the agency",
+        "eligible": "Eligible from {date}",
+        "holdReason": "Held: {reason}",
+        "payout": "Paid on {date}, reference {reference}",
+        "refundedAfterPayout": "Refunded after payout",
+        "statuses": {
+          "NOT_ELIGIBLE": "Not eligible yet",
+          "ELIGIBLE": "Eligible",
+          "PROCESSING": "Processing",
+          "SETTLED": "Settled",
+          "HELD": "Held"
+        },
+        "actions": {
+          "process": "Mark processing",
+          "settle": "Mark settled",
+          "hold": "Hold",
+          "release": "Release"
+        },
+        "action": "Action",
+        "payoutReference": "Payout reference",
+        "paidOn": "Paid on",
+        "reasonLabel": "Hold reason",
+        "apply": "Apply",
+        "done": "{count, plural, one {Settlement updated.} other {# settlements updated.}}",
+        "noMoney": "These buttons only record what you did by hand. No money moves."
+      },
+      "notes": {
+        "title": "Internal notes",
+        "intro": "Only admins see notes. They are never edited or deleted.",
+        "label": "New note",
+        "add": "Add note",
+        "added": "Note added.",
+        "empty": "No notes yet.",
+        "by": "{author}, {date}",
+        "former": "Former staff member",
+        "hint": "Up to 1000 characters. Don't paste the tourist's phone or email: notes are kept after their details are erased."
+      },
+      "cancel": {
+        "title": "Cancel booking",
+        "notCancellable": "This booking can no longer be cancelled here.",
+        "initiator": "Who is cancelling",
+        "initiators": {
+          "customer": "The tourist",
+          "agency": "The agency",
+          "admin": "Leal"
+        },
+        "reason": "Reason (internal)",
+        "reasonHint": "Up to 500 characters. Never shown to the tourist.",
+        "fullRefund": "Refund in full anyway",
+        "outcomeFull": "Outcome: full refund of {amount}, requested from XPay. The seats are freed at once.",
+        "outcomeNone": "Outcome: no refund (cancelled within {hours} hours of departure). The seats are freed at once and the agency is still owed.",
+        "outcomeAlready": "Outcome: already refunded in XPay; no new refund. The seats are freed at once.",
+        "submit": "Cancel booking",
+        "confirmTitle": "Cancel {reference}?",
+        "confirmBack": "Keep the booking",
+        "confirmYes": "Yes, cancel it",
+        "doneRequested": "Booking cancelled. Refund requested.",
+        "doneFailed": "Booking cancelled. Refund requested, not confirmed yet: the recheck keeps trying.",
+        "doneNone": "Booking cancelled. No refund.",
+        "doneAlready": "Booking cancelled. It was already refunded.",
+        "doneAfterPayout": "This booking was refunded after its agency was paid. The team was alerted: recover the money by hand."
+      },
+      "payments": {
+        "title": "Payments",
+        "intro": "Every payment, newest first. Amounts are what was paid, else what was asked.",
+        "tabs": {
+          "all": "All",
+          "pending": "Pending",
+          "paid": "Paid",
+          "failed": "Failed",
+          "refund_pending": "Refund pending",
+          "refunded": "Refunded"
+        },
+        "tabCount": "{label} ({count})",
+        "empty": "No payments here.",
+        "columns": {
+          "reference": "Booking",
+          "amount": "Amount",
+          "provider": "Provider",
+          "status": "Status",
+          "created": "Created",
+          "ended": "Paid or failed",
+          "reason": "Why it failed"
+        }
+      },
+      "settlements": {
+        "title": "Settlements",
+        "intro": "What Leal owes each agency, one per confirmed booking. Mark them as you pay by hand; nothing moves money.",
+        "status": "Status",
+        "all": "All",
+        "agency": "Agency",
+        "any": "Any",
+        "from": "Departs from",
+        "to": "Departs to",
+        "filter": "Show",
+        "empty": "No settlements match.",
+        "total": "{status} for {agency}: {amount} ({count, plural, one {# booking} other {# bookings}})",
+        "select": "Select {reference}",
+        "selectAll": "Select all on this page",
+        "selected": "{count, plural, =0 {Nothing selected} one {# selected} other {# selected}}",
+        "columns": {
+          "reference": "Booking",
+          "agency": "Agency",
+          "trip": "Trip",
+          "departure": "Departure",
+          "gross": "Gross",
+          "commission": "Commission",
+          "amount": "Amount",
+          "status": "Status",
+          "eligible": "Eligible from",
+          "payout": "Payout"
+        }
+      }
     }
   },
   "trip": {
@@ -1484,6 +1705,18 @@
       "subject": "Your extra payment for {reference} is being refunded",
       "title": "Your extra payment is being refunded",
       "body": "You paid twice for booking {reference}. Your booking stays confirmed, and the extra payment of {amount} is being refunded in full."
+    },
+    "cancellation": {
+      "subject": "Your booking {reference} was cancelled",
+      "title": "Your booking was cancelled",
+      "by": {
+        "customer": "Your booking was cancelled at your request.",
+        "agency": "Your booking was cancelled by the agency.",
+        "admin": "Your booking was cancelled by {brand}."
+      },
+      "refundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
+      "refundNone": "No refund applies because it was cancelled within {hours} hours of departure.",
+      "refundAlready": "Your payment was already refunded."
     }
   },
   "booking": {
@@ -1520,7 +1753,15 @@
     "expiredTitle": "This reservation expired",
     "expiredBody": "No booking was made. You can check other dates on the trip page.",
     "cancelledTitle": "This booking was cancelled",
-    "backToTrip": "Back to the trip"
+    "backToTrip": "Back to the trip",
+    "cancelledBy": {
+      "customer": "Your booking was cancelled at your request.",
+      "agency": "Your booking was cancelled by the agency.",
+      "admin": "Your booking was cancelled by {brand}."
+    },
+    "cancelRefundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
+    "cancelRefundNone": "No refund applies because it was cancelled within {hours} hours of departure.",
+    "cancelRefundAlready": "Your payment was already refunded."
   },
   "compare": {
     "metaTitle": "Compare trips",

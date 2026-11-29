@@ -1,6 +1,7 @@
 import "server-only";
 import { createTranslator } from "next-intl";
 import {
+  cancellationEmail,
   confirmationEmail,
   type OpsAlertEmailData,
   opsAlertEmail,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/email";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { logger } from "@/lib/observability/logger";
+import { platform } from "@/config/platform";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ItineraryStep } from "@/lib/trips/schemas";
 import ar from "../../../messages/ar.json";
@@ -26,15 +28,23 @@ import { whatsAppSupportUrl } from "./support";
 // on the next webhook delivery, return page check, or recheck. Ops emails carry no tourist name,
 // email, phone, or nationality (rule 3).
 
-export type EmailsDue = { confirmation: boolean; ops: boolean; refund: boolean };
+export type EmailsDue = {
+  confirmation: boolean;
+  ops: boolean;
+  refund: boolean;
+  /** Spec 0009 AC-13: a cancel by an admin for the tourist, the agency, or Leal. */
+  cancellation?: boolean;
+};
 
 const COLUMNS = `id, reference, status, locale, adults, children, total_piasters, departs_at,
   mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
   cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
-  refund_email_sent_at,
+  refund_email_sent_at, cancellation_email_sent_at,
   trip:trips(title, status, pickup_area, pickup_instructions, itinerary),
   agency:agencies(name, disabled_at),
-  refunds(amount_piasters, currency, created_at)`;
+  refunds(amount_piasters, currency, created_at, reason)`;
+
+const ADMIN_CANCELS = new Set(["CUSTOMER_CANCELLED", "AGENCY_CANCELLED", "ADMIN_CANCELLED"]);
 
 /** What the server sees as due, from the row itself (a flag passed in may be stale). */
 function due(row: {
@@ -44,14 +54,37 @@ function due(row: {
   confirmation_email_sent_at: string | null;
   ops_email_sent_at: string | null;
   refund_email_sent_at: string | null;
+  cancellation_email_sent_at: string | null;
 }): EmailsDue {
   const confirmed = row.status === "CONFIRMED";
   const refunded = row.status === "ADMIN_CANCELLED" && row.cancelled_by === "system";
+  // The refund notice stays for system cancels only, so no tourist gets two emails (AC-13).
+  const cancelled =
+    ADMIN_CANCELS.has(row.status) && row.cancelled_by !== null && row.cancelled_by !== "system";
   return {
     confirmation: confirmed && !row.confirmation_email_sent_at && Boolean(row.lead_email),
     ops: (confirmed || refunded) && !row.ops_email_sent_at,
     refund: refunded && !row.refund_email_sent_at && Boolean(row.lead_email),
+    cancellation: cancelled && !row.cancellation_email_sent_at && Boolean(row.lead_email),
   };
+}
+
+/** AC-13: the refund line of a cancellation, from the booking's refunds. */
+function cancellationRefund(
+  refunds: { amount_piasters: number; currency: string; reason: string | null }[],
+  freeCancellationHours: number,
+): Parameters<typeof cancellationEmail>[0]["refund"] {
+  const ours = refunds.find((refund) => refund.reason === "booking_cancelled");
+  if (ours) {
+    return {
+      kind: "full",
+      amount: { amountPiasters: ours.amount_piasters, currency: ours.currency },
+      days: platform.refundDaysEstimate,
+    };
+  }
+  return refunds.some((refund) => refund.reason !== "duplicate_payment")
+    ? { kind: "already" }
+    : { kind: "none", hours: freeCancellationHours };
 }
 
 function supportUrl(reference: string, locale: "en" | "ar"): string | null {
@@ -65,7 +98,7 @@ function supportUrl(reference: string, locale: "en" | "ar"): string | null {
 
 async function deliver(
   bookingId: string,
-  kind: "confirmation" | "ops" | "refund",
+  kind: "confirmation" | "ops" | "refund" | "cancellation",
   reference: string,
   to: string,
   email: Parameters<typeof sendEmail>[0]["email"],
@@ -94,9 +127,9 @@ async function deliver(
  */
 export async function sendBookingEmails(
   bookingId: string,
-  hint: EmailsDue = { confirmation: true, ops: true, refund: true },
+  hint: EmailsDue = { confirmation: true, ops: true, refund: true, cancellation: true },
 ): Promise<number> {
-  if (!hint.confirmation && !hint.ops && !hint.refund) return 0;
+  if (!hint.confirmation && !hint.ops && !hint.refund && !hint.cancellation) return 0;
   try {
     const { data: row, error } = await createAdminClient()
       .from("bookings")
@@ -107,7 +140,7 @@ export async function sendBookingEmails(
     if (!row || !row.trip || !row.agency) return 0;
 
     const now = due(row);
-    if (!now.confirmation && !now.ops && !now.refund) return 0;
+    if (!now.confirmation && !now.ops && !now.refund && !now.cancellation) return 0;
 
     const locale = row.locale === "ar" ? "ar" : "en";
     const bookingUrl = bookingLinkUrl({
@@ -160,6 +193,25 @@ export async function sendBookingEmails(
         supportUrl: support,
       });
       if (await deliver(row.id, "refund", row.reference, row.lead_email, email)) sent++;
+    }
+
+    if (now.cancellation && row.lead_email && row.cancelled_by) {
+      const email = cancellationEmail({
+        locale,
+        reference: row.reference,
+        tripTitle: row.trip.title,
+        departsAt: row.departs_at,
+        by:
+          row.cancelled_by === "customer"
+            ? "customer"
+            : row.cancelled_by === "agency"
+              ? "agency"
+              : "admin",
+        refund: cancellationRefund(row.refunds ?? [], row.free_cancellation_hours),
+        bookingUrl,
+        supportUrl: support,
+      });
+      if (await deliver(row.id, "cancellation", row.reference, row.lead_email, email)) sent++;
     }
 
     const ops = now.ops ? opsRecipient() : null;

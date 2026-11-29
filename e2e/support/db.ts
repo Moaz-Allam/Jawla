@@ -28,3 +28,21 @@ export function expireHold(reference: string) {
     `update public.bookings set hold_expires_at = now() - interval '1 second' where reference = '${reference}';`,
   );
 }
+
+/**
+ * Spec 0009 AC-16: the booking's settlement becomes due now and the operations job runs once (tests
+ * never wait for the 15 minute schedule). `eligible_at` is fixed by the settlement guard, so its
+ * trigger is switched off for this one write only.
+ */
+export function makeSettlementEligible(reference: string) {
+  if (!/^BK-[0-9A-HJKMNP-TV-Z]{6}$/.test(reference)) throw new Error(`Bad reference ${reference}`);
+  localSql(`do $$
+begin
+  alter table public.settlements disable trigger settlements_guard;
+  update public.settlements set eligible_at = now() - interval '1 minute'
+    where booking_id = (select id from public.bookings where reference = '${reference}');
+  alter table public.settlements enable trigger settlements_guard;
+  perform private.operations_tick();
+end
+$$;`);
+}

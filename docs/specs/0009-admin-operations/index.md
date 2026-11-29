@@ -145,7 +145,7 @@ Relationships: booking 1:1 settlement, booking 1:N notes, agency 1:N settlements
 
 One slice (owner choice), one migration, tests first on the money and state paths.
 
-1. **pgTAP first**: `080_admin_operations.test.sql` (settlement trigger on every confirm path, the backfill incl. refunded bookings, gross equals paid amount; amounts with a non zero commission; settlement guard transitions, refusals, and column grant; the payments trigger incl. duplicate payment refunds; the job for both moves and its audit actor; notes append only and admin only; the expiry rule; `admin_search_bookings` filters incl. a spring clock change date; `admin_cancel_booking` every branch, refusal, guard branch, and audit actor; RLS and execute rights for agency and anonymous) and `081_admin_cancel_race.test.sql` (cancel against a late payment and against a refund event in two sessions); `005` gains the new `api` function, satisfies **AC-2**, **AC-5** to **AC-8**, **AC-10**, **AC-12**, **AC-15**
+1. **pgTAP first**: `080_admin_operations.test.sql` (built as `100`, since `080` and `081` were taken by spec 0006) (settlement trigger on every confirm path, the backfill incl. refunded bookings, gross equals paid amount; amounts with a non zero commission; settlement guard transitions, refusals, and column grant; the payments trigger incl. duplicate payment refunds; the job for both moves and its audit actor; notes append only and admin only; the expiry rule; `admin_search_bookings` filters incl. a spring clock change date; `admin_cancel_booking` every branch, refusal, guard branch, and audit actor; RLS and execute rights for agency and anonymous) and `081_admin_cancel_race.test.sql` (cancel against a late payment and against a refund event in two sessions); `005` gains the new `api` function, satisfies **AC-2**, **AC-5** to **AC-8**, **AC-10**, **AC-12**, **AC-15**
 2. **Migration** `admin_operations`: tables, policies, grants, guards (settlements, notes, bookings, payments, refunds branches), refund reason, the settlement trigger, the payments trigger, backfill, functions with revokes, pg_cron job, email kind in `api.checkout_mark_email_sent`; `db:reset`, `test:db`, `db lint`, `db:types`, satisfies **AC-5** to **AC-8**, **AC-10**, **AC-12**, **AC-13**, **AC-15**
 3. **Logic with unit tests**: `cancellation.ts` (`refundPercent`, confirming payment choice), search parameter parsing and customer match kind, settlement action schemas, status and reason labels; `GUARD_CODES`, `OpsAlertReason`, analytics types, satisfies **AC-1**, **AC-2**, **AC-11**
 4. **Data layer**: `src/lib/admin/operations-queries.ts` (search, detail, payments with counts, settlements with totals, notes) and the audit `booking` filter with `settlement` as an audit entity (labels, reference lookup), satisfies **AC-1**, **AC-3**, **AC-4**, **AC-8**, **AC-9**
@@ -177,7 +177,7 @@ One slice (owner choice), one migration, tests first on the money and state path
 
 ## Follow-up
 
-- [ ] Decision log: owner decisions of 2026-10-14 for this spec; Q14 resolved for admin cancels (refund through the API); Q17 stays open.
-- [ ] Tick spec 0004's position 11 follow up and spec 0007's `COMPLETED` follow up when this ships.
+- [x] Decision log: owner decisions of 2026-10-14 for this spec; Q14 resolved for admin cancels (refund through the API); Q17 stays open. (Recorded 2026-11-21.)
+- [x] Tick spec 0004's position 11 follow up and spec 0007's `COMPLETED` follow up when this ships.
 - [ ] G2 review: the guard branches, `admin_cancel_booking`, both triggers, the settlement guard, and the job.
 - [ ] Position 10 (deferred) reuses `admin_cancel_booking`'s refund rule for tourist self service cancels.

@@ -173,5 +173,5 @@ One slice, one migration, tests first on the risky paths (RLS, the seat function
 
 - [x] Add the 2026-10-14 owner decisions (agencies see lead name and phone on confirmed bookings until 7 days after departure, beyond brief §22 and §23; agency contacts notes become admin only) to the decision log when this spec is accepted.
 - [ ] G2 security review covers the five functions, the guard change, the contact window, and that tourist contact reads are not audited.
-- [ ] Nothing moves a booking to `COMPLETED`; decide in position 11 (admin operations) or 10 whether and when it happens.
+- [x] Nothing moves a booking to `COMPLETED`; decide in position 11 (admin operations) or 10 whether and when it happens. (Spec 0009: the operations job, 24 hours after departure.)
 - [x] Build plan: 02b row marks "Private contacts (portal card)" as moved to 07.
