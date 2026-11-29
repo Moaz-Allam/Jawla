@@ -516,7 +516,22 @@ in `project-overview.md` §6).*
   jobs. Migration `admin_operations` applied to the cloud project (dry run first; local and remote history
   match). Cloud advisors not checked: the Supabase connector refuses Jawla (permission error; owner to
   reconnect it). **PR #23 squash-merged to `main` (`6291196`). Position 11 done.**
-- **Next:** 12 (spec first), G2 (needs admin authenticator-app two-step login, no spec yet), 13; a new
+- **2026-11-29:** Spec 0010 (position 12: support links and analytics audit) written with `/architect`,
+  **accepted by the owner** (cross check skipped). Found: every §22 page but the trip page already had
+  the prefilled WhatsApp link, and all 11 §38 events already fire, but nothing proved it (e2e ran with
+  no PostHog token). Owner picks: trip page link with title + address; abandonment by PostHog funnel
+  (the in tab `checkout_abandoned` stays partial); e2e intercepts `/ingest` with a fake token; no
+  `support_clicked` event; live check by Claude once S9 is fixed. No migration.
+- **2026-11-29:** Position 12 built on `pos/12-support-analytics` (spec 0010 tasks 1 to 6): trip page
+  WhatsApp link (title and address, text only in preview); e2e builds run PostHog with the fake token
+  `phc_e2e_local_only` and send `/ingest` to a local sink (`e2e/support/ingest-sink.mjs`, a second
+  Playwright web server); `e2e/analytics-support.spec.ts` asserts the support links and all 8 browser
+  events with a personal data guard; `server-analytics.test.ts` covers the server door. Found:
+  posthog-js drops events from automated browsers (`navigator.webdriver`), so the fake token alone
+  turns off its bot filter; the global e2e timeout went to 60 s (PostHog adds load per page). Spec
+  AC-2 and AC-4 amended for the return page and the sink. Local: unit 913, e2e 30/31 then the flaky
+  one green on rerun (overloaded host). Task 7 (live PostHog check) waits on S9.
+- **Next:** 12 (CI, merge, then the live check after S9), G2 (needs admin authenticator-app two-step login, no spec yet), 13; a new
   launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email

@@ -130,11 +130,14 @@ describe("handlePaymentEvent (AC-22)", () => {
     // Nothing outside happened before the answer.
     expect(sendBookingEmails).not.toHaveBeenCalled();
     await after!();
-    expect(captureServerEvent).toHaveBeenCalledWith(
-      "booking_confirmed",
-      { analyticsId: "ph-anon-1", bookingId: BOOKING_ID },
-      expect.objectContaining({ booking_reference: "BK-7KQ2MX" }),
-    );
+    // Spec 0010 AC-6: both server events, under the visitor's anonymous id.
+    for (const event of ["payment_succeeded", "booking_confirmed"]) {
+      expect(captureServerEvent).toHaveBeenCalledWith(
+        event,
+        { analyticsId: "ph-anon-1", bookingId: BOOKING_ID },
+        expect.objectContaining({ booking_reference: "BK-7KQ2MX" }),
+      );
+    }
     expect(JSON.stringify(captureServerEvent.mock.calls)).not.toMatch(/@|\+20/);
     expect(sendBookingEmails).toHaveBeenCalledWith(BOOKING_ID, {
       confirmation: true,

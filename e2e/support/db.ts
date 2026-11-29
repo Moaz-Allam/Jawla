@@ -46,3 +46,20 @@ begin
 end
 $$;`);
 }
+
+/**
+ * Spec 0010 AC-2: puts a confirmed booking in a cancelled state to check the page that state shows
+ * (the admin cancel journey itself is spec 0009's). The booking guard is switched off for this one
+ * write only; the audit trigger still records it.
+ */
+export function markBookingCancelled(reference: string) {
+  if (!/^BK-[0-9A-HJKMNP-TV-Z]{6}$/.test(reference)) throw new Error(`Bad reference ${reference}`);
+  localSql(`do $$
+begin
+  alter table public.bookings disable trigger bookings_guard;
+  update public.bookings set status = 'ADMIN_CANCELLED', cancelled_by = 'admin', cancelled_at = now()
+    where reference = '${reference}';
+  alter table public.bookings enable trigger bookings_guard;
+end
+$$;`);
+}

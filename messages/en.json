@@ -1530,6 +1530,8 @@
       "viewProfileLabel": "View the page of {name}"
     },
     "support": "WhatsApp support coming soon",
+    "supportContact": "Contact support",
+    "supportMessage": "Hi, I have a question about the trip “{title}”: {url}",
     "gallery": {
       "label": "Photos and videos of this trip",
       "open": "Gallery",
