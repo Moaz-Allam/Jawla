@@ -401,21 +401,20 @@ export default async function AdminBookingPage({ params }: Props) {
         <h2 id="booking-cancel" className={cardTitle}>
           {tCancel("title")}
         </h2>
-        {isCancellable(booking.status, booking.departsAt) && confirming ? (
-          <CancelPanel
-            bookingId={booking.id}
-            reference={booking.reference}
-            departsAt={booking.departsAt}
-            freeCancellationHours={booking.freeCancellationHours}
-            refundAmount={money(
-              confirming.paid ?? { amountPiasters: booking.totalPiasters, currency: "EGP" },
-            )}
-            alreadyRefunded={refundedOutside}
-            renderedAt={new Date().toISOString()}
-          />
-        ) : (
-          <p className="text-body text-ink-muted">{tCancel("notCancellable")}</p>
-        )}
+        {/* Always mounted: after a cancel the refreshed page is no longer cancellable, and the panel
+            must keep showing the outcome (and any refunded after payout warning) it just got. */}
+        <CancelPanel
+          cancellable={isCancellable(booking.status, booking.departsAt) && confirming !== null}
+          bookingId={booking.id}
+          reference={booking.reference}
+          departsAt={booking.departsAt}
+          freeCancellationHours={booking.freeCancellationHours}
+          refundAmount={money(
+            confirming?.paid ?? { amountPiasters: booking.totalPiasters, currency: "EGP" },
+          )}
+          alreadyRefunded={refundedOutside}
+          renderedAt={new Date().toISOString()}
+        />
       </section>
     </div>
   );

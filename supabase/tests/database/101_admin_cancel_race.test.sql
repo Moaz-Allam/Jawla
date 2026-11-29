@@ -187,8 +187,8 @@ select is(
 select is(
   (select v from extensions.dblink('setup', $q$
      select c.confirmed::text from private.departure_seat_counts('f0000000-0000-4000-8000-000000ace111') c $q$) as t(v text)),
-  '0',
-  'neither cancelled booking counts against the departure'
+  '2',
+  'neither cancelled booking counts against the departure (only booking 3, still confirmed, does)'
 );
 
 -- ---------------------------------------------------------------- 3. the cancel first, then a late payment

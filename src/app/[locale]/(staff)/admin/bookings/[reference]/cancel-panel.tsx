@@ -21,6 +21,7 @@ import { useActionError } from "../../use-action-error";
 // "refunded": only "refund requested" (rule 8).
 
 export function CancelPanel({
+  cancellable,
   bookingId,
   reference,
   departsAt,
@@ -29,6 +30,8 @@ export function CancelPanel({
   alreadyRefunded,
   renderedAt,
 }: {
+  /** False once cancelled (or not yet paid); the outcome of a cancel made here still shows. */
+  cancellable: boolean;
   bookingId: string;
   reference: string;
   departsAt: string;
@@ -78,6 +81,7 @@ export function CancelPanel({
       </div>
     );
   }
+  if (!cancellable) return <p className="text-body text-ink-muted">{t("notCancellable")}</p>;
   const error = state && !state.ok ? state : null;
 
   return (
