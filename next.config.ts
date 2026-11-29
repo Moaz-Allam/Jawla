@@ -29,6 +29,9 @@ const nextConfig: NextConfig = {
   },
   // PostHog first-party proxy (US cloud): /ingest → PostHog, so ad blockers don't drop events.
   async rewrites() {
+    // Spec 0010 AC-4: e2e builds send every `/ingest` request to the local sink, never to PostHog.
+    const sink = process.env.LEAL_E2E_INGEST;
+    if (sink) return [{ source: "/ingest/:path*", destination: `${sink}/:path*` }];
     return [
       {
         source: "/ingest/static/:path*",

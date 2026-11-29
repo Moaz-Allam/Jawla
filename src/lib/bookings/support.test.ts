@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { whatsAppSupportUrl } from "./support";
+import { tripPageAddress, whatsAppSupportUrl } from "./support";
 
 // Spec 0004 AC-31: the support link carries the booking reference and only our own number.
 describe("whatsAppSupportUrl", () => {
@@ -19,5 +19,20 @@ describe("whatsAppSupportUrl", () => {
     expect(whatsAppSupportUrl("", "x")).toBeNull();
     expect(whatsAppSupportUrl("0100123456", "x")).toBeNull();
     expect(whatsAppSupportUrl("12345", "x")).toBeNull();
+  });
+});
+
+// Spec 0010 AC-1: the trip page support message names the trip's own public address.
+describe("tripPageAddress", () => {
+  it("is unprefixed for English", () => {
+    expect(tripPageAddress("https://leal.world", "dahab-snorkel", "en")).toBe(
+      "https://leal.world/trips/dahab-snorkel",
+    );
+  });
+
+  it("is /ar prefixed for Arabic", () => {
+    expect(tripPageAddress("https://leal.world", "dahab-snorkel", "ar")).toBe(
+      "https://leal.world/ar/trips/dahab-snorkel",
+    );
   });
 });

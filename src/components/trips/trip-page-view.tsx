@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { VerifiedBadge } from "@/components/agencies/verified-badge";
+import { SupportLink } from "@/components/checkout/support-line";
 import { CompareReserveRow } from "@/components/compare/compare-bar";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { estimateText, RatesNote } from "@/components/fx/price-estimate";
@@ -18,6 +19,8 @@ import {
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { tripPageAddress, whatsAppSupportUrl } from "@/lib/bookings/support";
+import { appOrigin } from "@/lib/site";
 import {
   galleryOrder,
   hasMandatoryCosts,
@@ -78,6 +81,17 @@ export async function TripPageView({
   checkout?: { siteKey: string } | null;
 }) {
   const t = await getTranslations({ locale, namespace: "trip" });
+  // Spec 0010 AC-1: our WhatsApp, prefilled with this trip's title and public address. Never in the
+  // admin preview (a draft's address is not public); without a number, the "coming soon" line.
+  const supportUrl = preview
+    ? null
+    : whatsAppSupportUrl(
+        process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP,
+        t("supportMessage", {
+          title: trip.title,
+          url: tripPageAddress(appOrigin(), trip.slug, locale),
+        }),
+      );
   const hours = platform.freeCancellationHoursBeforeDeparture;
 
   const missing = (field: MissingField) =>
@@ -577,10 +591,16 @@ export async function TripPageView({
               </div>
             </section>
 
-            <p className="flex items-center gap-3 rounded-card bg-bg px-5 py-4 text-small text-ink-muted">
-              <ChatIcon className="size-5" />
-              {t("support")}
-            </p>
+            {supportUrl ? (
+              <div className="rounded-card bg-bg px-5 py-2">
+                <SupportLink href={supportUrl} label={t("supportContact")} />
+              </div>
+            ) : (
+              <p className="flex items-center gap-3 rounded-card bg-bg px-5 py-4 text-small text-ink-muted">
+                <ChatIcon className="size-5" />
+                {t("support")}
+              </p>
+            )}
           </div>
 
           <aside

@@ -7,3 +7,11 @@ export function whatsAppSupportUrl(number: string | undefined, message: string):
   if (digits.length < 8 || digits.length > 15 || digits.startsWith("0")) return null;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
+
+/**
+ * Spec 0010 AC-1: the trip page's own public address for the support message, `/ar` prefixed for
+ * Arabic (English is unprefixed). `origin` is `appOrigin()`.
+ */
+export function tripPageAddress(origin: string, slug: string, locale: "en" | "ar"): string {
+  return `${origin}${locale === "ar" ? "/ar" : ""}/trips/${slug}`;
+}

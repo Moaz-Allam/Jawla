@@ -553,6 +553,8 @@
       "viewProfileLabel": "عرض صفحة {name}"
     },
     "support": "الدعم عبر واتساب قريبًا",
+    "supportContact": "تواصل مع الدعم",
+    "supportMessage": "مرحبًا، لدي سؤال عن الرحلة «{title}»: {url}",
     "gallery": {
       "label": "صور الرحلة ومقاطع الفيديو",
       "open": "المعرض",

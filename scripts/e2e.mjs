@@ -36,8 +36,14 @@ const env = {
   NEXT_PUBLIC_SUPABASE_URL: local.url,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.publishableKey,
   SUPABASE_SECRET_KEY: local.secretKey,
-  // Empty values still take precedence over .env files: no events, errors, or source maps leave.
-  NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "",
+  // Empty values still take precedence over .env files: no errors or source maps leave.
+  // Spec 0010 AC-4: PostHog runs in the browser with a fake token, and the `/ingest` proxy goes to
+  // the local sink (e2e/support/ingest-sink.mjs); no host, so the server client stays off.
+  NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_e2e_local_only",
+  NEXT_PUBLIC_POSTHOG_HOST: "",
+  LEAL_E2E_INGEST: `http://127.0.0.1:${process.env.E2E_INGEST_PORT ?? 3199}`,
+  // Spec 0010 AC-2: a fixed test support number, never the real one.
+  NEXT_PUBLIC_SUPPORT_WHATSAPP: "201000000099",
   NEXT_PUBLIC_SENTRY_DSN: "",
   SENTRY_AUTH_TOKEN: "",
   E2E_ADMIN_PASSWORD: randomBytes(18).toString("base64url"),

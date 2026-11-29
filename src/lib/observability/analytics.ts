@@ -3,7 +3,8 @@
 import posthog from "posthog-js";
 import { scrubPii } from "./pii";
 
-// Typed product events (brief §38). Each build position adds the events it owns; position 12 audits them.
+// Typed product events (brief §38). Each build position adds the events it owns; position 12 (spec
+// 0010) audited them: every browser event is asserted in e2e/analytics-support.spec.ts.
 export type AnalyticsEvent =
   | "homepage_viewed"
   | "search_submitted"

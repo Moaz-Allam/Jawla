@@ -1,7 +1,7 @@
 # 0010. Support links and analytics audit (position 12)
 
 **Date**: 2026-11-29
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -55,7 +55,9 @@ Nothing here touches money, seats, or the database.
 - **AC-2**: Every page brief §22 names carries the prefilled support link to our number only, never an
   agency phone or WhatsApp: the trip page (AC-1), the checkout page, the payment return page, and the
   booking page in every state, cancelled states included (the cancellation page until position 10),
-  each with the booking reference in the message. E2E proves each of these: with a test number set,
+  each with the booking reference in the message. E2E proves each of these (the return page only
+  shows for a moment before it moves on, so it is covered through the same `SupportLine` the checkout
+  and booking pages use; amended during the build): with a test number set,
   the link's address starts `https://wa.me/<test digits>?text=` and its decoded text contains the
   trip title (trip page) or the booking reference (the others), and no agency contact appears on
   these pages.
@@ -65,10 +67,13 @@ Nothing here touches money, seats, or the database.
   `checkout_started` without `payment_attempted` for the same visitor; the `checkout_abandoned` event
   stays as the in tab signal (expired on screen, or cancelled) and is documented as partial.
 - **AC-4**: The e2e build runs PostHog in the browser with the fixed fake token `phc_e2e_local_only`
-  and no PostHog host (so the server client stays off), and one shared Playwright fixture intercepts
-  every `/ingest/**` request on every page: it answers the config and flags calls with an empty valid
-  reply, records each captured event (decoding gzip or base64 bodies), and fulfills it locally.
-  Requests to any `*.posthog.com` host are aborted and fail the test. Nothing leaves the machine.
+  and no PostHog host (so the server client stays off), and its `/ingest` proxy (`next.config.ts`,
+  only when `LEAL_E2E_INGEST` is set at build) points at a local sink (`e2e/support/ingest-sink.mjs`,
+  started by Playwright as a second web server) instead of PostHog. The sink answers config and flags
+  calls with an empty valid reply and records each captured event (decoding gzip or base64 bodies);
+  tests read them from it. Every page, browser context, and beacon goes there, so nothing leaves the
+  machine even if a test forgets a helper. (Amended during the build, 2026-11-29: a per context
+  Playwright route would miss the 30 plus contexts the specs open themselves.)
 - **AC-5**: E2E asserts each browser event fires once on its trigger with its expected properties:
   `homepage_viewed` (home), `trip_viewed` (trip page), `agency_viewed` (agency page),
   `compare_started` (first pick), `compare_viewed` (`/compare` with 2 picks), `checkout_started`

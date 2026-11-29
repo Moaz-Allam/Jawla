@@ -94,6 +94,10 @@ if (projectToken) {
     // First-party proxy (next.config.ts rewrites) so ad blockers don't drop events.
     api_host: "/ingest",
     ui_host: "https://us.posthog.com",
+    // Spec 0010 AC-4: PostHog drops events from automated browsers (`navigator.webdriver`). Only the
+    // e2e build's fake token (scripts/e2e.mjs, whose events go to a local sink) turns that filter off;
+    // real traffic keeps it.
+    opt_out_useragent_filter: projectToken === "phc_e2e_local_only",
     defaults: "2026-01-30",
     capture_exceptions: true,
     // Heatmap events key their data by the full page address (search text, booking tokens), and the

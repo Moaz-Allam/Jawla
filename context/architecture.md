@@ -255,3 +255,25 @@ commission rate at time of booking.
 - **Admin cancel** (`api.admin_cancel_booking`, security definer, granted to `authenticated`, body checks `is_admin()`; called with the admin's own session so the audit names the admin): locks booking then the confirming payment (no departure lock), recomputes the refund percent with `clock_timestamp()` (customer strictly before departs_at - free_cancellation_hours from the snapshot: 100, else 0 unless "Refund in full anyway"; agency or Leal: 100) and refuses `outcome_changed` when the page showed another (`refundPercent` in `src/lib/bookings/cancellation.ts` is the same rule for display), cancels with the initiator's state, and for a full refund of a PAID payment writes REFUND_PENDING and one refund (reason `booking_cancelled`, `created_by` the admin). A payment already refunded outside the app gets no second refund. The bookings, payments, and refunds guards gained admin branches reachable only through this function (admins hold no write grant there); the payments and refunds branches require the booking cancelled in the same transaction (`cancelled_at = now()`), and only that branch creates `booking_cancelled` refunds. After the commit `cancelBooking` (`src/lib/admin/operations-actions.ts`) calls `requestRefund`, sends the cancellation email (kind `cancellation`, `cancellation_email_sent_at`, retried by the recheck), alerts `refunded_after_payout`, and sends `cancellation_requested` (initiator and percent only). pgTAP `101` races the cancel against a refund event both ways.
 - **Search and pages**: `public.admin_search_bookings` (invoker; reference in any case, customer as email, the last 9 phone digits, or an escaped lead traveler name; agency, trip, Cairo date range; status with "Expired" exactly `holdEndedWithoutPayment`; expired holds hidden by default), `public.admin_payment_counts`, `public.admin_list_settlements` (filtered count and total in SQL). Pages `/admin/bookings`, `/admin/bookings/[reference]` (snapshot, contacts masked from recording, payments and refunds through the shared `booking-money.tsx`, settlement panel, append only notes, cancel panel with a confirmation dialog, outside refund warning, the acting admin), `/admin/payments` (status tabs with counts), `/admin/settlements` (checkboxes pointing at one batch form, totals per agency), and `/admin/audit?booking=<reference>`. `customer` is stripped from analytics addresses.
 
+
+## Support links and analytics (position 12, spec 0010)
+
+- **Support (brief §22)**: one helper, `whatsAppSupportUrl` (`src/lib/bookings/support.ts`), our
+  `NEXT_PUBLIC_SUPPORT_WHATSAPP` only, never an agency contact. `SupportLink` (the anchor) and
+  `SupportLine` (booking reference message) in `src/components/checkout/support-line.tsx`, on checkout,
+  the return page, and every booking page state (cancelled states are the cancellation page until
+  position 10); booking emails carry the same link. The trip page's message names the trip title and
+  its public address (`tripPageAddress`), text only in the admin preview. No number: "coming soon".
+- **Events (brief §38)**, all through the typed door (`track` in the browser, `captureServerEvent` on
+  the server), never with personal data: `homepage_viewed`, `trip_viewed`, `agency_viewed`,
+  `compare_started`, `compare_viewed`, `checkout_started`, `checkout_abandoned`, `payment_attempted`
+  (browser); `payment_succeeded`, `booking_confirmed`, `cancellation_requested` (server); plus
+  `search_submitted` and `filters_applied` (spec 0005). The inventory with call sites is spec 0010.
+- **Abandonment** is the PostHog funnel `checkout_started` then no `payment_attempted` for the same
+  visitor. `checkout_abandoned` fires only while the tab is open (expired on screen, or cancelled), so
+  it undercounts by design.
+- **Proof in e2e**: the e2e build uses the fake token `phc_e2e_local_only` (which also turns off
+  PostHog's bot filter, the only place it is off) and sends `/ingest` to a local sink
+  (`LEAL_E2E_INGEST`, `e2e/support/ingest-sink.mjs`, a second Playwright web server); tests read it
+  through `e2e/support/analytics.ts`, matching on the visitor's distinct id. No PostHog host there, so
+  server events stay off in e2e and are covered by unit tests.
