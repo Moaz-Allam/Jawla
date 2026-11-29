@@ -26,8 +26,10 @@ Position 09 (comparison; spec 0008) merged 2026-11-19 (PR #20, after fresh slice
 security reviews; no migration). Position 08b (agency verification and the Verified Provider mark; spec 0006
 slice 08b) merged 2026-11-20 (PR #21, after fresh reviews; migration `agency_verification` is on the cloud
 project; wording owner approved 2026-11-20; follow-up migration `verification_approval_requires_checks`:
-Approved needs every requirement checked). Accepted spec not built yet: 11 admin
-operations (spec 0009). Target schedule 3 (owner, 2026-11-19): 08a by 11-20
+Approved needs every requirement checked). Position 11 (admin operations; spec 0009) merged 2026-11-29
+(PR #23, after fresh reviews and the first green CI since the repo went public; migration
+`admin_operations` is on the cloud project). The November 28 launch date passed; a new date is owed.
+Next: 12, G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
@@ -76,8 +78,8 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, lint:rtl, format:check, te
 and test:e2e on GitHub's runners on every PR and on `main`. **Merges rely on these remote checks**, not
 a local run (owner, 2026-11-19; replaces the local Docker merge gate of 2026-11-10). Start local Docker
 (local Supabase) only when a task really needs it: a migration and its pgTAP tests, `db:types`, or the
-dev server against the local DB. GitHub Actions failed to start on every run from 2026-11-07 to
-2026-11-11 (`startup_failure`, with GitHub support): if a PR's checks still do not start, tell the owner
+dev server against the local DB. GitHub Actions would not start on the private repo (billing); since
+2026-11-29 the repo is public and Actions runs free. If a PR's checks do not start, tell the owner
 rather than falling back to a local Docker run. Do not invent commands that don't exist.
 
 ## Where to read what
@@ -189,7 +191,7 @@ them here. `codegraph` failed to connect at bootstrap.
 
 ## Git
 
-- Remote: GitHub `Moaz-Allam/Jawla` (private), default branch `main`. Vercel deploys `main` to production and every PR to a preview.
+- Remote: GitHub `Moaz-Allam/Jawla` (**public** since 2026-11-29, owner; never commit secrets or real data), default branch `main`. Vercel deploys `main` to production and every PR to a preview.
 - One position = one branch and one PR. Conventional Commits.
 - Commit or push only when the owner asks. Never force-push shared branches.
 - Never commit `.env*` (except `.env.example`).

@@ -503,10 +503,21 @@ in `project-overview.md` §6).*
   **Blocked:** GitHub Actions does not start ("recent account payments have failed or your spending
   limit needs to be increased", also on `main` since PR #22); the host had about 1.3 GB free memory, so
   pgTAP and e2e after the fixes have not run. Migration `admin_operations` is not on the cloud project.
-- **Next:** owner fixes GitHub billing; then CI on PR #23, migration to the cloud, merge; then 12, G2, 13;
-  launch November 28, 2026. Owner
-  checks still open: XPay test mode end to end (launch condition), Q24 reply, S15 Vault secret, the
-  WhatsApp number in Preview (S7), Auth minimum password length 12. Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-28:** Launch date passed with 11 in PR and 12, G2, and 13 unbuilt. A new date is owed (owner).
+- **2026-11-29:** Owner made the repository **public** in chat so GitHub Actions runs free (billing still
+  failing on the private repo); the full history was scanned first (no keys, tokens, or private env files
+  ever committed; the support WhatsApp number is already public). Now public too: `docs/reviews/` with the
+  open G1 agenda, `docs/xpay-support-brief.md`, the brief; code under MIT. First CI run on PR #23 found
+  what the blocked runs had hidden: pgTAP `101` test 8 expected 0 confirmed seats while booking 3 was still
+  confirmed (test fixed to 2); and the admin cancel panel and both settlement forms unmounted on the
+  revalidation after a successful action (the refreshed page no longer offered them), losing the result
+  notice and the refunded after payout warning. Fixed: those forms stay mounted (`cancellable` / `empty`
+  props). Local run (Docker up): pgTAP 1045/1045, unit 906/906, e2e 30/30; then CI green on all three
+  jobs. Migration `admin_operations` applied to the cloud project (dry run first; local and remote history
+  match). Cloud advisors not checked: the Supabase connector refuses Jawla (permission error; owner to
+  reconnect it). **PR #23 squash-merged to `main` (`6291196`). Position 11 done.**
+- **Next:** 12 (spec first), G2 (needs admin authenticator-app two-step login, no spec yet), 13; a new
+  launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
@@ -514,10 +525,12 @@ in `project-overview.md` §6).*
 
 ## Blockers
 
-- **GitHub Actions** failed to start on every run from 2026-11-07 to 2026-11-11 (`startup_failure` at 0
-  seconds, billed $0); the owner took it to GitHub support. The workflow has no manual trigger; the next
-  push (or a re-run of a failed run) shows whether it starts again. CI still means the remote GitHub
-  checks (owner, 2026-11-19): if they do not start on the next PR, the owner decides how to merge.
+- ✅ **GitHub Actions** runs again since 2026-11-29: the repository is public (owner), so Actions is free.
+  Before that it failed to start on the private repo (2026-11-07 to 11-11, and again from 2026-11-20:
+  "recent account payments have failed or your spending limit needs to be increased"). Making the repo
+  private again brings that back unless billing is fixed.
+- **Supabase connector** refuses project Jawla with a permission error (2026-11-29): no advisors or logs
+  through it until the owner reconnects it with the account that owns the Jawla org. The CLI works.
 - ✅ `api` exposed on the cloud project (2026-10-09). `jawla-staging` must expose it too at G3.
 - **Supabase CLI account:** the CLI on this machine is shared with another project (alqafila); check
   `npx supabase projects list` shows Jawla before any `db push`. On 2026-10-10 it listed only
