@@ -200,14 +200,16 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
               </tbody>
             </table>
           </div>
-          <section
-            aria-label={tSettlement("apply")}
-            className="rounded-card bg-surface p-5 shadow-card"
-          >
-            <SettlementActionForm formId={FORM_ID} today={today} />
-          </section>
         </>
       )}
+      {/* Always mounted: once applied, the refreshed list may no longer show the rows (the status
+          filter drops them), and the form must keep showing its result. Hidden when it renders nothing. */}
+      <section
+        aria-label={tSettlement("apply")}
+        className="rounded-card bg-surface p-5 shadow-card empty:hidden"
+      >
+        <SettlementActionForm formId={FORM_ID} today={today} empty={rows.length === 0} />
+      </section>
       <Pagination page={query.page} total={total} path="/admin/settlements" query={linkQuery} />
     </div>
   );

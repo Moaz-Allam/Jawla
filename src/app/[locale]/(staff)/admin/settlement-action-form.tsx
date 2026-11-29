@@ -25,7 +25,10 @@ export function SettlementActionForm({
   ids,
   actions = SETTLEMENT_ACTIONS,
   today,
+  empty = false,
 }: {
+  /** The list shows no rows: only the result of an action applied here still shows. */
+  empty?: boolean;
   formId: string;
   /** The settlement on a booking page; the list page sends its checked boxes instead. */
   ids?: string[];
@@ -42,6 +45,12 @@ export function SettlementActionForm({
     null,
   );
   const error = state && !state.ok ? state : null;
+
+  if (empty) {
+    return state?.ok ? (
+      <Notice tone="success">{t("done", { count: state.data.count })}</Notice>
+    ) : null;
+  }
 
   return (
     <form id={formId} method="post" onSubmit={onSubmit} className="flex flex-col gap-3">

@@ -358,14 +358,14 @@ export default async function AdminBookingPage({ params }: Props) {
                 })}
               </p>
             )}
-            {settlementActions(booking.settlement).length > 0 && (
-              <SettlementActionForm
-                formId={`settlement-${booking.settlement.id}`}
-                ids={[booking.settlement.id]}
-                actions={settlementActions(booking.settlement)}
-                today={cairoToday()}
-              />
-            )}
+            {/* Always mounted, so the result stays after a final action leaves none to offer. */}
+            <SettlementActionForm
+              formId={`settlement-${booking.settlement.id}`}
+              ids={[booking.settlement.id]}
+              actions={settlementActions(booking.settlement)}
+              today={cairoToday()}
+              empty={settlementActions(booking.settlement).length === 0}
+            />
           </div>
         )}
       </section>

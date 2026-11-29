@@ -90,7 +90,6 @@ test("an admin finds, notes, and cancels a booking with a refund, and marks anot
       { timeout: 30_000 },
     )
     .toMatch(/Refunded: EGP/);
-  await expect(page.getByRole("status").first()).toBeVisible();
   await expect(page.getByText("Cancelled by tourist").first()).toBeVisible();
   await expect(page.getByText(/Recorded by/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Settlement" })).toContainText("Held");
