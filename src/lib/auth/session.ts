@@ -5,6 +5,8 @@ import type { AppLocale } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 import {
   type AccessCode,
+  type AccessNeed,
+  type AssuranceLevel,
   checkAccess,
   type Staff,
   type StaffPage,
@@ -15,7 +17,9 @@ import {
 
 // Staff session helpers (spec 0002, AC-4, AC-18). Every check reads the caller's staff row from the
 // database through RLS, so a disabled user or agency is cut off on the very next request, whatever
-// their access token says.
+// their access token says. Spec 0011 AC-2: the session also carries the token's assurance level and,
+// for admins, whether a verified authenticator exists (asked of Supabase Auth with the user's own
+// session); the database refuses admin rights below `aal2` on its own (private.is_admin()).
 
 const STAFF_COLUMNS =
   "user_id, role, email, display_name, phone, must_change_password, agency:agencies(id, slug, name, name_ar)";
@@ -26,6 +30,8 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
   if (!userId) return { status: "anonymous" };
+  // `aal` is signed into the token by Supabase Auth itself (not user editable metadata).
+  const aal: AssuranceLevel = claims.claims.aal === "aal2" ? "aal2" : "aal1";
 
   const { data: row, error } = await supabase
     .from("staff_members")
@@ -34,6 +40,17 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
     .maybeSingle();
   if (error) throw new Error(`Reading the staff session failed (${error.code}).`);
   if (!row) return { status: "inactive" };
+
+  let hasVerifiedFactor = false;
+  if (row.role === "admin") {
+    const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+    if (factorsError) {
+      throw new Error(
+        `Reading the authenticator list failed (${factorsError.code ?? factorsError.status ?? "unknown"}).`,
+      );
+    }
+    hasVerifiedFactor = factors.totp.some((factor) => factor.status === "verified");
+  }
 
   const staff: Staff = {
     userId: row.user_id,
@@ -50,6 +67,8 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
           nameAr: row.agency.name_ar,
         }
       : null,
+    aal,
+    hasVerifiedFactor,
   };
   return { status: "active", staff };
 });
@@ -64,7 +83,7 @@ export async function guardStaffPage(page: StaffPage, locale: AppLocale): Promis
 
 /** For pages that need an active staff member (admin, portal, account). */
 export async function requireStaffPage(
-  page: "admin" | "portal" | "account",
+  page: "admin" | "portal" | "account" | "two-step",
   locale: AppLocale,
 ): Promise<Staff> {
   const session = await guardStaffPage(page, locale);
@@ -81,9 +100,7 @@ export type GuardFailure = { ok: false; code: AccessCode };
  * For server actions (AC-18): checks the caller's active staff row in the database before anything
  * else, including before any call that uses the secret key. Returns the user scoped client to reuse.
  */
-export async function requireStaff(
-  need: { role?: StaffRole; allowMustChangePassword?: boolean } = {},
-) {
+export async function requireStaff(need: AccessNeed = {}) {
   const result = checkAccess(await getStaffSession(), need);
   if (!result.ok) return result;
   return { ok: true as const, staff: result.staff, supabase: await createClient() };

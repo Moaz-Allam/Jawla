@@ -30,7 +30,11 @@ export async function changeOwnPassword(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<{ wasForced: boolean }>> {
-  const guard = await requireStaff({ allowMustChangePassword: true });
+  // Spec 0011 AC-2: an admin with no authenticator yet may replace a temporary password first.
+  const guard = await requireStaff({
+    allowMustChangePassword: true,
+    allowBeforeTwoStepSetup: true,
+  });
   if (!guard.ok) return guard;
 
   const parsed = passwordChangeSchema.safeParse({
@@ -68,7 +72,7 @@ export async function updateOwnProfile(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult> {
-  const guard = await requireStaff();
+  const guard = await requireStaff({ allowBeforeTwoStepSetup: true });
   if (!guard.ok) return guard;
 
   const parsed = profileSchema.safeParse({

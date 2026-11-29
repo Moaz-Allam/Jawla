@@ -6,6 +6,8 @@ import { SignOutButton } from "@/components/staff/sign-out-button";
 import { brand } from "@/config/brand";
 import { redirect } from "@/i18n/navigation";
 import { requireStaffPage } from "@/lib/auth/session";
+import { recordTwoStepEnrolled } from "@/lib/auth/two-step-audit";
+import { createClient } from "@/lib/supabase/server";
 import { AdminNav } from "./admin-nav";
 
 type Props = { children: ReactNode; params: Promise<{ locale: string }> };
@@ -23,6 +25,9 @@ export default async function AdminLayout({ children, params }: Props) {
   if (locale !== "en") redirect({ href: "/admin", locale: "en" });
   setRequestLocale("en");
   const staff = await requireStaffPage("admin", "en");
+  // Spec 0011 AC-7: the setup audit entry, again on every admin page load (idempotent), so a tab
+  // closed between the authenticator verify and the setup page's own call still gets recorded.
+  await recordTwoStepEnrolled(await createClient());
   const t = await getTranslations({ locale: "en", namespace: "admin" });
   const tStaff = await getTranslations({ locale: "en", namespace: "staff" });
 

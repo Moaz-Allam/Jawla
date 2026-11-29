@@ -15,13 +15,20 @@ const admin: Staff = {
   phone: null,
   mustChangePassword: false,
   agency: null,
+  aal: "aal2",
+  hasVerifiedFactor: true,
 };
 const agencyUser: Staff = {
   ...admin,
   userId: "b1",
   role: "agency",
   agency: { id: "g1", slug: "agency-one", name: "Agency One", nameAr: null },
+  aal: "aal1",
+  hasVerifiedFactor: false,
 };
+// Spec 0011: password only admin sessions, with and without a verified authenticator.
+const adminCode: Staff = { ...admin, aal: "aal1" };
+const adminSetup: Staff = { ...admin, aal: "aal1", hasVerifiedFactor: false };
 
 const anonymous: StaffSession = { status: "anonymous" };
 const inactive: StaffSession = { status: "inactive" };
@@ -121,6 +128,95 @@ describe("staffPageRedirect (pages, AC-1, AC-4, AC-8, AC-14)", () => {
     });
     expect(staffPageRedirect(active(admin), "admin", "en")).toBeNull();
     expect(staffPageRedirect(active(agencyUser), "portal", "ar")).toBeNull();
+  });
+});
+
+describe("two step login (spec 0011 AC-2, AC-9)", () => {
+  const pages = ["staff", "account", "admin", "portal", "two-step"] as const;
+
+  it("checkAccess refuses an aal1 admin before any work, agency logins are unchanged", () => {
+    for (const staff of [adminCode, adminSetup]) {
+      expect(checkAccess(active(staff), { role: "admin" })).toEqual({
+        ok: false,
+        code: "two_step_required",
+      });
+      expect(checkAccess(active(staff))).toEqual({ ok: false, code: "two_step_required" });
+    }
+    expect(checkAccess(active(agencyUser), { role: "agency" }).ok).toBe(true);
+  });
+
+  it("own password and profile work at aal1 only while there is no authenticator", () => {
+    const need = { allowMustChangePassword: true, allowBeforeTwoStepSetup: true };
+    expect(checkAccess(active(adminSetup), need).ok).toBe(true);
+    expect(checkAccess(mustChange(adminSetup), need).ok).toBe(true);
+    expect(checkAccess(active(adminCode), need)).toEqual({
+      ok: false,
+      code: "two_step_required",
+    });
+    expect(checkAccess(mustChange(adminCode), need)).toEqual({
+      ok: false,
+      code: "two_step_required",
+    });
+  });
+
+  it("sends an aal1 admin to the two step page from every staff page but the password page", () => {
+    for (const page of ["staff", "admin", "portal"] as const) {
+      expect(staffPageRedirect(active(adminCode), page, "ar")).toEqual({
+        href: "/account/two-step",
+        locale: "en",
+      });
+      expect(staffPageRedirect(active(adminSetup), page, "ar")).toEqual({
+        href: "/account/two-step",
+        locale: "en",
+      });
+    }
+    expect(staffPageRedirect(active(adminSetup), "account", "en")).toBeNull();
+    expect(staffPageRedirect(active(adminSetup), "two-step", "ar")).toBeNull();
+    expect(staffPageRedirect(active(adminCode), "two-step", "ar")).toBeNull();
+  });
+
+  it("asks for the password change before setup, but the code before the password change", () => {
+    expect(staffPageRedirect(mustChange(adminSetup), "admin", "en")).toEqual({
+      href: "/account/password",
+      locale: "en",
+    });
+    expect(staffPageRedirect(mustChange(adminSetup), "two-step", "en")).toEqual({
+      href: "/account/password",
+      locale: "en",
+    });
+    expect(staffPageRedirect(mustChange(adminSetup), "account", "en")).toBeNull();
+    expect(staffPageRedirect(mustChange(adminCode), "account", "en")).toEqual({
+      href: "/account/two-step",
+      locale: "en",
+    });
+    expect(staffPageRedirect(mustChange(adminCode), "two-step", "en")).toBeNull();
+    expect(staffPageRedirect(active(adminCode), "account", "en")).toEqual({
+      href: "/account/two-step",
+      locale: "en",
+    });
+  });
+
+  it("the two step page sends aal2 admins to /admin and agency logins to their portal", () => {
+    expect(staffPageRedirect(active(admin), "two-step", "en")).toEqual({
+      href: "/admin",
+      locale: "en",
+    });
+    expect(staffPageRedirect(active(agencyUser), "two-step", "ar")).toEqual({
+      href: "/portal",
+      locale: "ar",
+    });
+    expect(staffPageRedirect(anonymous, "two-step", "ar")).toEqual({
+      href: "/login",
+      locale: "en",
+    });
+    expect(staffPageRedirect(inactive, "two-step", "en")?.href).toBe("/access-disabled");
+  });
+
+  it("an aal2 admin and agency logins never see the two step page elsewhere", () => {
+    for (const page of pages.filter((p) => p !== "two-step")) {
+      expect(staffPageRedirect(active(admin), page, "en")?.href).not.toBe("/account/two-step");
+      expect(staffPageRedirect(active(agencyUser), page, "ar")?.href).not.toBe("/account/two-step");
+    }
   });
 });
 

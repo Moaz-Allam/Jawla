@@ -4,12 +4,13 @@ import { routing } from "@/i18n/routing";
 import { refreshSession } from "@/lib/supabase/proxy";
 
 const handleI18nRouting = createIntlMiddleware(routing);
-// The admin area is English only (spec 0002 AC-14): never redirect it to /ar by cookie or browser
-// language, which would bounce against the /ar/admin → /admin redirect below.
+// The admin area and the admin two step page (spec 0011) are English only (spec 0002 AC-14): never
+// redirect them to /ar by cookie or browser language, which would bounce against the /ar/... →
+// English redirect below.
 const handleAdminRouting = createIntlMiddleware({ ...routing, localeDetection: false });
 
-const ADMIN_PATH = /^\/admin(\/|$)/;
-const ARABIC_ADMIN_PATH = /^\/ar\/admin(\/|$)/;
+const ADMIN_PATH = /^\/(?:admin|account\/two-step)(\/|$)/;
+const ARABIC_ADMIN_PATH = /^\/ar\/(?:admin|account\/two-step)(\/|$)/;
 
 // Public pages must keep working without auth config (tourists have no accounts); staff pages that
 // need a session fail loudly when they create a Supabase client.
