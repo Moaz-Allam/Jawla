@@ -161,7 +161,7 @@ rigor; everything after G1 can be thinner.
 |---|---|---|
 | G0 | 00 | All spec 0001 acceptance criteria pass on a clean clone; CI green; staging URL serves the placeholder |
 | G1 | 05 | P0 booking journey works end to end on a 390px phone in English and Arabic; brief tests 1–4 pass (automated); Sentry capturing staging errors; uptime alert live; **independent security review** (fresh reviewer, not the building session) of auth, RLS, holds, payment callback |
-| G2 | 12 | Brief tests 5–10 pass; second independent review covering agency portal, cancellation/refund, booking access; **admins must sign in with authenticator-app two-step login** (spec 0002 follow-up) |
+| G2 | 12 | Brief tests 5–10 pass; second independent review covering agency portal, cancellation/refund, booking access; **admins must sign in with authenticator-app two-step login** (spec 0002 follow-up; [spec 0011](../docs/specs/0011-admin-two-step-login.md), accepted 2026-11-29, not built) |
 | G3 | 13 | Brief §44 launch criteria met with a real trip, real departure, real EGP payment. **Before real data enters:** wipe the production DB of all pre-launch test data and re-apply migrations cleanly; load real agencies/trips/departures; create `jawla-staging` and point the Vercel Preview env's Supabase vars at it (previews must never touch real bookings); recheck the free-plan limits (Vercel Hobby terms, Supabase 7-day pause, no backups) |
 
 ## Parallel tracks (non-code)

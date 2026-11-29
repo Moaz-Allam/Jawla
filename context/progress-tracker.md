@@ -535,7 +535,16 @@ in `project-overview.md` §6).*
   4m41s on GitHub's runners, so the local timeouts were host load). **Squash-merged to `main`
   (`f1a4324`). Position 12 built**; spec 0010 stays In Progress until the AC-7 live PostHog check (after
   S9) is recorded here.
-- **Next:** AC-7 live check once S9 is fixed; G2 (needs admin authenticator-app two-step login, no spec yet), 13; a new
+- **2026-11-29:** Spec 0011 (admin authenticator app two step login, the G2 auth item) written with
+  `/architect`, cross checked on another model (Sonnet, security reviewer: 1 blocker, 8 majors, all
+  fixed in the spec), **accepted by the owner**. Owner picks: admins only, forced setup at next sign
+  in, one factor, once per sign in, recovery by an owner script (`admin:reset-two-step`), enforced in
+  the database (`private.is_admin()` needs `aal2`) and the app; local seed key plus an RFC 6238 helper
+  for e2e (no new dependency). The build starts with AC-0: prove on the local stack that a password
+  only session cannot swap a verified factor and that `aal2` survives refresh. Accepted risks to
+  record at build: first setup race, per IP code rate limit, one hour token window after a reset.
+  Owner: TOTP on in the cloud dashboard before that merge, then set up at once.
+- **Next:** build spec 0011; AC-7 live check once S9 is fixed; rest of G2; 13; a new
   launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
