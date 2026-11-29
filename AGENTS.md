@@ -29,11 +29,12 @@ project; wording owner approved 2026-11-20; follow-up migration `verification_ap
 Approved needs every requirement checked). Position 11 (admin operations; spec 0009) merged 2026-11-29
 (PR #23, after fresh reviews and the first green CI since the repo went public; migration
 `admin_operations` is on the cloud project). The November 28 launch date passed; a new date is owed.
-Next: 12, G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
+Position 12 (support links and analytics audit; spec 0010) merged 2026-11-29 (PR #24; no migration;
+the AC-7 live PostHog check waits on S9). Next: G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
-estimates → Display currency; agency list, profile, and media → Agency pages; verification and the mark → Agency verification; agency portal and seat control → Agency portal; comparison → Comparison. Current state and open
+estimates → Display currency; agency list, profile, and media → Agency pages; verification and the mark → Agency verification; agency portal and seat control → Agency portal; comparison → Comparison; admin operations → Admin operations; support links, events, and the e2e PostHog sink → Support links and analytics. Current state and open
 questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)

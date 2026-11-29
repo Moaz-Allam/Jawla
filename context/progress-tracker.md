@@ -531,7 +531,11 @@ in `project-overview.md` §6).*
   turns off its bot filter; the global e2e timeout went to 60 s (PostHog adds load per page). Spec
   AC-2 and AC-4 amended for the return page and the sink. Local: unit 913, e2e 30/31 then the flaky
   one green on rerun (overloaded host). Task 7 (live PostHog check) waits on S9.
-- **Next:** 12 (CI, merge, then the live check after S9), G2 (needs admin authenticator-app two-step login, no spec yet), 13; a new
+- **2026-11-29:** PR [#24](https://github.com/Moaz-Allam/Jawla/pull/24) CI green on all three jobs (e2e
+  4m41s on GitHub's runners, so the local timeouts were host load). **Squash-merged to `main`
+  (`f1a4324`). Position 12 built**; spec 0010 stays In Progress until the AC-7 live PostHog check (after
+  S9) is recorded here.
+- **Next:** AC-7 live check once S9 is fixed; G2 (needs admin authenticator-app two-step login, no spec yet), 13; a new
   launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
