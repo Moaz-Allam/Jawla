@@ -544,6 +544,16 @@ in `project-overview.md` §6).*
   only session cannot swap a verified factor and that `aal2` survives refresh. Accepted risks to
   record at build: first setup race, per IP code rate limit, one hour token window after a reset.
   Owner: TOTP on in the cloud dashboard before that merge, then set up at once.
+- **2026-11-30:** Spec [0012](../docs/specs/0012-tourist-accounts.md) (tourist accounts, position 14,
+  owner addition beyond brief §40) written, cross checked, **accepted by the owner**. Owner picks: code plus link email sent
+  through our Resend door (server `generateLink`, sign up stays off), ownership in definer functions
+  matching the confirmed Auth email to `lead_email`, list shows confirmed and later states, route
+  `/bookings`, entry points header, booking page, and confirmation email, staff emails get nothing,
+  unconfirmed tourists purged after 24 hours, delete via support only, tourist accounts kept at G3.
+  Built after G2 and before 13, with its own fresh security review. Reviews go to a later spec. After
+  the cross check: 8 digit code checked in the browser, answer fixed at 1.5 s with the work in
+  `after()`, staff sessions need a password `amr` (closes Supabase's emailed code path into staff
+  areas), rule 9 gains the tourist view path, per email lockout up to 10 minutes accepted.
 - **2026-11-30:** Spec 0011 built on `pos/g2-admin-two-step` (not pushed). **AC-0 proved** on the
   local stack (`e2e/two-step-platform.spec.ts`, kept in the suite): an `aal1` session of a user with a
   verified factor cannot unenroll it or enroll another (`insufficient_aal`), and `aal` survives a
@@ -577,7 +587,7 @@ in `project-overview.md` §6).*
   `/account/two-step` redirects to `/login`. The owner set up their authenticator: one
   `staff.two_step_enrolled` entry and one verified factor. **Spec 0011 Accepted; G2's auth item done.**
 - **Next:** AC-7 live check once S9 is fixed; rest of G2 (brief tests 5 to 10, the second
-  independent review); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
+  independent review); 14 (spec 0012); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
@@ -653,6 +663,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-11-30 | **Tourist accounts (spec 0012, position 14)**: optional passwordless sign in (8 digit code plus link, our Resend door, sign up stays off), My bookings at `/bookings` matched by confirmed email, built after G2 and before 13; tourist accounts kept at G3; reviews in a later spec | Owner | [0012](../docs/specs/0012-tourist-accounts.md) |
 | 2026-10-14 | **Spec 0009 (position 11) decisions**: admin cancel with a refund through the API (brief section 19 policy, a full refund override for a late customer cancel); one settlement per confirmed booking; eligibility by a 15 minute job; append only notes; a refunded booking's settlement held; a refund after payout allowed, flagged, alerted; COMPLETED by the same job 24 hours after departure; one slice. Q14 resolved for admin cancels; Q17 stays open (recorded 2026-11-21) | Owner (asked in chat) | spec 0009 |
 | 2026-11-20 | **Launch November 28, 2026** (Q26 closed). Target schedule 4: 11 by 11-23, 12 by 11-24, G2 11-25, 13 and G3 by 11-27. XPay test mode verified end to end is a launch condition | Owner (picked in chat) | AGENTS.md, project-overview, build-plan |
 | 2026-11-20 | **Verified Provider: Approved needs every requirement checked**, and checked items are locked while Approved (replaces the confirmation tick of spec 0006 AC-15); the requirement list is in the database too, so changing it is a migration. The draft wording of the mark and its explanation is approved (EN and AR; native review still applies) | Owner (picked in chat) | spec 0006 AC-15, AC-18 |
