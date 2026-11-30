@@ -4,6 +4,7 @@ import {
   capturedEvents,
   expectNoPersonalData,
   expectOneEvent,
+  posthogDistinctId,
 } from "./support/analytics";
 import { markBookingCancelled } from "./support/db";
 import {
@@ -47,13 +48,17 @@ test("support links carry the trip or booking, and every brief §38 browser even
   const visitor = await visitorPage(browser);
 
   // Homepage visit, then the trip page (AC-5); the trip page names the trip in its support link (AC-1).
+  // The visitor stays on the homepage until its event arrived: leaving at once can drop PostHog's
+  // queued batch on a loaded runner.
   await visitor.goto("/");
-  await visitor.goto(`/trips/${trip.slug}`);
-  const viewed = await expectOneEvent("trip_viewed", { trip_slug: trip.slug });
-  const visitorId = viewed.properties.distinct_id;
-  expect(typeof visitorId).toBe("string");
-  const tripId = viewed.properties.trip_id;
+  const visitorId = await posthogDistinctId(visitor);
   await expectOneEvent("homepage_viewed", { distinct_id: visitorId });
+  await visitor.goto(`/trips/${trip.slug}`);
+  const viewed = await expectOneEvent("trip_viewed", {
+    trip_slug: trip.slug,
+    distinct_id: visitorId,
+  });
+  const tripId = viewed.properties.trip_id;
 
   const tripSupport = visitor.getByRole("link", { name: "Contact support" });
   const tripText = await supportMessage(tripSupport);

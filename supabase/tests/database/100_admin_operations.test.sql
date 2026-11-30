@@ -5,7 +5,7 @@
 -- the guards' admin branches, the backfill, and who may read or call what. Races live in 101.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(111);
+select plan(112);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -636,6 +636,7 @@ select results_eq(
 reset role;
 select pg_temp.move_departure((select id from ids where name = 'b3'), now() + interval '12 hours');
 select pg_temp.move_departure((select id from ids where name = 'b4'), now() + interval '12 hours');
+select pg_temp.move_departure((select id from ids where name = 'b5'), now() + interval '12 hours');
 select pg_temp.as_admin();
 set local role authenticated;
 delete from cancel_result;
@@ -657,13 +658,21 @@ delete from cancel_result;
 insert into cancel_result select * from api.admin_cancel_booking((select id from ids where name = 'b4'), 'customer', 'Goodwill', true, 100);
 select is((select refund_percent from cancel_result), 100, 'a late customer cancel can be refunded in full anyway');
 
--- b5: the agency cancels: full refund.
+-- b5: the agency cancels inside 24 hours: full refund all the same.
 delete from cancel_result;
 insert into cancel_result select * from api.admin_cancel_booking((select id from ids where name = 'b5'), 'agency', 'Boat broke down', false, 100);
 select results_eq(
   $$ select b.status, b.cancelled_by, c.refund_percent from public.bookings b, cancel_result c where b.id = (select id from ids where name = 'b5') $$,
   $$ values ('AGENCY_CANCELLED', 'agency', 100) $$,
-  'an agency cancel refunds in full'
+  'an agency cancel refunds in full, inside 24 hours too (brief test 9)'
+);
+select results_eq(
+  $$ select p.status, r.status, r.reason, r.amount_piasters, s.status, s.hold_reason
+     from public.payments p join public.refunds r on r.payment_id = p.id
+     join public.settlements s on s.booking_id = p.booking_id
+     where p.booking_id = (select id from ids where name = 'b5') $$,
+  $$ values ('REFUND_PENDING', 'REFUND_PENDING', 'booking_cancelled', 150000, 'HELD', 'Booking refunded') $$,
+  'the agency cancel inside 24 hours requests one full refund and holds the settlement'
 );
 
 -- Seats return at once (rule 1).

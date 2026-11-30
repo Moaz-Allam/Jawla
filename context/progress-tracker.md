@@ -586,8 +586,48 @@ in `project-overview.md` §6).*
   queries confirmed the new functions, trigger, and grants. Vercel production deployed; live probe of
   `/account/two-step` redirects to `/login`. The owner set up their authenticator: one
   `staff.two_step_enrolled` entry and one verified factor. **Spec 0011 Accepted; G2's auth item done.**
-- **Next:** AC-7 live check once S9 is fixed; rest of G2 (brief tests 5 to 10, the second
-  independent review); 14 (spec 0012); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-30:** PR [#25](https://github.com/Moaz-Allam/Jawla/pull/25) (Code Arena: unused mock
+  parameter in `media-actions.test.ts`) squash-merged by the owner's choice (`d29ef7d`, CI green).
+  Gate G2 work on `pos/g2-gate`, draft PR [#28](https://github.com/Moaz-Allam/Jawla/pull/28): e2e
+  journeys for brief tests 8 and 9 through the admin cancel (owner decision 2026-11-30, decision log),
+  run first on GitHub CI (host at 1.6 GB free, Docker stopped). Tourists cannot book inside the 24
+  hour sales cutoff, so each journey pays a booking five days out and the db helper `departWithin`
+  moves the departure, the booking's snapshot, and the settlement's due time to 12 hours ahead with
+  the guards off for that one write (time passing, like `expireHold`).
+
+  **Brief §43 tests 5 to 10, evidence (gate G2):**
+
+  | Test | What it proves | Evidence (file → test) |
+  |---|---|---|
+  | 5 | An agency cannot cut seats below booked + held: the portal refuses with the floor, the database refuses too | `e2e/portal.spec.ts` → "an agency sees live seats, is refused below the floor, adds 5 seats, and sees its booking (… brief tests 5 and 6)"; Arabic refusal in "the Arabic portal: …"; database floor in the departures guard pgTAP |
+  | 6 | An agency adds 5 seats and the public availability changes on the next load | `e2e/portal.spec.ts` → same journey as test 5 |
+  | 7 | Tourist cancel more than 24 hours ahead (admin on their behalf): full refund, confirmed by the provider's webhook, seats back, settlement held, email | `e2e/admin-operations.spec.ts` → "an admin finds, notes, and cancels a booking with a refund, …"; pgTAP `100_admin_operations` → "a customer cancel more than 24 hours ahead refunds in full" |
+  | 8 | Tourist cancel inside 24 hours (admin on their behalf): no refund, payment stays paid, agency still owed, booking page and email say no refund, seat freed | `e2e/brief-cancellations.spec.ts` → "brief test 8: a tourist cancelling inside 24 hours gets no refund …"; pgTAP `100_admin_operations` → "a customer cancel within 24 hours refunds nothing" |
+  | 9 | Agency cancel (admin on its behalf), inside 24 hours too: full refund confirmed by webhook, settlement held, page and email say the agency cancelled, seat freed | `e2e/brief-cancellations.spec.ts` → "brief test 9: an agency cancelling gets the tourist a full refund, even inside 24 hours …"; pgTAP `100_admin_operations` → "an agency cancel refunds in full, inside 24 hours too (brief test 9)" and "the agency cancel inside 24 hours requests one full refund and holds the settlement" |
+  | 10 | Three trips compared at 390px: readable, the table scrolls to the third trip with the row labels held in place, no sideways page scroll, English and Arabic | `e2e/compare.spec.ts` → "a tourist picks trips, the fourth replaces the oldest, compares, … brief test 10"; "the Arabic comparison: …" |
+
+  Tests 1 to 4 were shown at G1 (`e2e/checkout.spec.ts`, `e2e/payment.spec.ts`, pgTAP races).
+- **2026-11-30:** First CI run of PR #28: typecheck, lint, unit, build, pgTAP green; e2e 36 passed
+  (tests 8 and 9 included) and 1 failed twice: `analytics-support.spec.ts` lost `homepage_viewed`
+  because the visitor left the homepage at once (PostHog's queued batch dropped on a loaded runner; a
+  race in the test, never seen on `main`). Fixed: the visitor now stays on the homepage until its event
+  arrives, matched on the PostHog id read from the page (`posthogDistinctId`).
+  **Second independent G2 review** (fresh context `slice-reviewer` and `security-reviewer`, Opus):
+  [`2026-11-30-g2-slice-review.md`](../docs/reviews/2026-11-30-g2-slice-review.md) and
+  [`2026-11-30-g2-security-review.md`](../docs/reviews/2026-11-30-g2-security-review.md). No critical
+  or major finding; the database holds rules 1, 3, 5, 6, 7, 8 in the portal, the admin cancel and
+  refunds, and booking access. Marked fix before merge: R1 and R2 (two test 8 assertions that could
+  not fail), fixed. Also fixed: `departWithin` writes in replica mode (R3, L1: no table locks on other
+  workers), pgTAP 100 b5 cancels as the agency 12 hours out and checks refund, payment, settlement
+  (R4, plan 112), the English comparison checks the sticky row labels (R6), comment (R7). Left as
+  follow-ups (Blockers below): S1 (a refund XPay reports failed can never complete in the app; before
+  G3), S3 and R9 (booking links cannot be revoked; position 10 is after launch), S4 (failed checkout
+  cookie checks not counted), S5 (record the "Refund in full anyway" override), S6 (free text cancel
+  reason kept forever in the audit log), R5 (database boundary test for the 24 hour line, needs a
+  migration). Owner calls: S2 (audit agency reads of tourist contacts?) and R8 (AC-7 live PostHog
+  check after S9 is listed before G2: do it or waive it).
+- **Next:** merge PR #28 once CI is green (owner); **G2 is ticked after the AC-7 live PostHog check**
+  (owner 2026-11-30), which waits on S9 (connector reconnected to Leal's project, reopened today); 14 (spec 0012); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
@@ -628,6 +668,13 @@ in `project-overview.md` §6).*
   rate limit the public trip page; `moveTripMedia` deadlock between two admins; `nosniff` on the
   cloud Storage domain; pgTAP `013` cold start flake if it shows up in CI.
 
+- **G2 review follow-ups (2026-11-30, `docs/reviews/2026-11-30-g2-*`):** before G3 and live XPay:
+  S1, a refund XPay reports as failed (or a dashboard refund that later fails) leaves refund and
+  payment `REFUND_PENDING` forever and the held settlement unreleasable; fix in `apply_refund_result`
+  (adopt a full provider refund once ours is known failed) or a server re-request path. Before G3: an
+  admin only, audited booking link revoke (S3, R9). Later: count failed checkout cookie checks (S4);
+  record the full refund override and maybe the tourist's request time (S5); warn or hash the cancel
+  reason in the audit log (S6); `private.refund_percent` with a pgTAP boundary test (R5).
 - **Top risk:** payments. Provider is now **XPay** (Individual track: national ID + payout account,
   no company registration). Before relying on it the owner confirms with XPay that an individual
   account may collect money that belongs to agencies (marketplace), plus fees, payout timing, and
@@ -663,6 +710,8 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-11-30 | **Spec 0010 AC-7 stays before G2:** the live PostHog check runs after S9 (connector on Leal's PostHog project) and before G2 is ticked; not waived | Owner | build-plan G2, spec 0010 |
+| 2026-11-30 | **Brief tests 7 to 9 count through the admin cancel** (spec 0009: an admin cancelling on the tourist's or the agency's behalf); tourist self service cancellation (position 10) stays after launch. Evidence: e2e `brief-cancellations` (8, 9), `admin-operations` (7), pgTAP 100 | Owner | G2 evidence table above |
 | 2026-11-30 | **Tourist accounts (spec 0012, position 14)**: optional passwordless sign in (8 digit code plus link, our Resend door, sign up stays off), My bookings at `/bookings` matched by confirmed email, built after G2 and before 13; tourist accounts kept at G3; reviews in a later spec | Owner | [0012](../docs/specs/0012-tourist-accounts.md) |
 | 2026-10-14 | **Spec 0009 (position 11) decisions**: admin cancel with a refund through the API (brief section 19 policy, a full refund override for a late customer cancel); one settlement per confirmed booking; eligibility by a 15 minute job; append only notes; a refunded booking's settlement held; a refund after payout allowed, flagged, alerted; COMPLETED by the same job 24 hours after departure; one slice. Q14 resolved for admin cancels; Q17 stays open (recorded 2026-11-21) | Owner (asked in chat) | spec 0009 |
 | 2026-11-20 | **Launch November 28, 2026** (Q26 closed). Target schedule 4: 11 by 11-23, 12 by 11-24, G2 11-25, 13 and G3 by 11-27. XPay test mode verified end to end is a launch condition | Owner (picked in chat) | AGENTS.md, project-overview, build-plan |
@@ -780,6 +829,7 @@ they block soonest.
 
 | # | Question | Blocks |
 |---|---|---|
+| Q27 | **G2 review (2026-11-30):** S2, audit agency reads of tourist contacts (one audit row per `agency_bookings` call that returned a contact), or accept unaudited reads for the pilot? ~~R8 (AC-7 before G2?)~~ resolved: do it after S9 (owner 2026-11-30). R9/S3, launch without a way to revoke a booking link? | Ticking G2; G3 |
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
 | Q26 | ~~**New launch date.**~~ **Closed 2026-11-20: November 28, 2026.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
@@ -806,7 +856,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S6 | Create Resend account, verify domain, add `RESEND_API_KEY`, `EMAIL_FROM` (`Leal <bookings@leal.world>`), `EMAIL_PROVIDER=resend`, and `OPS_EMAIL` to Vercel env. Without them booking emails are skipped with a Sentry warning and the booking page is the only confirmation. **G1 (2026-10-11):** keep Resend **click and open tracking off** for `leal.world` (the domain's settings in the Resend dashboard; API: update the domain with `click_tracking` and `open_tracking` false): click tracking rewrites the booking link through Resend's redirector, so the view token would pass through a third party | ✅ Email door built (slice 05); Supabase Auth SMTP still to do | 05 |
 | S7 | ✅ WhatsApp number `+201030667963` (2026-11-07), in Vercel Production; Preview still to add | Support links live (position 12 audits the rest) | 12 |
 | S8 | ✅ Sentry EU org `jawla-i1` / project `jawla`; Vercel integration added DSN + auth token; connector reads `jawla-i1` (2026-10-07). **Revoke the wizard token printed in chat** (Sentry → Settings → Auth Tokens), unconfirmed | ✅ `@sentry/nextjs` wired 2026-09-27 (PII-safe, DSN from env, error-only replay) | — |
-| S9 | ✅ PostHog project (US cloud), created by the Vercel integration: org **Jawla**, project 631004 (key `phc_twU…`). Connector reconnected to it 2026-10-08; production sends `$pageview`, `$exception`, `$rageclick`. Unused Nuxt/Vite/`PUBLIC_` copies in Vercel env may be deleted. **Consider:** project setting "Discard client IP data" is off (`anonymize_ips: false`), so tourist IPs are stored (rule 3) | Client init exists (wizard); proxy, masked replay, OTel logs at position 00 | 00 |
+| S9 | ☐ **Reopened 2026-11-30, blocks G2:** the PostHog connector now signs in to another account (only org "Aldebyani", EU cloud, project "aldebyani"), so Leal's project is unreachable. Owner: reconnect the PostHog connector with the account that owns org **Jawla** (US cloud) and select project 631004; then Claude runs spec 0010 AC-7 (11 events from one click through, no personal data, abandonment funnel saved). Before: PostHog project (US cloud), created by the Vercel integration: org **Jawla**, project 631004 (key `phc_twU…`). Connector reconnected to it 2026-10-08; production sends `$pageview`, `$exception`, `$rageclick`. Unused Nuxt/Vite/`PUBLIC_` copies in Vercel env may be deleted. **Consider:** project setting "Discard client IP data" is off (`anonymize_ips: false`), so tourist IPs are stored (rule 3) | Client init exists (wizard); proxy, masked replay, OTel logs at position 00 | 00 |
 | S10 | Create Cloudflare account, Turnstile widget, add secret to Vercel env | Bot check on start-checkout | 04 |
 | S11 | Create Better Stack or UptimeRobot monitor → your phone | Health endpoint | G1 |
 | S12 | After launch: Google Search Console, verify domain via DNS, submit sitemap | Sitemap route | Post-launch |
