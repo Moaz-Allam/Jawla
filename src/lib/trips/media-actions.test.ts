@@ -8,7 +8,7 @@ const FILE = `trips/${TRIP}/e0000000-0000-4000-8000-000000000001.jpg`;
 
 let insertError: { code: string; message: string } | null = null;
 let referenced: { storage_path: string; poster_path: string | null }[] = [];
-const removed = vi.fn(async (_paths: string[]) => ({ error: null }));
+const removed = vi.fn(async () => ({ error: null }));
 
 const supabase = {
   from: () => ({
