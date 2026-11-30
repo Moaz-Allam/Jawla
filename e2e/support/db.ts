@@ -63,3 +63,34 @@ begin
 end
 $$;`);
 }
+
+/**
+ * Brief tests 8 and 9: time passes until the booking's departure is `hours` away (inside the 24 hour
+ * line). Departures with sold seats never move and a booking's snapshot never changes, so the three
+ * guards are switched off for this one write only; the departure, the booking's `departs_at`
+ * snapshot, and the settlement's `eligible_at` (departure minus 24 hours) move together, as if the
+ * clock had run, and the operations job runs once. The audit triggers still record it.
+ */
+export function departWithin(reference: string, hours: number) {
+  if (!/^BK-[0-9A-HJKMNP-TV-Z]{6}$/.test(reference)) throw new Error(`Bad reference ${reference}`);
+  if (!Number.isInteger(hours) || hours < 1 || hours > 23) throw new Error(`Bad hours ${hours}`);
+  localSql(`do $$
+declare
+  v_departure uuid;
+  v_at timestamptz := date_trunc('minute', now()) + interval '${hours} hours';
+begin
+  select departure_id into strict v_departure from public.bookings where reference = '${reference}';
+  alter table public.departures disable trigger departures_guard;
+  alter table public.bookings disable trigger bookings_guard;
+  alter table public.settlements disable trigger settlements_guard;
+  update public.departures set departs_at = v_at where id = v_departure;
+  update public.bookings set departs_at = v_at where departure_id = v_departure;
+  update public.settlements set eligible_at = v_at - interval '24 hours'
+    where booking_id in (select id from public.bookings where departure_id = v_departure);
+  alter table public.departures enable trigger departures_guard;
+  alter table public.bookings enable trigger bookings_guard;
+  alter table public.settlements enable trigger settlements_guard;
+  perform private.operations_tick();
+end
+$$;`);
+}
