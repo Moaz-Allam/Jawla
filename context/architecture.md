@@ -123,11 +123,16 @@ commission rate at time of booking.
 - **Admin two step login (gate G2, spec 0011):** admins sign in with a password, then a 6 digit code
   from an authenticator app (Supabase Auth TOTP; factors live in Supabase's `auth.mfa_factors`, no
   table of ours). `private.is_admin()` also requires `coalesce(auth.jwt() ->> 'aal', 'aal1') =
-  'aal2'`, so every admin policy, storage policy, and `api` function refuses a password only admin
-  session; agency checks are unchanged, and `caller_kind()` still returns `system` first for secret
-  key and cron calls. **Every pgTAP test acting as an admin claims `"aal":"aal2"`.** The app session
+  'aal2'`, a live `aal2` row for the token's `session_id` in `auth.sessions` (so a reset or sign out
+  cuts admin rights on the next request), and at most one verified factor, so every admin policy,
+  storage policy, and `api` function refuses a password only admin session; the trigger
+  `staff_members_two_step_guard` also stops an `aal1` admin with an authenticator editing their own
+  row; agency checks are unchanged, and `caller_kind()` still returns `system` first for secret
+  key and cron calls. **Every pgTAP test acting as an admin claims `"aal":"aal2"` plus a
+  `session_id` whose `auth.sessions` row (inserted by the test) is at `aal2`.** The app session
   (`getStaffSession`) carries `aal` (from `getClaims()`) and, for admins, `hasVerifiedFactor` (from
-  `auth.mfa.listFactors()` with the user's session). Routing: an admin at `aal1` reaches only
+  `auth.mfa.listFactors()` with the user's session, on every admin request; a refused lookup means
+  the session was ended, so it counts as signed out). Routing: an admin at `aal1` reaches only
   `/account/two-step` and, while they have no authenticator yet, `/account/password`; an admin who
   has one enters the code before a password change. Server actions return `two_step_required` before
   any work (own password and profile are allowed at `aal1` only with no authenticator). Setup is

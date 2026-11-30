@@ -77,6 +77,11 @@ entries are mandatory (rule 7).
   the app (AC-2). No function that relies on `is_admin()` is called without a user JWT (cron and
   system routes use the secret key and never evaluate it); the build confirms this with a grep and
   notes it.
+  *Amended (G2 review, 2026-11-30):* `is_admin()` also requires the token's `session_id` to name a
+  live `aal2` row of this user in `auth.sessions` (a reset or sign out ends admin rights on the next
+  request, not when the token expires) and at most one verified factor. The own row update at `aal1`
+  is refused in the database too (trigger `staff_members_two_step_guard`) once the admin has a
+  verified factor.
 - **AC-2**: The staff session carries `aal: "aal1" | "aal2"` from `getClaims().claims.aal` (missing
   → `"aal1"`) and, for admins, `hasVerifiedFactor: boolean` (read with the user's session from
   `auth.mfa.listFactors()`, cached per request). Routing order in `staffPageRedirect`: anonymous →
@@ -89,6 +94,10 @@ entries are mandatory (rule 7).
   logins never see `/account/two-step` (it redirects them to their portal home via the existing
   `homeFor`). Files audited for secret key use behind the guards are listed in the build notes, and
   a unit test asserts every `requireAdmin()` caller gets `two_step_required` at `aal1`.
+  *Amended (build):* for an admin who already has a verified factor, the code comes before the
+  password page and `two_step_required` before `must_change_password` (else a reissued temporary
+  password loops). The authenticator lookup runs on every admin request and confirms the session
+  with Supabase Auth; a refused lookup (4xx) counts as signed out.
 - **AC-3**: `/account/two-step` (English only, like admin; `noindex`, `Cache-Control: no-store`,
   never session recorded), when the admin has **no verified factor**: removes its unverified TOTP
   factors (from `listFactors().all`, status `unverified`), enrolls a new TOTP factor with a unique
@@ -133,6 +142,11 @@ entries are mandatory (rule 7).
   only after both steps succeed; a failure prints which step failed and the script can be run again.
   Accepted window: an access token already at `aal2` stays valid until it expires (Supabase default,
   about one hour); recorded in the tracker.
+  *Amended (build and G2 review):* the two functions are `api.end_user_sessions(uuid)` and
+  `api.record_two_step_reset(uuid, factors_removed, sessions_ended)`, service role only (`private` is
+  not exposed to the Data API). The reset entry's old value is what that run removed. The one hour
+  window is closed: `is_admin()` and the app both check the session, so the ended token loses admin
+  rights on its next request.
 - **AC-9**: New admins (from `admin:create` or the admin Staff page) and existing cloud admins with
   no factor are forced through setup on their next sign in. Accepted risk, recorded in the tracker:
   until an admin finishes setup, whoever holds the password can set up first; it is kept small by
@@ -149,6 +163,10 @@ entries are mandatory (rule 7).
   - The local `config.toml` MFA verification rate limit is raised so parallel specs from 127.0.0.1
     never trip it; if AC-0 shows code reuse is rejected, admin sign ins in parallel specs use
     separate admins or wait for the next step.
+    *Amended (build):* the CLI has no key for that limit; the default covers the suite. Sign ins of
+    the shared seeded admin take turns across workers (a lock file with a heartbeat), because a passed
+    code ends the user's other `aal1` sessions and two simultaneous verifies of one factor fail one.
+    The journey's "kept after a refresh" is a page reload; a real token refresh is proved in AC-0.
   - An e2e journey covers: a fresh admin forced through setup, a wrong code refused, a correct code
     reaching `/admin`, `aal2` kept after a refresh, a second sign in asking only for the code, and a
     password only session (signed in without entering the code) refused by an admin server action
@@ -216,8 +234,8 @@ risks (first setup race, per IP limit, one hour token window) instead of hiding 
 
 **Data model sketch**: no new table. Factors are Supabase's `auth.mfa_factors`. Migration
 `admin_two_step`: replaces `private.is_admin()` (adds the `aal2` check); adds
-`api.record_two_step_enrolled()` (definer, `authenticated` only), `private.record_two_step_reset(uuid)`
-and `private.end_user_sessions(uuid)` (service role only); every new function revokes PUBLIC and
+`api.record_two_step_enrolled()` (definer, `authenticated` only), `api.record_two_step_reset(uuid, int, int)`
+and `api.end_user_sessions(uuid)` (service role only; first named `private.*`, see AC-8); every new function revokes PUBLIC and
 uses `search_path = ''`. Local `supabase/config.toml`: TOTP enroll and verify on, enrolled factor cap
 2, MFA verification rate limit raised for local runs.
 
@@ -232,7 +250,7 @@ returns to signed out. Agency sessions: unchanged.
 | `/account/two-step` | page | none | setup (QR, key) or code form | admin at `aal1` | redirects: agency → `homeFor`, `aal2` admin → `/admin` |
 | setup / code | browser Supabase Auth: `mfa.listFactors`, `unenroll` (unverified only), `enroll`, `challenge`, `verify` | factor id, 6 digit code | session at `aal2` | the admin's session | invalid code, replaced setup, rate limited |
 | `api.record_two_step_enrolled()` | RPC | none | void | `aal2` admin with a verified factor | `forbidden` |
-| `private.end_user_sessions(uuid)` / `private.record_two_step_reset(uuid)` | RPC | user id | void | service role only | not found, not an admin |
+| `api.end_user_sessions(uuid)` / `api.record_two_step_reset(uuid, int, int)` | RPC | user id (and removed counts) | sessions ended / void | service role only | not found, not an admin, factors or sessions remain |
 | `npm run admin:reset-two-step` | owner script | `--env`, `--email`, `--production` | printed result per step | secret key (rule 4 exception, like `admin:create`) | unknown email, not an admin, cloud without `--production` |
 
 **Value sourcing**:
@@ -383,3 +401,31 @@ Recorded during `/develop` (2026-11-29/30, branch `pos/g2-admin-two-step`).
   call.
 - **pgTAP claims:** there is no shared claims helper; each test sets `request.jwt.claims` inline, so
   every admin claim in the existing tests now carries `"aal":"aal2"` (agency claims unchanged).
+
+### G2 review fixes (2026-11-30)
+
+Fresh slice and security reviews: `docs/reviews/2026-11-30-g2-two-step-slice-review.md` and
+`docs/reviews/2026-11-30-g2-two-step-security-review.md`. No critical or major finding. Done:
+
+- **C1 (medium):** an `aal2` token outlived the reset by up to an hour and could create an admin that
+  survives it. `is_admin()` now requires a live `aal2` session row of the caller (`session_id` claim,
+  `auth.sessions`, `not_after`), and the app asks Supabase Auth on every admin request (a refused
+  lookup is signed out). pgTAP covers the missing, ended, `aal1`, and foreign session; the e2e
+  journey sends a reset phone back to the login page.
+- **L1 (high if true):** a pending factor left during setup. Probed: Supabase deletes the other
+  pending factors when one is verified, so it does not hold on gotrue v2.197.0. Kept as a platform
+  test, and setup now removes any other factor after a successful verify.
+- **C3 (low):** `is_admin()` refuses with more than one verified factor; the setup audit records
+  every verified factor without an entry.
+- **C2 (low):** an `aal1` admin with an authenticator can no longer edit their own row through the
+  Data API (trigger). Phone values stay out of the audit log (no personal data in audit values).
+- **L3 (medium if true):** probed: password and email changes at `aal1` are refused
+  (`insufficient_aal`); now in the platform test.
+- Slice minors: stronger `aal1` pgTAP cases (a real departure, a verification document, admin
+  cancel refused); the reset entry stores what was removed; the script's audit failure says to rerun
+  before the admin signs in; script tests cover every step's failure; the e2e lock has a heartbeat.
+
+Left for later (tracker): per account code attempt counting and alerts (L2), a maximum `aal2`
+session age, and a reset option that also issues a temporary password (until then the runbook after
+a compromise is: disable the staff row first, then reset).
+
