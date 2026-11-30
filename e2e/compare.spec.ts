@@ -147,9 +147,15 @@ test("a tourist picks trips, the fourth replaces the oldest, compares, removes o
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
   // AC-7: the table scrolls inside its own region to the third trip.
+  // Brief test 10: the row labels stay readable at the left edge while the trips scroll under them.
   const region = page.getByRole("region", { name: "Comparison table" });
+  const label = rowHeader(page, "Price");
+  const before = await label.boundingBox();
   await region.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
   await expect(page.getByRole("columnheader").nth(2)).toBeInViewport();
+  const after = await label.boundingBox();
+  expect(after?.x).toBeCloseTo(before?.x ?? 0, 0);
+  expect(after?.x ?? -1).toBeLessThan(40);
 
   // AC-5: Remove takes the trip out of the address (and the stored picks).
   await page.getByRole("link", { name: `Remove ${title("c", id)} from the comparison` }).click();

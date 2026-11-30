@@ -48,9 +48,17 @@ async function paidBookingDepartingSoon(
   await expectDepartureSeats(page, trip.editorUrl, { booked: "1", available: "9" });
   await page.goto(`/admin/bookings/${reference}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(reference);
-  // Time has passed: the settlement became due (departure minus 24 hours) on the job's run.
-  await expect(page.getByRole("region", { name: "Settlement" })).toContainText("Eligible");
+  // Time has passed: the settlement became due (departure minus 24 hours) on the job's run. The
+  // panel always says "Eligible from <date>", so the badge itself is checked.
+  await expectSettlementDue(page);
   return { visitor, reference, editorUrl: trip.editorUrl };
+}
+
+/** The settlement's status badge reads Eligible (never "Not eligible yet"): the agency is owed. */
+async function expectSettlementDue(page: Page) {
+  const settlement = page.getByRole("region", { name: "Settlement" });
+  await expect(settlement.getByText("Eligible", { exact: true })).toBeVisible();
+  await expect(settlement).not.toContainText("Not eligible yet");
 }
 
 async function confirmCancel(page: Page, reference: string, dialogText: RegExp) {
@@ -96,9 +104,10 @@ test("brief test 8: a tourist cancelling inside 24 hours gets no refund (admin c
   await page.reload();
   await expect(page.getByText("Cancelled by tourist").first()).toBeVisible();
   const money = page.getByRole("region", { name: "Payments and refunds" });
-  await expect(money).not.toContainText(/Refunded: EGP/);
-  await expect(money).not.toContainText(/Refund requested/i);
-  await expect(page.getByRole("region", { name: "Settlement" })).toContainText("Eligible");
+  await expect(money).toContainText("Paid, ");
+  await expect(money).not.toContainText("Refund pending");
+  await expect(money).not.toContainText("Refunded");
+  await expectSettlementDue(page);
   await expect(page.getByRole("region", { name: "Settlement" })).not.toContainText("Held");
 
   // The tourist's booking page and email say no refund applies.
@@ -117,14 +126,14 @@ test("brief test 8: a tourist cancelling inside 24 hours gets no refund (admin c
   expect(email.text).not.toMatch(/full refund/i);
   await expectDepartureSeats(page, editorUrl, { booked: "0", available: "10" });
 
-  // One audit entry for the cancel, and no refund entry.
+  // One audit entry for the cancel, and no refund or payment refund entry.
   await page.goto(`/admin/audit?booking=${reference}`);
   await expect(
     page.getByRole("row").filter({ hasText: "booking.customer_cancelled" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("row").filter({ hasText: /refund\.(created|requested)/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: /refund\.|payment\.refund/ })).toHaveCount(
+    0,
+  );
 });
 
 test("brief test 9: an agency cancelling gets the tourist a full refund, even inside 24 hours (admin cancel for the agency)", async ({
