@@ -30,8 +30,11 @@ Approved needs every requirement checked). Position 11 (admin operations; spec 0
 (PR #23, after fresh reviews and the first green CI since the repo went public; migration
 `admin_operations` is on the cloud project). The November 28 launch date passed; a new date is owed.
 Position 12 (support links and analytics audit; spec 0010) merged 2026-11-29 (PR #24; no migration;
-the AC-7 live PostHog check waits on S9). Next: G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
-(done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model and the reusable audit pattern:
+the AC-7 live PostHog check waits on S9). Gate G2's admin two step login (spec 0011) merged 2026-11-30
+(PR #26, after fresh slice and security reviews and their fixes; migration `admin_two_step` is on the
+cloud project, applied by the Supabase GitHub integration on the merge; the owner set up their
+authenticator the same day). Next: the rest of G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
+(done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model, admin two step login, and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
 estimates → Display currency; agency list, profile, and media → Agency pages; verification and the mark → Agency verification; agency portal and seat control → Agency portal; comparison → Comparison; admin operations → Admin operations; support links, events, and the e2e PostHog sink → Support links and analytics. Current state and open
@@ -193,7 +196,7 @@ them here. `codegraph` failed to connect at bootstrap.
 
 ## Git
 
-- Remote: GitHub `Moaz-Allam/Jawla` (**public** since 2026-11-29, owner; never commit secrets or real data), default branch `main`. Vercel deploys `main` to production and every PR to a preview.
+- Remote: GitHub `Moaz-Allam/Jawla` (**public** since 2026-11-29, owner; never commit secrets or real data), default branch `main`. Vercel deploys `main` to production and every PR to a preview. The Supabase GitHub integration applies new migrations to the cloud project when a PR merges to `main` (found 2026-11-30): a migration goes live with its merge, so the owner's cloud prerequisites come first.
 - One position = one branch and one PR. Conventional Commits.
 - Commit or push only when the owner asks. Never force-push shared branches.
 - Never commit `.env*` (except `.env.example`).

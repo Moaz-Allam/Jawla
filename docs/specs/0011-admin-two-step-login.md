@@ -1,7 +1,7 @@
 # 0011. Admin two step login with an authenticator app (gate G2)
 
 **Date**: 2026-11-29
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

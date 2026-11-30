@@ -566,8 +566,18 @@ in `project-overview.md` §6).*
   email changes at `aal1` proved refused (L3); stronger pgTAP cases, the reset entry stores what was
   removed, script and lock fixes. Spec ACs amended. pgTAP counts that span whole tables need a fresh
   `db:reset` (leftover e2e rows break three of them). Local results: pgTAP 1105/1105 on a fresh database, unit 979/979, typecheck, lint, lint:rtl, and format clean; e2e not rerun after these fixes: Docker Desktop stopped (host out of memory) during the run, so the e2e result after the fixes is still owed.
-- **Next:** build spec 0011; AC-7 live check once S9 is fixed; rest of G2; 13; a new
-  launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
+- **2026-11-30:** PR [#26](https://github.com/Moaz-Allam/Jawla/pull/26) CI green on GitHub (typecheck,
+  lint, unit, build, pgTAP, e2e in 5m28s, the first e2e run after the review fixes). Owner confirmed
+  TOTP on in the cloud dashboard; **squash-merged to `main` (`7b184e2`)**. Migration
+  `admin_two_step` reached the cloud project through the **Supabase GitHub integration on the merge**
+  (`db push` afterwards: up to date). New fact: merges to `main` now deploy migrations on their own,
+  so a migration lands with its merge, not at a separate `db push`. Before the merge, cloud `postgres`
+  was confirmed to read `auth.mfa_factors` and read and delete `auth.sessions`; after it, read only
+  queries confirmed the new functions, trigger, and grants. Vercel production deployed; live probe of
+  `/account/two-step` redirects to `/login`. The owner set up their authenticator: one
+  `staff.two_step_enrolled` entry and one verified factor. **Spec 0011 Accepted; G2's auth item done.**
+- **Next:** AC-7 live check once S9 is fixed; rest of G2 (brief tests 5 to 10, the second
+  independent review); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
   sent 2026-10-12 with the first questions of `docs/xpay-support-brief.md` section 9.3; **no reply yet,
@@ -792,7 +802,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S13 | ✅ Design screenshots shared in `docs/design/` (Klook references, 2026-10-08) | ✅ Mapped in `docs/design/README.md` | — |
 | S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
 | S15 | 06b merged 2026-11-10, so this is due now: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`; dashboard → Vault, or the SQL editor: `select vault.create_secret('https://leal.world/api/cron/refresh-rates', 'fx_refresh_url');`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |
-| S16 | **Admin two step login rollout (spec 0011), in this order:** 1. Supabase dashboard → Authentication → Multi Factor: TOTP enrollment and verification **on**, and the enrolled factor cap at 2 (one verified plus one pending); 2. merge the G2 two step PR and apply migration `admin_two_step` to the cloud project (dry run first); 3. sign in at once and set up your authenticator (any app); 4. confirm `/admin` works and the audit page shows `staff.two_step_enrolled`; 5. keep the secret key and a working terminal ready: if you lose your phone, `npm run admin:reset-two-step -- --env <file> --email <you> --production` is the way back in. Every other admin is forced through setup at their next sign in | Apply the migration when you say so; check the cloud cap and that `postgres` can delete from `auth.sessions` (dry run) | G2 |
+| S16 | ✅ 2026-11-30 (TOTP on, merged, migration applied, owner set up). **Admin two step login rollout (spec 0011), in this order:** 1. Supabase dashboard → Authentication → Multi Factor: TOTP enrollment and verification **on**, and the enrolled factor cap at 2 (one verified plus one pending); 2. merge the G2 two step PR and apply migration `admin_two_step` to the cloud project (dry run first); 3. sign in at once and set up your authenticator (any app); 4. confirm `/admin` works and the audit page shows `staff.two_step_enrolled`; 5. keep the secret key and a working terminal ready: if you lose your phone, `npm run admin:reset-two-step -- --env <file> --email <you> --production` is the way back in. Every other admin is forced through setup at their next sign in | Apply the migration when you say so; check the cloud cap and that `postgres` can delete from `auth.sessions` (dry run) | G2 |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 
