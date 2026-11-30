@@ -97,8 +97,12 @@ exception when others then
 end;
 $$;
 
+-- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
+  ('00000000-0000-4000-8000-0000000011a1', '00000000-0000-4000-8000-0000000011a1', now(), now(), 'aal2');
+
 create function pg_temp.as_admin() returns void language sql as $$
-  select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011a1","role":"authenticated"}', true);
+  select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000011a1"}', true);
 $$;
 
 insert into ids select 'b1', pg_temp.confirmed('f0000000-0000-4000-8000-000000000111', 2, '101', 1000);

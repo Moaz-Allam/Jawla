@@ -535,7 +535,38 @@ in `project-overview.md` §6).*
   4m41s on GitHub's runners, so the local timeouts were host load). **Squash-merged to `main`
   (`f1a4324`). Position 12 built**; spec 0010 stays In Progress until the AC-7 live PostHog check (after
   S9) is recorded here.
-- **Next:** AC-7 live check once S9 is fixed; G2 (needs admin authenticator-app two-step login, no spec yet), 13; a new
+- **2026-11-29:** Spec 0011 (admin authenticator app two step login, the G2 auth item) written with
+  `/architect`, cross checked on another model (Sonnet, security reviewer: 1 blocker, 8 majors, all
+  fixed in the spec), **accepted by the owner**. Owner picks: admins only, forced setup at next sign
+  in, one factor, once per sign in, recovery by an owner script (`admin:reset-two-step`), enforced in
+  the database (`private.is_admin()` needs `aal2`) and the app; local seed key plus an RFC 6238 helper
+  for e2e (no new dependency). The build starts with AC-0: prove on the local stack that a password
+  only session cannot swap a verified factor and that `aal2` survives refresh. Accepted risks to
+  record at build: first setup race, per IP code rate limit, one hour token window after a reset.
+  Owner: TOTP on in the cloud dashboard before that merge, then set up at once.
+- **2026-11-30:** Spec 0011 built on `pos/g2-admin-two-step` (not pushed). **AC-0 proved** on the
+  local stack (`e2e/two-step-platform.spec.ts`, kept in the suite): an `aal1` session of a user with a
+  verified factor cannot unenroll it or enroll another (`insufficient_aal`), and `aal` survives a
+  refresh both ways. Found: Supabase accepts the same code again within its 30 second step; the local
+  factor secret is plain base32. Migration `admin_two_step` (`private.is_admin()` needs `aal2`;
+  `api.record_two_step_enrolled`, `api.end_user_sessions`, `api.record_two_step_reset`; the reset
+  pair is in `api` because `private` is not exposed), app guards (`two_step_required`, routing),
+  `/account/two-step` (English only), `npm run admin:reset-two-step`, the seeded local admin key,
+  `e2e/support/totp.ts`, and the journey `e2e/two-step.spec.ts`. Every pgTAP admin claim now carries
+  `aal2`. Build notes and the two deviations (reset functions in `api`; an admin with an
+  authenticator enters the code before a password change) are in spec 0011. Local results: pgTAP 1089/1089, unit 979/979, typecheck, lint, lint:rtl, and format clean; e2e 34/34 (the last full run at 2 workers took 12 minutes on an overloaded host and timed out 3 journeys, a different 3 each run; those passed on a rerun). **The migration is not on the cloud project** and TOTP is still off there:
+  rollout is owner step S16 (TOTP on in the cloud before that merge, then set up at once). Not
+  pushed, no PR yet.
+- **2026-11-30:** Fresh G2 reviews of spec 0011 (`docs/reviews/2026-11-30-g2-two-step-*`): no
+  critical or major finding. Fixed on the branch: `is_admin()` also needs a live `aal2` row in
+  `auth.sessions` for the token's session and at most one verified factor, and the app confirms the
+  session with Supabase Auth on every admin request, so a reset ends admin rights at once (C1, C3);
+  an `aal1` admin with an authenticator cannot edit their own row through the Data API (C2); setup
+  removes any other factor after verify (L1, which Supabase already prevents: probed); password and
+  email changes at `aal1` proved refused (L3); stronger pgTAP cases, the reset entry stores what was
+  removed, script and lock fixes. Spec ACs amended. pgTAP counts that span whole tables need a fresh
+  `db:reset` (leftover e2e rows break three of them). Local results: pgTAP 1105/1105 on a fresh database, unit 979/979, typecheck, lint, lint:rtl, and format clean; e2e not rerun after these fixes: Docker Desktop stopped (host out of memory) during the run, so the e2e result after the fixes is still owed.
+- **Next:** build spec 0011; AC-7 live check once S9 is fixed; rest of G2; 13; a new
   launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
   the WhatsApp number in the Vercel Preview env (S7); Auth minimum password length 12. XPay support email
@@ -581,6 +612,20 @@ in `project-overview.md` §6).*
   no company registration). Before relying on it the owner confirms with XPay that an individual
   account may collect money that belongs to agencies (marketplace), plus fees, payout timing, and
   live refunds through the API. That is also a legal and tax question for the owner.
+- **Accepted pilot risks, admin two step login (spec 0011, owner 2026-11-29):** (1) first setup race:
+  until an admin finishes setup, whoever holds their password can set up first (kept small by the
+  owner setting up right after deploy and by temporary passwords changing at first sign in); (2) the
+  code check is rate limited per IP address, not per account, so someone who already has the password
+  and many addresses could guess codes slowly (a per account limit through a Supabase MFA verification
+  hook is a follow-up, G2 review L2: about 15 tries a minute per address, roughly 6.5 % a day for
+  one address); (3) ~~an `aal2` token outliving a reset~~ closed by the G2 review fix (C1); an `aal2`
+  session still has no maximum age (follow-up); (4) found at AC-0: Supabase accepts the same code
+  again within its 30 second step, so a code seen over a shoulder works for about 30 seconds.
+  **Runbook after a suspected admin compromise:** disable the admin's staff row first (it cuts every
+  request at once), then run `admin:reset-two-step`, then issue a temporary password; the reset alone
+  does not change the password, so whoever knows it could set up first (follow-up: a reset option
+  that issues a temporary password). If the script stops at the audit step, run it again before the
+  admin signs in again.
 - Pre-launch, PR previews and production share the Jawla DB (owner decision). Everything in it is
   test data until gate G3, which wipes it and creates staging. No real data may enter it before G3.
 - Free plans (owner decision): upgrade to paid at G3, then turn on Supabase Auth "leaked password
@@ -747,6 +792,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S13 | ✅ Design screenshots shared in `docs/design/` (Klook references, 2026-10-08) | ✅ Mapped in `docs/design/README.md` | — |
 | S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
 | S15 | 06b merged 2026-11-10, so this is due now: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`; dashboard → Vault, or the SQL editor: `select vault.create_secret('https://leal.world/api/cron/refresh-rates', 'fx_refresh_url');`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |
+| S16 | **Admin two step login rollout (spec 0011), in this order:** 1. Supabase dashboard → Authentication → Multi Factor: TOTP enrollment and verification **on**, and the enrolled factor cap at 2 (one verified plus one pending); 2. merge the G2 two step PR and apply migration `admin_two_step` to the cloud project (dry run first); 3. sign in at once and set up your authenticator (any app); 4. confirm `/admin` works and the audit page shows `staff.two_step_enrolled`; 5. keep the secret key and a working terminal ready: if you lose your phone, `npm run admin:reset-two-step -- --env <file> --email <you> --production` is the way back in. Every other admin is forced through setup at their next sign in | Apply the migration when you say so; check the cloud cap and that `postgres` can delete from `auth.sessions` (dry run) | G2 |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 

@@ -93,7 +93,8 @@ commission rate at time of booking.
   still on a temporary password gets nothing. The one exception is `staff_members` select, which
   uses `private.my_login_id()` (from `current_login()`, active but mark ignored) so the user can
   read their own row and reach the password page. Never read `user_metadata` or JWT claims for
-  authorization. **Revoke PUBLIC execute on every new function explicitly** (`revoke all on function
+  authorization, with one exception: the `aal` claim (below), which Supabase Auth signs itself.
+  **Revoke PUBLIC execute on every new function explicitly** (`revoke all on function
   ... from public, anon, authenticated, service_role`): the 0002 follow-up's per schema default
   privilege cannot remove PUBLIC's global default (found at 02; pgTAP `010` catches a miss).
 - **Disabling is immediate:** the helpers stop returning a disabled user/agency on the next query,
@@ -116,8 +117,35 @@ commission rate at time of booking.
   session so the audit names them. Plain Node scripts (`db:seed`, `admin:create`, `test:e2e`) are
   documented lint exceptions.
 - **Routes:** `src/app/[locale]/(staff)/` (login, staff router, access disabled, account/password,
-  portal, admin). Admin is English only: `proxy.ts` redirects `/ar/admin/*` → `/admin/*` and never
+  account/two-step, portal, admin). Admin and the two step page are English only: `proxy.ts`
+  redirects `/ar/admin/*` → `/admin/*` (and `/ar/account/two-step` → `/account/two-step`) and never
   auto detects Arabic there. Staff pages are `noindex` and never session recorded.
+- **Admin two step login (gate G2, spec 0011):** admins sign in with a password, then a 6 digit code
+  from an authenticator app (Supabase Auth TOTP; factors live in Supabase's `auth.mfa_factors`, no
+  table of ours). `private.is_admin()` also requires `coalesce(auth.jwt() ->> 'aal', 'aal1') =
+  'aal2'`, a live `aal2` row for the token's `session_id` in `auth.sessions` (so a reset or sign out
+  cuts admin rights on the next request), and at most one verified factor, so every admin policy,
+  storage policy, and `api` function refuses a password only admin session; the trigger
+  `staff_members_two_step_guard` also stops an `aal1` admin with an authenticator editing their own
+  row; agency checks are unchanged, and `caller_kind()` still returns `system` first for secret
+  key and cron calls. **Every pgTAP test acting as an admin claims `"aal":"aal2"` plus a
+  `session_id` whose `auth.sessions` row (inserted by the test) is at `aal2`.** The app session
+  (`getStaffSession`) carries `aal` (from `getClaims()`) and, for admins, `hasVerifiedFactor` (from
+  `auth.mfa.listFactors()` with the user's session, on every admin request; a refused lookup means
+  the session was ended, so it counts as signed out). Routing: an admin at `aal1` reaches only
+  `/account/two-step` and, while they have no authenticator yet, `/account/password`; an admin who
+  has one enters the code before a password change. Server actions return `two_step_required` before
+  any work (own password and profile are allowed at `aal1` only with no authenticator). Setup is
+  browser side (unenroll pending, enroll, challenge and verify); once `aal2`, the session keeps it for
+  its life. Audit: `api.record_two_step_enrolled()` (idempotent per factor, called by the setup page
+  and by the admin layout on each load: the verify runs inside Supabase Auth, so it cannot share its
+  transaction, a documented exception to rule 7). Owner recovery: `npm run admin:reset-two-step`
+  (deletes factors, `api.end_user_sessions`, then `api.record_two_step_reset`, both service role
+  only). Local: `config.toml` turns TOTP on with a cap of 2 factors; `db:seed` gives the local admin a
+  fixed public test key (`SEED.admin.totpKey`); e2e computes codes with `e2e/support/totp.ts`.
+  Supabase accepts the same code again within its 30 second step, limits verification per IP, ends
+  a user's other `aal1` sessions when one passes the code, and fails one of two simultaneous
+  verifies of a factor (e2e sign ins of the seeded admin take turns for that reason).
 
 ## Trips and media (position 02, spec 0003)
 

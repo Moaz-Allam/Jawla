@@ -220,6 +220,7 @@
       "unauthenticated": "Your session ended. Sign in again to continue.",
       "access_disabled": "Access to this account is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
+      "two_step_required": "Enter the code from your authenticator app first.",
       "forbidden": "You don't have permission to do that.",
       "unexpected": "Something went wrong. Please try again."
     }
@@ -245,6 +246,31 @@
       "rate_limited": "Too many sign in attempts. Wait a few minutes, then try again.",
       "unreachable": "We can't reach the sign in service right now. Check your connection and try again in a moment.",
       "unexpected": "We couldn't sign you in just now. Please try again."
+    }
+  },
+  "twoStep": {
+    "metaTitle": "Two step sign in",
+    "setupTitle": "Set up two step sign in",
+    "setupIntro": "Admins sign in with their password and then a code from an authenticator app on their phone. Set it up once now.",
+    "codeTitle": "Enter your code",
+    "codeIntro": "Open your authenticator app and enter the 6 digit code for {brand}.",
+    "preparing": "Preparing your setup…",
+    "scan": "Scan this with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, or similar), then enter the 6 digit code.",
+    "qrAlt": "QR code to add this account to your authenticator app",
+    "keyLabel": "Can't scan it? Enter this key in the app instead:",
+    "code": "6 digit code",
+    "codeHint": "Digits only. Your app shows a new code every 30 seconds.",
+    "submit": "Continue",
+    "checking": "Checking…",
+    "startAgain": "Start again",
+    "signInAgain": "Sign in again",
+    "errors": {
+      "format": "Enter the 6 digit code from your authenticator app.",
+      "invalid_code": "That code didn't work. Check the time on your phone and try again.",
+      "rate_limited": "Too many attempts. Please wait a few minutes.",
+      "replaced": "This setup was replaced in another tab. Start again.",
+      "signed_out": "This sign in has ended, for example because you finished signing in on another device. Sign in again.",
+      "unexpected": "Something went wrong. Please try again."
     }
   },
   "accessDisabled": {
@@ -748,6 +774,7 @@
       "unauthenticated": "Your session ended. Sign in again to continue.",
       "access_disabled": "Your access is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
+      "two_step_required": "Enter the code from your authenticator app first.",
       "forbidden": "Only admins can do that.",
       "unexpected": "Something went wrong. Please try again.",
       "name_taken": "That name is already in use.",

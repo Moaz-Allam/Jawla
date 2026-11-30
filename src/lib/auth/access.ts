@@ -8,6 +8,9 @@ export type StaffRole = "admin" | "agency";
 
 export type StaffAgency = { id: string; slug: string; name: string; nameAr: string | null };
 
+/** Supabase Auth assurance level: `aal1` after the password, `aal2` after an authenticator code. */
+export type AssuranceLevel = "aal1" | "aal2";
+
 export type Staff = {
   userId: string;
   role: StaffRole;
@@ -16,32 +19,66 @@ export type Staff = {
   phone: string | null;
   mustChangePassword: boolean;
   agency: StaffAgency | null;
+  /** Spec 0011 AC-2: from the signed access token's `aal` claim; missing counts as `aal1`. */
+  aal: AssuranceLevel;
+  /** Spec 0011 AC-2: admins only (always false for agency logins): a verified authenticator exists. */
+  hasVerifiedFactor: boolean;
 };
 
 export type StaffSession =
   { status: "anonymous" } | { status: "inactive" } | { status: "active"; staff: Staff };
 
 export type AccessCode =
-  "unauthenticated" | "access_disabled" | "must_change_password" | "forbidden";
+  | "unauthenticated"
+  | "access_disabled"
+  | "must_change_password"
+  | "two_step_required"
+  | "forbidden";
 
 export type AccessResult = { ok: true; staff: Staff } | { ok: false; code: AccessCode };
 
-/** Server action gate (AC-8, AC-18): an active staff row, the right role, and no pending password change. */
-export function checkAccess(
-  session: StaffSession,
-  need: { role?: StaffRole; allowMustChangePassword?: boolean } = {},
-): AccessResult {
+export type AccessNeed = {
+  role?: StaffRole;
+  allowMustChangePassword?: boolean;
+  /**
+   * Spec 0011 AC-2: lets an admin with NO verified authenticator act at `aal1` (own password and
+   * profile only), so a temporary password can be replaced before setup. Once a factor exists, these
+   * actions need `aal2` like every other.
+   */
+  allowBeforeTwoStepSetup?: boolean;
+};
+
+/** An admin whose session has not passed the authenticator step (spec 0011). */
+export function needsTwoStep(staff: Staff): boolean {
+  return staff.role === "admin" && staff.aal !== "aal2";
+}
+
+/**
+ * Server action gate (spec 0002 AC-8, AC-18; spec 0011 AC-2): an active staff row, the right role,
+ * no pending password change, and, for admins, a session that passed the authenticator step. An
+ * admin who has an authenticator enters the code before anything else, a password change included.
+ */
+export function checkAccess(session: StaffSession, need: AccessNeed = {}): AccessResult {
   if (session.status === "anonymous") return { ok: false, code: "unauthenticated" };
   if (session.status === "inactive") return { ok: false, code: "access_disabled" };
   const { staff } = session;
+  if (needsTwoStep(staff) && staff.hasVerifiedFactor) {
+    return { ok: false, code: "two_step_required" };
+  }
   if (staff.mustChangePassword && !need.allowMustChangePassword) {
     return { ok: false, code: "must_change_password" };
+  }
+  if (needsTwoStep(staff) && !need.allowBeforeTwoStepSetup) {
+    return { ok: false, code: "two_step_required" };
   }
   if (need.role && staff.role !== need.role) return { ok: false, code: "forbidden" };
   return { ok: true, staff };
 }
 
-export type StaffPage = "login" | "staff" | "access-disabled" | "account" | "admin" | "portal";
+export type StaffPage =
+  "login" | "staff" | "access-disabled" | "account" | "two-step" | "admin" | "portal";
+
+const TWO_STEP: PageRedirect = { href: "/account/two-step", locale: "en" };
 
 export type PageRedirect = { href: string; locale: AppLocale };
 
@@ -51,15 +88,17 @@ export function homeFor(role: StaffRole, locale: AppLocale): PageRedirect {
 }
 
 /**
- * Page gate (AC-1, AC-4, AC-8, AC-14): null to render the page, else where to send the visitor.
- * Admin pages always resolve in English; everything else keeps the visitor's language.
+ * Page gate (spec 0002 AC-1, AC-4, AC-8, AC-14; spec 0011 AC-2): null to render the page, else where
+ * to send the visitor. Admin pages and the two step page always resolve in English; everything else
+ * keeps the visitor's language. An admin at `aal1` reaches only the password page (and only while
+ * they have no authenticator yet) and the two step page.
  */
 export function staffPageRedirect(
   session: StaffSession,
   page: StaffPage,
   requestedLocale: AppLocale,
 ): PageRedirect | null {
-  const locale: AppLocale = page === "admin" ? "en" : requestedLocale;
+  const locale: AppLocale = page === "admin" || page === "two-step" ? "en" : requestedLocale;
 
   if (page === "login") {
     return session.status === "active" ? { href: "/staff", locale } : null;
@@ -71,8 +110,19 @@ export function staffPageRedirect(
   if (session.status === "inactive") return { href: "/access-disabled", locale };
 
   const { staff } = session;
+  if (page === "two-step") {
+    if (staff.role !== "admin") return homeFor(staff.role, requestedLocale);
+    if (!needsTwoStep(staff)) return { href: "/admin", locale: "en" };
+    if (staff.mustChangePassword && !staff.hasVerifiedFactor) {
+      return { href: "/account/password", locale };
+    }
+    return null;
+  }
+  // The code comes first for an admin who already has an authenticator (spec 0011 AC-2).
+  if (needsTwoStep(staff) && staff.hasVerifiedFactor) return TWO_STEP;
   if (page === "account") return null;
   if (staff.mustChangePassword) return { href: "/account/password", locale };
+  if (needsTwoStep(staff)) return TWO_STEP;
   if (page === "staff") return homeFor(staff.role, locale);
   if (page === "admin" && staff.role !== "admin") return homeFor(staff.role, locale);
   if (page === "portal" && staff.role !== "agency") return homeFor(staff.role, locale);

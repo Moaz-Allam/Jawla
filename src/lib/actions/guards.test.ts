@@ -16,8 +16,9 @@ vi.mock("@/lib/supabase/verify-password", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-let claims: { sub: string } | null = null;
+let claims: { sub: string; aal?: string } | null = null;
 let staffRow: Record<string, unknown> | null = null;
+let verifiedFactors: { id: string; status: string }[] = [];
 const writes = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -33,6 +34,12 @@ vi.mock("@/lib/supabase/server", () => ({
       auth: {
         getClaims: async () => ({ data: claims ? { claims } : null, error: null }),
         updateUser: (...args: unknown[]) => writes(...args),
+        mfa: {
+          listFactors: async () => ({
+            data: { all: verifiedFactors, totp: verifiedFactors, phone: [] },
+            error: null,
+          }),
+        },
       },
       from: () => query,
     };
@@ -49,6 +56,7 @@ const agencyActions = await import("@/lib/agencies/actions");
 const portalActions = await import("@/lib/portal/actions");
 const verificationActions = await import("@/lib/verification/actions");
 const operationsActions = await import("@/lib/admin/operations-actions");
+const twoStepActions = await import("@/lib/auth/two-step-actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
@@ -64,6 +72,7 @@ const admin = [
   ...exported(agencyActions),
   ...exported(verificationActions),
   ...exported(operationsActions),
+  ...exported(twoStepActions),
 ];
 // Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
 const agencyOnly = exported(portalActions);
@@ -84,12 +93,13 @@ const agencyUser = {
 beforeEach(() => {
   claims = null;
   staffRow = null;
+  verifiedFactors = [];
   secretKeyClient.mockClear();
   writes.mockClear();
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers every staff action (positions 01 to 03, 06a, 07, 08a, 08b, and 11)", () => {
+  it("covers every staff action (positions 01 to 03, 06a, 07, 08a, 08b, 11, and G2)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addAgencyMedia",
       "addBookingNote",
@@ -114,6 +124,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "prepareContentImageUpload",
       "prepareMediaUpload",
       "prepareVerificationDocument",
+      "recordTwoStepSetup",
       "removeVerificationDocument",
       "renameDestination",
       "saveAgencyVerification",
@@ -160,7 +171,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
   );
 
   it.each(agencyOnly)("%s refuses an admin", async (_name, action) => {
-    claims = { sub: "a1" };
+    claims = { sub: "a1", aal: "aal2" };
     staffRow = { ...agencyUser, user_id: "a1", role: "admin", agency: null };
     await expect(action(null, new FormData())).resolves.toEqual({ ok: false, code: "forbidden" });
     expect(secretKeyClient).not.toHaveBeenCalled();
@@ -187,4 +198,58 @@ describe("every staff server action checks the database first (AC-18)", () => {
       expect(secretKeyClient).not.toHaveBeenCalled();
     },
   );
+
+  // Spec 0011 AC-2: a password only (aal1) admin session gets `two_step_required` before any work,
+  // including before any secret key call. Own password and profile are the one exception, and only
+  // while the admin has no verified authenticator (to replace a temporary password before setup).
+  const ownAccount = new Set(["changeOwnPassword", "updateOwnProfile"]);
+  const adminRow = { ...agencyUser, user_id: "a1", role: "admin", agency: null };
+
+  it.each(admin)("%s refuses an admin at aal1 (two step required)", async (_name, action) => {
+    for (const aal of [undefined, "aal1"]) {
+      for (const factors of [[], [{ id: "f1", status: "verified" }]]) {
+        claims = aal ? { sub: "a1", aal } : { sub: "a1" };
+        staffRow = adminRow;
+        verifiedFactors = factors;
+        await expect(action(null, new FormData())).resolves.toEqual({
+          ok: false,
+          code: "two_step_required",
+        });
+      }
+    }
+    expect(secretKeyClient).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+  });
+
+  it.each(exported(authActions).filter(([name]) => ownAccount.has(name)))(
+    "%s needs aal2 once the admin has an authenticator, and not before",
+    async (_name, action) => {
+      claims = { sub: "a1", aal: "aal1" };
+      staffRow = adminRow;
+      verifiedFactors = [{ id: "f1", status: "verified" }];
+      await expect(action(null, new FormData())).resolves.toEqual({
+        ok: false,
+        code: "two_step_required",
+      });
+
+      verifiedFactors = [];
+      // Past the guard: the empty form fails validation, never a refusal code.
+      const result = (await action(null, new FormData())) as { ok: boolean; code?: string };
+      expect(result.ok).toBe(false);
+      expect(result.code).not.toBe("two_step_required");
+      expect(secretKeyClient).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+    },
+  );
+
+  it("an admin with an authenticator at aal1 is asked for the code even with a temporary password", async () => {
+    const [, changeOwnPassword] = exported(authActions).find(([n]) => n === "changeOwnPassword")!;
+    claims = { sub: "a1", aal: "aal1" };
+    staffRow = { ...adminRow, must_change_password: true };
+    verifiedFactors = [{ id: "f1", status: "verified" }];
+    await expect(changeOwnPassword(null, new FormData())).resolves.toEqual({
+      ok: false,
+      code: "two_step_required",
+    });
+  });
 });

@@ -6,14 +6,30 @@
 //
 // Passwords come from SEED_ADMIN_PASSWORD / SEED_AGENCY_PASSWORD when set (the e2e run passes random
 // per run values that way); otherwise new random ones are printed once, for local use only.
+//
+// Spec 0011 AC-10: the local admin also gets a verified authenticator with a FIXED, public test key
+// (SEED.admin.totpKey), so local sign ins and e2e journeys can compute its codes. It is written
+// straight into the LOCAL auth.mfa_factors (the Auth API has no way to add a verified factor; AC-0
+// proved the local column holds the plain base32 key). Local test data only, never a cloud project.
 // Documented exception to the rule 4 lint rules: plain Node cannot load the server-only door.
 
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { generateTemporaryPassword } from "../src/lib/auth/temporary-password.ts";
 import { readLocalSupabase } from "./lib/local-supabase.mjs";
 
 export const SEED = {
-  admin: { email: "admin@leal.local", displayName: "Local Admin" },
+  admin: {
+    email: "admin@leal.local",
+    displayName: "Local Admin",
+    // Public test key for the LOCAL admin's authenticator (base32, 20 bytes). Add it to an
+    // authenticator app as a "key" entry to sign in locally; e2e computes codes from it.
+    totpKey: "LEALLOCALADMINONLYTESTKEY2345672",
+    totpFactorId: "5eed0000-0000-4000-8000-00000000a0a1",
+  },
   agency: { slug: "demo-agency", name: "Demo Agency", nameAr: "وكالة تجريبية" },
   agencyUser: { email: "agency@leal.local", displayName: "Demo Agency Staff" },
 };
@@ -58,9 +74,49 @@ async function ensureStaff(admin, row) {
   if (error) throw error;
 }
 
-function localAdminClient() {
+/** One SQL statement against the LOCAL database only (`--local` never reaches a linked project). */
+function localSql(sql) {
+  const dir = mkdtempSync(join(tmpdir(), "leal-seed-"));
+  const file = join(dir, "seed.sql");
+  try {
+    writeFileSync(file, sql);
+    execFileSync("npx", ["supabase", "db", "query", "--local", "-f", file], {
+      stdio: ["ignore", "ignore", "pipe"],
+      shell: process.platform === "win32",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** The local admin's only factor: the fixed verified authenticator (any other is removed). */
+function seedAdminFactor(userId) {
+  if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error("Unexpected user id.");
+  localSql(`do $$
+begin
+  delete from auth.mfa_factors where user_id = '${userId}' and id <> '${SEED.admin.totpFactorId}';
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+  values ('${SEED.admin.totpFactorId}', '${userId}', 'Local admin (seeded)', 'totp', 'verified', now(), now(), '${SEED.admin.totpKey}')
+  on conflict (id) do update set user_id = excluded.user_id, status = 'verified', secret = excluded.secret, updated_at = now();
+end
+$$;`);
+}
+
+/** A secret key client for the LOCAL stack only (refuses any other URL). */
+export function localAdminClient() {
   const local = readLocalSupabase();
   return createClient(local.url, local.secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
+ * A publishable key client for the LOCAL stack, with no stored session: e2e checks that call Supabase
+ * Auth directly, as a person holding only a password would (spec 0011 AC-0).
+ */
+export function localPublicClient() {
+  const local = readLocalSupabase();
+  return createClient(local.url, local.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -88,6 +144,23 @@ export async function seedAgencyWithLogin({ slug, name, email, displayName, pass
   return { agencyId: agency.id, userId };
 }
 
+/**
+ * A fresh admin login with no authenticator and no pending password change (spec 0011 AC-10), for
+ * the e2e setup journey. Signing in sends it through authenticator setup.
+ */
+export async function seedAdminLogin({ email, displayName, password }) {
+  const admin = localAdminClient();
+  const userId = await ensureAuthUser(admin, email, password);
+  await ensureStaff(admin, {
+    user_id: userId,
+    role: "admin",
+    agency_id: null,
+    email,
+    display_name: displayName,
+  });
+  return { userId };
+}
+
 export async function seed({ adminPassword, agencyPassword } = {}) {
   const admin = localAdminClient();
 
@@ -104,6 +177,7 @@ export async function seed({ adminPassword, agencyPassword } = {}) {
     email: SEED.admin.email,
     display_name: SEED.admin.displayName,
   });
+  seedAdminFactor(adminId);
 
   const { data: agency, error: agencyError } = await admin
     .from("agencies")
@@ -154,6 +228,9 @@ if (import.meta.main) {
     console.log("Seeded local accounts (local database only):");
     console.log(
       `  admin   ${SEED.admin.email}${fromEnv.adminPassword ? "" : `  password: ${passwords.admin}`}`,
+    );
+    console.log(
+      `          authenticator key (local test key, add it to your app): ${SEED.admin.totpKey}`,
     );
     console.log(
       `  agency  ${SEED.agencyUser.email}${fromEnv.agencyPassword ? "" : `  password: ${passwords.agency}`}`,

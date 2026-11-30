@@ -127,7 +127,10 @@ select throws_ok(
 );
 
 -- ---------------------------------------------------------------- admin: status (AC-16, AC-18)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated"}', true);
+-- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
+  ('00000000-0000-4000-8000-0000000090a1', '00000000-0000-4000-8000-0000000090a1', now(), now(), 'aal2');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000090a1"}', true);
 set local role authenticated;
 
 select throws_ok(
@@ -311,7 +314,7 @@ update public.agency_verification_items set checked_at = '2026-01-01T00:00:00Z'
   where agency_id = 'a0000000-0000-4000-8000-000000000901' and requirement = 'tourism_license';
 alter table public.agency_verification_items enable trigger agency_verification_items_guard;
 alter table public.agency_verification_items enable trigger agency_verification_items_audit;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000090a1"}', true);
 set local role authenticated;
 update public.agency_verification_items set checked_at = '2000-01-01'
   where agency_id = 'a0000000-0000-4000-8000-000000000901' and requirement = 'tourism_license';
@@ -584,7 +587,7 @@ select results_eq(
 );
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000090a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000090a1"}', true);
 set local role authenticated;
 insert into public.agency_verification_items (agency_id, requirement, checked_at)
   select 'a0000000-0000-4000-8000-000000000903', r, now()

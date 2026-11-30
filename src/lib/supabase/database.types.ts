@@ -90,8 +90,17 @@ export type Database = {
 "consume_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },
+"end_user_sessions":
+{ Args: { "p_user_id": string }; Returns: number
+                           },
 "rate_limit_retry_after":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
+                           },
+"record_two_step_enrolled":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"record_two_step_reset":
+{ Args: { "p_factors_removed": number,"p_sessions_ended": number,"p_user_id": string }; Returns: undefined
                            },
 "refund_request_failed":
 { Args: { "p_refund_id": string }; Returns: string
