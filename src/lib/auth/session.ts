@@ -41,9 +41,11 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
   if (error) throw new Error(`Reading the staff session failed (${error.code}).`);
   if (!row) return { status: "inactive" };
 
-  // An aal2 session has passed a verified authenticator, so only an aal1 admin needs the lookup.
-  let hasVerifiedFactor = row.role === "admin" && aal === "aal2";
-  if (row.role === "admin" && aal !== "aal2") {
+  // Asked of Supabase Auth on every admin request, aal2 included: it also confirms the session still
+  // exists, so a token whose session was ended (owner reset, sign out elsewhere) goes back to sign in
+  // at once instead of waiting for it to expire (G2 security review C1; the database checks too).
+  let hasVerifiedFactor = false;
+  if (row.role === "admin") {
     const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
     // A session Supabase Auth already ended (finished in another browser, or an owner reset) is
     // treated as signed out: fail closed, back to the login page.

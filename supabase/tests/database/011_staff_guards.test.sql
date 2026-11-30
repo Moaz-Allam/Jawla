@@ -42,7 +42,10 @@ update public.staff_members set disabled_at = now(), disabled_reason = 'pgTAP is
     and user_id not in ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2');
 
 -- ---------------------------------------------------------------- as admin A
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+-- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', now(), now(), 'aal2');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 -- Fixed after creation (AC-5, AC-10)
@@ -158,7 +161,7 @@ select throws_ok(
 );
 
 -- The password mark: admins may set it, only the service role (system) may clear it (AC-7, AC-8)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 select lives_ok(

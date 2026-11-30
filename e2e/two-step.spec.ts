@@ -125,6 +125,10 @@ test("a new admin is forced through setup, then enters a code at each sign in (A
   expect(reset).toMatchObject({ userId: admin.userId, factors: 1 });
   expect(reset.sessions).toBeGreaterThanOrEqual(3);
   expect(auditCount("staff.two_step_reset", admin.userId)).toBe(1);
+  // G2 review C1: the first phone's aal2 token is still unexpired, but its session is gone, so admin
+  // pages send it back to sign in at once.
+  await page.goto("/admin/agencies");
+  await expectPath(page, "/login");
   const afterReset = await newPhone(browser);
   await signIn(afterReset, admin.email, admin.password);
   await expectPath(afterReset, "/account/two-step");

@@ -51,7 +51,11 @@ select throws_ok('select private.is_admin()', '42501', null, 'anon cannot reach 
 
 -- ---------------------------------------------------------------- admin A
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+-- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', now(), now(), 'aal2'),
+  ('00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', now(), now(), 'aal2');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 -- Counted over this file's fixtures only, so seeded or leftover local rows don't matter.
@@ -173,7 +177,7 @@ select is_empty('select * from public.staff_members', 'user without a staff row 
 
 -- ---------------------------------------------------------------- password mark set (AC-8, enforced in the database)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a3"}', true);
 set local role authenticated;
 
 select results_eq(
@@ -229,7 +233,7 @@ select is_empty(
 
 -- ---------------------------------------------------------------- disabling takes effect on the next query
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 update public.agencies set disabled_at = now(), disabled_reason = 'Test: disabled mid session'
   where id = 'a0000000-0000-4000-8000-000000000001';
@@ -242,7 +246,7 @@ select is_empty('select * from public.staff_members', 'after their agency is dis
 
 -- ---------------------------------------------------------------- audit log is append only, for everyone
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 select throws_ok(

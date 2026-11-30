@@ -18,6 +18,9 @@ type AuthClient = {
       error: Error | null;
     }>;
     getSession(): Promise<{ data: { session: { access_token: string } | null } }>;
+    updateUser(p: { password?: string; email?: string }): Promise<{
+      error: (Error & { code?: string }) | null;
+    }>;
     refreshSession(): Promise<{
       data: { session: { access_token: string } | null };
       error: Error | null;
@@ -140,10 +143,58 @@ test("AC-0: a password only session cannot swap a verified authenticator; aal su
     );
     expect(verified.map((f: { id: string }) => f.id)).toEqual([factorId]);
 
+    // G2 review L3: a password only session cannot change the password or the email either (else
+    // whoever has only the password could lock the admin out).
+    const passwordChange = await aal1.auth.updateUser({ password: `e2e-${unique()}-other` });
+    expect(passwordChange.error?.code).toBe("insufficient_aal");
+    const emailChange = await aal1.auth.updateUser({
+      email: `e2e-ac0-other-${unique()}@leal.local`,
+    });
+    expect(emailChange.error?.code).toBe("insufficient_aal");
+
     // 3. An aal1 session stays aal1 after a refresh.
     const refreshed1 = await aal1.auth.refreshSession();
     if (refreshed1.error) throw refreshed1.error;
     expect(aalOf(refreshed1.data.session!.access_token)).toBe("aal1");
+  } finally {
+    await secretAdmin.auth.admin.deleteUser(userId);
+  }
+});
+
+test("G2 review L1: a factor left pending during setup is dropped once the admin's factor is verified", async () => {
+  test.setTimeout(60_000);
+  const secretAdmin = localAdminClient();
+  const email = `e2e-l1-${unique()}@leal.local`;
+  const password = `e2e-${unique()}-passphrase`;
+  const created = await secretAdmin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error) throw created.error;
+  const userId = created.data.user.id;
+  try {
+    // The admin and an attacker who has the password both start a setup (two pending factors).
+    const owner = await passwordSession(email, password);
+    const attacker = await passwordSession(email, password);
+    const mine = await owner.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: `L1 ${unique()}`,
+    });
+    if (mine.error) throw mine.error;
+    const theirs = await attacker.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: `L1 attacker ${unique()}`,
+    });
+    if (theirs.error) throw theirs.error;
+
+    // The admin finishes first.
+    expect(await verifyCode(owner, mine.data.id, totp(mine.data.totp.secret))).toBeNull();
+
+    // The attacker's pending factor can no longer raise any password only session.
+    const later = await passwordSession(email, password);
+    const swap = await verifyCode(later, theirs.data.id, totp(theirs.data.totp.secret));
+    expect(swap).not.toBeNull();
+    expect(await currentAal(later)).toBe("aal1");
+    const factors = await secretAdmin.auth.admin.mfa.listFactors({ userId });
+    if (factors.error) throw factors.error;
+    expect(factors.data.factors.map((f: { id: string }) => f.id)).toEqual([mine.data.id]);
   } finally {
     await secretAdmin.auth.admin.deleteUser(userId);
   }

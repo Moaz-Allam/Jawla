@@ -80,8 +80,17 @@ export function TwoStepForm({ mode, brandName }: { mode: "setup" | "code"; brand
       if (!factorId) return setProblem("unexpected");
       const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
       if (error) return setProblem(mapTwoStepError(error, mode));
-      // The session is aal2 now. The admin layout records the setup again if this call is lost.
-      if (mode === "setup") await recordTwoStepSetup().catch(() => undefined);
+      if (mode === "setup") {
+        // One authenticator per admin (G2 review L1): remove anything else left, now that the
+        // session is aal2. Supabase already drops other pending factors on verify; this also
+        // covers any it keeps. The database refuses admin rights with two verified ones.
+        const { data: left } = await supabase.auth.mfa.listFactors();
+        for (const factor of left?.all ?? []) {
+          if (factor.id !== factorId) await supabase.auth.mfa.unenroll({ factorId: factor.id });
+        }
+        // The admin layout records the setup again if this call is lost.
+        await recordTwoStepSetup().catch(() => undefined);
+      }
       router.replace("/admin");
       router.refresh();
     } catch {

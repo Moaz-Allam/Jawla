@@ -39,7 +39,7 @@ select is(
     'end_user_sessions(p_user_id uuid): service_role',
     'rate_limit_retry_after(p_key text, p_max integer, p_window_seconds integer): service_role',
     'record_two_step_enrolled(): authenticated',
-    'record_two_step_reset(p_user_id uuid): service_role',
+    'record_two_step_reset(p_user_id uuid, p_factors_removed integer, p_sessions_ended integer): service_role',
     'refund_request_failed(p_refund_id uuid): service_role',
     'refund_requested(p_refund_id uuid, p_provider_refund_id text): service_role',
     'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated',

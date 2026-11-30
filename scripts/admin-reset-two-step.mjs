@@ -74,13 +74,17 @@ export async function resetTwoStep(supabase, email, log = () => {}) {
   if (endError) throw new StepError("end sessions", endError.message ?? endError.code ?? "unknown");
   log(`Ended ${ended} session(s).`);
 
-  const { error: auditError } = await supabase
-    .schema("api")
-    .rpc("record_two_step_reset", { p_user_id: userId });
+  const { error: auditError } = await supabase.schema("api").rpc("record_two_step_reset", {
+    p_user_id: userId,
+    p_factors_removed: listed.factors.length,
+    p_sessions_ended: ended,
+  });
   if (auditError) {
+    // The entry is refused while a factor or session exists, so it must be written before the
+    // admin signs in again (G2 review, slice minor 5).
     throw new StepError(
       "write the audit entry",
-      auditError.message ?? auditError.code ?? "unknown",
+      `${auditError.message ?? auditError.code ?? "unknown"}; run the script again before the admin signs in again`,
     );
   }
   log("Recorded staff.two_step_reset in the audit log.");

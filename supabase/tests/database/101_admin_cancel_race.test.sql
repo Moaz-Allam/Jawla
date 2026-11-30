@@ -52,6 +52,7 @@ insert into race_sql values
     delete from public.departures where trip_id = 'c0000000-0000-4000-8000-0000000ace11';
     delete from public.trips where id = 'c0000000-0000-4000-8000-0000000ace11';
     delete from public.staff_members where user_id = '00000000-0000-4000-8000-0000000ace1a';
+    delete from auth.sessions where user_id = '00000000-0000-4000-8000-0000000ace1a';
     delete from auth.users where id = '00000000-0000-4000-8000-0000000ace1a';
     delete from public.agencies where id = 'a0000000-0000-4000-8000-0000000ace11';
     commit;
@@ -63,6 +64,8 @@ insert into race_sql values
       values ('00000000-0000-4000-8000-0000000ace1a', 'admin.cancel.race@test.local', 'authenticated', 'authenticated');
     insert into public.staff_members (user_id, role, agency_id, email, display_name, must_change_password)
       values ('00000000-0000-4000-8000-0000000ace1a', 'admin', null, 'admin.cancel.race@test.local', 'Admin Race', false);
+    insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+      values ('00000000-0000-4000-8000-0000000ace1a', '00000000-0000-4000-8000-0000000ace1a', now(), now(), 'aal2');
     insert into public.agencies (id, slug, name) values ('a0000000-0000-4000-8000-0000000ace11', 'cancel-race-agency', 'Cancel Race Agency');
     insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,
       price_per_person_piasters, duration_hours, pickup_area, status, first_published_at, published_at)
@@ -150,7 +153,7 @@ $$) as t(outcome text);
 select extensions.dblink_exec('racer', 'begin');
 select extensions.dblink_exec('racer', 'set local role authenticated');
 select * from extensions.dblink('racer',
-  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2"}', true) $$) as t(v text);
+  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
 select extensions.dblink_send_query('racer', $$
   select (c.refund_id is null)::text || '/' || c.already_refunded::text
   from api.admin_cancel_booking('b0000000-0000-4000-8000-000000ace111', 'agency', 'race-cancel-1', false, 100) c;
@@ -165,7 +168,7 @@ select is(pg_temp.state('BK-CNCR01'), 'AGENCY_CANCELLED/REFUND_PENDING/1/HELD', 
 select extensions.dblink_exec('holder', 'begin');
 select extensions.dblink_exec('holder', 'set local role authenticated');
 select * from extensions.dblink('holder',
-  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2"}', true) $$) as t(v text);
+  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
 select * from extensions.dblink('holder', $$
   select c.outcome from api.admin_cancel_booking('b0000000-0000-4000-8000-000000ace112', 'customer', 'race-cancel-2', false, 100) c
 $$) as t(outcome text);
@@ -195,7 +198,7 @@ select is(
 select extensions.dblink_exec('holder', 'begin');
 select extensions.dblink_exec('holder', 'set local role authenticated');
 select * from extensions.dblink('holder',
-  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2"}', true) $$) as t(v text);
+  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
 select * from extensions.dblink('holder', $$
   select c.outcome from api.admin_cancel_booking('b0000000-0000-4000-8000-000000ace113', 'customer', 'race-cancel-3', false, 100) c
 $$) as t(outcome text);

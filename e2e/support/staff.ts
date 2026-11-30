@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
@@ -72,7 +72,8 @@ async function withSeededAdminLock<T>(page: Page, run: () => Promise<T>): Promis
       mkdirSync(ADMIN_LOCK);
       break;
     } catch {
-      // A lock left by a crashed run is stale after a minute.
+      // A held lock is touched every 5 seconds, so one untouched for a minute was left by a crashed
+      // run (G2 review: a slow sign in must never lose its lock while it holds it).
       try {
         if (Date.now() - statSync(ADMIN_LOCK).mtimeMs > 60_000)
           rmSync(ADMIN_LOCK, { recursive: true });
@@ -82,9 +83,18 @@ async function withSeededAdminLock<T>(page: Page, run: () => Promise<T>): Promis
       await page.waitForTimeout(200);
     }
   }
+  const heartbeat = setInterval(() => {
+    try {
+      const now = new Date();
+      utimesSync(ADMIN_LOCK, now, now);
+    } catch {
+      // released
+    }
+  }, 5_000);
   try {
     return await run();
   } finally {
+    clearInterval(heartbeat);
     rmSync(ADMIN_LOCK, { recursive: true, force: true });
   }
 }

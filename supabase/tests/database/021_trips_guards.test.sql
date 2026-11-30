@@ -46,7 +46,10 @@ from generate_series(1, 3) n,
   (values ('.mp4', 'video/mp4'), ('-poster.jpg', 'image/jpeg')) as v(suffix, mime);
 
 -- ---------------------------------------------------------------- admin session from here on
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2"}', true);
+-- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
+  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', now(), now(), 'aal2');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 -- ---------------------------------------------------------------- destinations (AC-1)

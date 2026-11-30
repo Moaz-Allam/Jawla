@@ -13,6 +13,7 @@ function fakeSupabase(opts: {
   failAt?: Call;
 }) {
   const calls: Call[] = [];
+  const args: Record<string, unknown> = {};
   const result = (name: Call, data: unknown) => {
     calls.push(name);
     return opts.failAt === name
@@ -36,10 +37,13 @@ function fakeSupabase(opts: {
       },
     },
     schema: () => ({
-      rpc: async (name: string) => result(name, name === "end_user_sessions" ? 2 : null),
+      rpc: async (name: string, params: unknown) => {
+        args[name] = params;
+        return result(name, name === "end_user_sessions" ? 2 : null);
+      },
     }),
   };
-  return { client, calls };
+  return { client, calls, args };
 }
 
 const admin = { user_id: "u1", role: "admin" };
@@ -87,15 +91,28 @@ describe("resetTwoStep", () => {
       "record_two_step_reset",
     ]);
     expect(lines).toHaveLength(3);
+    // The audit entry records what this run removed.
+    expect(run.args.record_two_step_reset).toEqual({
+      p_user_id: "u1",
+      p_factors_removed: 2,
+      p_sessions_ended: 2,
+    });
   });
 
   it("stops at the failing step and never audits early", async () => {
-    for (const failAt of ["deleteFactor:f1", "end_user_sessions"]) {
+    for (const failAt of [
+      "listFactors",
+      "deleteFactor:f1",
+      "end_user_sessions",
+      "record_two_step_reset",
+    ]) {
       const run = fakeSupabase({ staff: admin, factors: [{ id: "f1" }], failAt });
       await expect(resetTwoStep(run.client, "a@b.co")).rejects.toMatchObject({
         code: "step_failed",
       });
-      expect(run.calls).not.toContain("record_two_step_reset");
+      if (failAt !== "record_two_step_reset") {
+        expect(run.calls).not.toContain("record_two_step_reset");
+      }
       expect(run.calls.at(-1)).toBe(failAt);
     }
   });
