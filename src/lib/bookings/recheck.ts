@@ -12,7 +12,10 @@ import {
   EMAIL_RETRY_DAYS,
   RECHECK_BATCH,
   RECHECK_FAILED_LOOKBACK_HOURS,
+  RECHECK_FAILED_SECOND_LOOK_HOURS,
   RECHECK_PENDING_AGE_MINUTES,
+  RECHECK_PENDING_REPEAT_HOURS,
+  RECHECK_SCAN,
   REFUND_RETRY_AFTER_MINUTES,
   REFUND_RETRY_WINDOW_HOURS,
 } from "./timing";
@@ -23,6 +26,9 @@ import {
 // pending refunds, retries refund requests (list XPay's refunds first, same key, only within 24
 // hours, else alert), sends emails not yet sent, and emails the team a summary when it changed
 // anything. At most RECHECK_BATCH items of each kind, oldest first.
+// Spec 0015: XPay forbids polling sessions, so a payment is looked up only when due
+// (paymentLookupDue): a self failed one twice at most, a stale pending one once after its session
+// ended and then every 6 hours.
 
 type Env = Record<string, string | undefined>;
 
@@ -65,6 +71,39 @@ export type RecheckSummary = {
 const minutesAgo = (now: Date, minutes: number) =>
   new Date(now.getTime() - minutes * 60_000).toISOString();
 
+const HOUR_MS = 3_600_000;
+
+export type LookupCandidate = {
+  status: string;
+  created_at: string;
+  failed_at: string | null;
+  last_checked_at: string | null;
+};
+
+/**
+ * Spec 0015: whether the recheck should ask XPay about this payment now. XPay forbids polling
+ * sessions, so a lookup happens only when it can say something new:
+ * - PENDING (older than 35 minutes): once after its session ended, then every 6 hours.
+ * - FAILED by us: on the first run after it failed, and once 24 hours after it failed.
+ */
+export function paymentLookupDue(payment: LookupCandidate, now: Date): boolean {
+  const checked = payment.last_checked_at ? Date.parse(payment.last_checked_at) : null;
+  if (payment.status === "PENDING") {
+    const sessionEnded = Date.parse(payment.created_at) + RECHECK_PENDING_AGE_MINUTES * 60_000;
+    if (checked === null || checked < sessionEnded) return true;
+    return now.getTime() - checked >= RECHECK_PENDING_REPEAT_HOURS * HOUR_MS;
+  }
+  if (payment.status !== "FAILED" || !payment.failed_at) return false;
+  const failed = Date.parse(payment.failed_at);
+  if (checked === null || checked < failed) return true;
+  const secondLook = failed + RECHECK_FAILED_SECOND_LOOK_HOURS * HOUR_MS;
+  return now.getTime() >= secondLook && checked < secondLook;
+}
+
+function dueForLookup<T extends LookupCandidate & { id: string }>(rows: T[], now: Date): T[] {
+  return rows.filter((row) => paymentLookupDue(row, now)).slice(0, RECHECK_BATCH);
+}
+
 export async function runRecheck(now: Date = new Date()): Promise<RecheckSummary> {
   const supabase = createAdminClient();
   const summary: RecheckSummary = {
@@ -89,31 +128,32 @@ export async function runRecheck(now: Date = new Date()): Promise<RecheckSummary
   // Payments XPay should have answered by now (sessions live 30 minutes).
   const pending = await supabase
     .from("payments")
-    .select("id")
+    .select("id, status, created_at, failed_at, last_checked_at")
     .eq("status", "PENDING")
     .not("provider_session_id", "is", null)
     .lt("created_at", minutesAgo(now, RECHECK_PENDING_AGE_MINUTES))
     .order("created_at")
-    .limit(RECHECK_BATCH);
+    .limit(RECHECK_SCAN);
   if (pending.error)
     throw new Error(`recheck pending read failed (${pending.error.code ?? "unknown"}).`);
-  for (const payment of pending.data) count(await lookupAndApply(payment.id, { throttle: false }));
+  // The lookup's claim stamps last_checked_at (spec 0015 AC-3).
+  for (const payment of dueForLookup(pending.data, now)) count(await lookupAndApply(payment.id));
 
   // Payments we failed ourselves (no session shown, replaced, or cancelled by the tourist: each time
   // our side expired the session) that XPay may still have taken, for example a payment already in
   // flight when the session was expired, whose webhook was lost (G1 review 2026-10-11).
   const failed = await supabase
     .from("payments")
-    .select("id")
+    .select("id, status, created_at, failed_at, last_checked_at")
     .eq("status", "FAILED")
     .in("failure_reason", ["provider_error", "replaced", "cancelled"])
     .not("provider_session_id", "is", null)
     .gte("failed_at", minutesAgo(now, RECHECK_FAILED_LOOKBACK_HOURS * 60))
     .order("failed_at")
-    .limit(RECHECK_BATCH);
+    .limit(RECHECK_SCAN);
   if (failed.error)
     throw new Error(`recheck failed read failed (${failed.error.code ?? "unknown"}).`);
-  for (const payment of failed.data) count(await lookupAndApply(payment.id, { throttle: false }));
+  for (const payment of dueForLookup(failed.data, now)) count(await lookupAndApply(payment.id));
 
   const provider = getPaymentProvider();
 

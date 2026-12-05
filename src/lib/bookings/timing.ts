@@ -13,6 +13,15 @@ export const RETURN_GIVE_UP_MS = 60_000;
 export const RECHECK_PENDING_AGE_MINUTES = 35;
 /** The recheck asks about payments we failed ourselves this far back (AC-30). */
 export const RECHECK_FAILED_LOOKBACK_HOURS = 48;
+/**
+ * XPay's integration rules forbid polling sessions (spec 0015). A PENDING payment is looked up once
+ * after its session ended, then at most this often until it settles.
+ */
+export const RECHECK_PENDING_REPEAT_HOURS = 6;
+/** A payment we failed ourselves gets one more lookup this long after it failed (spec 0015). */
+export const RECHECK_FAILED_SECOND_LOOK_HOURS = 24;
+/** Rows read per kind before choosing the ones due a lookup (spec 0015). */
+export const RECHECK_SCAN = 500;
 /** A refund request without an XPay id is retried after this long (AC-24, AC-30). */
 export const REFUND_RETRY_AFTER_MINUTES = 5;
 /** XPay keeps idempotency keys 24 hours: no retry with the same key after that (AC-24). */

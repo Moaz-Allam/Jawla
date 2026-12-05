@@ -41,7 +41,7 @@ vi.mock("@/lib/payments", async (importOriginal) => ({
   getPaymentProvider: () => provider,
 }));
 
-const { cronAuthorized, cronSecret, runRecheck } = await import("./recheck");
+const { cronAuthorized, cronSecret, paymentLookupDue, runRecheck } = await import("./recheck");
 
 const NOW = new Date("2026-10-11T12:00:00Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -86,17 +86,40 @@ describe("cron auth", () => {
 
 describe("runRecheck (AC-30)", () => {
   it("asks about stale pending and self failed payments through the webhook's path", async () => {
-    queueRun({ pending: [{ id: "p1" }, { id: "p2" }], failed: [{ id: "p3" }] });
+    const pendingRow = (id: string) => ({
+      id,
+      status: "PENDING",
+      created_at: hoursAgo(1),
+      failed_at: null,
+      last_checked_at: null,
+    });
+    queueRun({
+      pending: [pendingRow("p1"), pendingRow("p2")],
+      failed: [
+        {
+          id: "p3",
+          status: "FAILED",
+          created_at: hoursAgo(2),
+          failed_at: hoursAgo(1),
+          last_checked_at: null,
+        },
+        // Already looked at after failing, and not yet 24 hours old: XPay is not asked (spec 0015).
+        {
+          id: "p4",
+          status: "FAILED",
+          created_at: hoursAgo(3),
+          failed_at: hoursAgo(2),
+          last_checked_at: hoursAgo(1),
+        },
+      ],
+    });
     lookupAndApply
       .mockResolvedValueOnce("confirmed")
       .mockResolvedValueOnce("failed")
       .mockResolvedValueOnce("refund_needed");
     const summary = await runRecheck(NOW);
-    expect(lookupAndApply.mock.calls).toEqual([
-      ["p1", { throttle: false }],
-      ["p2", { throttle: false }],
-      ["p3", { throttle: false }],
-    ]);
+    // Throttled lookups: the claim stamps last_checked_at (spec 0015 AC-3).
+    expect(lookupAndApply.mock.calls).toEqual([["p1"], ["p2"], ["p3"]]);
     expect(summary).toMatchObject({
       payments_checked: 3,
       payments_confirmed: 1,
@@ -260,5 +283,41 @@ describe("runRecheck (AC-30)", () => {
     expect(sendBookingEmails.mock.calls).toEqual([["b1"], ["b2"]]);
     expect(summary.emails_sent).toBe(2);
     expect(sendRecheckSummary).not.toHaveBeenCalled();
+  });
+});
+
+describe("paymentLookupDue (spec 0015: no polling)", () => {
+  const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOString();
+
+  it("looks up a self failed payment on the first run and once 24 hours later, never in between (AC-1)", () => {
+    const failed = { status: "FAILED", created_at: minutesAgo(60), failed_at: minutesAgo(10) };
+    expect(paymentLookupDue({ ...failed, last_checked_at: null }, NOW)).toBe(true);
+    // Checked before it failed (the return page) still counts as never checked since.
+    expect(paymentLookupDue({ ...failed, last_checked_at: minutesAgo(30) }, NOW)).toBe(true);
+    expect(paymentLookupDue({ ...failed, last_checked_at: minutesAgo(5) }, NOW)).toBe(false);
+    const dayOld = { status: "FAILED", created_at: hoursAgo(26), failed_at: hoursAgo(25) };
+    expect(paymentLookupDue({ ...dayOld, last_checked_at: hoursAgo(24.9) }, NOW)).toBe(true);
+    expect(paymentLookupDue({ ...dayOld, last_checked_at: minutesAgo(30) }, NOW)).toBe(false);
+    // 23 hours after failing, after the first look: not due.
+    const young = { status: "FAILED", created_at: hoursAgo(24), failed_at: hoursAgo(23) };
+    expect(paymentLookupDue({ ...young, last_checked_at: hoursAgo(22.9) }, NOW)).toBe(false);
+  });
+
+  it("looks up a stale pending payment once after its session ended, then every 6 hours (AC-2)", () => {
+    const pending = { status: "PENDING", created_at: hoursAgo(8), failed_at: null };
+    expect(paymentLookupDue({ ...pending, last_checked_at: null }, NOW)).toBe(true);
+    // Last checked while the session was still open (the return page): due.
+    expect(paymentLookupDue({ ...pending, last_checked_at: hoursAgo(7.9) }, NOW)).toBe(true);
+    expect(paymentLookupDue({ ...pending, last_checked_at: hoursAgo(5) }, NOW)).toBe(false);
+    expect(paymentLookupDue({ ...pending, last_checked_at: hoursAgo(6) }, NOW)).toBe(true);
+  });
+
+  it("never looks up a payment in another state", () => {
+    expect(
+      paymentLookupDue(
+        { status: "PAID", created_at: hoursAgo(2), failed_at: null, last_checked_at: null },
+        NOW,
+      ),
+    ).toBe(false);
   });
 });

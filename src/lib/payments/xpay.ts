@@ -63,7 +63,13 @@ type Deps = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-type XpayResponse = { status: number; body: unknown; requestId: string | null };
+type XpayResponse = {
+  status: number;
+  body: unknown;
+  requestId: string | null;
+  /** Seconds from a `Retry-After` header, when one is readable. */
+  retryAfterSeconds: number | null;
+};
 
 function errorCode(body: unknown): string | null {
   const error = (body as { error?: { code?: unknown } } | null)?.error;
@@ -109,7 +115,10 @@ export function createXpayProvider(config: XpayConfig, deps: Deps = {}): Payment
       (typeof (parsed as { request_id?: unknown } | null)?.request_id === "string"
         ? (parsed as { request_id: string }).request_id
         : null);
-    return { status: response.status, body: parsed, requestId };
+    const retryAfter = response.headers.get("retry-after");
+    const retryAfterSeconds =
+      retryAfter !== null && /^\d{1,4}$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : null;
+    return { status: response.status, body: parsed, requestId, retryAfterSeconds };
   }
 
   /**
@@ -129,7 +138,13 @@ export function createXpayProvider(config: XpayConfig, deps: Deps = {}): Payment
         const response = await send(method, path, options.body, options.idempotencyKey ?? null);
         const inFlight = response.status === 409 && options.idempotencyKey;
         if (retryable && attempt === 1 && (response.status >= 500 || inFlight)) {
-          if (inFlight) await sleep(MAX_RETRY_AFTER_MS);
+          // XPay's Retry-After, capped (spec 0015 AC-4); unreadable or missing waits the cap.
+          if (inFlight) {
+            const asked = response.retryAfterSeconds;
+            await sleep(
+              asked === null ? MAX_RETRY_AFTER_MS : Math.min(asked * 1000, MAX_RETRY_AFTER_MS),
+            );
+          }
           continue;
         }
         return response;

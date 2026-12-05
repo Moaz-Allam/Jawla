@@ -670,7 +670,37 @@ in `project-overview.md` §6).*
   (owner, picked in chat), with migration `agency_self_media` (own folder storage policies, own row
   policies, both guards widened only for the agency's own data), pgTAP `082`, actions shared with
   admins (`requireMediaEditor`), and the portal profile reusing the admin media tools. Local: all pgTAP
-  pass, unit 1004 passed. Owed: fresh security review before merge; e2e on CI.
+  pass, unit 1004 passed. Merged 2026-12-05 (PR #29, CI green, 42 e2e).
+- **2026-12-05 (later):** Fresh security review of spec 0014 (`docs/reviews/2026-12-05-0014-security-review.md`):
+  no critical or high findings. Fixes on `security/0014-review-fixes`:
+  - migration `agency_upload_limits`: at most 4 unused files per agency folder, and no upload under a
+    name already in use;
+  - the prepare actions remove the agency's own unused files older than an hour;
+  - the portal states the media contact rule;
+  - pgTAP `083` (16 tests: a real storage delete, logo type and size, a disabled agency).
+
+  Local: pgTAP 1147 passed, unit 1007 passed. Owner decision: no admin review list; agency media
+  stays live at once.
+- **2026-12-05 (later): XPay test mode verified end to end** (spec 0015, `docs/specs/0015-xpay-test-mode-end-to-end.md`).
+  - XPay's whole documentation and OpenAPI file were re-read, and the adapter matches it field by
+    field.
+  - The owner moved to a new XPay account: new `sk_test_` key and webhook secret in Vercel (Production
+    and Preview), production redeployed, and the endpoint `https://leal.world/api/webhooks/xpay` has
+    the 7 events.
+  - New `npm run xpay:check` passed on every check.
+  - On leal.world:
+    - `BK-SQAEQ4` paid with test card 0008 and expiry 01/39; the signed webhook was answered 200, the
+      booking was confirmed, and the email arrived;
+    - a decline (expiry 05/39) returned to checkout with "Payment was not completed";
+    - the admin cancel with refund produced 2 refund webhooks, both answered 200, and XPay shows the
+      payment as Refunded;
+    - the 10 minute recheck answered 200.
+  - Code on the working tree:
+    - the recheck no longer polls XPay (a self failed payment is looked up twice at most, a stale
+      pending one once after its session ended and then every 6 hours);
+    - the adapter honours `Retry-After` up to 3 seconds;
+    - `xpay:check` script with tests.
+  - Shipped as two PRs on the owner's go-ahead (security fixes; spec 0015).
 - **Next:** merge PR #28 once CI is green (owner); **G2 is ticked after the AC-7 live PostHog check**
   (owner 2026-11-30), which waits on S9 (connector reconnected to Leal's project, reopened today); 14 (spec 0012); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);

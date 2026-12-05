@@ -98,6 +98,15 @@ export default defineConfig([
     files: ["eslint.config.mjs", "scripts/local-supabase-env.mjs"],
     rules: { "no-restricted-syntax": "off" },
   },
+  // Documented exception (spec 0015 AC-6): the owner's read only XPay account check reads the XPay
+  // settings from the env file the owner passes; the Supabase and Resend rules stay.
+  {
+    files: ["scripts/xpay-check.mjs", "scripts/xpay-check.test.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...secretKeySyntax, ...resendSyntax, doorImportSyntax],
+      "no-restricted-imports": ["error", { patterns: doorImportPatterns }],
+    },
+  },
   // Documented exceptions (spec 0002): plain Node scripts can't load the server-only door, so they
   // create their own secret key client. db:seed and the e2e wrapper refuse non local URLs;
   // admin:create and admin:reset-two-step (spec 0011) print the target host and require
