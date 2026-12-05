@@ -216,7 +216,7 @@ export function MediaGallery({
   );
 }
 
-function GalleryViewer({
+export function GalleryViewer({
   items,
   title,
   start,

@@ -26,10 +26,13 @@ const HEAD = "font-accent text-h3 font-semibold text-surface italic rtl:not-ital
 export async function PublicFooter({
   locale,
   destinations = [],
+  fade = "bg",
 }: {
   locale: AppLocale;
   /** Spec 0013: pages that already loaded the trips pass their destinations. */
   destinations?: readonly DestinationSummary[];
+  /** The colour the photo fades from at the top: the section above it (home: the peach agencies band). */
+  fade?: "bg" | "peach";
 }) {
   const t = await getTranslations({ locale, namespace: "discovery.footer" });
   const tHome = await getTranslations({ locale, namespace: "discovery.home" });
@@ -45,16 +48,21 @@ export async function PublicFooter({
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-ink">
         <Image src={standIn.tours[2]!} alt="" fill sizes="100vw" className="object-cover" />
         <div className="absolute inset-0 bg-linear-to-b from-transparent via-ink/60 via-30% to-ink/90" />
-        <span className="absolute inset-x-[-100px] -top-30 h-82.5 bg-bg blur-[30px]" />
-        <span className="absolute -top-60 start-[-150px] w-245">
-          <Image
-            src={standIn.clouds[0]!}
-            alt=""
-            width={980}
-            height={637}
-            className="h-auto w-full"
-          />
-        </span>
+        <span
+          className={`absolute inset-x-[-100px] -top-30 h-82.5 blur-[30px] ${fade === "peach" ? "bg-peach" : "bg-bg"}`}
+        />
+        {/* The white cloud is clipped at the footer's top edge, which shows as a hard line over peach. */}
+        {fade === "bg" && (
+          <span className="absolute -top-60 start-[-150px] w-245">
+            <Image
+              src={standIn.clouds[0]!}
+              alt=""
+              width={980}
+              height={637}
+              className="h-auto w-full"
+            />
+          </span>
+        )}
       </div>
 
       <div className="relative flex w-full max-w-[91.25rem] flex-col gap-20 px-5 md:gap-37.5 md:px-7.5">

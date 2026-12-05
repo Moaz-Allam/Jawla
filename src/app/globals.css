@@ -215,6 +215,19 @@ html:has(.booking-sheet:modal) {
   }
 }
 
+/* The public header sliding in once it sticks below a photo hero (owner, 2026-12-05). */
+@media (prefers-reduced-motion: no-preference) {
+  .header-in {
+    animation: header-in 240ms var(--ease-standard) both;
+  }
+}
+
+@keyframes header-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(100%);

@@ -40,8 +40,7 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   await expect(visitor.getByText(/about USD/)).toHaveCount(0);
 
   // Pick USD in the header (AC-20): back on the same page with the estimate (AC-21) and note (AC-25).
-  // Phones: the picker sits in the header Menu (spec 0013 round 4, AC-24).
-  await visitor.getByRole("banner").locator("summary").first().click();
+  // The picker shows in the header at every width (owner 2026-12-05: the phone Menu is gone).
   await visitor
     .getByLabel(/Currency: EGP/)
     .filter({ visible: true })
@@ -89,7 +88,6 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   localSql(`update public.fx_rates set source_updated_at = now() - interval '4 days';`);
   await visitor.goto(`/en/trips/${slug}`);
   await expect(visitor.getByText(/about USD/)).toHaveCount(0);
-  await visitor.getByRole("banner").locator("summary").first().click();
   await visitor
     .getByLabel(/Currency: USD/)
     .filter({ visible: true })

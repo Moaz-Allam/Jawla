@@ -4,8 +4,12 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { brand } from "@/config/brand";
 import type { AppLocale } from "@/i18n/routing";
+import { AgencyLogoField } from "@/app/[locale]/(staff)/admin/agencies/[id]/logo-field";
+import { MediaManager } from "@/app/[locale]/(staff)/admin/media-manager";
+import { listAgencyMedia } from "@/lib/admin/queries";
 import { requireStaffPage } from "@/lib/auth/session";
 import { loadPortalProfile } from "@/lib/portal/queries";
+import { createClient } from "@/lib/supabase/server";
 import { ProfileForm } from "./profile-form";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -18,12 +22,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // Spec 0007 AC-10: the agency's public profile and private contacts, read only (from
 // api.agency_profile(), never our internal notes), then the signed in user's own details form.
+// Spec 0014: the agency manages its own logo, photos, and videos here (the admin tools, with the
+// agency's own session; row level security and the guards limit them to this agency).
 export default async function PortalProfile({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const staff = await requireStaffPage("portal", locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   const profile = await loadPortalProfile();
+  const agencyId = staff.agency?.id ?? null;
+  const media = agencyId ? await listAgencyMedia(await createClient(), agencyId) : [];
   const brandName = brand.name[locale];
   const shownName = (locale === "ar" ? profile?.nameAr : null) ?? profile?.name ?? "";
 
@@ -111,6 +119,26 @@ export default async function PortalProfile({ params }: Props) {
             </p>
           </section>
         </div>
+      )}
+
+      {profile && agencyId && (
+        <>
+          <section
+            aria-labelledby="portal-logo"
+            className="rounded-card bg-surface p-6 shadow-card"
+          >
+            <h2 id="portal-logo" className="mb-4 text-h2 font-bold text-ink">
+              {t("profile.logoTitle")}
+            </h2>
+            <AgencyLogoField agencyId={agencyId} logoPath={profile.logoPath} />
+          </section>
+          <MediaManager
+            owner={{ kind: "agency", id: agencyId }}
+            title={profile.name}
+            media={media}
+            coverId={null}
+          />
+        </>
       )}
 
       <section

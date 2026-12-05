@@ -35,7 +35,7 @@ the AC-7 live PostHog check waits on S9). Gate G2's admin two step login (spec 0
 cloud project, applied by the Supabase GitHub integration on the merge; the owner set up their
 authenticator the same day). Customer pages redesign (spec 0013, Travelio taste, owner 2026-11-30) in
 progress on `redesign/0013-customer-pages`: customer routes moved to `src/app/[locale]/(public)/` with
-scoped tokens (`ui-tokens.md` → Public surface); no migration. Next: the rest of G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
+scoped tokens (`ui-tokens.md` → Public surface); on the same branch, spec 0014 (agencies upload their own logo, photos, and videos from the portal; migration `agency_self_media`, goes live with the merge; security review owed). Next: the rest of G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model, admin two step login, and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
@@ -203,3 +203,13 @@ them here. `codegraph` failed to connect at bootstrap.
 - One position = one branch and one PR. Conventional Commits.
 - Commit or push only when the owner asks. Never force-push shared branches.
 - Never commit `.env*` (except `.env.example`).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

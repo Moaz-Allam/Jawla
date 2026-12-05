@@ -55,7 +55,12 @@ export function profileIndexable(state: ListingLink, hasVisibleTrip: boolean): b
   return listingIndexable(state, !hasVisibleTrip);
 }
 
-/** AC-12: the agency list is indexed unless it carries a search; later pages stay indexable. */
-export function agencyListIndexable(state: Pick<AgencyListState, "q">): boolean {
-  return state.q === "";
+/**
+ * AC-12: the agency list is indexed unless it carries a search or a filter (owner 2026-12-05);
+ * later pages stay indexable.
+ */
+export function agencyListIndexable(
+  state: Pick<AgencyListState, "q"> & Partial<Pick<AgencyListState, "dest" | "verified">>,
+): boolean {
+  return state.q === "" && (state.dest ?? null) === null && !state.verified;
 }

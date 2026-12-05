@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Spec 0006 AC-7, AC-8: the profile form never writes refused text; a refused logo or media save
 // removes only uploads nothing uses (an agency media row or any logo counts as a use); a replaced
@@ -61,8 +61,19 @@ function from(table: string) {
 
 const supabase = { from, storage: { from: () => ({ remove: removed }) } };
 
+// Spec 0014: the caller's role and agency for the logo and media actions (admin by default).
+const caller = { role: "admin" as "admin" | "agency", agencyId: null as string | null };
 vi.mock("@/lib/auth/session", () => ({
   requireAdmin: async () => ({ ok: true, staff: { userId: "u1" }, supabase }),
+  requireStaff: async () => ({
+    ok: true,
+    staff: {
+      userId: "u1",
+      role: caller.role,
+      agency: caller.agencyId ? { id: caller.agencyId, slug: "a", name: "A", nameAr: null } : null,
+    },
+    supabase,
+  }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
@@ -275,5 +286,47 @@ describe("agency media (AC-8)", () => {
       addAgencyMedia({ agencyId: AGENCY, kind: "photo", path: PHOTO, width: 1600, height: 1200 }),
     ).resolves.toEqual({ ok: true, data: { id: "m1" } });
     expect(removed).not.toHaveBeenCalled();
+  });
+});
+
+describe("an agency login's own logo and media (spec 0014)", () => {
+  beforeEach(() => {
+    caller.role = "agency";
+    caller.agencyId = AGENCY;
+    state.agency = { id: AGENCY, logo_path: null };
+    state.mediaCount = 0;
+  });
+  afterEach(() => {
+    caller.role = "admin";
+    caller.agencyId = null;
+  });
+
+  it("prepares uploads and a logo for its own agency", async () => {
+    const media = await prepareAgencyMediaUpload({
+      agencyId: AGENCY,
+      kind: "photo",
+      contentType: "image/jpeg",
+      byteSize: 1000,
+    });
+    expect(media.ok).toBe(true);
+    const logo = await prepareAgencyLogoUpload({
+      agencyId: AGENCY,
+      contentType: "image/png",
+      byteSize: 1000,
+    });
+    expect(logo.ok).toBe(true);
+  });
+
+  it("is refused for another agency before anything is read", async () => {
+    const other = "a0000000-0000-4000-8000-000000000802";
+    expect(await prepareAgencyMediaUpload({ agencyId: other, kind: "photo" })).toEqual({
+      ok: false,
+      code: "forbidden",
+    });
+    expect(await setAgencyLogo({ agencyId: other, path: null })).toEqual({
+      ok: false,
+      code: "forbidden",
+    });
+    expect(updates).not.toHaveBeenCalled();
   });
 });

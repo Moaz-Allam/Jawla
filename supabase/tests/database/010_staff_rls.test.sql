@@ -129,13 +129,12 @@ select results_eq(
   'values (0)',
   'agency user cannot change another staff row'
 );
-select results_eq(
-  $$ with changed as (
-       update public.agencies set name = 'Hijacked'
-       where id = 'a0000000-0000-4000-8000-000000000001' returning 1)
-     select count(*)::int from changed $$,
-  'values (0)',
-  'agency user cannot change their agency row'
+-- Spec 0014: the agency's own row is now updatable for its logo only; the guard refuses the rest.
+select throws_ok(
+  $$ update public.agencies set name = 'Hijacked'
+     where id = 'a0000000-0000-4000-8000-000000000001' $$,
+  '42501', null,
+  'agency user cannot change their agency row (only its logo, spec 0014)'
 );
 select throws_ok(
   $$ insert into public.agencies (slug, name) values ('rogue', 'Rogue') $$,

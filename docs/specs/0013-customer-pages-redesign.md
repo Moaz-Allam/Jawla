@@ -477,6 +477,12 @@ zod schemas: earlier feedback; con: two copies of every rule to keep in step. Ru
   button with a three line icon and a visible label, search, Agencies, currency, language, "Find a
   trip"), transparent over a full photo hero (home and the browse page hero), solid elsewhere. Phones
   show the logo, Menu, search icon, and language; the currency picker moves into the Menu panel there.
+  **Amended 2026-12-05 (owner review):** the Menu is removed. The header spans the full width: logo,
+  page links (Destinations, Agencies, Compare, About, Contact) from 1280px, currency (every width),
+  language, "Find a trip" (from 768px). Over a photo hero it sits on the photo, then sticks to the top
+  in its solid look once the hero has scrolled away, and only then shows its search (the hero has its
+  own). Other site pages: sticky and solid from the start. Checkout pages: unchanged. Phones reach the
+  other pages through the footer.
 - **AC-25 Fewer one off values**: no raw hex colour and no arbitrary font size (`text-[...]`) in the
   customer components and pages; headings use the type tokens (`text-display*`, `text-section*`,
   `text-h3`, `text-lead`, `text-body`, `text-small`), adding at most two new size tokens if a size is

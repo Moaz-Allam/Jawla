@@ -25,6 +25,11 @@ export type ListingState = {
    * drops one that names no destination with visible trips; pages scoped another way set it to null.
    */
   dest: string | null;
+  /**
+   * The agency list's "Verified providers only" filter (owner 2026-12-05). Only the agency list sets
+   * it; trip listings leave it out, so their links never carry `verified`.
+   */
+  verified?: boolean;
   /** The normalized search text ("" when there is none). */
   q: string;
   /** Lowercased search words, at most `platform.searchMaxWords`. */
@@ -46,7 +51,7 @@ export type ListingState = {
 /** The parts of the state a link carries. */
 export type ListingLink = Pick<
   ListingState,
-  "dest" | "q" | "min" | "max" | "cur" | "dur" | "sort" | "page"
+  "dest" | "verified" | "q" | "min" | "max" | "cur" | "dur" | "sort" | "page"
 >;
 
 export const DEFAULT_LINK: ListingLink = {
@@ -207,6 +212,7 @@ export function isFaceted(state: ListingLink): boolean {
 export function listingQuery(link: ListingLink): string {
   const params = new URLSearchParams();
   if (link.dest) params.set("dest", link.dest);
+  if (link.verified) params.set("verified", "1");
   if (link.q) params.set("q", link.q);
   if (link.min !== null) params.set("min", String(link.min));
   if (link.max !== null) params.set("max", String(link.max));

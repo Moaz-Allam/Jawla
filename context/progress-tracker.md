@@ -654,6 +654,23 @@ in `project-overview.md` §6).*
   deleted), more bottom padding in the agencies spotlight card, agency list cards show the newest
   trip cover, and `<html>` gets `suppressHydrationWarning` (a browser extension added attributes).
   Rule from the owner: e2e runs on GitHub Actions only, repo public for the run then private again.
+  Second owner review the same day (uncommitted on top of `aecbca9`; handoff
+  `docs/handoff-2026-12-05.md`): the header Menu removed (spec 0013 AC-24 amended), full width header,
+  sticky after the photo hero with its search shown only then (`HeaderShell`), currency picker at every
+  width; darker hero overlay; more space before the peach agencies band; the footer photo fades from
+  peach on home (its white cloud hidden there: it showed a hard edge); taller Reserve Now; **agency
+  list filters**: destination select and "Verified providers only" (`?dest=`, `?verified=1`, applied on
+  change, kept by pagination and search, filtered lists not indexed). e2e updated for the removed Menu
+  (`redesign`, `currency`, `agencies` specs). Checked in the browser at 375px and 1440px, EN and AR, no
+  sideways scroll. Then: darker, wider home hero with more bottom padding, more top padding on Featured
+  trips, and the agency profile header became a collage of all its photos and videos (`AgencyCollage`;
+  the gallery section below About removed). Local: typecheck, lint, lint:rtl, format clean, unit 1002
+  passed. e2e not run yet (CI only).
+  Then **spec 0014**: agencies upload their own logo, photos, and videos from the portal, live at once
+  (owner, picked in chat), with migration `agency_self_media` (own folder storage policies, own row
+  policies, both guards widened only for the agency's own data), pgTAP `082`, actions shared with
+  admins (`requireMediaEditor`), and the portal profile reusing the admin media tools. Local: all pgTAP
+  pass, unit 1004 passed. Owed: fresh security review before merge; e2e on CI.
 - **Next:** merge PR #28 once CI is green (owner); **G2 is ticked after the AC-7 live PostHog check**
   (owner 2026-11-30), which waits on S9 (connector reconnected to Leal's project, reopened today); 14 (spec 0012); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);

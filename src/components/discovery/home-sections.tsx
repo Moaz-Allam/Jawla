@@ -49,7 +49,7 @@ export async function HomeHero({
   return (
     <section
       aria-labelledby="home-title"
-      className="relative isolate z-1 flex min-h-[70svh] w-full flex-col items-center justify-center bg-ink pt-28 pb-24 md:pt-36 md:pb-32"
+      className="relative isolate z-1 flex min-h-[70svh] w-full flex-col items-center justify-center bg-ink pt-28 pb-60 md:pt-36 md:pb-80 xl:pb-96"
     >
       <div
         aria-hidden="true"
@@ -64,7 +64,9 @@ export async function HomeHero({
           fetchPriority="high"
           className="object-cover"
         />
-        <div className="absolute inset-0 bg-linear-to-b from-ink/60 via-ink/40 via-60% to-ink/10" />
+        {/* Owner 2026-12-05: a dark overlay over the whole photo, deeper behind the header. */}
+        <div className="absolute inset-0 bg-black/60" />
+        <div className="absolute inset-0 bg-linear-to-b from-black/50 via-black/10 via-50% to-transparent" />
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-2">
         <span className="absolute start-[-150px] bottom-[-180px] w-125 md:bottom-[-270px] md:w-150 xl:bottom-[-380px] xl:w-245">
@@ -97,7 +99,7 @@ export async function HomeHero({
         <span className="absolute inset-x-[-70px] bottom-[-150px] h-50 bg-bg blur-[15px]" />
       </div>
       {/* Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
-      <div className="relative z-3 flex w-full max-w-270 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
+      <div className="relative z-3 flex w-full max-w-360 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
         <Eyebrow tone="butter">{t("design.heroEyebrow")}</Eyebrow>
         <DisplayHeading
           as="h1"
@@ -210,7 +212,7 @@ export async function DestinationTiles({
   return (
     <section
       aria-labelledby="home-destinations"
-      className="relative flex w-full flex-col items-center pt-20 md:pt-30 xl:pt-45"
+      className="relative flex w-full flex-col items-center pt-20 pb-20 md:pt-30 md:pb-30 xl:pt-45 xl:pb-40"
     >
       {/* The reference's two stamps (stand-ins, decorative). */}
       <span
@@ -271,7 +273,7 @@ export async function FeaturedTrips({
   return (
     <section
       aria-labelledby="home-trips"
-      className="relative flex w-full flex-col items-center pt-12.5 pb-20 md:py-30 xl:pt-0 xl:pb-52.5"
+      className="relative flex w-full flex-col items-center pt-20 pb-20 md:pt-28 md:pb-30 xl:pt-24 xl:pb-52.5"
     >
       <div className="relative z-3 flex w-full max-w-[91.25rem] flex-col items-center gap-10 px-5 md:px-7.5">
         <div className="flex w-full flex-col items-start gap-2.5 md:flex-row md:items-end">

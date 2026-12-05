@@ -79,13 +79,18 @@ test("destinations, about, and contact pages render in both languages without si
   }
 });
 
-test("the header menu reaches every customer page", async ({ page }) => {
+// Owner 2026-12-05: the header Menu is gone; from 1280 pixels the header lists the pages itself
+// (the logo goes home, "Find a trip" opens the trips), and phones reach them through the footer.
+test("the header links reach every customer page on wide screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await page.getByRole("banner").locator("summary").first().click();
-  const menu = page.getByRole("navigation", { name: "Site pages" });
-  for (const name of ["Home", "Trips", "Destinations", "Agencies", "Compare", "About", "Contact"]) {
-    await expect(menu.getByRole("link", { name, exact: true })).toBeVisible();
+  const banner = page.getByRole("banner");
+  await expect(banner.locator("summary", { hasText: "Menu" })).toHaveCount(0);
+  const nav = banner.getByRole("navigation", { name: "Site pages" });
+  for (const name of ["Destinations", "Agencies", "Compare", "About", "Contact"]) {
+    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
   }
-  await menu.getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(banner.getByRole("link", { name: /Find a trip/ })).toBeVisible();
+  await nav.getByRole("link", { name: "Contact", exact: true }).click();
   await expect(page).toHaveURL(/\/contact$/);
 });

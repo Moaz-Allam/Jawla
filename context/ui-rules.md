@@ -118,7 +118,7 @@ values are used, never its photos, illustrations, copy, reviews, or figures (rul
 - **Numbers:** counted from visible trips or platform settings, never typed in (rule 2). No ratings,
   reviews, testimonials, or team members until real ones exist.
 - **New customer pages** (`/destinations`, `/about`, `/contact`) use `PageHero` + sections + `CtaBand`
-  and appear in the header Menu, the footer Explore column, and the sitemap.
+  and appear in the header links (from 1280px), the footer Explore column, and the sitemap.
 - **Three page templates (round 4, owner 2026-12-05: "consistent through all pages"):**
   - *Browse* (home aside): the compact `PageHero` (eyebrow, `display` h1, one line) under the overlay
     header, then the body in `BROWSE_BODY` with `SEARCH_PILL` where there is a search. About, contact,
@@ -127,8 +127,10 @@ values are used, never its photos, illustrations, copy, reviews, or figures (rul
     page and agency profile. Legal pages use the solid header with a `section` h1.
   - *Checkout*: `PublicHeader variant="checkout"` (logo and language only), `CheckoutSteps`, no
     footer navigation. Checkout, payment return, booking.
-- **One header:** `PublicHeader` everywhere, same items in the same order; overlay only over a full
-  photo hero. On phones the currency picker lives in the Menu panel, so nothing scrolls sideways.
+- **One header:** `PublicHeader` everywhere, same items in the same order, full width, no Menu
+  (owner 2026-12-05); overlay only over a full photo hero, where it sticks (solid) once the hero has
+  scrolled away and only then shows its search. Elsewhere it is sticky from the start. Page links show
+  from 1280px; the currency picker shows at every width, so nothing scrolls sideways.
 - **Type scale:** only the tokens (`text-display*`, `text-section*`, `text-h3*`, `text-lead`,
   `text-body`, `text-small`, `text-mega*`) and `tracking-display` on customer pages; no raw
   `text-sm`/`text-xl`, pixel sizes, or custom tracking.

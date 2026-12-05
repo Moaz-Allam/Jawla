@@ -359,7 +359,8 @@ export function DeparturePicker({
 
         <Button
           variant="primary"
-          className="w-full"
+          // Owner 2026-12-05: a taller Reserve button.
+          className="min-h-14 w-full py-4 text-lead"
           disabled={!canReserve}
           pending={pending}
           pendingLabel={t("reserving")}

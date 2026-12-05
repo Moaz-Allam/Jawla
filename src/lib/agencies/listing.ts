@@ -92,14 +92,35 @@ export function matchesAgencySearch(agency: AgencySummary, words: readonly strin
   return words.every((word) => fields.some((field) => field.includes(word)));
 }
 
-/** AC-1, AC-3: the agencies matching the search words, in list order. */
+export type AgencyListFilters = {
+  /** Only agencies with a visible trip to this destination slug (owner 2026-12-05). */
+  dest?: string | null;
+  /** Only agencies that show the Verified Provider mark (owner 2026-12-05). */
+  verified?: boolean;
+};
+
+/**
+ * AC-1, AC-3: the agencies matching the search words and filters, in list order. A destination
+ * filter keeps an agency's full visible trip count: it narrows which agencies show, not their cards.
+ */
 export function agencyList(
   trips: readonly ListingTrip[],
   words: readonly string[],
   locale: AppLocale,
+  filters: AgencyListFilters = {},
 ): AgencySummary[] {
+  const { dest = null, verified = false } = filters;
+  const atDest =
+    dest === null
+      ? null
+      : new Set(trips.filter((trip) => trip.destination.slug === dest).map((t) => t.agency.id));
   return sortAgencies(
-    agenciesFromTrips(trips).filter((agency) => matchesAgencySearch(agency, words)),
+    agenciesFromTrips(trips).filter(
+      (agency) =>
+        (atDest === null || atDest.has(agency.id)) &&
+        (!verified || agency.verifiedAt !== null) &&
+        matchesAgencySearch(agency, words),
+    ),
     locale,
   );
 }

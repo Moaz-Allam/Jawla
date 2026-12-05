@@ -295,6 +295,14 @@
       "searchLabel": "Search agencies",
       "searchPlaceholder": "Name, title, or area",
       "searchButton": "Search",
+      "filtersLabel": "Filter agencies",
+      "destinationLabel": "Destination",
+      "allDestinations": "All destinations",
+      "verifiedOnly": "Verified providers only",
+      "filtersApply": "Apply",
+      "noMatchFilters": "No agencies match these filters.",
+      "noMatchFiltersHint": "Choose another destination, or clear the filters.",
+      "clearFilters": "Clear filters",
       "tripCount": "{count, plural, one {{number} trip} other {{number} trips}}",
       "noMatchSearch": "No agencies match “{q}”.",
       "noMatchSearchHint": "Try another name, or an area such as Dahab or Luxor.",
@@ -599,7 +607,8 @@
       "email": "Email",
       "contactPerson": "Contact person",
       "notSet": "Not set",
-      "changeNote": "To change these, message the {brand} team."
+      "changeNote": "To change these, message the {brand} team. You can change your logo, photos, and videos yourself below.",
+      "logoTitle": "Your logo"
     },
     "pagination": {
       "label": "Pages",
@@ -730,7 +739,7 @@
       "logoUploadFailed": "The upload didn't finish. Try again.",
       "media": {
         "title": "Photos and videos",
-        "intro": "Up to 12 photos and 2 videos, shown on the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
+        "intro": "Up to 12 photos and 2 videos, shown at the top of the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
         "empty": "No photos or videos yet."
       }
     },

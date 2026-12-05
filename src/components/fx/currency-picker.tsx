@@ -15,8 +15,8 @@ import { ReturnToInput } from "./return-to-input";
 const OPTIONS: readonly ChosenCurrency[] = ["EGP", ...platform.displayCurrencies];
 
 /**
- * `tone` `light` is for the header over the home hero photo (spec 0013). `inline` (inside the phone
- * Menu panel, spec 0013 round 4, AC-24) opens in place instead of as a dropdown.
+ * `tone` `light` is for the header over a photo hero (spec 0013); it turns dark once the header sticks.
+ * `inline` opens in place instead of as a dropdown.
  */
 export async function CurrencyPicker({
   locale,
@@ -36,7 +36,7 @@ export async function CurrencyPicker({
     <details className={inline ? "group" : "group relative"}>
       <summary
         aria-label={t("pickerLabel", { code: chosen })}
-        className={`inline-flex min-h-11 cursor-pointer list-none items-center rounded-control px-3 text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden ${tone === "light" ? "text-surface hover:bg-surface/15 focus-visible:outline-surface" : "text-ink hover:bg-muted focus-visible:outline-primary"} ${inline ? "w-full justify-between px-4" : ""}`}
+        className={`inline-flex min-h-11 cursor-pointer list-none items-center rounded-control px-3 text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden ${tone === "light" ? "text-surface hover:bg-surface/15 focus-visible:outline-surface group-data-[stuck]/header:text-ink group-data-[stuck]/header:hover:bg-muted group-data-[stuck]/header:focus-visible:outline-primary" : "text-ink hover:bg-muted focus-visible:outline-primary"} ${inline ? "w-full justify-between px-4" : ""}`}
       >
         {inline ? (
           <>

@@ -4,11 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AgencyCollage } from "@/components/agencies/agency-collage";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { AgencyViewed } from "@/components/agencies/agency-viewed";
 import { ListingView } from "@/components/discovery/listing-view";
-import { type GalleryItemView, MediaGallery } from "@/components/media/media-gallery";
+import type { GalleryItemView } from "@/components/media/media-gallery";
 import { PublicFooter } from "@/components/public/public-footer";
 import { DetailHero } from "@/components/public/detail-hero";
 import { PublicHeader } from "@/components/public/public-header";
@@ -112,9 +113,15 @@ export default async function AgencyPage({ params, searchParams }: Props) {
       {/* Spec 0013 round 4, AC-24: detail pages get the solid header (as the trip page). */}
       <PublicHeader locale={locale} />
       <main className="relative flex-1">
-        {/* Spec 0013: the reference's location detail hero, for the agency. */}
+        {/* Spec 0013: the reference's location detail hero, for the agency. Owner 2026-12-05: its
+            photo side is a collage of every photo and video the agency shows (spec 0006 AC-9). */}
         <DetailHero
           id="agency-title"
+          visual={
+            gallery.length > 0 ? (
+              <AgencyCollage items={gallery} title={name} label={t("galleryLabel", { name })} />
+            ) : undefined
+          }
           kicker={tDesign("kicker")}
           imageSrc={gallery.find((item) => item.kind === "photo")?.src ?? standIn.spotlight}
           title={
@@ -141,47 +148,27 @@ export default async function AgencyPage({ params, searchParams }: Props) {
         />
         <div id="agency-trips" className="scroll-mt-5" />
 
-        {(about.length > 0 || gallery.length > 0) && (
-          <div className="mx-auto flex w-full max-w-215 flex-col gap-17.5 px-5 pt-20 md:px-7.5 xl:pt-45">
-            {about.length > 0 && (
-              <section aria-labelledby="agency-about" className="flex flex-col gap-3">
-                <h2
-                  id="agency-about"
-                  className="w-full border-b border-dashed border-ink/30 pb-5 font-display text-h3-md font-semibold tracking-display text-ink md:text-section"
-                >
-                  {t("aboutTitle")}
-                </h2>
-                <div
-                  className="flex max-w-prose flex-col gap-4 text-body text-ink-muted"
-                  {...CONTENT}
-                >
-                  {about.map((paragraph, index) => (
-                    <p key={index} className="whitespace-pre-line">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              </section>
-            )}
-            {gallery.length > 0 && (
-              <section aria-labelledby="agency-gallery" className="flex flex-col gap-3">
-                <h2
-                  id="agency-gallery"
-                  className="w-full border-b border-dashed border-ink/30 pb-5 font-display text-h3-md font-semibold tracking-display text-ink md:text-section"
-                >
-                  {t("galleryTitle")}
-                </h2>
-                {/* Full width on phones, like the trip page; a rounded mosaic from 1024px. */}
-                <div className="-mx-4 lg:mx-0">
-                  <MediaGallery
-                    items={gallery}
-                    title={name}
-                    label={t("galleryLabel", { name })}
-                    overlay="flush"
-                  />
-                </div>
-              </section>
-            )}
+        {about.length > 0 && (
+          // Owner 2026-12-05: the same column and heading size as the trips list below it.
+          <div className="mx-auto w-full max-w-[91.25rem] px-5 pt-10 md:px-7.5 xl:pt-16">
+            <section aria-labelledby="agency-about" className="flex flex-col gap-3">
+              <h2
+                id="agency-about"
+                className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md"
+              >
+                {t("aboutTitle")}
+              </h2>
+              <div
+                className="flex max-w-prose flex-col gap-4 text-body text-ink-muted"
+                {...CONTENT}
+              >
+                {about.map((paragraph, index) => (
+                  <p key={index} className="whitespace-pre-line">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </section>
           </div>
         )}
 
@@ -191,27 +178,17 @@ export default async function AgencyPage({ params, searchParams }: Props) {
           basePath={basePath}
           formAction={localePath(locale, basePath)}
           heading={
-            <div className="flex flex-col gap-1">
-              <h2 className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md">
-                {t.rich("tripsTitle", {
-                  name,
-                  agency: (chunks) => (
-                    <bdi lang={nameLang} dir="auto">
-                      {chunks}
-                    </bdi>
-                  ),
-                })}
-              </h2>
-              {/* No count line without trips: the empty state right below says it. */}
-              {inScope.length > 0 && (
-                <p className="text-small text-ink-muted">
-                  {t("tripCount", {
-                    count: inScope.length,
-                    number: formatNumber(inScope.length, locale),
-                  })}
-                </p>
-              )}
-            </div>
+            // Owner 2026-12-05: no count under the title; the list's own count line says it once.
+            <h2 className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md">
+              {t.rich("tripsTitle", {
+                name,
+                agency: (chunks) => (
+                  <bdi lang={nameLang} dir="auto">
+                    {chunks}
+                  </bdi>
+                ),
+              })}
+            </h2>
           }
           page={page}
           nextByTrip={next}

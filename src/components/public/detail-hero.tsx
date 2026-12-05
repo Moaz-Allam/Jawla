@@ -17,6 +17,7 @@ export function DetailHero({
   rows,
   action,
   imageSrc,
+  visual,
 }: {
   id: string;
   kicker?: ReactNode;
@@ -28,21 +29,32 @@ export function DetailHero({
   rows: readonly (readonly [string, ReactNode])[];
   action?: { href: string; label: string };
   imageSrc: string;
+  /**
+   * Replaces the photo side (owner 2026-12-05: the agency profile's collage). The panel then stays in
+   * view beside it on wide screens while a tall collage scrolls.
+   */
+  visual?: ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="w-full pt-2.5">
-      <div className="flex w-full flex-col lg:flex-row">
-        <div className="relative min-h-80 w-full md:min-h-120 lg:min-h-166 lg:flex-1">
-          <Image
-            src={imageSrc}
-            alt=""
-            fill
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            preload
-            className="object-cover"
-          />
-        </div>
-        <div className="flex w-full bg-ink p-2.5 md:p-5 lg:w-175 lg:shrink-0">
+      <div className={`flex w-full flex-col lg:flex-row ${visual ? "lg:items-start" : ""}`}>
+        {visual ? (
+          <div className="w-full p-2.5 md:p-5 lg:min-w-0 lg:flex-1">{visual}</div>
+        ) : (
+          <div className="relative min-h-80 w-full md:min-h-120 lg:min-h-166 lg:flex-1">
+            <Image
+              src={imageSrc}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              preload
+              className="object-cover"
+            />
+          </div>
+        )}
+        <div
+          className={`flex w-full bg-ink p-2.5 md:p-5 lg:w-175 lg:shrink-0 ${visual ? "lg:sticky lg:top-20 lg:m-5 lg:ms-0 lg:w-150 lg:rounded-card" : ""}`}
+        >
           <div className="flex w-full flex-col justify-between gap-12.5 rounded-card border border-dashed border-surface/20 p-7.5 md:p-12.5 lg:gap-25 lg:p-20">
             <div className="flex flex-col gap-12.5">
               <div className="flex items-start justify-between gap-2.5">

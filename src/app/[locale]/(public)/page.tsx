@@ -68,17 +68,18 @@ export default async function HomePage({ params }: Props) {
       <PublicHeader locale={locale} overlay />
       <main className="relative flex flex-1 flex-col">
         {/* Spec 0013 round 4, AC-21: a marketplace order. Search, then trips to book, then where to
-            go, then how booking works with the facts that make it safe, then who runs the trips. */}
+            go, then who runs the trips. */}
         <HomeHero locale={locale} heroImageSrc={heroSrc} />
         <FeaturedTrips locale={locale} trips={featured} nextByTrip={next} />
         <DestinationTiles locale={locale} destinations={destinations} />
         <AgencySpotlightSection locale={locale} agencies={spotlightAgencies} />
         <SupportBand
           locale={locale}
-          wrapperClassName="flex w-full justify-center px-5 py-10 md:px-7.5 md:py-16"
+          wrapperClassName="flex w-full justify-center bg-peach px-5 py-10 md:px-7.5 md:py-16"
         />
       </main>
-      <PublicFooter locale={locale} destinations={allDestinations} />
+      {/* Owner 2026-12-05: the footer photo fades from the peach agencies band above it. */}
+      <PublicFooter locale={locale} destinations={allDestinations} fade="peach" />
       {/* Spec 0008 AC-3: the comparison bar, after the footer so its spacer keeps the end reachable. */}
       <CompareBar />
       <HomepageViewed locale={locale} />

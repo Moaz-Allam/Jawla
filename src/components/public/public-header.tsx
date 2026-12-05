@@ -2,7 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
 import { CurrencyPicker } from "@/components/fx/currency-picker";
 import { LocaleSwitch } from "@/components/locale-switch";
-import { ArrowEndIcon, MenuIcon, SearchIcon } from "@/components/ui/icons";
+import { HeaderShell } from "./header-shell";
+import { ArrowEndIcon, SearchIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
@@ -11,13 +12,18 @@ import { localePath } from "@/lib/site";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2";
 
+/** Switches an overlay class to its solid look once the header sticks (see `HeaderShell`). */
+const STUCK_TONE =
+  "group-data-[stuck]/header:text-ink group-data-[stuck]/header:hover:bg-muted group-data-[stuck]/header:focus-visible:outline-primary";
+
 /**
- * Public page header (spec 0003; search from spec 0005 AC-19; look from spec 0013). Spec 0013 round
- * 4, AC-24: one header with the same items on every browse and detail page: the "Menu" button (three
- * lines and its word), the logo, search (a pill from 1024px, an icon below), "Agencies" (from
- * 1280px), currency, the language switch, and the peach "Find a trip" pill (from 768px). `overlay`
- * sits in white over a full photo hero (home and the browse page hero). `checkout` (checkout, payment
- * return, booking pages) keeps only the logo and the language switch: an enclosed checkout.
+ * Public page header (spec 0003; search from spec 0005 AC-19; look from spec 0013). Owner 2026-12-05
+ * (replacing round 4's Menu button): the logo, page links (from 1280px), search, currency, the
+ * language switch, and the "Find a trip" pill (from 768px), across the full width. `overlay` sits in
+ * white over a full photo hero, then sticks in its solid look once the hero scrolls away; its search
+ * shows only then (the hero has its own). Other site pages stick from the start. `checkout`
+ * (checkout, payment return, booking pages) keeps only the logo and the language switch: an
+ * enclosed checkout.
  */
 export async function PublicHeader({
   locale,
@@ -30,81 +36,49 @@ export async function PublicHeader({
   overlay?: boolean;
 }) {
   const site = variant === "site";
-  const search = site ? "full" : "none";
-  const currency = site;
-  const nav = site;
-  const t = await getTranslations({ locale, namespace: "trip.header" });
   const ts = await getTranslations({ locale, namespace: "discovery.header" });
+  const t = await getTranslations({ locale, namespace: "trip.header" });
   const tone = overlay
-    ? `text-surface hover:bg-surface/15 ${FOCUS} focus-visible:outline-surface`
+    ? `text-surface hover:bg-surface/15 ${FOCUS} focus-visible:outline-surface ${STUCK_TONE}`
     : `text-ink hover:bg-muted ${FOCUS} focus-visible:outline-primary`;
   const pill = `min-h-11 items-center rounded-pill px-4 text-small font-semibold transition-colors ${tone}`;
 
   return (
-    <header className={overlay ? "absolute inset-x-0 top-0 z-20" : "bg-bg"}>
-      <div className="mx-auto flex max-w-page items-center justify-between gap-4 px-4 py-3 lg:px-8">
-        <div className="flex items-center gap-2">
-          {nav && (
-            // Spec 0013: the reference's Menu button; a `details` panel, so it works without JavaScript.
-            <details className="group/menu relative">
-              <summary
-                className={`flex min-h-11 cursor-pointer list-none items-center justify-center gap-2 rounded-pill ps-1.5 pe-3 text-small font-semibold sm:pe-4 [&::-webkit-details-marker]:hidden ${tone}`}
-              >
-                <span
-                  className={`grid size-8 place-items-center rounded-full ${overlay ? "bg-surface text-ink" : "bg-primary text-surface"}`}
-                >
-                  <MenuIcon className="size-4" />
-                </span>
-                {/* AC-24: the word shows at every width, so the button says what it is. */}
-                <span>{ts("menu")}</span>
-              </summary>
-              <nav
-                aria-label={ts("menuLabel")}
-                className="absolute start-0 top-full z-30 mt-2 flex w-64 flex-col rounded-card bg-surface p-3 shadow-float"
-              >
-                {(
-                  [
-                    ["/", "home"],
-                    ["/trips", "trips"],
-                    ["/destinations", "destinations"],
-                    ["/agencies", "agencies"],
-                    ["/compare", "compare"],
-                    ["/about", "about"],
-                    ["/contact", "contact"],
-                  ] as const
-                ).map(([href, key]) => (
-                  <Link
-                    key={key}
-                    href={href}
-                    className="flex min-h-11 items-center rounded-field px-4 font-display text-lead font-semibold text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    {ts(key)}
-                  </Link>
-                ))}
-                {/* AC-24: phones have no room for the currency in the bar; it lives here. */}
-                {currency && (
-                  <div className="mt-2 border-t border-ink-muted/20 pt-2 sm:hidden">
-                    <CurrencyPicker locale={locale} inline />
-                  </div>
-                )}
-              </nav>
-            </details>
-          )}
+    <HeaderShell overlay={overlay} sticky={site}>
+      <div className="flex w-full items-center justify-between gap-4 px-5 py-3 md:px-7.5 xl:px-10">
+        <div className="flex items-center gap-6">
           <Link
             href="/"
             aria-label={t("homeLabel", { brand: brand.name[locale] })}
-            className={`inline-flex min-h-11 items-center rounded-control ${FOCUS} ${overlay ? "text-surface focus-visible:outline-surface" : "text-primary focus-visible:outline-primary"}`}
+            className={`inline-flex min-h-11 items-center rounded-control ${FOCUS} ${overlay ? "text-surface focus-visible:outline-surface group-data-[stuck]/header:text-primary group-data-[stuck]/header:focus-visible:outline-primary" : "text-primary focus-visible:outline-primary"}`}
           >
             <Logo className="h-7" />
           </Link>
+          {site && (
+            <nav aria-label={ts("menuLabel")} className="hidden items-center gap-1 xl:flex">
+              {(
+                [
+                  ["/destinations", "destinations"],
+                  ["/agencies", "agencies"],
+                  ["/compare", "compare"],
+                  ["/about", "about"],
+                  ["/contact", "contact"],
+                ] as const
+              ).map(([href, key]) => (
+                <Link key={key} href={href} className={`inline-flex ${pill}`}>
+                  {ts(key)}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
 
-        {search === "full" && (
+        {site && (
           <form
             action={localePath(locale, "/trips")}
             method="get"
             role="search"
-            className="hidden max-w-md flex-1 items-center gap-1 rounded-pill bg-muted p-1 ps-5 lg:flex"
+            className={`hidden max-w-md min-w-0 flex-1 items-center gap-1 rounded-pill bg-muted p-1 ps-5 ${overlay ? "lg:group-data-[stuck]/header:flex" : "lg:flex"}`}
           >
             <label htmlFor="header-search" className="sr-only">
               {ts("searchLabel")}
@@ -128,29 +102,20 @@ export async function PublicHeader({
         )}
 
         <div className="flex items-center gap-1">
-          {search !== "none" && (
+          {site && (
             <Link
               href="/trips"
               aria-label={ts("searchLink")}
-              className={`inline-flex size-11 items-center justify-center rounded-full lg:hidden ${tone}`}
+              className={`size-11 items-center justify-center rounded-full ${overlay ? "hidden max-lg:group-data-[stuck]/header:inline-flex" : "inline-flex lg:hidden"} ${tone}`}
             >
               <SearchIcon />
             </Link>
           )}
-          {nav && (
-            <Link href="/agencies" className={`hidden xl:inline-flex ${pill}`}>
-              {ts("agencies")}
-            </Link>
-          )}
-          {currency && (
-            <div className="hidden sm:block">
-              <CurrencyPicker locale={locale} tone={overlay ? "light" : "default"} />
-            </div>
-          )}
+          {site && <CurrencyPicker locale={locale} tone={overlay ? "light" : "default"} />}
           <LocaleSwitch
-            className={`rounded-pill border ${overlay ? "border-surface/40 text-surface focus-visible:outline-surface" : "border-ink/15 text-ink focus-visible:outline-primary"}`}
+            className={`rounded-pill border ${overlay ? "border-surface/40 text-surface focus-visible:outline-surface group-data-[stuck]/header:border-ink/15 group-data-[stuck]/header:text-ink group-data-[stuck]/header:focus-visible:outline-primary" : "border-ink/15 text-ink focus-visible:outline-primary"}`}
           />
-          {nav && (
+          {site && (
             // Spec 0013: the reference's "Plan a Trip" pill, pointing at every trip.
             <Link
               href="/trips"
@@ -164,6 +129,6 @@ export async function PublicHeader({
           )}
         </div>
       </div>
-    </header>
+    </HeaderShell>
   );
 }

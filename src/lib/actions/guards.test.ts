@@ -74,6 +74,18 @@ const admin = [
   ...exported(operationsActions),
   ...exported(twoStepActions),
 ];
+// Spec 0014: the logo and media actions serve admins and agency logins (own agency only).
+const SELF_MEDIA_BY_AGENCY = [
+  "prepareAgencyLogoUpload",
+  "setAgencyLogo",
+  "prepareAgencyMediaUpload",
+  "addAgencyMedia",
+];
+const SELF_MEDIA_BY_ID = ["updateAgencyMediaCaption", "moveAgencyMedia", "deleteAgencyMedia"];
+const selfMedia = admin.filter(([name]) =>
+  [...SELF_MEDIA_BY_AGENCY, ...SELF_MEDIA_BY_ID].includes(name),
+);
+const adminOnly = admin.filter(([name]) => !selfMedia.some(([other]) => other === name));
 // Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
 const agencyOnly = exported(portalActions);
 const staffActions = [...admin, ...agencyOnly, ...exported(authActions)].filter(
@@ -178,13 +190,41 @@ describe("every staff server action checks the database first (AC-18)", () => {
     expect(writes).not.toHaveBeenCalled();
   });
 
-  it.each(admin)("%s refuses an agency user", async (_name, action) => {
+  it.each(adminOnly)("%s refuses an agency user", async (_name, action) => {
     claims = { sub: "b1" };
     staffRow = agencyUser;
     await expect(action(null, new FormData())).resolves.toEqual({ ok: false, code: "forbidden" });
     expect(secretKeyClient).not.toHaveBeenCalled();
     expect(writes).not.toHaveBeenCalled();
   });
+
+  it.each(selfMedia.filter(([name]) => SELF_MEDIA_BY_AGENCY.includes(name)))(
+    "%s refuses an agency user for an agency that is not its own (spec 0014)",
+    async (_name, action) => {
+      claims = { sub: "b1" };
+      staffRow = agencyUser;
+      await expect(
+        action({ agencyId: "a0000000-0000-4000-8000-000000000002" }, new FormData()),
+      ).resolves.toEqual({
+        ok: false,
+        code: "forbidden",
+      });
+      expect(secretKeyClient).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(selfMedia.filter(([name]) => SELF_MEDIA_BY_ID.includes(name)))(
+    "%s lets an agency user through only to row level security, never the secret key (spec 0014)",
+    async (_name, action) => {
+      claims = { sub: "b1" };
+      staffRow = agencyUser;
+      const result = (await action(null, new FormData())) as { ok: boolean };
+      expect(result.ok).toBe(false);
+      expect(secretKeyClient).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(staffActions.filter(([name]) => name !== "changeOwnPassword"))(
     "%s refuses a user who still has a temporary password (AC-8)",
