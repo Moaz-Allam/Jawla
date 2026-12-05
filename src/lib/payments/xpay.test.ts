@@ -221,6 +221,29 @@ describe("createCheckout", () => {
     expect(refused.calls).toHaveLength(1);
   });
 
+  it("waits XPay's Retry-After on a 409 in flight, capped at 3 seconds (spec 0015 AC-4)", async () => {
+    const waits: number[] = [];
+    const ok = () => json({ id: "cs_test_1", url: "https://checkout.xpay.app/cs_test_1" });
+    const inFlight = (retryAfter?: string) =>
+      new Response(JSON.stringify({ error: { code: "idempotency_key_in_use" } }), {
+        status: 409,
+        headers: retryAfter === undefined ? {} : { "retry-after": retryAfter },
+      });
+    for (const header of ["1", "10", "soon", undefined]) {
+      const { fn, calls } = fakeFetch(inFlight(header), ok());
+      const xpay = createXpayProvider(config, {
+        fetch: fn,
+        nowSeconds: () => NOW,
+        sleep: async (ms) => void waits.push(ms),
+      });
+      await expect(xpay.createCheckout(checkoutInput)).resolves.toMatchObject({
+        sessionId: "cs_test_1",
+      });
+      expect(calls).toHaveLength(2);
+    }
+    expect(waits).toEqual([1000, 3000, 3000, 3000]);
+  });
+
   it("retries a 5xx once and refuses an answer without an https URL", async () => {
     const { fn } = fakeFetch(
       json({}, 502),

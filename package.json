@@ -55,7 +55,8 @@
     "db:env": "node scripts/local-supabase-env.mjs",
     "db:seed": "node scripts/db-seed.mjs",
     "admin:create": "node scripts/admin-create.mjs",
-    "admin:reset-two-step": "node scripts/admin-reset-two-step.mjs"
+    "admin:reset-two-step": "node scripts/admin-reset-two-step.mjs",
+    "xpay:check": "node scripts/xpay-check.mjs"
   },
   "name": "leal",
   "version": "0.1.0",

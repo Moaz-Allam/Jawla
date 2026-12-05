@@ -2,7 +2,7 @@
 
 **Leal** (`leal.world`): pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
 pay in EGP, instant confirmation. Launch **November 28, 2026** (owner, 2026-11-20; Q26 closed): positions
-11, 12, gate G2, and 13 before it, and it needs XPay test mode verified end to end. Priority: working
+11, 12, gate G2, and 13 before it, and XPay test mode verified end to end (done 2026-12-05). Priority: working
 transactions > perfect design > advanced features.
 Product brief: `docs/brief/pilot-features.md`.
 
@@ -13,7 +13,8 @@ audit log; spec 0002) merged 2026-10-08 after fresh security and slice reviews (
 Positions 02 to 04 merged. Position 05 (XPay payment, confirmation, emails; spec 0004 slice 05, with
 the G1 security fixes and the Leal logo) merged 2026-10-12 (PR #9); its migration `payments` is on the
 cloud project. The owner reported the XPay, `CRON_SECRET`, Resend, and Vault steps (S1, S6) done on
-2026-10-12; XPay test mode end to end is not checked yet. Position 06 (discovery pages, search, display
+2026-10-12. **XPay test mode verified end to end on 2026-12-05** (spec 0015 AC-7): the owner's new XPay
+account, a paid booking confirmed through the signed webhook, a decline, and a refund. Position 06 (discovery pages, search, display
 currency; spec 0005 in two slices): slice 06a merged 2026-10-14 (PR #11, after verify and a fresh
 review; its migrations `discovery` and `site_settings_read_grants` are on the cloud project); slice 06b
 merged 2026-11-10 (PR #14, on the local merge gate; its migration `display_currency` is on the cloud
@@ -33,9 +34,9 @@ Position 12 (support links and analytics audit; spec 0010) merged 2026-11-29 (PR
 the AC-7 live PostHog check waits on S9). Gate G2's admin two step login (spec 0011) merged 2026-11-30
 (PR #26, after fresh slice and security reviews and their fixes; migration `admin_two_step` is on the
 cloud project, applied by the Supabase GitHub integration on the merge; the owner set up their
-authenticator the same day). Customer pages redesign (spec 0013, Travelio taste, owner 2026-11-30) in
-progress on `redesign/0013-customer-pages`: customer routes moved to `src/app/[locale]/(public)/` with
-scoped tokens (`ui-tokens.md` → Public surface); on the same branch, spec 0014 (agencies upload their own logo, photos, and videos from the portal; migration `agency_self_media`, goes live with the merge; security review owed). Next: the rest of G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
+authenticator the same day). Customer pages redesign (spec 0013, Travelio taste, owner 2026-11-30)
+merged 2026-12-05 (PR #29): customer routes moved to `src/app/[locale]/(public)/` with
+scoped tokens (`ui-tokens.md` → Public surface); on the same branch, spec 0014 (agencies upload their own logo, photos, and videos from the portal; migration `agency_self_media`; merged 2026-12-05 in PR #29; security review fixes in migration `agency_upload_limits` on `security/0014-review-fixes`). Next: the rest of G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model, admin two step login, and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
@@ -74,6 +75,7 @@ Never add a dependency without pinning its exact version and recording it here.
 | `npm run test:e2e` | Starts local Supabase if needed, builds with LOCAL values, seeds random per run passwords, runs Playwright at 390px (EN + AR). `-- --skip-build` reuses the last build (only if it was made by this command). Locally pass `-- --workers=2`: more workers time out under load |
 | `npm run db:seed` | LOCAL only: admin `admin@leal.local` (with a verified authenticator on the fixed public test key it prints), "Demo Agency" + its login; prints new passwords (or uses `SEED_ADMIN_PASSWORD` / `SEED_AGENCY_PASSWORD`) |
 | `npm run admin:create -- --env <file> --email <e> --name <n> [--production]` | Owner: creates an admin (first one on a project). Prints the target host; needs `--production` for a cloud project; prints the temporary password once |
+| `npm run xpay:check -- --env <file>` | Owner: read only check of the XPay account behind a key (spec 0015): key accepted and in test mode, card and ValU for EGP, webhook endpoint and its 7 events. Never prints a key; exits 1 on a failed check |
 | `npm run admin:reset-two-step -- --env <file> --email <e> [--production]` | Owner: restores an admin who lost their authenticator (spec 0011): deletes their factors, ends their sessions, then audits. Prints the target host; needs `--production` for a cloud project. They set up again at next sign in |
 | `npm run db:start` / `db:stop` | Local Supabase in Docker, ports **553xx** (careery's stack keeps 543xx) |
 | `npm run db:env` | Writes LOCAL Supabase URL/keys to `.env.development.local` (dev never hits prod) |
