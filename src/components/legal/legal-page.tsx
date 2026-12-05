@@ -39,7 +39,7 @@ export async function LegalPage({ kind, params }: { kind: LegalKind } & LegalPag
   setRequestLocale(locale);
   return (
     <div className="flex min-h-dvh flex-col">
-      <PublicHeader locale={locale} nav />
+      <PublicHeader locale={locale} />
       <main className="flex-1">
         <LegalDocument document={legalDocument(kind, locale)} />
       </main>

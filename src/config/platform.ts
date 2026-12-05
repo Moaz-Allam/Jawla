@@ -19,6 +19,11 @@ export const platform = {
   bookingCutoffHours: 24,
   /** "Only N seats left" from this many seats down (AC-7); above it, "N seats available". */
   lowSeatsThreshold: 3,
+  /**
+   * The checkout nationality select's "Most chosen" group, in this order (spec 0013 round 4, AC-18):
+   * Egypt and its main tourist source markets. The owner may edit the list.
+   */
+  commonNationalities: ["EG", "SA", "DE", "GB", "IT", "RU", "US", "FR"],
   /** Travelers per booking, every person a seat (AC-9). */
   maxTravelersPerBooking: 10,
   /** Reserve Now limits per network address (AC-12). */
@@ -45,8 +50,8 @@ export const platform = {
   homeFeaturedCount: 6,
   /** Home destination tiles (AC-11). */
   homeDestinationsMax: 12,
-  /** Home partner agencies row (AC-12). */
-  partnerAgenciesMax: 8,
+  /** Home agencies spotlight (spec 0013 round 4, AC-21; replaced the partner agencies row). */
+  homeAgenciesMax: 6,
   /**
    * Agency photos and videos (spec 0006 AC-8). The database refuses more (`media_limit`), with the
    * same numbers in `guard_agency_media`.

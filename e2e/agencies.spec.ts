@@ -94,7 +94,10 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   await card.getByRole("link", { name: agency.name }).click();
   await expect(visitor).toHaveURL(new RegExp(`/agencies/${agency.slug}$`));
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(agency.name);
-  await expect(visitor.getByText("Operating since 2004")).toBeVisible();
+  // The facts are label and value rows in the hero (spec 0013 DetailHero).
+  const facts = visitor.getByRole("region", { name: agency.name });
+  await expect(facts.getByRole("term").filter({ hasText: "Operating since" })).toBeVisible();
+  await expect(facts.getByRole("definition").filter({ hasText: "2004" })).toBeVisible();
   await expect(
     visitor.getByText("Small groups <b>only</b>, with guides from Dahab."),
   ).toBeVisible();
@@ -108,7 +111,9 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   // Arabic: right to left, Western digits, no sideways scroll (AC-14).
   await visitor.goto(`/ar/agencies/${agency.slug}`);
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(visitor.getByText("تعمل منذ 2004")).toBeVisible();
+  const factsAr = visitor.getByRole("region", { name: agency.name });
+  await expect(factsAr.getByRole("term").filter({ hasText: "تعمل منذ" })).toBeVisible();
+  await expect(factsAr.getByRole("definition").filter({ hasText: "2004" })).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // The trip page's agency block links to the page (AC-6). `/en/...`: the last page was Arabic.
@@ -120,12 +125,15 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   await expect(agencyBlock).toContainText("Operating since 2004");
   await expect(agencyBlock).toContainText("Dahab, South Sinai");
 
-  // Home and footer reach the list on phones; the header link waits for 640 pixels (AC-6).
+  // Home and footer reach the list on phones; the header link waits for 1280 pixels (AC-6; the
+  // phone Menu panel lists it too, closed here).
   await visitor.goto("/en");
-  await expect(visitor.getByRole("link", { name: "See all agencies" })).toHaveAttribute(
-    "href",
-    "/agencies",
-  );
+  // The agencies spotlight's "See all agencies" pill (spec 0013 round 4, AC-21).
+  await expect(
+    visitor
+      .getByRole("region", { name: /agencies behind the trips/ })
+      .getByRole("link", { name: "See all agencies" }),
+  ).toHaveAttribute("href", "/agencies");
   await expect(
     visitor.getByRole("contentinfo").getByRole("link", { name: "All agencies" }),
   ).toHaveAttribute("href", "/agencies");

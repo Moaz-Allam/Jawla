@@ -86,6 +86,10 @@ export function sitemapEntries(trips: readonly ListingTrip[], base: URL): Metada
   add("/", latest);
   add("/trips", latest);
   add("/agencies", latest);
+  // Spec 0013: the destinations index, About, and Contact pages.
+  add("/destinations", latest);
+  add("/about", undefined);
+  add("/contact", undefined);
   for (const destination of destinationsWithTrips(trips)) {
     const own = trips.filter((trip) => trip.destination.id === destination.id);
     add(`/destinations/${destination.slug}`, newest(own.map((trip) => trip.updatedAt)));

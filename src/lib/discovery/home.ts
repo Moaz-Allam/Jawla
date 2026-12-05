@@ -1,7 +1,8 @@
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { localeTag } from "@/lib/trips/format";
-import { type ListingTrip, newestFirst } from "./listing";
+import { durationBucket, type ListingTrip, newestFirst } from "./listing";
+import type { DurationBucket } from "./params";
 
 // Home page rows and destination chips derived from the visible trips (spec 0005 AC-5, AC-10 to
 // AC-12). Orders are alphabetical or by publish time, never a ranking (rule 2).
@@ -72,29 +73,6 @@ export type PartnerAgency = {
   verifiedAt: string | null;
 };
 
-/** AC-12: active agencies with a visible trip, alphabetical by the name shown on the page. */
-export function partnerAgencies(
-  trips: readonly ListingTrip[],
-  locale: AppLocale,
-  max: number = platform.partnerAgenciesMax,
-): PartnerAgency[] {
-  const byId = new Map<string, PartnerAgency>();
-  for (const trip of trips) {
-    if (byId.has(trip.agency.id)) continue;
-    byId.set(trip.agency.id, {
-      id: trip.agency.id,
-      slug: trip.agency.slug,
-      name: agencyDisplayName(trip.agency, locale),
-      logoPath: trip.agency.logoPath,
-      tagline: trip.agency.tagline,
-      verifiedAt: trip.agency.verifiedAt,
-    });
-  }
-  return [...byId.values()]
-    .sort((a, b) => a.name.localeCompare(b.name, localeTag(locale)))
-    .slice(0, max);
-}
-
 /** Up to two first letters for a tile without a logo ("Nile Cruises" → "NC"). */
 export function initials(name: string): string {
   return name
@@ -105,4 +83,90 @@ export function initials(name: string): string {
     .map((word) => Array.from(word)[0] ?? "")
     .join("")
     .toUpperCase();
+}
+
+/**
+ * Spec 0013: the home "in numbers" band. Every figure is counted from the visible trips (rule 2:
+ * nothing invented); no traveller counts, ratings, or years in business.
+ */
+export type HomeNumbers = {
+  trips: number;
+  agencies: number;
+  destinations: number;
+  verifiedAgencies: number;
+};
+
+export function homeNumbers(trips: readonly ListingTrip[]): HomeNumbers {
+  const agencies = new Map<string, boolean>();
+  const destinations = new Set<string>();
+  for (const trip of trips) {
+    agencies.set(trip.agency.id, trip.agency.verifiedAt !== null);
+    destinations.add(trip.destination.id);
+  }
+  return {
+    trips: trips.length,
+    agencies: agencies.size,
+    destinations: destinations.size,
+    verifiedAgencies: [...agencies.values()].filter(Boolean).length,
+  };
+}
+
+/** Spec 0013: an agency in the home spotlight, with its trip count and newest trip cover. */
+export type AgencySpotlight = PartnerAgency & {
+  tripCount: number;
+  officeArea: string | null;
+  coverPath: string | null;
+};
+
+/**
+ * The agencies spotlight: verified agencies first, then by visible trips, then by name. No rating or
+ * "top rated" order exists (rule 2: nothing invented), so the order says only what the data says.
+ */
+export function agencySpotlights(
+  trips: readonly ListingTrip[],
+  locale: AppLocale,
+  max: number,
+): AgencySpotlight[] {
+  const byId = new Map<string, { spot: AgencySpotlight; newest: ListingTrip }>();
+  for (const trip of trips) {
+    const entry = byId.get(trip.agency.id);
+    if (!entry) {
+      byId.set(trip.agency.id, {
+        spot: {
+          id: trip.agency.id,
+          slug: trip.agency.slug,
+          name: agencyDisplayName(trip.agency, locale),
+          logoPath: trip.agency.logoPath,
+          tagline: trip.agency.tagline,
+          verifiedAt: trip.agency.verifiedAt,
+          officeArea: trip.agency.officeArea,
+          tripCount: 1,
+          coverPath: null,
+        },
+        newest: trip,
+      });
+      continue;
+    }
+    entry.spot.tripCount += 1;
+    if (newestFirst(trip, entry.newest) < 0) entry.newest = trip;
+  }
+  return [...byId.values()]
+    .map(({ spot, newest }) => ({ ...spot, coverPath: newest.cover?.path ?? null }))
+    .sort(
+      (a, b) =>
+        Number(b.verifiedAt !== null) - Number(a.verifiedAt !== null) ||
+        b.tripCount - a.tripCount ||
+        a.name.localeCompare(b.name, localeTag(locale)),
+    )
+    .slice(0, max);
+}
+
+/** Spec 0013: visible trips per duration bucket, for the destinations page's "explore by length". */
+export function tripLengthCounts(trips: readonly ListingTrip[]): Record<DurationBucket, number> {
+  const counts: Record<DurationBucket, number> = { under4: 0, half: 0, full: 0, multi: 0 };
+  for (const trip of trips) {
+    const bucket = durationBucket(trip);
+    if (bucket) counts[bucket] += 1;
+  }
+  return counts;
 }

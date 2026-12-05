@@ -25,7 +25,7 @@ export function AgencyLogo({
   if (logoPath) {
     return (
       <span
-        className={`relative shrink-0 overflow-hidden rounded-control bg-surface ring-1 ring-ink-muted/15 ${box}`}
+        className={`relative shrink-0 overflow-hidden rounded-field bg-surface ring-1 ring-ink-muted/15 ${box}`}
       >
         <Image src={mediaUrl(logoPath)} alt="" fill sizes={pixels} className="object-contain p-1" />
       </span>
@@ -34,7 +34,7 @@ export function AgencyLogo({
   return (
     <span
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-control bg-sand font-bold text-primary ${box}`}
+      className={`flex shrink-0 items-center justify-center rounded-field bg-butter font-bold text-ink ${box}`}
     >
       {initials(name)}
     </span>

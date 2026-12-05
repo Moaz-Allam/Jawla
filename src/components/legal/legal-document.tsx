@@ -25,11 +25,16 @@ export function LegalDocument({ document }: { document: LegalVersion }) {
   const sections = legalSections(document.blocks);
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-8 lg:px-6 lg:py-12">
-      <h1 className="text-h1 font-bold break-words text-primary md:text-h1-lg">{document.title}</h1>
+      <h1 className="font-display text-section font-semibold tracking-display break-words text-ink md:text-section-md">
+        {document.title}
+      </h1>
       {sections.map((section, index) => {
         if (section.kind === "heading") {
           return section.level === 2 ? (
-            <h2 key={index} className="mt-6 text-h2 font-bold text-ink md:text-h2-lg">
+            <h2
+              key={index}
+              className="mt-6 font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md"
+            >
               <Runs runs={section.runs} />
             </h2>
           ) : (

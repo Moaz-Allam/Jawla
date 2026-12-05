@@ -70,7 +70,7 @@ export function VerifiedInfo({
         id={id}
         role="note"
         hidden={!open}
-        className="mt-1 basis-full rounded-control bg-bg px-3 py-2 text-small font-normal text-ink"
+        className="mt-1 basis-full rounded-field bg-muted px-3 py-2 text-small font-normal text-ink"
       >
         {explanation}
       </span>

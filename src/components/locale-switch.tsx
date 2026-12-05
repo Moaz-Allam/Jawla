@@ -11,7 +11,12 @@ import { languageSwitchQuery } from "@/lib/discovery/params";
 const noSubscription = () => () => {};
 
 /** Switches the current page between English and Arabic. The label is in the other language. */
-export function LocaleSwitch({ className = "" }: { className?: string }) {
+/** `className` carries the colour (default `text-primary`); customer pages pass their own (spec 0013). */
+export function LocaleSwitch({
+  className = "text-primary focus-visible:outline-primary",
+}: {
+  className?: string;
+}) {
   const locale = useLocale();
   const pathname = usePathname();
   const t = useTranslations("home");
@@ -28,7 +33,7 @@ export function LocaleSwitch({ className = "" }: { className?: string }) {
       href={{ pathname, query: languageSwitchQuery(search, pathname) }}
       locale={other}
       lang={other}
-      className={`inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${className}`}
+      className={`inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 ${className}`}
     >
       {t("switchLanguage")}
     </Link>

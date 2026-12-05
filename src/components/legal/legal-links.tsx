@@ -4,7 +4,12 @@ import type { AppLocale } from "@/i18n/routing";
 import { LEGAL_PATHS } from "@/lib/legal/content";
 
 const LINK =
-  "inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
+// `light` sits on the ink footer of the customer pages (spec 0013).
+const TONE = {
+  default: "text-primary focus-visible:outline-primary",
+  light: "text-surface focus-visible:outline-surface",
+} as const;
 
 /**
  * Terms and privacy links. `newTab` keeps a checkout or booking page open behind them, so the hold
@@ -13,18 +18,20 @@ const LINK =
 export async function LegalLinks({
   locale,
   newTab = false,
+  tone = "default",
 }: {
   locale: AppLocale;
   newTab?: boolean;
+  tone?: keyof typeof TONE;
 }) {
   const t = await getTranslations({ locale, namespace: "legal" });
   const target = newTab ? { target: "_blank", rel: "noopener" } : {};
   return (
     <nav aria-label={t("navLabel")} className="flex flex-wrap items-center gap-x-1">
-      <Link href={LEGAL_PATHS.terms} className={LINK} {...target}>
+      <Link href={LEGAL_PATHS.terms} className={`${LINK} ${TONE[tone]}`} {...target}>
         {t("termsLink")}
       </Link>
-      <Link href={LEGAL_PATHS.privacy} className={LINK} {...target}>
+      <Link href={LEGAL_PATHS.privacy} className={`${LINK} ${TONE[tone]}`} {...target}>
         {t("privacyLink")}
       </Link>
     </nav>

@@ -72,8 +72,8 @@ export function PaymentReturn({
   }, [reference, bookingPath, checkoutPath]);
 
   return (
-    <section className="flex flex-col gap-4 rounded-card border border-ink-muted/20 bg-surface p-5">
-      <h1 className="text-h2 font-bold text-primary md:text-h2-lg">
+    <section className="flex flex-col gap-4 rounded-card bg-muted p-5">
+      <h1 className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md">
         {slow ? t("slowTitle") : t("title")}
       </h1>
       {!slow && (

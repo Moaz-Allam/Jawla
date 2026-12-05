@@ -61,7 +61,12 @@ test("admin adds a destination with an image and features a trip; tourists find 
   const featured = visitor.getByRole("region", { name: "Featured trips" });
   await expect(featured.getByRole("article").first()).toContainText(trip.title);
   await expect(featured.getByRole("article").first()).toContainText("Featured");
-  await expect(visitor.getByRole("link", { name: new RegExp(destinationName) })).toBeVisible();
+  // The destinations section (spec 0013 also lists destinations in the strip and the footer).
+  await expect(
+    visitor
+      .getByRole("region", { name: "Featured destinations" })
+      .getByRole("link", { name: new RegExp(destinationName) }),
+  ).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // Search from the hero (AC-4): one match, the card's facts, and the page is not indexed (AC-15).

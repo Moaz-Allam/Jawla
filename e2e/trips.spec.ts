@@ -36,9 +36,9 @@ test("admin publishes a trip; tourists see it in English and Arabic; unpublishin
   await expect
     .poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
-  // No departures yet (spec 0004 AC-7): the Dates section says so and Reserve Now stays off.
-  await expect(visitor.getByText("No upcoming dates")).toBeVisible();
-  await expect(visitor.getByRole("button", { name: "Reserve Now" }).first()).toBeDisabled();
+  // No departures yet (spec 0004 AC-7): on phones the booking bar says so and stays off (spec 0013
+  // round 4, AC-14); the sheet with the Dates section never opens.
+  await expect(visitor.getByRole("button", { name: "No dates yet" })).toBeDisabled();
   await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
     "href",
     new RegExp(`/trips/${trip.slug}$`),
@@ -50,7 +50,7 @@ test("admin publishes a trip; tourists see it in English and Arabic; unpublishin
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(trip.title);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveAttribute("lang", "en");
-  await expect(visitor.getByText("لا توجد مواعيد قادمة")).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "لا مواعيد بعد" })).toBeDisabled();
   await expect(visitor.getByText(/1,500/).first()).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 

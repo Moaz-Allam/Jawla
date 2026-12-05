@@ -271,3 +271,14 @@ export function countryOptions(locale: AppLocale): { code: CountryCode; name: st
     collator.compare(a.name, b.name),
   );
 }
+
+/**
+ * Spec 0013 round 4, AC-18: the nationality select's "Most chosen" group, in the configured order,
+ * picked from the A to Z list (so names match it). Unknown codes are skipped.
+ */
+export function commonCountryOptions(
+  options: { code: CountryCode; name: string }[],
+  codes: readonly string[],
+): { code: CountryCode; name: string }[] {
+  return codes.flatMap((code) => options.filter((option) => option.code === code));
+}

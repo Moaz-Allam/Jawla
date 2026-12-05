@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useRef, useState, useTransition } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/field";
 import { ClockIcon } from "@/components/ui/icons";
@@ -10,6 +10,7 @@ import { useFormAction } from "@/components/ui/use-form-action";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { type CheckoutResult, cancelReservation, payBooking } from "@/lib/bookings/actions";
+import { errorKeyForField } from "@/lib/bookings/form-fields";
 import { reserveErrorMessage } from "@/lib/bookings/messages";
 import { track } from "@/lib/observability/analytics";
 import { formatNumber } from "@/lib/trips/format";
@@ -47,6 +48,8 @@ type Props = {
   slots: Slot[];
   saved: { email: string; phone: string; nationality: string };
   countries: { code: string; name: string }[];
+  /** The "Most chosen" nationalities shown first (spec 0013 AC-18). */
+  commonCountries: { code: string; name: string }[];
   payment: PaymentState;
   summaryPhone: ReactNode;
   summaryDesktop: ReactNode;
@@ -118,8 +121,8 @@ export function CheckoutHold(props: Props) {
     const cancelled = phase === "cancelled";
     return (
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-10">
-        <section className="flex flex-col gap-4 rounded-card border border-ink-muted/20 bg-surface p-5">
-          <h1 className="text-h2 font-bold text-primary md:text-h2-lg">
+        <section className="flex flex-col gap-4 rounded-card bg-muted p-5">
+          <h1 className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md">
             {cancelled ? t("cancel.done") : t("expired.title")}
           </h1>
           {!cancelled && (
@@ -175,7 +178,9 @@ export function CheckoutHold(props: Props) {
       )}
 
       <div className="flex flex-col gap-1">
-        <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("title")}</h1>
+        <h1 className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md">
+          {t("title")}
+        </h1>
         <p className="text-small text-ink-muted" dir="auto">
           {t("reference", { reference })}
         </p>
@@ -207,7 +212,7 @@ export function CheckoutHold(props: Props) {
           {canPay && (
             <DetailsForm {...props} analytics={analytics} onExpired={() => setPhase("expired")} />
           )}
-          <div className="flex flex-col gap-6 rounded-card border border-ink-muted/20 bg-surface p-5">
+          <div className="flex flex-col gap-6 rounded-card bg-muted p-5">
             {props.policy}
             <CancelReservation reference={reference} onCancelled={onCancelled} />
             {props.support}
@@ -278,6 +283,7 @@ function DetailsForm({
   slots,
   saved,
   countries,
+  commonCountries,
   total,
   analytics,
   onExpired,
@@ -309,9 +315,23 @@ function DetailsForm({
     if (state && !state.ok && state.code === "hold_expired") onExpired();
   }, [state, onExpired]);
 
+  // AC-18: a field the tourist changed since the last submit shows no error until the next submit.
+  // The set is tied to the result it clears, so a new result starts with nothing cleared.
+  const [changed, setChanged] = useState<{ result: PayState; keys: ReadonlySet<string> }>({
+    result: null,
+    keys: new Set(),
+  });
+  const cleared = changed.result === state ? changed.keys : new Set<string>();
+  const onFieldChange = (event: FormEvent<HTMLFormElement>) => {
+    const target = event.target as HTMLInputElement | HTMLSelectElement;
+    const key = errorKeyForField(target.name);
+    if (!key || cleared.has(key)) return;
+    setChanged({ result: state, keys: new Set([...cleared, key]) });
+  };
+
   const fields = state && !state.ok ? (state.fields ?? {}) : {};
   const fieldError = (key: string) => {
-    const code = fields[key];
+    const code = cleared.has(key) ? undefined : fields[key];
     return code ? reserveErrorMessage(t, { ok: false, code }, locale) : undefined;
   };
   const formError =
@@ -327,8 +347,9 @@ function DetailsForm({
       method="post"
       noValidate
       onSubmit={onSubmit}
+      onChange={onFieldChange}
       data-ph-mask
-      className="ph-no-capture flex flex-col gap-6 rounded-card border border-ink-muted/20 bg-surface p-5"
+      className="ph-no-capture flex flex-col gap-6 rounded-card bg-muted p-5"
     >
       <fieldset className="flex flex-col gap-4">
         <legend className="text-body font-bold text-ink">{t("form.leadTitle")}</legend>
@@ -376,11 +397,22 @@ function DetailsForm({
           error={fieldError("nationality")}
         >
           <option value="">{t("form.nationalityPlaceholder")}</option>
-          {countries.map((country) => (
-            <option key={country.code} value={country.code}>
-              {country.name}
-            </option>
-          ))}
+          {commonCountries.length > 0 && (
+            <optgroup label={t("form.nationalityCommon")}>
+              {commonCountries.map((country) => (
+                <option key={country.code} value={country.code}>
+                  {country.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label={t("form.nationalityAll")}>
+            {countries.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.name}
+              </option>
+            ))}
+          </optgroup>
         </SelectField>
       </fieldset>
 

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   fillDetails,
+  openTripDates,
   payAndOpenProvider,
   PHONE,
   providerAction,
@@ -136,11 +137,8 @@ test("an agency sees live seats, is refused below the floor, adds 5 seats, and s
   await expect(cell(row, "Allocated")).toHaveText("15");
   await expect(cell(row, "Available")).toHaveText("12");
   const visitor = await visitorPage(browser);
-  await visitor.goto(`/trips/${trip.slug}`);
   await expect(
-    visitor
-      .getByRole("group", { name: "Choose a date" })
-      .getByRole("button", { name: /12 seats available/ }),
+    (await openTripDates(visitor, trip.slug)).getByRole("button", { name: /12 seats available/ }),
   ).toBeVisible();
 
   // AC-8, AC-9: the departure's bookings, with the lead traveler's name and phone, masked.

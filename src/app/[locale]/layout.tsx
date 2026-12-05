@@ -37,6 +37,9 @@ export default async function LocaleLayout({ children, params }: Props) {
       lang={locale}
       dir={localeDirection[locale]}
       className={`${inter.variable} ${cairo.variable}`}
+      // Browser extensions (seen: a shopping extension adding `data-*-fonts-loaded`) write attributes
+      // on <html> before React loads. This silences only this element's own attributes, one level.
+      suppressHydrationWarning
     >
       <body className="min-h-dvh font-sans text-body antialiased">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>

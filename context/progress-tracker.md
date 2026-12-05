@@ -626,6 +626,34 @@ in `project-overview.md` §6).*
   reason kept forever in the audit log), R5 (database boundary test for the 24 hour line, needs a
   migration). Owner calls: S2 (audit agency reads of tourist contacts?) and R8 (AC-7 live PostHog
   check after S9 is listed before G2: do it or waive it).
+- **2026-12-05:** Customer pages UX round 4 (spec 0013, on `redesign/0013-customer-pages`, nothing
+  committed). A friend found booking confusing; audit in
+  [`docs/research/2026-12-05-customer-ux-audit.md`](../docs/research/2026-12-05-customer-ux-audit.md).
+  Owner picked "Travelio look, marketplace flow" and accepted Round 4 (AC-14 to AC-24). Built: one
+  `BookingWidget` (phone bottom sheet, one Reserve, `#dates` opens it), compact trip hero with price and
+  next date on the first phone screen, checkout step line, open order summary, "Pay now", field errors
+  that clear on change, "Most chosen" nationalities, booking page "What happens next", home trimmed
+  (promise tiles, numbers band, destination strip removed; trust facts folded into How booking works),
+  support blocks hidden without a number, `/trips?dest=` chips and filters applied on change (Enter
+  too), one header everywhere (currency in the phone Menu), three page templates (browse, detail,
+  checkout), customer type sizes on tokens only; `partnerAgencies` and `platform.partnerAgenciesMax`
+  removed (the spotlight takes `platform.homeAgenciesMax`, 6). Owner asked mid build: "make sure that the design is
+  consistent through all pages"; swept every customer page at 375px and desktop, EN and AR, no sideways
+  scroll. The e2e runs also caught and fixed: the phone trip page had lost the estimates note
+  (spec 0005 AC-25), the destination page had lost its breadcrumb (spec 0005 AC-18), the confirmed
+  booking page showed "Contact support" twice, and Enter in the price filter did nothing. Local:
+  typecheck, lint, lint:rtl, format:check clean, unit 997 passed; e2e (local, `--workers=2`) green on
+  the 14 customer and booking spec files: agencies, checkout, compare, currency, departures,
+  discovery, payment, portal, admin-operations, analytics-support, brief-cancellations, verification,
+  trips, redesign. Specs now open the phone sheet with `openTripDates` (`e2e/support/payments.ts`).
+  Still owed: the full suite on CI, the AC-10 screenshots, and the owner's go to commit.
+  Same day, owner review of the home page: every customer button blue (`dark` now renders as
+  `primary`; the "Find a trip" pill and search buttons too), the home hero uses the owner's Sharm el
+  Sheikh bay photo (`public/images/home-hero.jpg`) when no admin hero is set, a wider desktop hero
+  column, "How booking works" and the closing "All of Egypt" band removed from home (`StepTabs`
+  deleted), more bottom padding in the agencies spotlight card, agency list cards show the newest
+  trip cover, and `<html>` gets `suppressHydrationWarning` (a browser extension added attributes).
+  Rule from the owner: e2e runs on GitHub Actions only, repo public for the run then private again.
 - **Next:** merge PR #28 once CI is green (owner); **G2 is ticked after the AC-7 live PostHog check**
   (owner 2026-11-30), which waits on S9 (connector reconnected to Leal's project, reopened today); 14 (spec 0012); 13; a new launch date (owner). Owner checks still open: XPay test mode end to end (one real test payment,
   webhook, confirmation email); S15 (Vault `fx_refresh_url`, then images, featured trips, agency titles);
@@ -710,6 +738,10 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-05 | **Home trimmed further, all buttons blue, agency card photos:** remove "How booking works" (steps and trust facts) and the closing band from home; every customer button `primary` blue; home hero = owner photo unless an admin hero is set; agency cards show the newest trip cover. **e2e on GitHub Actions only**, repo made public for the run, private after | Owner (asked in chat) | 0013 AC-21 amended, AGENTS.md |
+| 2026-12-05 | **Spec 0013 round 4 (customer UX):** Travelio look kept, marketplace booking flow. Round 4 lives in spec 0013 (same branch and PR). Home order hero, featured trips, destinations, how booking works (with the trust facts), agencies spotlight, support band (only with a number), explore band; promise tiles, numbers band (stays on About), and tilted destination strip leave home. Support blocks hidden until `NEXT_PUBLIC_SUPPORT_WHATSAPP` is set (no "coming soon"). Nationality: "Most chosen" group, then A to Z. Phone booking in a bottom sheet; compact trip hero with the price on the first screen; list filters apply in place on change. Then "consistent through all pages": one header, three templates, token type scale | Owner (picked in chat) | [0013](../docs/specs/0013-customer-pages-redesign.md) Round 4 |
+| 2026-11-30 | **Spec 0013 round 2**: every reference section adapted (table in the spec); new pages `/destinations`, `/about`, `/contact` (no form); the reference's "top destinations" carousel used for agencies; live counts only (no invented figures, reviews, team); the reference's photos kept for now as stand-ins in `public/design/framer/` (**replace before launch, G3; confirm the template license**). Not built: blog, categories, traveler stories, newsletter | Owner (asked in chat) | [0013](../docs/specs/0013-customer-pages-redesign.md) |
+| 2026-11-30 | **Customer pages redesign (spec 0013)** in the taste of the Framer template "Travelio": hybrid palette (Travelio neutrals and pastel tints, Leal navy kept for buttons and logo; teal, amber, sand leave customer pages), light motion (home and discovery only, off under reduced motion), Stack Sans Headline + Source Serif 4 italic accents (Cairo + Amiri in Arabic). Overrides brief §27 to §29 for customer pages only; staff, admin, portal unchanged. Built now, before position 13. XPay: the adapter already matches the current docs (hosted Checkout Session, secret key bearer, `XPay-Signature`); the publishable key is not needed for hosted checkout | Owner (asked in chat) | [0013](../docs/specs/0013-customer-pages-redesign.md) |
 | 2026-11-30 | **Spec 0010 AC-7 stays before G2:** the live PostHog check runs after S9 (connector on Leal's PostHog project) and before G2 is ticked; not waived | Owner | build-plan G2, spec 0010 |
 | 2026-11-30 | **Brief tests 7 to 9 count through the admin cancel** (spec 0009: an admin cancelling on the tourist's or the agency's behalf); tourist self service cancellation (position 10) stays after launch. Evidence: e2e `brief-cancellations` (8, 9), `admin-operations` (7), pgTAP 100 | Owner | G2 evidence table above |
 | 2026-11-30 | **Tourist accounts (spec 0012, position 14)**: optional passwordless sign in (8 digit code plus link, our Resend door, sign up stays off), My bookings at `/bookings` matched by confirmed email, built after G2 and before 13; tourist accounts kept at G3; reviews in a later spec | Owner | [0012](../docs/specs/0012-tourist-accounts.md) |
@@ -864,6 +896,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
 | S15 | 06b merged 2026-11-10, so this is due now: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`; dashboard → Vault, or the SQL editor: `select vault.create_secret('https://leal.world/api/cron/refresh-rates', 'fx_refresh_url');`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |
 | S16 | ✅ 2026-11-30 (TOTP on, merged, migration applied, owner set up). **Admin two step login rollout (spec 0011), in this order:** 1. Supabase dashboard → Authentication → Multi Factor: TOTP enrollment and verification **on**, and the enrolled factor cap at 2 (one verified plus one pending); 2. merge the G2 two step PR and apply migration `admin_two_step` to the cloud project (dry run first); 3. sign in at once and set up your authenticator (any app); 4. confirm `/admin` works and the audit page shows `staff.two_step_enrolled`; 5. keep the secret key and a working terminal ready: if you lose your phone, `npm run admin:reset-two-step -- --env <file> --email <you> --production` is the way back in. Every other admin is forced through setup at their next sign in | Apply the migration when you say so; check the cloud cap and that `postgres` can delete from `auth.sessions` (dry run) | G2 |
+| S17 | **Before launch (G3):** replace the 26 stand-in photos from the Framer "Travelio" template (`public/design/framer/`, listed in `src/config/stand-in-media.ts`: hero, steps, carousel, map, category ovals, small CTA photos, avatars, photo strip) with Leal's own photos, and until then confirm the template license covers using them. Also upload a home hero image (S15) so the stand-in hero stops showing | Every slot reads from `standIn`; real photos already win where Leal has one | 0013 |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 

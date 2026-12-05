@@ -21,18 +21,22 @@ import {
   withChanges,
 } from "@/lib/discovery/params";
 import { formatEgp, formatNumber } from "@/lib/trips/format";
+import { BROWSE_BODY, SEARCH_INPUT, SEARCH_PILL } from "@/components/public/layout";
+import { ApplyOnChange } from "./apply-on-change";
 import { ListingPagination } from "./listing-pagination";
 import { TripGrid } from "./trip-grid";
 
 // The listing body shared by /trips and /destinations/<slug> (spec 0005 AC-1 to AC-8): search,
 // destination chips, filters in a `details` panel (plain GET forms that work without JavaScript),
-// sort, removable filter chips, the cards, numbered pages, and the empty states.
+// sort, removable filter chips, the cards, numbered pages, and the empty states. Spec 0013 round 4,
+// AC-22: on /trips the destination chips filter in place (`?dest=`), and the filters and sort apply
+// on change (their submit buttons only show without JavaScript).
 
 const CHIP =
-  "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control border px-4 text-small font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-control border px-4 py-2 text-small transition-colors md:px-5 md:py-2.5 md:text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 const INPUT =
-  "min-h-11 w-full rounded-control border border-ink-muted bg-surface px-3 text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
+  "min-h-11 w-full rounded-field border border-ink-muted bg-surface px-3 text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
 
 /** Hidden inputs that carry the rest of the state through a form that edits one part of it. */
 function Carry({ state, omit }: { state: ListingLink; omit: readonly (keyof ListingLink)[] }) {
@@ -40,6 +44,7 @@ function Carry({ state, omit }: { state: ListingLink; omit: readonly (keyof List
   return (
     <>
       {/* Both replay recorders keep hidden input values unmasked: block the search text (AC-16). */}
+      {keep("dest") && state.dest && <input type="hidden" name="dest" value={state.dest} />}
       {keep("q") && state.q && (
         <input type="hidden" name="q" value={state.q} className="ph-no-capture sentry-block" />
       )}
@@ -72,6 +77,11 @@ export type ListingViewProps = {
   nextByTrip: ReadonlyMap<string, NextDeparture> | null;
   destinations: readonly DestinationSummary[];
   currentDestination: string | null;
+  /**
+   * "filter": chips narrow this list in place (`/trips?dest=`, AC-22). "page": chips open each
+   * destination's own page (the destination page itself).
+   */
+  destinationChips?: "filter" | "page";
   /** Lowest and highest price (piasters) among the visible trips in scope, for the hint. */
   priceRange: { min: number; max: number } | null;
   /** 06b (AC-24): the currency of the price fields, chips, and hint, and its rate (null for EGP). */
@@ -95,6 +105,7 @@ export async function ListingView({
   nextByTrip,
   destinations,
   currentDestination,
+  destinationChips = "page",
   priceRange,
   priceForm,
   filterDropped,
@@ -115,9 +126,15 @@ export async function ListingView({
       ? formatEgp(piasters, locale)
       : `${formatUnits(convertPiasters(piasters, priceForm.rateE10), priceForm.currency, locale)} (${formatEgp(piasters, locale)})`;
   const filterCount = (state.min !== null || state.max !== null ? 1 : 0) + state.dur.length;
-  const clearAll = `${basePath}${listingQuery({ ...DEFAULT_LINK, q: state.q, sort: state.sort })}`;
+  const clearAll = `${basePath}${listingQuery({ ...DEFAULT_LINK, dest: state.dest, q: state.q, sort: state.sort })}`;
   const clearSearch = `${basePath}${listingQuery(withChanges(state, { q: "" }))}`;
   const chipQuery = listingQuery({ ...state, page: 1 });
+  const chipHref = (slug: string | null) =>
+    destinationChips === "filter"
+      ? `/trips${listingQuery(withChanges(state, { dest: slug }))}`
+      : slug === null
+        ? `/trips${chipQuery}`
+        : `/destinations/${slug}${chipQuery}`;
 
   const priceChip =
     state.min !== null && state.max !== null
@@ -129,16 +146,11 @@ export async function ListingView({
           : null;
 
   return (
-    <div className="mx-auto flex max-w-page flex-col gap-5 px-4 pb-12 pt-6 lg:px-6">
+    <div className={BROWSE_BODY}>
       {heading}
 
       {!emptyScope && (
-        <form
-          action={formAction}
-          method="get"
-          role="search"
-          className="flex items-center gap-2 rounded-card bg-surface p-2 shadow-card"
-        >
+        <form action={formAction} method="get" role="search" className={SEARCH_PILL}>
           <label htmlFor="listing-search" className="sr-only">
             {t("searchLabel")}
           </label>
@@ -150,7 +162,7 @@ export async function ListingView({
             defaultValue={state.q}
             maxLength={platform.searchMaxLength}
             placeholder={t("searchPlaceholder")}
-            className="min-h-11 w-full rounded-control bg-surface px-2 text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            className={SEARCH_INPUT}
           />
           <Carry state={state} omit={["q", "page"]} />
           <button type="submit" className={buttonClasses("primary", "shrink-0")}>
@@ -160,16 +172,18 @@ export async function ListingView({
       )}
 
       {destinations.length > 0 && (
-        <nav aria-label={t("destinationsLabel")}>
-          <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
+        <nav aria-label={t("destinationsLabel")} className="flex flex-col gap-2.5 md:gap-5">
+          <p className="text-body font-medium text-ink md:text-lead">{t("filterBy")}</p>
+          <ul className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 md:gap-4 lg:mx-0 lg:flex-wrap lg:px-0">
             <li>
               <Link
-                href={`/trips${chipQuery}`}
+                href={chipHref(null)}
+                scroll={destinationChips === "page"}
                 aria-current={currentDestination === null ? "page" : undefined}
                 className={`${CHIP} ${
                   currentDestination === null
-                    ? "border-primary bg-primary text-surface"
-                    : "border-ink-muted/30 bg-surface text-ink hover:border-primary"
+                    ? "border-ink bg-ink text-surface"
+                    : "border-transparent bg-muted text-ink hover:bg-butter"
                 }`}
               >
                 {t("allDestinations")}
@@ -178,13 +192,14 @@ export async function ListingView({
             {destinations.map((destination) => (
               <li key={destination.id}>
                 <Link
-                  href={`/destinations/${destination.slug}${chipQuery}`}
+                  href={chipHref(destination.slug)}
+                  scroll={destinationChips === "page"}
                   aria-current={currentDestination === destination.slug ? "page" : undefined}
                   lang="en"
                   className={`${CHIP} ${
                     currentDestination === destination.slug
-                      ? "border-primary bg-primary text-surface"
-                      : "border-ink-muted/30 bg-surface text-ink hover:border-primary"
+                      ? "border-ink bg-ink text-surface"
+                      : "border-transparent bg-muted text-ink hover:bg-butter"
                   }`}
                 >
                   {destination.name}
@@ -200,7 +215,7 @@ export async function ListingView({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <details
               open={filterCount > 0}
-              className="group w-full rounded-card bg-surface shadow-card lg:w-auto lg:min-w-96"
+              className="group w-full rounded-card bg-muted lg:w-auto lg:min-w-96"
             >
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card px-4 text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                 <SlidersIcon className="size-5" />
@@ -211,121 +226,127 @@ export async function ListingView({
                     })
                   : t("filters")}
               </summary>
-              <form
-                action={formAction}
-                method="get"
-                className="flex flex-col gap-5 border-t border-ink-muted/20 p-4"
-              >
-                <fieldset className="flex flex-col gap-2">
-                  <legend className="text-small font-semibold text-ink">{t("priceLegend")}</legend>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1.5">
-                      <label htmlFor="filter-min" className="text-small text-ink-muted">
-                        {t("minPrice", { currency: priceForm.currency })}
-                      </label>
-                      <input
-                        id="filter-min"
-                        name="min"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        dir="ltr"
-                        defaultValue={state.min ?? ""}
-                        aria-describedby={priceRange ? "filter-price-hint" : undefined}
-                        className={INPUT}
-                      />
+              <ApplyOnChange>
+                <form
+                  action={formAction}
+                  method="get"
+                  className="flex flex-col gap-5 border-t border-ink-muted/20 p-4"
+                >
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="text-small font-semibold text-ink">
+                      {t("priceLegend")}
+                    </legend>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="filter-min" className="text-small text-ink-muted">
+                          {t("minPrice", { currency: priceForm.currency })}
+                        </label>
+                        <input
+                          id="filter-min"
+                          name="min"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          dir="ltr"
+                          defaultValue={state.min ?? ""}
+                          aria-describedby={priceRange ? "filter-price-hint" : undefined}
+                          className={INPUT}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="filter-max" className="text-small text-ink-muted">
+                          {t("maxPrice", { currency: priceForm.currency })}
+                        </label>
+                        <input
+                          id="filter-max"
+                          name="max"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          dir="ltr"
+                          defaultValue={state.max ?? ""}
+                          aria-describedby={priceRange ? "filter-price-hint" : undefined}
+                          className={INPUT}
+                        />
+                      </div>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label htmlFor="filter-max" className="text-small text-ink-muted">
-                        {t("maxPrice", { currency: priceForm.currency })}
+                    {priceRange && (
+                      <p id="filter-price-hint" className="text-small text-ink-muted">
+                        {priceRange.min === priceRange.max
+                          ? t("priceHintOne", { price: fromPiasters(priceRange.min) })
+                          : t("priceHint", {
+                              min: fromPiasters(priceRange.min),
+                              max: fromPiasters(priceRange.max),
+                            })}
+                      </p>
+                    )}
+                  </fieldset>
+                  <fieldset className="flex flex-col gap-1">
+                    <legend className="mb-1 text-small font-semibold text-ink">
+                      {t("durationLegend")}
+                    </legend>
+                    {DURATION_BUCKETS.map((bucket) => (
+                      <label
+                        key={bucket}
+                        className="flex min-h-11 items-center gap-3 text-body text-ink"
+                      >
+                        <input
+                          type="checkbox"
+                          name="dur"
+                          value={bucket}
+                          defaultChecked={state.dur.includes(bucket)}
+                          className="size-5 accent-primary"
+                        />
+                        {t(`duration.${bucket}`)}
                       </label>
-                      <input
-                        id="filter-max"
-                        name="max"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        dir="ltr"
-                        defaultValue={state.max ?? ""}
-                        aria-describedby={priceRange ? "filter-price-hint" : undefined}
-                        className={INPUT}
-                      />
-                    </div>
+                    ))}
+                  </fieldset>
+                  <Carry state={state} omit={["min", "max", "dur", "page"]} />
+                  {priceForm.currency !== "EGP" && (
+                    <input type="hidden" name="cur" value={priceForm.currency} />
+                  )}
+                  <div className="flex flex-wrap gap-3">
+                    <noscript>
+                      <button type="submit" className={buttonClasses("primary")}>
+                        {t("apply")}
+                      </button>
+                    </noscript>
+                    {filterCount > 0 && (
+                      <Link href={clearAll} className={buttonClasses("secondary")}>
+                        {t("clearAll")}
+                      </Link>
+                    )}
                   </div>
-                  {priceRange && (
-                    <p id="filter-price-hint" className="text-small text-ink-muted">
-                      {priceRange.min === priceRange.max
-                        ? t("priceHintOne", { price: fromPiasters(priceRange.min) })
-                        : t("priceHint", {
-                            min: fromPiasters(priceRange.min),
-                            max: fromPiasters(priceRange.max),
-                          })}
-                    </p>
-                  )}
-                </fieldset>
-                <fieldset className="flex flex-col gap-1">
-                  <legend className="mb-1 text-small font-semibold text-ink">
-                    {t("durationLegend")}
-                  </legend>
-                  {DURATION_BUCKETS.map((bucket) => (
-                    <label
-                      key={bucket}
-                      className="flex min-h-11 items-center gap-3 text-body text-ink"
-                    >
-                      <input
-                        type="checkbox"
-                        name="dur"
-                        value={bucket}
-                        defaultChecked={state.dur.includes(bucket)}
-                        className="size-5 accent-primary"
-                      />
-                      {t(`duration.${bucket}`)}
-                    </label>
-                  ))}
-                </fieldset>
-                <Carry state={state} omit={["min", "max", "dur", "page"]} />
-                {priceForm.currency !== "EGP" && (
-                  <input type="hidden" name="cur" value={priceForm.currency} />
-                )}
-                <div className="flex flex-wrap gap-3">
-                  <button type="submit" className={buttonClasses("primary")}>
-                    {t("apply")}
-                  </button>
-                  {filterCount > 0 && (
-                    <Link href={clearAll} className={buttonClasses("secondary")}>
-                      {t("clearAll")}
-                    </Link>
-                  )}
-                </div>
-              </form>
+                </form>
+              </ApplyOnChange>
             </details>
 
-            <form
-              action={formAction}
-              method="get"
-              className="flex w-full items-center gap-2 sm:w-auto"
-            >
-              <label
-                htmlFor="listing-sort"
-                className="whitespace-nowrap text-small font-semibold text-ink"
-              >
-                {t("sortLabel")}
-              </label>
-              <select
-                id="listing-sort"
-                name="sort"
-                defaultValue={state.sort}
-                className="min-h-11 min-w-0 flex-1 rounded-control border border-ink-muted bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
-              >
-                {SORT_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {t(`sort.${key}`)}
-                  </option>
-                ))}
-              </select>
-              <Carry state={state} omit={["sort", "page"]} />
-              <button type="submit" className={buttonClasses("secondary", "px-4")}>
-                {t("sortApply")}
-              </button>
-            </form>
+            <ApplyOnChange className="w-full sm:w-auto">
+              <form action={formAction} method="get" className="flex w-full items-center gap-2">
+                <label
+                  htmlFor="listing-sort"
+                  className="whitespace-nowrap text-small font-semibold text-ink"
+                >
+                  {t("sortLabel")}
+                </label>
+                <select
+                  id="listing-sort"
+                  name="sort"
+                  defaultValue={state.sort}
+                  className="min-h-11 min-w-0 flex-1 rounded-pill border border-ink-muted bg-surface px-4 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                >
+                  {SORT_KEYS.map((key) => (
+                    <option key={key} value={key}>
+                      {t(`sort.${key}`)}
+                    </option>
+                  ))}
+                </select>
+                <Carry state={state} omit={["sort", "page"]} />
+                <noscript>
+                  <button type="submit" className={buttonClasses("secondary", "px-4")}>
+                    {t("sortApply")}
+                  </button>
+                </noscript>
+              </form>
+            </ApplyOnChange>
           </div>
 
           {filterCount > 0 && (
@@ -337,7 +358,7 @@ export async function ListingView({
                     <Link
                       href={`${basePath}${listingQuery(withChanges(state, { min: null, max: null }))}`}
                       aria-label={t("removeFilter", { label: priceChip })}
-                      className={`${CHIP} gap-2 border-primary/40 bg-surface text-primary hover:border-primary`}
+                      className={`${CHIP} gap-2 border-transparent bg-sky text-ink hover:bg-blush`}
                     >
                       {priceChip}
                       <CloseIcon className="size-4" />
@@ -351,7 +372,7 @@ export async function ListingView({
                         withChanges(state, { dur: state.dur.filter((other) => other !== bucket) }),
                       )}`}
                       aria-label={t("removeFilter", { label: t(`duration.${bucket}`) })}
-                      className={`${CHIP} gap-2 border-primary/40 bg-surface text-primary hover:border-primary`}
+                      className={`${CHIP} gap-2 border-transparent bg-sky text-ink hover:bg-blush`}
                     >
                       {t(`duration.${bucket}`)}
                       <CloseIcon className="size-4" />
@@ -433,10 +454,10 @@ export function EmptyState({
   action?: { href: string; label: string };
 }) {
   return (
-    <section className="flex flex-col items-start gap-3 rounded-card bg-surface p-6 shadow-card lg:p-8">
+    <section className="flex flex-col items-start gap-3 rounded-card bg-muted p-6 lg:p-8">
       <h2
         data-ph-mask={maskTitle || undefined}
-        className="text-h2 font-bold text-ink md:text-h2-lg"
+        className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md"
       >
         {title}
       </h2>

@@ -11,6 +11,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { startCheckout } from "@/lib/bookings/actions";
 import { type ReserveError, reserveErrorMessage } from "@/lib/bookings/messages";
 import { bookingTotal } from "@/lib/bookings/pricing";
+import { DATES_SHOWN_FIRST } from "@/lib/departures/booking-bar";
 import { maxTravelers, seatState } from "@/lib/departures/seats";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { anonymousId, track } from "@/lib/observability/analytics";
@@ -25,6 +26,13 @@ import { platform } from "@/config/platform";
 
 export type PickerDeparture = { id: string; departsAt: string; available: number };
 
+/** What the booking widget's sticky bar shows (spec 0013 round 4, AC-14). Display only. */
+export type PickerSummary = {
+  departure: PickerDeparture | null;
+  travelers: number;
+  totalPiasters: number | null;
+};
+
 type Props = {
   tripId: string;
   initialDepartures: PickerDeparture[];
@@ -38,10 +46,14 @@ type Props = {
   live: boolean;
   /** The Turnstile site key while booking is open; null keeps Reserve Now closed ("Booking opens soon"). */
   checkout: { siteKey: string } | null;
+  /** Reports the chosen date, travelers, and total to the booking widget's sticky bar. */
+  onSummary?: (summary: PickerSummary) => void;
+  /** Extra classes for the foot (error, Reserve, hold line): sticky at the bottom of the phone sheet. */
+  footClassName?: string;
 };
 
 const chip =
-  "flex min-h-11 w-32 flex-col items-start gap-0.5 rounded-card border px-3 py-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "flex min-h-11 w-full flex-col items-start gap-0.5 rounded-field border px-3 py-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 export function DeparturePicker({
   tripId,
@@ -53,6 +65,8 @@ export function DeparturePicker({
   fees,
   live,
   checkout,
+  onSummary,
+  footClassName = "",
 }: Props) {
   const t = useTranslations("trip.dates");
   const tc = useTranslations("checkout");
@@ -65,6 +79,7 @@ export function DeparturePicker({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
+  const [showAll, setShowAll] = useState(false);
   const request = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
@@ -106,6 +121,14 @@ export function DeparturePicker({
   const limit = active ? maxTravelers(active.available) : platform.maxTravelersPerBooking;
   const atLimit = travelers >= limit;
   const overLimit = travelers > limit;
+  const totalPiasters =
+    adultPiasters === null
+      ? null
+      : bookingTotal(adults, children, { adultPiasters, childPiasters });
+
+  useEffect(() => {
+    onSummary?.({ departure: active, travelers, totalPiasters });
+  }, [onSummary, active, travelers, totalPiasters]);
 
   function choose(id: string) {
     setSelectedId(id);
@@ -160,7 +183,7 @@ export function DeparturePicker({
 
   if (departures.length === 0) {
     return (
-      <div className="flex flex-col gap-2 rounded-card bg-bg p-5">
+      <div className="flex flex-col gap-2 rounded-card bg-muted p-5">
         <p className="flex items-center gap-3 text-body font-semibold text-ink">
           <CalendarIcon className="size-6 text-primary" />
           {t("none")}
@@ -173,16 +196,19 @@ export function DeparturePicker({
   const adultsLabel = t("adults");
   const childrenLabel = t("children");
 
+  const shown = showAll ? departures : departures.slice(0, DATES_SHOWN_FIRST);
+  const hidden = departures.length - shown.length;
+
   return (
-    <div className="flex flex-col gap-5 rounded-card bg-bg p-5">
+    <div className="flex flex-col gap-5 bg-muted p-5">
       <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="text-body font-semibold text-ink">{t("chooseDate")}</legend>
         <p className="-mt-1 flex items-center gap-1.5 text-small text-ink-muted">
           <ClockIcon className="size-4" />
           {t("egyptTime")}
         </p>
-        <ul className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
-          {departures.map((departure) => {
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+          {shown.map((departure) => {
             const state = seatState(departure.available);
             const isSelected = departure.id === selectedId && !selectionGone;
             const seats = formatNumber(departure.available, locale);
@@ -193,7 +219,7 @@ export function DeparturePicker({
                   ? t("seatsLow", { count: departure.available, seats })
                   : t("seatsAvailable", { count: departure.available, seats });
             return (
-              <li key={departure.id} className="shrink-0 snap-start">
+              <li key={departure.id} className="flex">
                 <button
                   type="button"
                   aria-pressed={isSelected}
@@ -203,7 +229,7 @@ export function DeparturePicker({
                     isSelected
                       ? "border-primary bg-primary text-surface"
                       : state.kind === "sold_out"
-                        ? "cursor-not-allowed border-ink-muted/20 bg-bg text-ink-muted"
+                        ? "cursor-not-allowed border-ink-muted/20 bg-muted text-ink-muted"
                         : "border-ink-muted/30 bg-surface text-ink hover:border-primary"
                   }`}
                 >
@@ -215,6 +241,7 @@ export function DeparturePicker({
                       {formatDepartureTime(departure.departsAt, locale)}
                     </span>
                   </time>
+                  {/* Round 4 AC-16: low seats in ink, never a red alarm; red stays for sold out. */}
                   <span
                     className={`text-small ${
                       isSelected
@@ -224,12 +251,6 @@ export function DeparturePicker({
                           : "text-ink-muted"
                     }`}
                   >
-                    {state.kind === "low" && !isSelected && (
-                      <span
-                        aria-hidden="true"
-                        className="me-1.5 inline-block size-2 rounded-full bg-accent align-middle"
-                      />
-                    )}
                     {seatText}
                   </span>
                 </button>
@@ -237,6 +258,15 @@ export function DeparturePicker({
             );
           })}
         </ul>
+        {hidden > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-control text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t("showMore", { count: hidden, dates: formatNumber(hidden, locale) })}
+          </button>
+        )}
         {selectionGone && !error && (
           <p role="status" className="text-small font-semibold text-danger">
             {t("selectedGone")}
@@ -244,93 +274,92 @@ export function DeparturePicker({
         )}
       </fieldset>
 
-      {active && (
-        <fieldset className="flex flex-col gap-3">
-          <legend className="text-body font-semibold text-ink">{t("travelers")}</legend>
-          <Stepper
-            id="adults"
-            label={adultsLabel}
-            hint={childMaxAge !== null ? t("adultsHint", { age: childMaxAge + 1 }) : undefined}
-            value={adults}
-            locale={locale}
-            canDecrease={adults > 1}
-            canIncrease={!atLimit}
-            decreaseLabel={t("fewer", { type: adultsLabel })}
-            increaseLabel={t("more", { type: adultsLabel })}
-            onChange={(value) => change(setAdults, value)}
-          />
-          <Stepper
-            id="children"
-            label={childrenLabel}
-            hint={childMaxAge !== null ? t("childrenHint", { age: childMaxAge }) : undefined}
-            value={children}
-            locale={locale}
-            canDecrease={children > 0}
-            canIncrease={!atLimit}
-            decreaseLabel={t("fewer", { type: childrenLabel })}
-            increaseLabel={t("more", { type: childrenLabel })}
-            onChange={(value) => change(setChildren, value)}
-          />
-          {atLimit && (
-            <p
-              role="status"
-              className={`text-small ${overLimit ? "font-semibold text-danger" : "text-ink-muted"}`}
-            >
-              {limit < platform.maxTravelersPerBooking
-                ? t("maxSeats", { count: limit, seats: formatNumber(limit, locale) })
-                : t("maxTravelers", { max: formatNumber(limit, locale) })}
-            </p>
-          )}
-        </fieldset>
-      )}
-
-      {active && adultPiasters !== null && (
-        <div className="flex flex-col gap-1 border-t border-ink-muted/20 pt-4">
-          <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span className="text-body font-semibold text-ink">{t("total")}</span>
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-h2 font-bold text-ink" dir="ltr">
-                {formatEgp(
-                  bookingTotal(adults, children, { adultPiasters, childPiasters }),
-                  locale,
-                )}
-              </span>
-              <span className="text-small text-ink-muted">
-                {t("totalFor", { count: travelers, travelers: formatNumber(travelers, locale) })}
-              </span>
-            </span>
-          </p>
-          {fees.map((fee) => (
-            <p key={fee.label} className="text-small text-ink-muted">
-              {t.rich("feesOnSite", {
-                amount: fee.amount,
-                label: fee.label,
-                name: (chunks) => (
-                  <span lang="en" dir="auto">
-                    {chunks}
-                  </span>
-                ),
-              })}
-            </p>
-          ))}
-        </div>
-      )}
-
-      {bookingOpen && checkout && active && (
-        <TurnstileWidget
-          siteKey={checkout.siteKey}
-          action="reserve"
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-body font-semibold text-ink">{t("travelers")}</legend>
+        <Stepper
+          id="adults"
+          label={adultsLabel}
+          hint={childMaxAge !== null ? t("adultsHint", { age: childMaxAge + 1 }) : undefined}
+          value={adults}
           locale={locale}
-          onToken={setToken}
-          resetKey={resetKey}
+          canDecrease={adults > 1}
+          canIncrease={!atLimit}
+          decreaseLabel={t("fewer", { type: adultsLabel })}
+          increaseLabel={t("more", { type: adultsLabel })}
+          onChange={(value) => change(setAdults, value)}
         />
-      )}
+        <Stepper
+          id="children"
+          label={childrenLabel}
+          hint={childMaxAge !== null ? t("childrenHint", { age: childMaxAge }) : undefined}
+          value={children}
+          locale={locale}
+          canDecrease={children > 0}
+          canIncrease={!atLimit}
+          decreaseLabel={t("fewer", { type: childrenLabel })}
+          increaseLabel={t("more", { type: childrenLabel })}
+          onChange={(value) => change(setChildren, value)}
+        />
+        {atLimit && (
+          <p
+            role="status"
+            className={`text-small ${overLimit ? "font-semibold text-danger" : "text-ink-muted"}`}
+          >
+            {limit < platform.maxTravelersPerBooking
+              ? t("maxSeats", { count: limit, seats: formatNumber(limit, locale) })
+              : t("maxTravelers", { max: formatNumber(limit, locale) })}
+          </p>
+        )}
+      </fieldset>
 
-      {error && <Notice tone="error">{reserveErrorMessage(tc, error, locale)}</Notice>}
+      <div className={`flex flex-col gap-4 bg-muted ${footClassName}`}>
+        {totalPiasters !== null && (
+          <div className="flex flex-col gap-1 border-t border-ink-muted/20 pt-4">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="text-body font-semibold text-ink">{t("total")}</span>
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span
+                  className="font-display text-h3 font-semibold tracking-display text-ink"
+                  dir="ltr"
+                >
+                  {formatEgp(totalPiasters, locale)}
+                </span>
+                <span className="text-small text-ink-muted">
+                  {t("totalFor", { count: travelers, travelers: formatNumber(travelers, locale) })}
+                </span>
+              </span>
+            </p>
+            {fees.map((fee) => (
+              <p key={fee.label} className="text-small text-ink-muted">
+                {t.rich("feesOnSite", {
+                  amount: fee.amount,
+                  label: fee.label,
+                  name: (chunks) => (
+                    <span lang="en" dir="auto">
+                      {chunks}
+                    </span>
+                  ),
+                })}
+              </p>
+            ))}
+          </div>
+        )}
 
-      <div className="flex flex-wrap gap-3">
+        {bookingOpen && checkout && active && (
+          <TurnstileWidget
+            siteKey={checkout.siteKey}
+            action="reserve"
+            locale={locale}
+            onToken={setToken}
+            resetKey={resetKey}
+          />
+        )}
+
+        {error && <Notice tone="error">{reserveErrorMessage(tc, error, locale)}</Notice>}
+
         <Button
           variant="primary"
+          className="w-full"
           disabled={!canReserve}
           pending={pending}
           pendingLabel={t("reserving")}
@@ -338,16 +367,16 @@ export function DeparturePicker({
         >
           {t("reserve")}
         </Button>
+        <p className="text-small text-ink-muted">
+          {!bookingOpen
+            ? t("hint")
+            : !active
+              ? t("pickDate")
+              : token === "" && !pending
+                ? t("checkingBrowser")
+                : t("holdHint", { minutes: formatNumber(platform.holdTtlMinutes, locale) })}
+        </p>
       </div>
-      <p className="text-small text-ink-muted">
-        {!bookingOpen
-          ? t("hint")
-          : !active
-            ? t("pickDate")
-            : token === "" && !pending
-              ? t("checkingBrowser")
-              : t("holdHint", { minutes: formatNumber(platform.holdTtlMinutes, locale) })}
-      </p>
     </div>
   );
 }

@@ -14,21 +14,46 @@ import { ReturnToInput } from "./return-to-input";
 
 const OPTIONS: readonly ChosenCurrency[] = ["EGP", ...platform.displayCurrencies];
 
-export async function CurrencyPicker({ locale }: { locale: AppLocale }) {
+/**
+ * `tone` `light` is for the header over the home hero photo (spec 0013). `inline` (inside the phone
+ * Menu panel, spec 0013 round 4, AC-24) opens in place instead of as a dropdown.
+ */
+export async function CurrencyPicker({
+  locale,
+  tone = "default",
+  inline = false,
+}: {
+  locale: AppLocale;
+  tone?: "default" | "light";
+  inline?: boolean;
+}) {
   const t = await getTranslations({ locale, namespace: "fx" });
   const { chosen, estimate, unavailable, fresh } = await displayContext();
   const anyFresh = Object.values(fresh)[0];
   const updatedAt = estimate?.updatedAt ?? anyFresh?.updatedAt ?? null;
 
   return (
-    <details className="group relative">
+    <details className={inline ? "group" : "group relative"}>
       <summary
         aria-label={t("pickerLabel", { code: chosen })}
-        className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-control px-2 text-small font-semibold text-primary hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden"
+        className={`inline-flex min-h-11 cursor-pointer list-none items-center rounded-control px-3 text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden ${tone === "light" ? "text-surface hover:bg-surface/15 focus-visible:outline-surface" : "text-ink hover:bg-muted focus-visible:outline-primary"} ${inline ? "w-full justify-between px-4" : ""}`}
       >
-        {chosen}
+        {inline ? (
+          <>
+            <span>{t("pickerHeading")}</span>
+            <span>{chosen}</span>
+          </>
+        ) : (
+          chosen
+        )}
       </summary>
-      <div className="absolute end-0 top-full z-30 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-card bg-surface p-4 shadow-card">
+      <div
+        className={
+          inline
+            ? "mt-1 flex flex-col gap-3 rounded-card bg-muted p-4"
+            : "absolute end-0 top-full z-30 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-card bg-muted p-4"
+        }
+      >
         <p className="text-small text-ink">{t("pickerIntro")}</p>
         <form action={setDisplayCurrency} className="flex flex-col gap-1">
           <input type="hidden" name="locale" value={locale} />
@@ -43,7 +68,7 @@ export async function CurrencyPicker({ locale }: { locale: AppLocale }) {
               value={code}
               aria-pressed={code === chosen}
               className={`flex min-h-11 items-center justify-between rounded-control px-3 text-start text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                code === chosen ? "bg-primary text-surface" : "text-ink hover:bg-bg"
+                code === chosen ? "bg-primary text-surface" : "text-ink hover:bg-muted"
               }`}
             >
               <span>{t(`names.${code}`)}</span>

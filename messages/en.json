@@ -9,7 +9,16 @@
       "searchPlaceholder": "Search destinations or trips",
       "searchButton": "Search",
       "searchLink": "Search trips",
-      "agencies": "Agencies"
+      "agencies": "Agencies",
+      "findTrip": "Find a trip",
+      "destinations": "Destinations",
+      "about": "About",
+      "contact": "Contact",
+      "menu": "Menu",
+      "menuLabel": "Site pages",
+      "home": "Home",
+      "trips": "Trips",
+      "compare": "Compare"
     },
     "card": {
       "featured": "Featured",
@@ -74,7 +83,22 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {page}",
-      "currentPage": "Page {page}, current page"
+      "currentPage": "Page {page}, current page",
+      "design": {
+        "eyebrow": "All trips",
+        "title": {
+          "before": "Trips across",
+          "accent": "Egypt"
+        },
+        "ctaEyebrow": "Need a hand?",
+        "cta": {
+          "before": "Can't find what you're",
+          "accent": "looking for?"
+        },
+        "ctaBody": "Tell us where and when on WhatsApp, and we'll point you to the right trip.",
+        "ctaBrowse": "See all agencies"
+      },
+      "filterBy": "Filter by:"
     },
     "destination": {
       "metaTitle": "{name} trips | {brand}",
@@ -84,7 +108,26 @@
       "count": "{count, plural, =0 {No trips yet} one {{number} trip} other {{number} trips}}",
       "empty": "No trips here yet.",
       "emptyHint": "New trips appear here as soon as agencies publish them.",
-      "allTrips": "See all trips"
+      "allTrips": "See all trips",
+      "facts": {
+        "label": "About this destination",
+        "trips": "Trips",
+        "agencies": "Agencies",
+        "currency": "Currency",
+        "currencyValue": "Egyptian pound (EGP)",
+        "times": "Times",
+        "timesValue": "Egypt time",
+        "agenciesCount": "{count, plural, one {{number} agency} other {{number} agencies}}"
+      },
+      "design": {
+        "kicker": "Egypt",
+        "explore": "Explore {name} trips",
+        "trips": {
+          "before": "{name}",
+          "accent": "trip",
+          "after": "packages"
+        }
+      }
     },
     "home": {
       "metaTitle": "{brand} | Trips and experiences across Egypt",
@@ -125,7 +168,102 @@
       "supportSoon": "WhatsApp support coming soon.",
       "supportCta": "Chat on WhatsApp",
       "supportMessage": "Hello {brand}, I have a question about a trip.",
-      "allAgencies": "See all agencies"
+      "allAgencies": "See all agencies",
+      "design": {
+        "heroEyebrow": "Trips by local agencies across Egypt",
+        "hero": {
+          "before": "Discover and book",
+          "accent": "trusted",
+          "after": "experiences across Egypt."
+        },
+        "destinationsEyebrow": "Destinations",
+        "destinations": {
+          "before": "Featured",
+          "accent": "destinations"
+        },
+        "tripsEyebrow": "Trips",
+        "trips": {
+          "before": "Featured",
+          "accent": "trips"
+        },
+        "tripsIntro": "Every trip is run by a local agency, priced in EGP, with live seats.",
+        "howEyebrow": "Four steps",
+        "how": {
+          "before": "How booking",
+          "accent": "works"
+        },
+        "trustEyebrow": "Why book here",
+        "trust": {
+          "before": "Booking on",
+          "accent": "{brand}"
+        },
+        "supportEyebrow": "Support",
+        "support": {
+          "before": "Questions before you",
+          "accent": "book?"
+        },
+        "promiseEyebrow": "Our promise",
+        "promise": {
+          "before": "We don't just list trips. We show you",
+          "accent": "exactly",
+          "after": "what you get before you book."
+        },
+        "badges": {
+          "local": "Local agencies",
+          "seats": "Live seat counts",
+          "fees": "No hidden fees",
+          "destinations": "{count, plural, one {One destination} other {{number} destinations}}"
+        },
+        "stripLabel": "Destinations",
+        "spotlightEyebrow": "Explore Egypt",
+        "spotlight": {
+          "before": "Top",
+          "accent": "destinations"
+        },
+        "spotlightIntro": "Ordered by how many trips you can book there today.",
+        "spotlightCta": "Explore trips",
+        "numbersEyebrow": "In numbers",
+        "numbers": {
+          "before": "{brand} in",
+          "accent": "numbers"
+        },
+        "numbersIntro": "Counted live from what you can book right now.",
+        "numberLabels": {
+          "trips": "Trips you can book today",
+          "agencies": "Local agencies",
+          "destinations": "Destinations",
+          "cancel": "Hours of free cancellation before departure"
+        },
+        "ctaEyebrow": "Start exploring",
+        "cta": {
+          "before": "All of",
+          "accent": "Egypt",
+          "after": "is waiting for you"
+        },
+        "agenciesEyebrow": "Our partners",
+        "agencies": {
+          "before": "Meet the",
+          "accent": "agencies",
+          "after": "behind the trips"
+        },
+        "agenciesIntro": "Every trip on {brand} is run by a local agency. See who they are before you book.",
+        "agencyCta": "View agency",
+        "agencyPrev": "Previous agency",
+        "agencyNext": "Next agency",
+        "numbersTitle": "{brand} in numbers",
+        "numberPills": {
+          "agencies": "Local agencies",
+          "destinations": "Destinations",
+          "cancel": "Hours to cancel free"
+        },
+        "numberNotes": {
+          "agencies": "Every trip is run by an agency based in Egypt.",
+          "destinations": "Places you can book a trip to today."
+        },
+        "destinationsShow": "Show {name}",
+        "destinationsCta": "View all destinations",
+        "destinationsList": "Destinations"
+      }
     },
     "footer": {
       "line": "Trips by local agencies across Egypt. Prices in EGP, times in Egypt time.",
@@ -133,7 +271,20 @@
       "location": "Hurghada, Red Sea, Egypt",
       "phone": "WhatsApp support: {number}",
       "allTrips": "All trips",
-      "allAgencies": "All agencies"
+      "allAgencies": "All agencies",
+      "explore": "Explore",
+      "legal": "Legal",
+      "destinations": "Destinations",
+      "contact": "Contact",
+      "about": "About",
+      "contactPage": "Contact",
+      "allDestinations": "All destinations",
+      "ctaTitle": {
+        "before": "Trips by local agencies,",
+        "accent": "booked",
+        "after": "with care"
+      },
+      "ctaBody": "Live seats, every fee shown, prices in EGP."
     },
     "agencies": {
       "title": "Agencies in Egypt",
@@ -172,6 +323,20 @@
       "mark": "Verified Provider",
       "infoLabel": "What Verified Provider means",
       "explanation": "{brand} reviewed this agency's business documents and approved it as a provider. It is not a rating of its trips."
+    },
+    "agencyDesign": {
+      "kicker": "Local agency",
+      "explore": "See their trips",
+      "trips": {
+        "before": "Trips with",
+        "accent": "{name}"
+      },
+      "rows": {
+        "area": "Office",
+        "since": "Operating since",
+        "trips": "Trips",
+        "status": "Status"
+      }
     }
   },
   "legal": {
@@ -201,7 +366,8 @@
     "note": "Estimates only: you always pay in EGP. Rates updated on {date}.",
     "credit": "Rates by Exchange Rate API",
     "unavailable": "Currency estimates are temporarily unavailable. Prices show in EGP.",
-    "filterDropped": "Currency estimates are unavailable right now, so the price filter was removed."
+    "filterDropped": "Currency estimates are unavailable right now, so the price filter was removed.",
+    "pickerHeading": "Currency"
   },
   "errors": {
     "notFoundTitle": "We couldn't find that page.",
@@ -1518,7 +1684,16 @@
       "reserving": "Reserving…",
       "pickDate": "Pick a date to reserve.",
       "checkingBrowser": "Checking your browser…",
-      "holdHint": "We hold your seats for {minutes} minutes while you enter your details."
+      "holdHint": "We hold your seats for {minutes} minutes while you enter your details.",
+      "showMore": "{count, plural, one {Show {dates} more date} other {Show {dates} more dates}}"
+    },
+    "booking": {
+      "checkAvailability": "Check availability",
+      "continue": "Continue",
+      "noDates": "No dates yet",
+      "sheetTitle": "Book this trip",
+      "close": "Close",
+      "travelersCount": "{count, plural, one {{travelers} traveler} other {{travelers} travelers}}"
     },
     "itinerary": {
       "day": "Day {day}",
@@ -1584,17 +1759,40 @@
       "duration": "duration",
       "pickupArea": "pickup area",
       "photo": "photos"
-    }
+    },
+    "related": {
+      "eyebrow": "You might also love",
+      "title": {
+        "before": "More trips in",
+        "accent": "{destination}"
+      },
+      "seeAll": "See all trips"
+    },
+    "facts": {
+      "duration": "Duration",
+      "pickup": "Pickup",
+      "destination": "Destination",
+      "cancellation": "Cancellation"
+    },
+    "helpTitle": "Need help deciding?",
+    "galleryTitle": "Photos"
   },
   "checkout": {
     "metaTitle": "Your reservation {reference}",
     "title": "Enter your details",
     "reference": "Reservation {reference}",
+    "steps": {
+      "label": "Booking steps",
+      "number": "Step {number}:",
+      "date": "Date",
+      "details": "Details",
+      "pay": "Pay"
+    },
     "timer": "Seats held for {time}",
     "timerHint": "We hold your seats for {minutes} minutes. After that they go back to other travelers.",
     "summary": {
       "title": "Order summary",
-      "show": "Show order summary",
+      "show": "Order summary",
       "by": "by {agency}",
       "date": "Date",
       "egyptTime": "Egypt time",
@@ -1602,7 +1800,7 @@
       "adults": "{count, plural, one {{number} adult} other {{number} adults}}",
       "children": "{count, plural, one {{number} child} other {{number} children}}",
       "line": "{travelers} × {price}",
-      "total": "Total",
+      "total": "Pay now",
       "totalNote": "Paid online in EGP. Nothing is added at payment.",
       "feesTitle": "Paid on site",
       "feesIntro": "Paid to the agency on the day, never online."
@@ -1620,6 +1818,8 @@
       "phoneHint": "With + and the country code, for example +20 100 123 4567",
       "nationality": "Nationality",
       "nationalityPlaceholder": "Choose a nationality",
+      "nationalityCommon": "Most chosen",
+      "nationalityAll": "All countries, A to Z",
       "othersTitle": "Other travelers",
       "othersIntro": "Full names only, as on their ID.",
       "traveler": "Traveler {number}, {type}",
@@ -1790,7 +1990,15 @@
     },
     "cancelRefundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
     "cancelRefundNone": "No refund applies because it was cancelled within {hours} hours of departure.",
-    "cancelRefundAlready": "Your payment was already refunded."
+    "cancelRefundAlready": "Your payment was already refunded.",
+    "next": {
+      "title": "What happens next",
+      "email": "We emailed your confirmation. If you can't find it, check your spam folder.",
+      "day": "On {date}, be ready at <ltr>{time}</ltr>, Egypt time.",
+      "where": "Pickup: <place>{area}</place>.",
+      "cancelUntil": "Free cancellation until <ltr>{deadline}</ltr>, Egypt time.",
+      "cancelEnded": "The free cancellation period has ended."
+    }
   },
   "compare": {
     "metaTitle": "Compare trips",
@@ -1847,5 +2055,95 @@
       "addOne": "Add one more trip to compare",
       "replaced": "Replaced {old} with {added}. You can compare up to {maxText} trips."
     }
+  },
+  "destinations": {
+    "metaTitle": "Destinations in Egypt | {brand}",
+    "metaDescription": "Every place you can book a trip to on {brand}, with live trip counts.",
+    "eyebrow": "Destinations",
+    "title": {
+      "before": "Where will you",
+      "accent": "go",
+      "after": "next?"
+    },
+    "intro": "Every destination with trips you can book today, from local agencies.",
+    "empty": "No destinations yet.",
+    "emptyHint": "Destinations appear here as soon as agencies publish trips.",
+    "lengthEyebrow": "Not sure where to go?",
+    "length": {
+      "before": "Explore by",
+      "accent": "trip length"
+    },
+    "lengthCount": "{count, plural, one {One trip} other {{number} trips}}"
+  },
+  "about": {
+    "metaTitle": "About {brand}",
+    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live seats, clear fees, prices in EGP.",
+    "eyebrow": "Our story",
+    "title": {
+      "before": "We don't sell trips we can't",
+      "accent": "confirm"
+    },
+    "intro": "{brand} is a new way to book trips run by local agencies across Egypt: compare them side by side, see live seats, and pay in Egyptian pounds.",
+    "whoEyebrow": "Who we are",
+    "who": {
+      "before": "One place to book trips",
+      "accent": "with care"
+    },
+    "whoBody": "{brand} is a pilot marketplace that connects travellers with tourism agencies across Egypt. Each trip page shows what's included, every fee you pay on site, and the seats that are really left, and you pay online in Egyptian pounds.",
+    "valuesEyebrow": "What we stand for",
+    "values": {
+      "before": "What we",
+      "accent": "stand",
+      "after": "for"
+    },
+    "value1Title": "Local at heart",
+    "value1Body": "Trips are run by agencies based in Egypt, who know the places they show you.",
+    "value2Title": "Nothing hidden",
+    "value2Body": "Every price, fee, and cancellation rule is on the trip page before you book.",
+    "value3Title": "Seats you can trust",
+    "value3Body": "Seat counts are live, so a trip you reserve really has room for you.",
+    "agenciesEyebrow": "Our partners",
+    "agencies": {
+      "before": "The agencies",
+      "accent": "behind",
+      "after": "{brand}"
+    },
+    "cta": {
+      "before": "Let us help you find your",
+      "accent": "trip"
+    },
+    "ctaBody": "Message our team on WhatsApp, or browse every trip."
+  },
+  "contact": {
+    "metaTitle": "Contact {brand}",
+    "metaDescription": "Questions about a trip or a booking? Message the {brand} team on WhatsApp.",
+    "eyebrow": "Contact us",
+    "title": {
+      "before": "Let's plan your next",
+      "accent": "trip"
+    },
+    "intro": "Questions about a trip, a booking, or how {brand} works? Our team answers on WhatsApp.",
+    "whatsappTitle": "WhatsApp",
+    "whatsappBody": "The fastest way to reach us, before or after you book.",
+    "whatsappSoon": "WhatsApp support is coming soon.",
+    "whereTitle": "Where we are",
+    "bookingTitle": "Already booked?",
+    "bookingBody": "Open your booking from the link in your confirmation email.",
+    "faqEyebrow": "Frequently asked",
+    "faq": {
+      "before": "Answers before you",
+      "accent": "even ask"
+    },
+    "q1": "How does booking work?",
+    "a1": "Pick a trip and a date. We hold your seats for {minutes} minutes while you enter your details and pay, and your booking is confirmed as soon as the payment goes through.",
+    "q2": "How do I pay?",
+    "a2": "Online in Egyptian pounds (EGP), by card or ValU on our payment partner's page. Prices in other currencies are estimates only.",
+    "q3": "Are there fees on the day?",
+    "a3": "Some trips have fees you pay the agency on site, such as park entry. They are listed on every trip page and at checkout, never hidden.",
+    "q4": "Can I cancel?",
+    "q5": "Who runs the trips?",
+    "a5": "Local tourism agencies. {brand} lists their trips and handles booking and payment; the agency runs the trip.",
+    "q6": "How do I see my booking again?",
+    "a6": "Open it from the link in your confirmation email. Keep that link to yourself: anyone with it can see your booking, but no one can change or cancel it with the link."
   }
 }

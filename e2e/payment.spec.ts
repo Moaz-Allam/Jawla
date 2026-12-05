@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expireHold } from "./support/db";
 import {
   fillDetails,
+  openTripDates,
   outboxEmail,
   outboxFor,
   payAndOpenProvider,
@@ -82,7 +83,13 @@ test("a tourist pays and gets the booking page and email; replays and the link t
   await expect(main.getByText(trip.title)).toBeVisible();
   await expect(main.getByText("2 adults")).toBeVisible();
   await expect(main.getByText(/EGP\s3,000/)).toBeVisible();
-  await expect(main.getByText("Dahab Lighthouse")).toBeVisible();
+  await expect(main.getByRole("definition").filter({ hasText: "Dahab Lighthouse" })).toBeVisible();
+  // Spec 0013 round 4, AC-19: what happens next, with the pickup and the cancellation deadline, and
+  // the email line (email delivery is on in e2e) without the address.
+  const next = main.getByRole("list").filter({ hasText: /be ready at/ });
+  await expect(next).toContainText("Pickup: Dahab Lighthouse.");
+  await expect(next).toContainText(/Free cancellation until .+, Egypt time\./);
+  await expect(next).toContainText("We emailed your confirmation.");
   await expect(main.getByText("Pickup time is the departure time.")).toBeVisible();
   await expect(main.getByRole("button", { name: "Share" })).toBeVisible();
   await expect(main.getByRole("button", { name: "Save as PDF" })).toBeVisible();
@@ -91,8 +98,7 @@ test("a tourist pays and gets the booking page and email; replays and the link t
   await expect(pageAlert(visitor)).toHaveCount(0);
 
   // Seats moved from held to confirmed: 8 of 10 left.
-  await visitor.goto(`/trips/${trip.slug}`);
-  const dates = visitor.getByRole("group", { name: "Choose a date" });
+  const dates = await openTripDates(visitor, trip.slug);
   await expect(dates.getByRole("button", { name: /8 seats available/ })).toBeVisible();
 
   // AC-29: one confirmation email with the booking link, one ops email without personal data.
@@ -115,7 +121,7 @@ test("a tourist pays and gets the booking page and email; replays and the link t
   await providerAction(visitor, "Deliver the last event again");
   await expectPath(visitor, `/bookings/${reference}`);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Booking confirmed");
-  await visitor.goto(`/trips/${trip.slug}`);
+  await openTripDates(visitor, trip.slug);
   await expect(dates.getByRole("button", { name: /8 seats available/ })).toBeVisible();
   expect(outboxFor(reference).filter((email) => email.kind === "confirmation")).toHaveLength(1);
 
@@ -231,11 +237,8 @@ test("in Arabic: a payment not completed can be retried, the seats return after 
   expect(outboxFor(reference).some((email) => email.kind === "confirmation")).toBe(false);
 
   // The other tourist's hold is untouched: still 0 seats left for anyone else.
-  await second.goto(`/ar/trips/${trip.slug}`);
   await expect(
-    second
-      .getByRole("group", { name: "اختر موعدًا" })
-      .getByRole("button", { name: /نفدت المقاعد/ }),
+    (await openTripDates(second, trip.slug, "ar")).getByRole("button", { name: /نفدت المقاعد/ }),
   ).toBeDisabled();
 
   await first.context().close();

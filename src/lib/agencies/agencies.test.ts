@@ -319,6 +319,20 @@ describe("the agency list (AC-1 to AC-3)", () => {
     expect(agenciesFromTrips([])).toEqual([]);
   });
 
+  it("gives each agency the cover of its newest trip that has one, else none", () => {
+    const cover = (path: string) => ({ path, caption: null });
+    const trips = [
+      trip(nile, { firstPublishedAt: "2026-10-01T10:00:00+00:00", cover: cover("old.jpg") }),
+      trip(nile, { firstPublishedAt: "2026-10-09T10:00:00+00:00", cover: cover("new.jpg") }),
+      trip(nile, { firstPublishedAt: "2026-10-20T10:00:00+00:00", cover: null }),
+      trip(alpha),
+    ];
+    expect(agenciesFromTrips(trips).map((agency) => [agency.slug, agency.coverPath])).toEqual([
+      ["nile-cruises", "new.jpg"],
+      ["alpha-trips", null],
+    ]);
+  });
+
   it("sorts by the name shown on the page, in that language, with ties by slug", () => {
     const agencies = agenciesFromTrips([trip(zed), trip(nile), trip(alpha)]);
     expect(sortAgencies(agencies, "en").map((agency) => agency.slug)).toEqual([
