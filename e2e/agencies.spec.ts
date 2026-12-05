@@ -219,6 +219,7 @@ test("an agency uploads its own logo and photo from the portal (spec 0014)", asy
   const agency = await freshAgencyLogin("selfmedia");
   const page = await (await browser.newContext()).newPage();
   await signIn(page, agency.email, agency.password);
+  await expectPath(page, "/portal");
   await page.goto("/portal/profile");
 
   const logo = page.getByRole("region", { name: "Your logo" });
