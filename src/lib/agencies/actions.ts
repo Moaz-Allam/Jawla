@@ -5,7 +5,7 @@ import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin, requireStaff } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
-import { removeMediaFiles, unreferencedFiles } from "@/lib/media/server";
+import { removeMediaFiles, removeStaleAgencyUploads, unreferencedFiles } from "@/lib/media/server";
 import { moveInOrder } from "@/lib/trips/content";
 import { MEDIA_RULES } from "@/lib/trips/schemas";
 import {
@@ -132,6 +132,7 @@ export async function prepareAgencyLogoUpload(
     .maybeSingle();
   if (error) return refusal(error, "prepareAgencyLogoUpload");
   if (!data) return fail("not_found");
+  await removeStaleAgencyUploads(guard.supabase, data.id);
   const extension = LOGO_EXTENSIONS[parsed.data.contentType];
   return ok({ path: `agencies/${data.id}/logo-${crypto.randomUUID()}.${extension}` });
 }
@@ -206,6 +207,7 @@ export async function prepareAgencyMediaUpload(
     .eq("kind", kind);
   if (error) return refusal(error, "prepareAgencyMediaUpload count");
   if ((count ?? 0) >= AGENCY_MEDIA_LIMITS[kind]) return fail("media_limit");
+  await removeStaleAgencyUploads(guard.supabase, agency.id);
 
   const name = crypto.randomUUID();
   return ok({
