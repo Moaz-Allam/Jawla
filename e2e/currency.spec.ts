@@ -40,7 +40,11 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   await expect(visitor.getByText(/about USD/)).toHaveCount(0);
 
   // Pick USD in the header (AC-20): back on the same page with the estimate (AC-21) and note (AC-25).
-  await visitor.getByLabel(/Currency: EGP/).click();
+  // The picker shows in the header at every width (owner 2026-12-05: the phone Menu is gone).
+  await visitor
+    .getByLabel(/Currency: EGP/)
+    .filter({ visible: true })
+    .click();
   await visitor.getByRole("button", { name: /US dollar/ }).click();
   await expect(visitor).toHaveURL(new RegExp(`/trips/${slug}$`));
   await expect(visitor.getByText("about USD 29").first()).toBeVisible();
@@ -66,8 +70,9 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   await expect(card.getByText("about USD 29")).toBeVisible();
 
   await visitor.getByText("Filters").click();
+  // Filters apply on change (spec 0013 round 4, AC-22): Enter in the price field sends it.
   await visitor.getByLabel("Min (USD)").fill("29");
-  await visitor.getByRole("button", { name: "Apply" }).click();
+  await visitor.getByLabel("Min (USD)").press("Enter");
   await expect(visitor).toHaveURL(/cur=USD/);
   await expect(visitor.getByRole("article").filter({ hasText: title })).toBeVisible();
 
@@ -83,8 +88,13 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   localSql(`update public.fx_rates set source_updated_at = now() - interval '4 days';`);
   await visitor.goto(`/en/trips/${slug}`);
   await expect(visitor.getByText(/about USD/)).toHaveCount(0);
-  await visitor.getByLabel(/Currency: USD/).click();
-  await expect(visitor.getByText(/temporarily unavailable/)).toBeVisible();
+  await visitor
+    .getByLabel(/Currency: USD/)
+    .filter({ visible: true })
+    .click();
+  await expect(
+    visitor.getByText(/temporarily unavailable/).filter({ visible: true }),
+  ).toBeVisible();
 
   await context.close();
 });

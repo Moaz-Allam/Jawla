@@ -49,6 +49,25 @@ export async function visitorPage(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
+/**
+ * Loads a trip page fresh with its booking widget showing and returns the date group. On phones the
+ * dates live in the booking sheet (spec 0013 round 4, AC-14), which a `#dates` link opens once the
+ * page is interactive, so waiting on a date button also waits for the sheet. The page loads with the
+ * hash from the start, as a real link does (setting it after load can race the router's own address
+ * write on hydration), and from a blank page so the same trip page still reloads its seats. From
+ * `lg` the widget is inline.
+ */
+export async function openTripDates(
+  page: Page,
+  slug: string,
+  locale: "en" | "ar" = "en",
+): Promise<Locator> {
+  const ar = locale === "ar";
+  await page.goto("about:blank");
+  expect((await page.goto(`${ar ? "/ar" : ""}/trips/${slug}#dates`))?.status()).toBe(200);
+  return page.getByRole("group", { name: ar ? "اختر موعدًا" : "Choose a date" });
+}
+
 /** Reserve Now on a trip page for `adults` adults on the first date; returns the reference. */
 export async function reserve(
   page: Page,
@@ -56,8 +75,7 @@ export async function reserve(
   options: { adults: number; locale?: "en" | "ar"; seatsLabel: RegExp },
 ): Promise<string> {
   const ar = options.locale === "ar";
-  expect((await page.goto(`${ar ? "/ar" : ""}/trips/${slug}`))?.status()).toBe(200);
-  const dates = page.getByRole("group", { name: ar ? "اختر موعدًا" : "Choose a date" });
+  const dates = await openTripDates(page, slug, options.locale);
   await dates.getByRole("button", { name: options.seatsLabel }).click();
   for (let i = 1; i < options.adults; i++) {
     await page.getByRole("button", { name: ar ? "زيادة البالغون" : "More Adults" }).click();

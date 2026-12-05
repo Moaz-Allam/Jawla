@@ -7,9 +7,10 @@ import type {
 
 // Labelled form controls with a persistent label, optional hint, and an error tied to the control
 // (aria-describedby, aria-invalid). Pass a unique `id` when the same field name appears twice on a page.
+// `rounded-field` is 20px on customer pages and 8px on staff pages (spec 0013, token scoped).
 
 const control =
-  "w-full rounded-control border border-ink-muted bg-surface px-3 text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-invalid:border-danger disabled:bg-bg";
+  "w-full rounded-field border border-ink-muted bg-surface px-3 text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-invalid:border-danger disabled:bg-bg";
 
 type Common = { label: string; hint?: ReactNode; error?: string; name: string; id?: string };
 

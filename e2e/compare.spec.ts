@@ -107,14 +107,15 @@ test("a tourist picks trips, the fourth replaces the oldest, compares, removes o
   await expect(pageToggle).toBeEnabled();
   await pageToggle.click();
   await expect(pageToggle).toHaveAttribute("aria-pressed", "true");
-  // The visible notice under the toggle (the page's status region announces the same text).
+  // The visible notice beside the toggle (the page's status region announces the same text, so the
+  // visible copy is the one hidden from screen readers).
   await expect(
-    page.locator("#dates p", {
+    page.getByRole("main").locator('p[aria-hidden="true"]', {
       hasText: `Replaced ${title("a", id)} with ${title("d", id)}. You can compare up to 3 trips.`,
     }),
   ).toBeVisible();
 
-  // AC-3: on phones the Reserve bar carries "Compare (3)".
+  // AC-3: on phones the booking bar carries "Compare (3)".
   await page.getByRole("link", { name: "Compare (3)" }).click();
   await expect(page).toHaveURL(new RegExp(`/compare\\?trips=${slugs.b},${slugs.c},${slugs.d}$`));
 

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PublicSurface } from "@/components/public/public-surface";
 import { Notice } from "@/components/ui/notice";
 import { TripPageView } from "@/components/trips/trip-page-view";
 import { Link } from "@/i18n/navigation";
@@ -42,7 +43,10 @@ export default async function TripPreviewPage({ params }: Props) {
         </Link>
       </Notice>
       <div className="-mx-4 border-y border-ink-muted/20 md:mx-0 md:border">
-        <TripPageView trip={trip} locale="en" departures={departures} preview />
+        {/* Spec 0013 AC-1: the preview shows the real customer look. */}
+        <PublicSurface className="">
+          <TripPageView trip={trip} locale="en" departures={departures} preview />
+        </PublicSurface>
       </div>
     </div>
   );

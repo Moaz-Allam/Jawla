@@ -319,6 +319,20 @@ describe("the agency list (AC-1 to AC-3)", () => {
     expect(agenciesFromTrips([])).toEqual([]);
   });
 
+  it("gives each agency the cover of its newest trip that has one, else none", () => {
+    const cover = (path: string) => ({ path, caption: null });
+    const trips = [
+      trip(nile, { firstPublishedAt: "2026-10-01T10:00:00+00:00", cover: cover("old.jpg") }),
+      trip(nile, { firstPublishedAt: "2026-10-09T10:00:00+00:00", cover: cover("new.jpg") }),
+      trip(nile, { firstPublishedAt: "2026-10-20T10:00:00+00:00", cover: null }),
+      trip(alpha),
+    ];
+    expect(agenciesFromTrips(trips).map((agency) => [agency.slug, agency.coverPath])).toEqual([
+      ["nile-cruises", "new.jpg"],
+      ["alpha-trips", null],
+    ]);
+  });
+
   it("sorts by the name shown on the page, in that language, with ties by slug", () => {
     const agencies = agenciesFromTrips([trip(zed), trip(nile), trip(alpha)]);
     expect(sortAgencies(agencies, "en").map((agency) => agency.slug)).toEqual([
@@ -370,15 +384,46 @@ describe("the agency list (AC-1 to AC-3)", () => {
     expect(parseAgencyListParams({ q: "  Red   Sea ", page: "2", sort: "price_asc" })).toEqual({
       q: "Red Sea",
       words: ["red", "sea"],
+      dest: null,
+      verified: false,
       page: 2,
     });
     expect(parseAgencyListParams({ q: ["nile", "other"], page: "1e3" })).toEqual({
       q: "nile",
       words: ["nile"],
+      dest: null,
+      verified: false,
       page: 1,
     });
     expect(listingQuery(agencyListLink({ q: "red sea", page: 3 }))).toBe("?q=red+sea&page=3");
     expect(listingQuery(agencyListLink({ q: "", page: 1 }))).toBe("");
+  });
+
+  it("reads the destination and verified filters and keeps them in links", () => {
+    const state = parseAgencyListParams({ dest: " Dahab ", verified: "1", page: "2" });
+    expect(state).toMatchObject({ dest: "dahab", verified: true, page: 2 });
+    expect(parseAgencyListParams({ dest: "../x", verified: "yes" })).toMatchObject({
+      dest: null,
+      verified: false,
+    });
+    expect(listingQuery(agencyListLink(state))).toBe("?dest=dahab&verified=1&page=2");
+  });
+
+  it("filters by destination and by the Verified Provider mark", () => {
+    const luxor = { id: "d2", slug: "luxor", name: "Luxor", imagePath: null };
+    const trips = [
+      trip(zed),
+      trip(nile, { destination: luxor }),
+      trip(nile),
+      trip({ ...alpha, verifiedAt: "2026-11-20T00:00:00Z" }),
+    ];
+    const slugs = (filters: Parameters<typeof agencyList>[3]) =>
+      agencyList(trips, [], "en", filters).map((agency) => agency.slug);
+    expect(slugs({ dest: "luxor" })).toEqual(["nile-cruises"]);
+    expect(agencyList(trips, [], "en", { dest: "luxor" })[0]?.tripCount).toBe(2);
+    expect(slugs({ verified: true })).toEqual(["alpha-trips"]);
+    expect(slugs({ dest: "luxor", verified: true })).toEqual([]);
+    expect(slugs({})).toHaveLength(3);
   });
 });
 
@@ -433,5 +478,7 @@ describe("the profile's search engine decisions (AC-12)", () => {
     expect(profileIndexable(plain, false)).toBe(false);
     expect(agencyListIndexable({ q: "" })).toBe(true);
     expect(agencyListIndexable({ q: "nile" })).toBe(false);
+    expect(agencyListIndexable({ q: "", dest: "dahab" })).toBe(false);
+    expect(agencyListIndexable({ q: "", verified: true })).toBe(false);
   });
 });

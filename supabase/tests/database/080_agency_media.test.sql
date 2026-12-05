@@ -427,25 +427,23 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000080b1","role":"authenticated"}', true);
 set local role authenticated;
 
+-- Spec 0014: an agency now manages its own media (full coverage in 082); these keep the limits.
 select is_empty(
-  $$ select 1 from public.agency_media $$,
-  'an agency login reads no agency media, not even its own (admins manage it)'
+  $$ select 1 from public.agency_media where agency_id <> 'a0000000-0000-4000-8000-000000000801' $$,
+  'an agency login reads no other agency''s media'
 );
 select throws_ok(
   $$ insert into public.agency_media (agency_id, kind, storage_path, width, height)
-     values ('a0000000-0000-4000-8000-000000000801', 'photo', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-000000000013.jpg', 800, 600) $$,
-  '42501', null, 'an agency login cannot add media'
+     values ('a0000000-0000-4000-8000-000000000802', 'photo', 'agencies/a0000000-0000-4000-8000-000000000802/e0000000-0000-4000-8000-000000000013.jpg', 800, 600) $$,
+  '42501', null, 'an agency login cannot add media to another agency'
 );
-select results_eq(
-  $$ with changed as (
-       update public.agency_media set caption = 'Hijacked' where id = 'd0000000-0000-4000-8000-000000000802' returning 1)
-     select count(*)::int from changed $$,
-  'values (0)', 'an agency login cannot change captions'
+select throws_ok(
+  $$ update public.agency_media set caption = 'See www.agency.test' where id = 'd0000000-0000-4000-8000-000000000802' $$,
+  'P0001', 'contact_in_text', 'an agency login''s captions keep the contact rule'
 );
-select results_eq(
-  $$ with removed as (delete from public.agency_media where id = 'd0000000-0000-4000-8000-000000000802' returning 1)
-     select count(*)::int from removed $$,
-  'values (0)', 'an agency login cannot delete media'
+select throws_ok(
+  $$ update public.agency_media set width = 10 where id = 'd0000000-0000-4000-8000-000000000802' $$,
+  '42501', null, 'an agency login changes only position and caption'
 );
 
 -- ---------------------------------------------------------------- anonymous (AC-9, AC-10)

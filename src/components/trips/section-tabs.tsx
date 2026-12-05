@@ -50,7 +50,7 @@ export function SectionTabs({
   return (
     <nav
       aria-label={label}
-      className={`fixed inset-x-0 top-0 z-30 hidden border-b border-ink-muted/20 bg-surface shadow-card ${shown ? "lg:block" : ""}`}
+      className={`fixed inset-x-0 top-0 z-30 hidden border-b border-ink-muted/20 bg-muted ${shown ? "lg:block" : ""}`}
     >
       <ul className="mx-auto flex max-w-page gap-6 px-6">
         {sections.map((section) => {

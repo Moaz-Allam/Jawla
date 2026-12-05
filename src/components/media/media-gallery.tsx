@@ -111,7 +111,7 @@ export function MediaGallery({
 
   if (total === 0) {
     return (
-      <div className="flex aspect-[4/3] items-center justify-center bg-bg text-ink-muted lg:aspect-[12/5] lg:rounded-card">
+      <div className="flex aspect-[4/3] items-center justify-center bg-muted text-ink-muted lg:aspect-[12/5] lg:rounded-card">
         <div className="flex flex-col items-center gap-3">
           <p className="flex items-center gap-2 text-body">
             <GalleryIcon />
@@ -146,7 +146,7 @@ export function MediaGallery({
                     ? item.alt
                     : `${item.alt}. ${t("openItem", { current: index + 1, total })}`
                 }
-                className="group absolute inset-0 block size-full overflow-hidden bg-bg focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-surface"
+                className="group absolute inset-0 block size-full overflow-hidden bg-muted focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-surface"
               >
                 <Image
                   src={item.kind === "video" ? (item.posterSrc ?? item.src) : item.src}
@@ -170,7 +170,7 @@ export function MediaGallery({
                   type="button"
                   onClick={(event) => open(0, event.currentTarget)}
                   aria-label={t("openLabel", { count: total })}
-                  className="absolute end-3 bottom-3 hidden min-h-11 items-center gap-2 rounded-control bg-surface px-4 text-small font-semibold text-ink shadow-card hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inline-flex"
+                  className="absolute end-3 bottom-3 hidden min-h-11 items-center gap-2 rounded-control bg-surface px-4 text-small font-semibold text-ink shadow-float hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inline-flex"
                 >
                   <GalleryIcon />
                   {t("open")}
@@ -216,7 +216,7 @@ export function MediaGallery({
   );
 }
 
-function GalleryViewer({
+export function GalleryViewer({
   items,
   title,
   start,
@@ -347,7 +347,7 @@ function GalleryViewer({
                 onClick={() => go(index - 1)}
                 disabled={index === 0}
                 aria-label={t("previous")}
-                className="absolute start-2 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-ink shadow-card hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface disabled:opacity-0 lg:start-6"
+                className="absolute start-2 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-ink shadow-float hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface disabled:opacity-0 lg:start-6"
               >
                 <ChevronStartIcon className="size-6" />
               </button>
@@ -356,7 +356,7 @@ function GalleryViewer({
                 onClick={() => go(index + 1)}
                 disabled={index === total - 1}
                 aria-label={t("next")}
-                className="absolute end-2 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-ink shadow-card hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface disabled:opacity-0 lg:end-6"
+                className="absolute end-2 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-full bg-surface/90 text-ink shadow-float hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface disabled:opacity-0 lg:end-6"
               >
                 <ChevronEndIcon className="size-6" />
               </button>
@@ -378,7 +378,7 @@ function GalleryViewer({
                 onClick={() => go(position)}
                 aria-label={t("showItem", { current: position + 1 })}
                 aria-current={position === index || undefined}
-                className={`relative block h-14 w-20 overflow-hidden rounded-control outline-offset-2 focus-visible:outline-2 focus-visible:outline-surface ${
+                className={`relative block h-14 w-20 overflow-hidden rounded-field outline-offset-2 focus-visible:outline-2 focus-visible:outline-surface ${
                   position === index ? "ring-2 ring-surface" : "opacity-70 hover:opacity-100"
                 }`}
               >

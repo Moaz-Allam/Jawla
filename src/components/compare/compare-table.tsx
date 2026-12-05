@@ -93,7 +93,7 @@ export async function CompareTable({
               {tripCells.map((cell) => (
                 <th key={cell.href} scope="col" className={`${tripCell} text-start font-normal`}>
                   <div className="flex flex-col gap-2">
-                    <div className="relative aspect-[4/3] overflow-hidden rounded-control bg-sand/40">
+                    <div className="relative aspect-[4/3] overflow-hidden rounded-media bg-muted">
                       {cell.cover && (
                         <Image
                           src={mediaUrl(cell.cover.path)}

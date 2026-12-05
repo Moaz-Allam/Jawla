@@ -23,7 +23,7 @@ export function Notice({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={`rounded-control border px-4 py-3 text-small font-semibold ${tones[tone]} ${className}`}
+      className={`rounded-field border px-4 py-3 text-small font-semibold ${tones[tone]} ${className}`}
     >
       {children}
     </div>

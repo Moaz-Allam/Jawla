@@ -30,7 +30,7 @@ export function TripGrid({
 }) {
   if (layout === "row") {
     return (
-      <ul className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ul className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-7.5 lg:overflow-visible lg:px-0 lg:pb-0">
         {trips.map((trip) => (
           <li key={trip.id} className="flex w-[80%] shrink-0 snap-start sm:w-[45%] lg:w-auto">
             <TripCard
@@ -50,7 +50,7 @@ export function TripGrid({
   }
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+    <ul className="grid gap-5 sm:grid-cols-2 sm:gap-7.5 lg:grid-cols-3">
       {trips.map((trip, index) => (
         <li key={trip.id} className="flex">
           <TripCard

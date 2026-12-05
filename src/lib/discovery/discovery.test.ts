@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { dateLine, formatCardDate, type NextDeparture, nextByTrip } from "./cards";
 import {
   agencyDisplayName,
+  agencySpotlights,
   destinationsWithTrips,
   featuredRow,
+  homeNumbers,
   initials,
-  partnerAgencies,
 } from "./home";
 import {
   durationBucket,
@@ -140,6 +141,7 @@ describe("listing parameters (AC-4, AC-5, AC-7)", () => {
     expect(listingQuery(DEFAULT_LINK)).toBe("");
     expect(
       listingQuery({
+        dest: null,
         q: "desert safari",
         min: 100,
         max: 900,
@@ -149,6 +151,17 @@ describe("listing parameters (AC-4, AC-5, AC-7)", () => {
         page: 2,
       }),
     ).toBe("?q=desert+safari&min=100&max=900&dur=under4&dur=multi&sort=price_asc&page=2");
+  });
+
+  it("reads a destination chip in its slug shape only, and writes it first (spec 0013 AC-22)", () => {
+    expect(parseListingParams({ dest: "dahab" }).dest).toBe("dahab");
+    expect(parseListingParams({ dest: " Sharm-El-Sheikh " }).dest).toBe("sharm-el-sheikh");
+    for (const dest of ["", "../admin", "a b", "-dahab", "dahab-", "x".repeat(81)]) {
+      expect(parseListingParams({ dest }).dest).toBeNull();
+    }
+    expect(listingQuery({ ...DEFAULT_LINK, dest: "dahab", q: "boat" })).toBe("?dest=dahab&q=boat");
+    expect(hasFilters({ ...DEFAULT_LINK, dest: "dahab" })).toBe(true);
+    expect(withChanges({ ...DEFAULT_LINK, dest: "dahab", page: 3 }, { dest: null }).page).toBe(1);
   });
 
   it("resets the page when anything else changes", () => {
@@ -366,7 +379,7 @@ describe("home rows (AC-10 to AC-12)", () => {
     expect(destinationsWithTrips([])).toEqual([]);
   });
 
-  it("lists each agency once, alphabetically by the name shown on the page", () => {
+  it("spotlights each agency once, by trip count, with the name shown on the page", () => {
     const zed = {
       id: "a1",
       slug: "zed-tours",
@@ -388,12 +401,12 @@ describe("home rows (AC-10 to AC-12)", () => {
       tagline: null,
     };
     const trips = [trip({ agency: zed }), trip({ agency: alpha }), trip({ agency: zed })];
-    expect(partnerAgencies(trips, "en").map((agency) => agency.name)).toEqual([
-      "Alpha Trips",
+    expect(agencySpotlights(trips, "en", 6).map((agency) => agency.name)).toEqual([
       "Zed Tours",
+      "Alpha Trips",
     ]);
-    expect(partnerAgencies(trips, "en", 1)).toHaveLength(1);
-    expect(partnerAgencies(trips, "ar").map((agency) => agency.name)).toContain("أ رحلات");
+    expect(agencySpotlights(trips, "en", 1)).toHaveLength(1);
+    expect(agencySpotlights(trips, "ar", 6).map((agency) => agency.name)).toContain("أ رحلات");
     expect(agencyDisplayName(alpha, "ar")).toBe("Alpha Trips");
   });
 
@@ -418,6 +431,7 @@ describe("search engine metadata (AC-15)", () => {
     expect(listingIndexable({ ...DEFAULT_LINK, q: "nile" })).toBe(false);
     expect(listingIndexable({ ...DEFAULT_LINK, sort: "price_desc" })).toBe(false);
     expect(listingIndexable({ ...DEFAULT_LINK, dur: ["multi"] })).toBe(false);
+    expect(listingIndexable({ ...DEFAULT_LINK, dest: "dahab" })).toBe(false);
     expect(listingIndexable(DEFAULT_LINK, true)).toBe(false);
   });
 
@@ -443,7 +457,7 @@ describe("search engine metadata (AC-15)", () => {
     expect(metadata.robots).toEqual({ index: true, follow: true });
   });
 
-  it("lists home, the listings, destinations and agencies with trips, trips, and the legal pages in both languages", () => {
+  it("lists home, the listings, the destinations index, about, contact, destinations and agencies with trips, trips, and the legal pages in both languages", () => {
     const base = new URL("https://leal.world");
     const a = trip({ slug: "nile-felucca", updatedAt: "2026-10-03T10:00:00+00:00" });
     const b = trip({
@@ -460,6 +474,12 @@ describe("search engine metadata (AC-15)", () => {
       "https://leal.world/ar/trips",
       "https://leal.world/agencies",
       "https://leal.world/ar/agencies",
+      "https://leal.world/destinations",
+      "https://leal.world/ar/destinations",
+      "https://leal.world/about",
+      "https://leal.world/ar/about",
+      "https://leal.world/contact",
+      "https://leal.world/ar/contact",
       "https://leal.world/destinations/dahab",
       "https://leal.world/ar/destinations/dahab",
       "https://leal.world/destinations/siwa",
@@ -548,5 +568,57 @@ describe("languageSwitchQuery (AC-19)", () => {
     });
     expect(languageSwitchQuery("?trips=a,b&q=x", "/trips")).toEqual({ q: "x" });
     expect(languageSwitchQuery("")).toEqual({});
+  });
+});
+
+describe("home numbers and spotlights (spec 0013)", () => {
+  const verified = {
+    ...trip().agency,
+    id: "a2",
+    slug: "agency-two",
+    verifiedAt: "2026-11-20T10:00:00Z",
+  };
+  const luxor = { id: "d2", slug: "luxor", name: "Luxor", imagePath: null };
+
+  it("counts only what the visible trips show", () => {
+    expect(homeNumbers([])).toEqual({
+      trips: 0,
+      agencies: 0,
+      destinations: 0,
+      verifiedAgencies: 0,
+    });
+    const trips = [
+      trip(),
+      trip({ agency: verified }),
+      trip({ agency: verified, destination: luxor }),
+    ];
+    expect(homeNumbers(trips)).toEqual({
+      trips: 3,
+      agencies: 2,
+      destinations: 2,
+      verifiedAgencies: 1,
+    });
+  });
+});
+
+describe("agency spotlight (spec 0013)", () => {
+  it("puts verified agencies first, then by trips, with the newest cover", () => {
+    const plain = { ...trip().agency, id: "p", slug: "plain", name: "Plain" };
+    const checked = {
+      ...trip().agency,
+      id: "v",
+      slug: "checked",
+      name: "Checked",
+      verifiedAt: "2026-11-20T10:00:00Z",
+    };
+    const older = trip({ agency: plain, firstPublishedAt: "2026-09-01T10:00:00+00:00" });
+    const newer = trip({ agency: plain, firstPublishedAt: "2026-11-01T10:00:00+00:00" });
+    const spots = agencySpotlights([older, newer, trip({ agency: checked })], "en", 5);
+    expect(spots.map((s) => [s.slug, s.tripCount])).toEqual([
+      ["checked", 1],
+      ["plain", 2],
+    ]);
+    expect(spots[1]!.coverPath).toBe(newer.cover!.path);
+    expect(agencySpotlights([older], "en", 0)).toEqual([]);
   });
 });

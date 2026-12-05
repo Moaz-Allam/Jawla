@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { countryOptions, isCountryCode } from "./countries";
+import { platform } from "@/config/platform";
+import { commonCountryOptions, countryOptions, isCountryCode } from "./countries";
 import { checkoutDetailsSchema, fieldErrors, startCheckoutSchema } from "./schemas";
 import { displayStatus, isHoldActive } from "./status";
 
@@ -124,6 +125,15 @@ describe("countries", () => {
     expect(isCountryCode("EG")).toBe(true);
     expect(isCountryCode("XX")).toBe(false);
     expect(isCountryCode("eg")).toBe(false);
+  });
+
+  it("picks the most chosen group in the configured order, named like the A to Z list (spec 0013 AC-18)", () => {
+    const arabic = countryOptions("ar");
+    const common = commonCountryOptions(arabic, platform.commonNationalities);
+    expect(common.map((c) => c.code)).toEqual([...platform.commonNationalities]);
+    expect(common[0]).toEqual(arabic.find((c) => c.code === "EG"));
+    expect(platform.commonNationalities.every((code) => isCountryCode(code))).toBe(true);
+    expect(commonCountryOptions(arabic, ["XX", "FR"]).map((c) => c.code)).toEqual(["FR"]);
   });
 });
 

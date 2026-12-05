@@ -52,6 +52,8 @@ Nothing here touches money, seats, or the database.
   and `{url}` is `appOrigin()` plus the page's own localized path (`/trips/<slug>` or
   `/ar/trips/<slug>`). Without a valid number the line stays "WhatsApp support coming soon". In the
   admin preview the line stays plain text, never a link (a draft's address is not public).
+  *Amended 2026-12-05 by spec 0013 round 4, AC-20 (owner):* without a number the trip page help block
+  is hidden, so no "coming soon" text shows on any customer page.
 - **AC-2**: Every page brief §22 names carries the prefilled support link to our number only, never an
   agency phone or WhatsApp: the trip page (AC-1), the checkout page, the payment return page, and the
   booking page in every state, cancelled states included (the cancellation page until position 10),
@@ -195,7 +197,8 @@ environment) stays open.
 **Critical test scenarios**:
 - Happy path: trip page with the test number shows "Contact support" whose decoded text names the
   trip title and its address, EN and AR, verifies **AC-1**, **AC-2**.
-- Without the number: the trip page shows "WhatsApp support coming soon" and no link, verifies **AC-1**.
+- Without the number: the trip page shows no support block and no link (was "coming soon" text until
+  spec 0013 round 4, AC-20), verifies **AC-1**.
 - Booking pages: checkout, return, and a cancelled booking page link carry the reference, verifies **AC-2**.
 - Event journey: home → trip → agency → compare → Reserve → Cancel, then a second hold → Pay, each
   event recorded once with expected properties and no personal data, verifies **AC-4**, **AC-5**.

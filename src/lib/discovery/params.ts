@@ -20,6 +20,16 @@ export const PAGE_MAX = 10_000;
 export type SearchParams = Record<string, string | string[] | undefined>;
 
 export type ListingState = {
+  /**
+   * Spec 0013 round 4, AC-22: the destination chip on `/trips` (a slug in its valid shape). The page
+   * drops one that names no destination with visible trips; pages scoped another way set it to null.
+   */
+  dest: string | null;
+  /**
+   * The agency list's "Verified providers only" filter (owner 2026-12-05). Only the agency list sets
+   * it; trip listings leave it out, so their links never carry `verified`.
+   */
+  verified?: boolean;
   /** The normalized search text ("" when there is none). */
   q: string;
   /** Lowercased search words, at most `platform.searchMaxWords`. */
@@ -39,9 +49,13 @@ export type ListingState = {
 };
 
 /** The parts of the state a link carries. */
-export type ListingLink = Pick<ListingState, "q" | "min" | "max" | "cur" | "dur" | "sort" | "page">;
+export type ListingLink = Pick<
+  ListingState,
+  "dest" | "verified" | "q" | "min" | "max" | "cur" | "dur" | "sort" | "page"
+>;
 
 export const DEFAULT_LINK: ListingLink = {
+  dest: null,
   q: "",
   min: null,
   max: null,
@@ -89,6 +103,14 @@ export function parsePriceBound(raw: string | undefined): number | null {
   return Number.isSafeInteger(value) && value <= PRICE_BOUND_MAX ? value : null;
 }
 
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A destination slug in its valid shape (lowercase words and hyphens, at most 80), else null. */
+export function parseDestination(raw: string | string[] | undefined): string | null {
+  const value = first(raw)?.trim().toLowerCase();
+  return value && value.length <= 80 && SLUG.test(value) ? value : null;
+}
+
 /** Repeated `dur` keys and comma lists both work; unknown tokens are dropped. */
 export function parseDurations(raw: string | string[] | undefined): DurationBucket[] {
   const tokens = new Set(
@@ -116,7 +138,7 @@ export function parseListingPage(raw: string | string[] | undefined): number {
 
 // The parameters a language switch carries (AC-19). An allowlist, never a deny list: a token, a
 // signed value, or anything else in the address stays behind (rule 9). `cur` is the 06b currency.
-const SWITCH_PARAMS = new Set(["q", "min", "max", "cur", "dur", "sort", "page"]);
+const SWITCH_PARAMS = new Set(["dest", "q", "min", "max", "cur", "dur", "sort", "page"]);
 /** On the comparison page only its trip list and the currency travel (spec 0008 AC-8). */
 const COMPARE_SWITCH_PARAMS = new Set(["trips", "cur"]);
 
@@ -147,6 +169,7 @@ export function parseListingParams(params: SearchParams): ListingState {
   const rawCur = first(params.cur);
   const cur = (min !== null || max !== null) && isDisplayCurrency(rawCur) ? rawCur : null;
   return {
+    dest: parseDestination(params.dest),
     q,
     words: searchWords(q),
     min,
@@ -158,10 +181,25 @@ export function parseListingParams(params: SearchParams): ListingState {
   };
 }
 
-/** A price, duration, or non default sort is set (AC-7, AC-16). The search text is separate. */
+/**
+ * A list already scoped to one destination or agency: the `/trips` destination chip does not apply,
+ * and its links never carry one (spec 0013 AC-22).
+ */
+export function scopedListingParams(params: SearchParams): ListingState {
+  return { ...parseListingParams(params), dest: null };
+}
+
+/**
+ * A destination chip, price, duration, or non default sort is set (AC-7, AC-16; the chip from spec
+ * 0013 AC-22). The search text is separate.
+ */
 export function hasFilters(state: ListingLink): boolean {
   return (
-    state.min !== null || state.max !== null || state.dur.length > 0 || state.sort !== "newest"
+    state.dest !== null ||
+    state.min !== null ||
+    state.max !== null ||
+    state.dur.length > 0 ||
+    state.sort !== "newest"
   );
 }
 
@@ -173,6 +211,8 @@ export function isFaceted(state: ListingLink): boolean {
 /** The query string for a listing state: defaults left out, durations as repeated keys. */
 export function listingQuery(link: ListingLink): string {
   const params = new URLSearchParams();
+  if (link.dest) params.set("dest", link.dest);
+  if (link.verified) params.set("verified", "1");
   if (link.q) params.set("q", link.q);
   if (link.min !== null) params.set("min", String(link.min));
   if (link.max !== null) params.set("max", String(link.max));

@@ -116,7 +116,7 @@ test("an admin verifies an agency: the mark shows on all five surfaces while App
   await expect(page.getByRole("row").filter({ hasText: name })).toContainText("Approved");
 
   // The five surfaces (AC-18): agency page header and trip page block with the "i" explanation; the
-  // agency card, the trip cards, and the home partner row with the plain mark.
+  // agency card, the trip cards, and the home agencies spotlight with the plain mark.
   const visitor = await (await browser.newContext({ viewport: PHONE })).newPage();
   await visitor.goto(`/agencies/${login.slug}`);
   const header = visitor
@@ -147,8 +147,14 @@ test("an admin verifies an agency: the mark shows on all five surfaces while App
   await visitor.keyboard.press("Escape");
   await expect(agencyBlock.getByText(/reviewed this agency's business documents/)).toBeHidden();
 
+  // The home agencies spotlight (spec 0013 round 4 moved the partner row's mark here, AC-21).
   await visitor.goto("/");
-  await expect(visitor.getByRole("link").filter({ hasText: name })).toContainText(MARK);
+  await expect(
+    visitor
+      .getByRole("region", { name: /agencies behind the trips/ })
+      .getByRole("article")
+      .filter({ hasText: name }),
+  ).toContainText(MARK);
 
   // Arabic: the mark in Arabic, right to left, nothing scrolls sideways (AC-14, AC-18).
   await visitor.goto(`/ar/agencies/${login.slug}`);

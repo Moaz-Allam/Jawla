@@ -86,3 +86,37 @@ from one config module (`src/config/brand.ts`), never hardcoded in components.
   `src/app/icon.svg` (tabs), `favicon.ico` (16, 32, 48), `apple-icon.png` (180, square; iOS rounds it).
 - Logo navy is `#113b5c`, a hair darker than `primary` `#163b5c`; the static icons keep `#113b5c`, the
   inline wordmark follows `primary`.
+
+## Public surface (spec 0013, owner 2026-11-30)
+
+Customer pages (everything under `src/app/[locale]/(public)/`, the not found page, and the admin trip
+preview) render inside `PublicSurface` (`[data-surface="public"]`), which overrides the values above
+and adds new ones. Staff, admin, and portal pages keep the values above. Measured from the reference
+export (Framer template "Travelio"); the hybrid palette keeps Leal navy for buttons and the logo.
+
+| Token | Customer value | Utility |
+|---|---|---|
+| `bg` / `surface` | `#FFFFFF` | `bg-bg`, `bg-surface` |
+| `muted` (new) | `#F7F7F7` | `bg-muted`: cards, chips, inputs, panels |
+| `ink` / `ink-muted` | `#1A1A17` / `#404040` | `text-ink`, `text-ink-muted` |
+| `ink-faint` (new) | `#B4B4B4` | `text-ink-faint`: on `ink` only |
+| `butter` / `peach` / `blush` / `sky` (new) | `#FFF6C7` / `#FFDFCD` / `#FEDBE5` / `#D2E6F6` | tiles, chips, badges, always with `ink` text |
+| `primary`, `success`, `danger` | unchanged | |
+| `secondary`, `accent`, `sand` | **not used on customer pages** | |
+| `font-sans` (customer pages) | Stack Sans Headline 400 to 600 (Cairo in Arabic) | body, labels, pills (the reference's text presets) |
+| `font-display` | Inter Display: Inter with the optical size axis, 600 (Cairo in Arabic) | headings, the numbers counter (700) |
+| `font-accent` | Source Serif 4 italic 600 (Amiri upright in Arabic) | one accent phrase per heading via `DisplayHeading`; the numbers band figures |
+| `text-display` / `-md` / `-xl` | 44 / 62 / 90px, line height 1.1 | page heroes |
+| `text-section` / `-md` / `-xl` | 36 / 50 / 62px, line height 1.2 | section and page titles (the reference's heading preset) |
+| `text-h3` / `-md`, `text-lead` | 22 / 26px, 18px | block titles, intros |
+| `tracking-display` | -0.02em (0 in Arabic) | display and section headings |
+| `rounded-control` | 100px (pill) | buttons, chips, pickers |
+| `rounded-card` / `rounded-media` / `rounded-field` / `rounded-oval` | 30 / 24 / 20px / 50% | cards / photos in cards / inputs and notices / destination tiles |
+| `shadow-card` | none | flat cards on `muted` |
+| `shadow-float` (new) | `0 2px 4px rgb(5 8 12 / .1)` | search pill, buttons on photos |
+
+**Measured contrast (WCAG 2.x), 2026-11-30:** `ink` on white 17.44, on `muted` 16.28; `ink-muted` on
+white 10.37, on `muted` 9.68, on peach 8.24; white on `ink` 17.44, on `primary` 11.58; `ink-faint` on
+`ink` 8.41; `ink` on butter / peach / blush / sky 16.00 / 13.86 / 13.69 / 13.61; `success` / `danger`
+on `muted` 4.85 / 4.69. Never used: `#999999` (2.85) and `#0099FF` (3.00) from the reference. Hero
+photos sit under a flat `ink/60` overlay (white text at 4.5:1 or more over any photo).

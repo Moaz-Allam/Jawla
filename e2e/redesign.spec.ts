@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test";
+
+// Spec 0013 (customer pages redesign).
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  // AC-7: under reduced motion nothing moves and nothing is hidden; the hero heading is whole at once.
+  test("the home heading shows every word at once, in both languages", async ({ page }) => {
+    for (const path of ["/", "/ar"]) {
+      await page.goto(path);
+      const words = page.locator("h1 [data-word]");
+      expect(await words.count(), `words on ${path}`).toBeGreaterThan(1);
+      const hidden = await words.evaluateAll(
+        (nodes) =>
+          nodes.filter((node) => {
+            const style = getComputedStyle(node);
+            return style.opacity !== "1" || style.animationName !== "none";
+          }).length,
+      );
+      expect(hidden, `hidden or animated words on ${path}`).toBe(0);
+    }
+  });
+});
+
+// AC-1, AC-3, AC-8: customer pages carry the public surface and its fonts; staff pages carry neither,
+// and the revealed heading is named by its whole sentence.
+test("customer pages use the public surface, staff pages do not", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('[data-surface="public"]')).toHaveCount(1);
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Discover and book trusted experiences across Egypt.",
+    }),
+  ).toBeVisible();
+  const displayFont = await page
+    .locator("h1")
+    .evaluate((node) => getComputedStyle(node).fontFamily);
+  // The reference's heading face: Inter Display (Inter's optical size axis), spec 0013.
+  expect(displayFont).toMatch(/Inter/);
+
+  await page.goto("/login");
+  await expect(page.locator("[data-surface]")).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  const families = await page.evaluate(() =>
+    [...document.fonts].filter((font) => font.status === "loaded").map((font) => font.family),
+  );
+  expect(families.join(",")).not.toMatch(/Stack Sans|Source Serif|Amiri/);
+});
+
+// Spec 0013 round 2: the pages added from the reference render in both languages at 390px.
+test("destinations, about, and contact pages render in both languages without sideways scroll", async ({
+  page,
+}) => {
+  const pages = [
+    ["/en/destinations", "Where will you go next?", "/ar/destinations", "إلى أين وجهتك القادمة؟"],
+    [
+      "/en/about",
+      "We don't sell trips we can't confirm",
+      "/ar/about",
+      "لا نبيع رحلات لا يمكننا تأكيدها",
+    ],
+    ["/en/contact", "Let's plan your next trip", "/ar/contact", "لنخطط لرحلتك القادمة"],
+  ] as const;
+  for (const [en, enTitle, ar, arTitle] of pages) {
+    for (const [path, title] of [
+      [en, enTitle],
+      [ar, arTitle],
+    ] as const) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(200);
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+// Owner 2026-12-05: the header Menu is gone; from 1280 pixels the header lists the pages itself
+// (the logo goes home, "Find a trip" opens the trips), and phones reach them through the footer.
+test("the header links reach every customer page on wide screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const banner = page.getByRole("banner");
+  await expect(banner.locator("summary", { hasText: "Menu" })).toHaveCount(0);
+  const nav = banner.getByRole("navigation", { name: "Site pages" });
+  for (const name of ["Destinations", "Agencies", "Compare", "About", "Contact"]) {
+    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  await expect(banner.getByRole("link", { name: /Find a trip/ })).toBeVisible();
+  await nav.getByRole("link", { name: "Contact", exact: true }).click();
+  await expect(page).toHaveURL(/\/contact$/);
+});

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openTripDates } from "./support/payments";
 import { expectPath, freshAgencyLogin, seeded, signIn } from "./support/staff";
 import { completeAndPublish, createDraft, overflowX } from "./support/trips";
 
@@ -75,12 +76,12 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
 
   // AC-7, AC-8: the tourist sees two dates with real seats, and the child price.
   const visitor = await (await browser.newContext({ viewport: PHONE })).newPage();
-  expect((await visitor.goto(`/trips/${trip.slug}`))?.status()).toBe(200);
-  const dates = visitor.getByRole("group", { name: "Choose a date" });
+  const dates = await openTripDates(visitor, trip.slug);
   await expect(dates.getByRole("button")).toHaveCount(2);
   await expect(dates.getByRole("button", { name: /Only 3 seats left/ })).toBeVisible();
   await expect(dates.getByRole("button", { name: /10 seats available/ })).toBeVisible();
-  await expect(visitor.getByText("Egypt time")).toBeVisible();
+  // Exact: the footer line also mentions Egypt time (spec 0013 added the footer to trip pages).
+  await expect(visitor.getByText("Egypt time", { exact: true })).toBeVisible();
   await expect(visitor.getByText(/EGP\s900 per child \(up to age 11\)/).first()).toBeVisible();
 
   // AC-9: pick the date with 10 seats; 2 adults and 1 child cost EGP 3,900 (1,500 × 2 + 900).
@@ -91,7 +92,8 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
   );
   await visitor.getByRole("button", { name: "More Adults" }).click();
   await visitor.getByRole("button", { name: "More Children" }).click();
-  await expect(visitor.getByText(/EGP\s3,900/)).toBeVisible();
+  // `.first()`: the phone bar repeats the total once a date is chosen (spec 0013 AC-14).
+  await expect(visitor.getByText(/EGP\s3,900/).first()).toBeVisible();
   await expect(visitor.getByText("for 3 travelers")).toBeVisible();
   await expect(visitor.getByText("Age 12 and over")).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Fewer Adults" })).toBeEnabled();
@@ -102,11 +104,11 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // Arabic: right to left, Western digits, Arabic plural forms.
-  expect((await visitor.goto(`/ar/trips/${trip.slug}`))?.status()).toBe(200);
+  const datesAr = await openTripDates(visitor, trip.slug, "ar");
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
-  const datesAr = visitor.getByRole("group", { name: "اختر موعدًا" });
   await expect(datesAr.getByRole("button", { name: /تبقّت 3 مقاعد فقط/ })).toBeVisible();
   await expect(datesAr.getByRole("button", { name: /10 مقاعد متاحة/ })).toBeVisible();
-  await expect(visitor.getByText("بتوقيت مصر")).toBeVisible();
+  // Exact: the footer line also mentions Egypt time (spec 0013).
+  await expect(visitor.getByText("بتوقيت مصر", { exact: true })).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 });

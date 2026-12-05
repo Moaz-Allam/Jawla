@@ -1,14 +1,13 @@
+import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { SupportLink } from "@/components/checkout/support-line";
-import { CompareReserveRow } from "@/components/compare/compare-bar";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { estimateText, RatesNote } from "@/components/fx/price-estimate";
 import { buttonClasses } from "@/components/ui/button";
 import {
-  ChatIcon,
   CheckIcon,
   ChevronEndIcon,
   ClockIcon,
@@ -20,6 +19,7 @@ import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { tripPageAddress, whatsAppSupportUrl } from "@/lib/bookings/support";
+import { formatCardDate } from "@/lib/discovery/cards";
 import { appOrigin } from "@/lib/site";
 import {
   galleryOrder,
@@ -33,7 +33,8 @@ import { durationMessage } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
 import type { ExtraCost } from "@/lib/trips/schemas";
-import { DeparturePicker, type PickerDeparture } from "./departure-picker";
+import { BookingWidget } from "./booking-widget";
+import type { PickerDeparture } from "./departure-picker";
 import { Itinerary } from "./itinerary";
 import { SectionTabs } from "./section-tabs";
 import { type GalleryItemView, TripGallery } from "./trip-gallery";
@@ -49,9 +50,12 @@ const GALLERY_ID = "trip-gallery";
 type MissingField = "summary" | "description" | "price" | "duration" | "pickupArea" | "photo";
 
 function SectionHeading({ id, children }: { id?: string; children: ReactNode }) {
+  // The reference's tour sections (live page): 36px Inter Display 600 over a dashed line.
   return (
-    <h2 id={id} className="flex items-center gap-3 text-h2 font-bold text-ink md:text-h2-lg">
-      <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-full bg-primary" />
+    <h2
+      id={id}
+      className="w-full border-b border-dashed border-ink/30 pb-5 font-display text-h3-md font-semibold tracking-display text-ink md:text-section"
+    >
       {children}
     </h2>
   );
@@ -96,7 +100,7 @@ export async function TripPageView({
 
   const missing = (field: MissingField) =>
     preview ? (
-      <p className="rounded-control border border-dashed border-danger/50 bg-danger/5 px-3 py-2 text-small font-semibold text-danger">
+      <p className="rounded-field border border-dashed border-danger/50 bg-danger/5 px-3 py-2 text-small font-semibold text-danger">
         {t("missing.label", { field: t(`missing.${field}`) })}
       </p>
     ) : null;
@@ -120,6 +124,10 @@ export async function TripPageView({
           t("gallery.photoAlt", { title: trip.title, number: item.photoNumber ?? 1 }))
         : t("gallery.videoLabel", { number: ++videoNumber }),
   }));
+
+  const cover = gallery.find((item) => item.kind === "photo") ?? null;
+  const nextDeparture = departures[0] ?? null;
+  const tCard = await getTranslations({ locale, namespace: "discovery.card" });
 
   const duration = durationMessage(trip, locale);
   const durationText = duration
@@ -146,54 +154,50 @@ export async function TripPageView({
     return message.key === "extraCosts.varies" ? t(message.key) : t(message.key, message.values);
   };
 
-  const priceBlock = (
+  const priceBlock = (dark = false) => (
     <div className="flex flex-col gap-1">
-      <p className="text-small text-ink-muted">
+      <p className={`text-body ${dark ? "text-surface" : "text-ink-muted"}`}>
         {childPrice ? t("price.labelSplit") : t("price.label")}
       </p>
       {price ? (
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-h2 font-bold text-ink md:text-h2-lg" dir="ltr">
+        <p className="flex flex-wrap items-end gap-x-1">
+          <span
+            className={`font-display text-section font-semibold tracking-display ${dark ? "text-surface" : "text-ink"}`}
+            dir="ltr"
+          >
             {price}
           </span>
-          <span className="text-small text-ink-muted">{perUnit}</span>
+          <span className={`pb-1.5 text-small ${dark ? "text-ink-faint" : "text-ink-muted"}`}>
+            {perUnit}
+          </span>
         </p>
       ) : (
-        (missing("price") ?? <p className="text-body text-ink-muted">{t("price.missing")}</p>)
+        (missing("price") ?? (
+          <p className={`text-body ${dark ? "text-ink-faint" : "text-ink-muted"}`}>
+            {t("price.missing")}
+          </p>
+        ))
       )}
       {estimate && (
-        <p className="text-body text-ink-muted" dir="auto">
+        <p className={`text-body ${dark ? "text-ink-faint" : "text-ink-muted"}`} dir="auto">
           {estimate}
         </p>
       )}
       {price && childPrice && (
-        <p className="text-body text-ink" dir="auto">
+        <p className={`text-body ${dark ? "text-surface" : "text-ink"}`} dir="auto">
           {t("price.childLine", childPrice)}
         </p>
       )}
       {feesLine && (
         <a
           href="#extra-costs"
-          className="inline-flex min-h-11 w-fit items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className={`inline-flex min-h-11 w-fit items-center text-small font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 ${dark ? "text-surface focus-visible:outline-surface" : "text-primary focus-visible:outline-primary"}`}
         >
           {t("price.mandatoryFees")}
         </a>
       )}
-      {estimate && <RatesNote locale={locale} />}
     </div>
   );
-
-  // Until checkout opens (slice 04), Reserve Now outside the Dates section leads to the dates.
-  const reserveButton = (className = "") =>
-    departures.length > 0 ? (
-      <a href="#dates" className={buttonClasses("primary", className)}>
-        {t("dates.reserve")}
-      </a>
-    ) : (
-      <button type="button" disabled className={buttonClasses("primary", className)}>
-        {t("dates.reserve")}
-      </button>
-    );
 
   const itinerary = (
     <Itinerary
@@ -205,7 +209,6 @@ export async function TripPageView({
 
   const tabs = [
     { id: "overview", label: t("sections.overview") },
-    { id: "dates", label: t("sections.dates") },
     { id: "details", label: t("sections.details") },
     { id: "expect", label: t("sections.expect") },
     { id: "agency", label: t("sections.agency") },
@@ -215,136 +218,143 @@ export async function TripPageView({
     <article className="bg-surface pb-28 has-[[data-compare-row]]:pb-44 lg:pb-16 lg:has-[[data-compare-row]]:pb-16">
       <SectionTabs sections={tabs} watchId={GALLERY_ID} label={t("sections.tabsLabel")} />
 
-      <div className="mx-auto max-w-page lg:px-6 lg:pt-6">
-        <div className="flex flex-col">
-          {/* Phones: gallery first, then a sheet over its bottom edge. Desktop: title first. */}
-          <div className="relative z-10 order-2 -mt-4 rounded-t-card bg-surface px-4 pt-5 lg:order-1 lg:mt-0 lg:px-0 lg:pt-0">
-            <nav aria-label={t("breadcrumb.label")} className="mb-3 hidden lg:block">
-              <ol className="flex flex-wrap items-center gap-1.5 text-small text-ink-muted">
-                <li>
-                  <Link
-                    href="/"
-                    className="rounded-control text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    {t("breadcrumb.home")}
-                  </Link>
-                </li>
-                <li aria-hidden="true">
-                  <ChevronEndIcon className="size-4" />
-                </li>
-                <li {...CONTENT}>
-                  <Link
-                    href={`/destinations/${trip.destination.slug}`}
-                    className="rounded-control text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    {trip.destination.name}
-                  </Link>
-                </li>
-                <li aria-hidden="true">
-                  <ChevronEndIcon className="size-4" />
-                </li>
-                <li aria-current="page" className="max-w-md truncate" {...CONTENT}>
-                  {trip.title}
-                </li>
-              </ol>
-            </nav>
-            <h1
-              id="overview"
-              className="scroll-mt-20 text-h1 font-bold text-ink md:text-h1-lg"
-              {...CONTENT}
-            >
-              {trip.title}
-            </h1>
-            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <PinIcon className="size-4" />
-                <span {...CONTENT}>{trip.destination.name}</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {t.rich("metaBy", {
-                    name: agencyName,
-                    agency: (chunks) => (
-                      <span lang={agencyLang} dir="auto">
-                        {chunks}
-                      </span>
-                    ),
-                  })}
+      {/* Spec 0013: the reference's tour detail page (read from its live page): a rounded photo box
+          with the title at its foot, then the sections beside a sticky price card, then the photos. */}
+      <div className="mx-auto max-w-[117.5rem] px-2.5 pt-2.5 md:px-7.5">
+        <div
+          id={GALLERY_ID}
+          className="relative isolate flex min-h-[40svh] flex-col justify-end overflow-hidden rounded-card bg-ink px-5 pt-16 pb-6 md:px-7.5 md:pb-12 lg:min-h-[60svh] lg:pb-16"
+        >
+          {cover && (
+            <Image
+              src={cover.src}
+              alt=""
+              fill
+              sizes="100vw"
+              preload
+              fetchPriority="high"
+              className="-z-10 object-cover"
+            />
+          )}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-linear-to-t from-ink/80 via-ink/40 to-ink/20"
+          />
+          <div className="relative mx-auto w-full max-w-[85.5rem]">
+            <div className="max-w-225">
+              <p className="mb-5 flex flex-wrap gap-2.5">
+                <span
+                  {...CONTENT}
+                  className="rounded-pill bg-surface px-3 pt-1 pb-0.75 text-small leading-tight text-ink"
+                >
+                  {trip.destination.name}
                 </span>
-              </span>
-            </p>
-            <ul aria-label={t("chips.label")} className="mt-4 flex flex-wrap gap-2">
-              {durationText && (
-                <Chip>
-                  <ClockIcon className="size-4" />
-                  {durationText}
-                </Chip>
-              )}
-              {trip.pickup_area && (
-                <Chip>
+              </p>
+              <nav aria-label={t("breadcrumb.label")} className="mb-4 hidden lg:block">
+                <ol className="flex flex-wrap items-center gap-1.5 text-small text-surface/80">
+                  <li>
+                    <Link
+                      href="/"
+                      className="rounded-control text-surface underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface"
+                    >
+                      {t("breadcrumb.home")}
+                    </Link>
+                  </li>
+                  <li aria-hidden="true">
+                    <ChevronEndIcon className="size-4" />
+                  </li>
+                  <li {...CONTENT}>
+                    <Link
+                      href={`/destinations/${trip.destination.slug}`}
+                      className="rounded-control text-surface underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface"
+                    >
+                      {trip.destination.name}
+                    </Link>
+                  </li>
+                  <li aria-hidden="true">
+                    <ChevronEndIcon className="size-4" />
+                  </li>
+                  <li aria-current="page" className="max-w-md truncate" {...CONTENT}>
+                    {trip.title}
+                  </li>
+                </ol>
+              </nav>
+              <h1
+                id="overview"
+                className="scroll-mt-20 font-display text-section font-semibold tracking-display text-balance text-surface md:text-section-md xl:text-section-xl"
+                {...CONTENT}
+              >
+                {trip.title}
+              </h1>
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-surface/80 md:text-lead">
+                <span className="inline-flex items-center gap-1.5">
                   <PinIcon className="size-4" />
+                  <span {...CONTENT}>{trip.destination.name}</span>
+                  <span aria-hidden="true">·</span>
                   <span>
-                    {t.rich("chips.pickup", {
-                      name: trip.pickup_area,
-                      area: (chunks) => <span {...CONTENT}>{chunks}</span>,
+                    {t.rich("metaBy", {
+                      name: agencyName,
+                      agency: (chunks) => (
+                        <span lang={agencyLang} dir="auto">
+                          {chunks}
+                        </span>
+                      ),
                     })}
                   </span>
-                </Chip>
+                </span>
+              </p>
+              {preview && (!durationText || !trip.pickup_area) && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {!durationText && missing("duration")}
+                  {!trip.pickup_area && missing("pickupArea")}
+                </div>
               )}
-              <Chip>
-                <ShieldIcon className="size-4" />
-                {t("chips.freeCancellation", { hours })}
-              </Chip>
-              {included.map((key) => (
-                <Chip key={key}>
-                  <CheckIcon className="size-4 text-success" />
-                  {t(`inclusion.${key}`)}
-                </Chip>
-              ))}
-            </ul>
-            {preview && (!durationText || !trip.pickup_area) && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {!durationText && missing("duration")}
-                {!trip.pickup_area && missing("pickupArea")}
-              </div>
-            )}
-          </div>
-
-          <div id={GALLERY_ID} className="order-1 lg:order-2 lg:mt-6">
-            <TripGallery items={gallery} title={trip.title} emptyNote={missing("photo")} />
-          </div>
-        </div>
-
-        {/* Summary and price: stacked on phones, one row with a price card on desktop. */}
-        <div className="mt-6 grid gap-6 px-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:px-0">
-          <div className="rounded-card bg-sand/30 p-5">
-            {trip.summary ? (
-              <p className="text-body text-ink" {...CONTENT}>
-                {trip.summary}
-              </p>
-            ) : (
-              missing("summary")
-            )}
-          </div>
-          <div className="flex flex-col gap-4 lg:rounded-card lg:border lg:border-ink-muted/20 lg:p-5 lg:shadow-card">
-            {priceBlock}
-            <div className="hidden flex-col gap-2 lg:flex">
-              {reserveButton("w-full")}
-              <p className="text-center text-small text-ink-muted">
-                {checkout && !preview ? t("dates.pickDate") : t("dates.hint")}
-              </p>
             </div>
           </div>
         </div>
+      </div>
 
-        <div className="mt-8 px-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10 lg:px-0">
-          <div className="flex flex-col gap-10">
-            <section
-              id="dates"
-              aria-labelledby="dates-title"
-              className="scroll-mt-20 flex flex-col gap-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <SectionHeading id="dates-title">{t("sections.dates")}</SectionHeading>
+      <div className="mx-auto max-w-[91.25rem] px-5 pt-5 md:px-7.5 lg:pt-12">
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_31.25rem] lg:items-start lg:gap-20">
+          <div className="flex min-w-0 flex-col gap-12 lg:gap-17.5">
+            {/* Round 4 AC-17: the first screen facts sit beside the sticky booking card on desktop. */}
+            <div>
+              {/* Round 4 AC-17: on phones the price block comes first so price and next date fit the first
+                screen; from lg the price sits in the sticky card instead. */}
+              <div className="mb-4 flex flex-col gap-3 rounded-card bg-muted p-5 lg:hidden">
+                {priceBlock()}
+                {/* Spec 0005 AC-25: the estimates note beside the estimate (the desktop card has its own). */}
+                {estimate && <RatesNote locale={locale} />}
+              </div>
+
+              {/* Round 4 AC-17: the next date in neutral ink (red stays for errors), and Compare out of
+                the booking path. */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {nextDeparture ? (
+                  <p className="text-small text-ink-muted">
+                    {tCard("nextDate", { date: formatCardDate(nextDeparture.departsAt, locale) })}
+                    <span aria-hidden="true"> · </span>
+                    <span
+                      className={
+                        nextDeparture.available <= platform.lowSeatsThreshold
+                          ? "font-semibold text-ink"
+                          : undefined
+                      }
+                    >
+                      {nextDeparture.available <= platform.lowSeatsThreshold
+                        ? tCard("seatsLow", {
+                            count: nextDeparture.available,
+                            seats: String(nextDeparture.available),
+                          })
+                        : tCard("seatsAvailable", {
+                            count: nextDeparture.available,
+                            seats: String(nextDeparture.available),
+                          })}
+                    </span>
+                  </p>
+                ) : (
+                  <span />
+                )}
                 {!preview && (
                   <CompareToggle
                     slug={trip.slug}
@@ -354,23 +364,45 @@ export async function TripPageView({
                   />
                 )}
               </div>
-              <DeparturePicker
-                tripId={trip.id}
-                initialDepartures={departures}
-                locale={locale}
-                adultPiasters={trip.price_per_person_piasters}
-                childPiasters={childPrice ? trip.child_price_per_person_piasters : null}
-                childMaxAge={childPrice ? trip.child_max_age : null}
-                fees={costs.mandatory.map((cost) => ({
-                  label: cost.label,
-                  amount: costAmount(cost),
-                }))}
-                live={!preview}
-                checkout={preview ? null : checkout}
-              />
-            </section>
+              <ul aria-label={t("chips.label")} className="mt-5 flex flex-wrap gap-2.5">
+                {durationText && (
+                  <Chip>
+                    <ClockIcon className="size-4" />
+                    {durationText}
+                  </Chip>
+                )}
+                {trip.pickup_area && (
+                  <Chip>
+                    <PinIcon className="size-4" />
+                    <span>
+                      {t.rich("chips.pickup", {
+                        name: trip.pickup_area,
+                        area: (chunks) => <span {...CONTENT}>{chunks}</span>,
+                      })}
+                    </span>
+                  </Chip>
+                )}
+                <Chip>
+                  <ShieldIcon className="size-4" />
+                  {t("chips.freeCancellation", { hours })}
+                </Chip>
+                {included.map((key) => (
+                  <Chip key={key}>
+                    <CheckIcon className="size-4 text-success" />
+                    {t(`inclusion.${key}`)}
+                  </Chip>
+                ))}
+              </ul>
+              {trip.summary ? (
+                <p className="mt-6 max-w-196 text-lead text-ink-muted lg:mt-8" {...CONTENT}>
+                  {trip.summary}
+                </p>
+              ) : (
+                <div className="mt-6">{missing("summary")}</div>
+              )}
+            </div>
 
-            <section aria-labelledby="itinerary-title" className="flex flex-col gap-4 lg:hidden">
+            <section aria-labelledby="itinerary-title" className="flex flex-col gap-5">
               <SectionHeading id="itinerary-title">{t("sections.itinerary")}</SectionHeading>
               {itinerary}
             </section>
@@ -481,7 +513,7 @@ export async function TripPageView({
 
             <section aria-labelledby="pickup-title" className="flex flex-col gap-4">
               <SectionHeading id="pickup-title">{t("sections.pickup")}</SectionHeading>
-              <dl className="flex flex-col gap-4 rounded-card bg-bg p-5">
+              <dl className="flex flex-col gap-4 rounded-card bg-muted p-5">
                 <div className="flex items-start gap-3">
                   <PinIcon className="mt-0.5 size-5 text-primary" />
                   <div>
@@ -556,7 +588,7 @@ export async function TripPageView({
               {/* Spec 0006 AC-6 (spec 0003 AC-21): logo, name, area, years operating, and a link to
                   the agency's page. Only "View agency" is a link, so the Verified Provider mark and its
                   explanation control sit beside the name (slice 08b, AC-18). Never a contact detail. */}
-              <div className="flex flex-wrap items-center gap-4 rounded-card border border-ink-muted/20 p-5">
+              <div className="flex flex-wrap items-center gap-4 rounded-card bg-muted p-5">
                 <AgencyLogo name={agencyName} logoPath={trip.agency.logo_path} size="md" />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <p className="text-small text-ink-muted">{t("agency.operatedBy")}</p>
@@ -591,73 +623,86 @@ export async function TripPageView({
               </div>
             </section>
 
-            {supportUrl ? (
-              <div className="rounded-card bg-bg px-5 py-2">
+            {/* Round 4 AC-20: the help block shows only with a support number (no "coming soon"). */}
+            {supportUrl && (
+              <div className="rounded-card bg-muted px-5 py-2 lg:hidden">
                 <SupportLink href={supportUrl} label={t("supportContact")} />
               </div>
-            ) : (
-              <p className="flex items-center gap-3 rounded-card bg-bg px-5 py-4 text-small text-ink-muted">
-                <ChatIcon className="size-5" />
-                {t("support")}
-              </p>
             )}
           </div>
 
+          {/* Round 4 AC-14: the sticky card IS the booking widget from lg; on phones only the fixed
+              bar and the sheet render from here. */}
           <aside
-            aria-labelledby="trip-details-title"
-            className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:rounded-card lg:bg-bg lg:p-5"
+            aria-label={t("sections.tripDetails")}
+            className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:rounded-card lg:bg-muted"
           >
-            <h2 id="trip-details-title" className="text-h2 font-bold text-ink">
-              {t("sections.tripDetails")}
-            </h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              <Chip>
-                <ShieldIcon className="size-4" />
-                {t("chips.freeCancellation", { hours })}
-              </Chip>
-            </ul>
-            <h3 className="mt-5 mb-3 border-t border-ink-muted/20 pt-4 text-body font-semibold text-ink">
-              {t("sections.itinerary")}
-            </h3>
-            {itinerary}
+            <div className="hidden flex-col gap-3 rounded-card bg-ink p-6 lg:flex">
+              {priceBlock(true)}
+            </div>
+            <BookingWidget
+              locale={locale}
+              preview={preview}
+              picker={{
+                tripId: trip.id,
+                initialDepartures: departures,
+                adultPiasters: trip.price_per_person_piasters,
+                childPiasters: childPrice ? trip.child_price_per_person_piasters : null,
+                childMaxAge: childPrice ? trip.child_max_age : null,
+                fees: costs.mandatory.map((cost) => ({
+                  label: cost.label,
+                  amount: costAmount(cost),
+                })),
+                checkout: preview ? null : checkout,
+              }}
+              priceSlot={
+                <>
+                  {price ? (
+                    <p className="flex flex-wrap items-baseline gap-x-1.5">
+                      <span className="text-body font-bold text-ink" dir="ltr">
+                        {price}
+                      </span>
+                      <span className="text-small text-ink-muted">{perUnit}</span>
+                    </p>
+                  ) : (
+                    <p className="text-small text-ink-muted">{t("price.missing")}</p>
+                  )}
+                  {estimate && (
+                    <p className="text-small text-ink-muted" dir="auto">
+                      {estimate}
+                    </p>
+                  )}
+                  {feesLine && (
+                    <a
+                      href="#extra-costs"
+                      className="relative w-fit text-small font-semibold text-primary underline underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {t("price.mandatoryFees")}
+                    </a>
+                  )}
+                </>
+              }
+            />
+            {(supportUrl || estimate) && (
+              <div className="hidden flex-col gap-3 border-t border-dashed border-ink/30 p-5 lg:flex">
+                {supportUrl && (
+                  <>
+                    <p className="font-display text-lead font-semibold text-ink">
+                      {t("helpTitle")}
+                    </p>
+                    <SupportLink href={supportUrl} label={t("supportContact")} />
+                  </>
+                )}
+                {estimate && <RatesNote locale={locale} />}
+              </div>
+            )}
           </aside>
         </div>
-      </div>
 
-      {/* Phones: sticky bottom bar with the price and Reserve Now (175326 pattern). In the admin
-          preview it sticks inside the preview frame instead of over the admin shell. */}
-      <div
-        className={`${preview ? "sticky" : "fixed inset-x-0"} bottom-0 z-20 border-t border-ink-muted/20 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-bar lg:hidden`}
-      >
-        {!preview && <CompareReserveRow />}
-        <div className="mx-auto flex max-w-page items-center justify-between gap-4">
-          <div className="flex min-w-0 flex-col">
-            {price ? (
-              <p className="flex flex-wrap items-baseline gap-x-1.5">
-                <span className="text-body font-bold text-ink" dir="ltr">
-                  {price}
-                </span>
-                <span className="text-small text-ink-muted">{perUnit}</span>
-              </p>
-            ) : (
-              <p className="text-small text-ink-muted">{t("price.missing")}</p>
-            )}
-            {estimate && (
-              <p className="text-small text-ink-muted" dir="auto">
-                {estimate}
-              </p>
-            )}
-            {feesLine && (
-              <a
-                href="#extra-costs"
-                className="relative w-fit text-small font-semibold text-primary underline underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                {t("price.mandatoryFees")}
-              </a>
-            )}
-          </div>
-          {reserveButton("shrink-0")}
-        </div>
+        {/* The reference's photo row under the tour; here the whole gallery (photos and videos). */}
+        <section aria-label={t("galleryTitle")} className="mt-12.5 lg:mt-17.5">
+          <TripGallery items={gallery} title={trip.title} emptyNote={missing("photo")} />
+        </section>
       </div>
     </article>
   );

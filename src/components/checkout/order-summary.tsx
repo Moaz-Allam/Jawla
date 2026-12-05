@@ -67,7 +67,7 @@ async function SummaryBody({ booking, locale }: Props) {
       <div className="flex flex-col gap-1 border-t border-ink-muted/20 pt-4">
         <p className="flex items-baseline justify-between gap-4">
           <span className="text-body font-semibold text-ink">{t("total")}</span>
-          <span className="text-h2 font-bold text-ink" dir="ltr">
+          <span className="font-display text-h3 font-semibold tracking-display text-ink" dir="ltr">
             {formatEgp(booking.totalPiasters, locale)}
           </span>
         </p>
@@ -75,7 +75,7 @@ async function SummaryBody({ booking, locale }: Props) {
       </div>
 
       {booking.mandatoryFees.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-card bg-sand/30 p-4">
+        <div className="flex flex-col gap-2 rounded-card bg-muted p-4">
           <p className="text-small font-semibold text-ink">{t("feesTitle")}</p>
           <ul className="flex flex-col gap-1.5 text-small">
             {booking.mandatoryFees.map((fee) => (
@@ -98,11 +98,14 @@ async function SummaryBody({ booking, locale }: Props) {
   );
 }
 
-/** Phones: a collapsible summary showing the total when closed. */
+/**
+ * Phones: a collapsible summary showing the total when closed. Open by default (spec 0013 AC-18): the
+ * tourist sees what they pay now and what is paid on the day before typing anything.
+ */
 export async function OrderSummaryCollapsible({ booking, locale }: Props) {
   const t = await getTranslations({ locale, namespace: "checkout.summary" });
   return (
-    <details className="group rounded-card border border-ink-muted/20 bg-surface lg:hidden">
+    <details open className="group rounded-card bg-muted lg:hidden">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2 text-body font-semibold text-ink">
           {t("show")}
@@ -125,7 +128,7 @@ export async function OrderSummaryCard({ booking, locale }: Props) {
   return (
     <section
       aria-labelledby="summary-title"
-      className="flex flex-col gap-4 rounded-card border border-ink-muted/20 bg-surface p-5 shadow-card"
+      className="flex flex-col gap-4 rounded-card border border-ink-muted/20 bg-muted p-5"
     >
       <h2 id="summary-title" className="text-body font-bold text-ink">
         {t("title")}

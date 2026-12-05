@@ -558,9 +558,10 @@ select throws_ok(
   '42501', null,
   'an agency login cannot upload a document'
 );
-select is_empty(
-  $$ update public.agencies set verified_at = now() where id = 'a0000000-0000-4000-8000-000000000901' returning id $$,
-  'an agency login cannot mark itself verified'
+select throws_ok(
+  $$ update public.agencies set verified_at = now() where id = 'a0000000-0000-4000-8000-000000000901' $$,
+  '42501', null,
+  'an agency login cannot mark itself verified (spec 0014: its row takes only a logo change)'
 );
 
 -- ---------------------------------------------------------------- anon (AC-18, AC-20)

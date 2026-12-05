@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaff } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { removeMediaFiles, unreferencedFiles } from "@/lib/media/server";
 import { moveInOrder } from "@/lib/trips/content";
@@ -21,10 +21,13 @@ import {
   setLogoSchema,
 } from "./schemas";
 
-// Agency profile, logo, and media actions (spec 0006 API surface, AC-7, AC-8). Each runs
-// requireAdmin first, writes with the admin's own session (RLS, the guards, and the audit log apply),
-// and returns expected refusals as codes. Files upload straight from the browser to a path prepared
-// here; the guard checks the stored file when the path is saved. No secret key is used.
+// Agency profile, logo, and media actions (spec 0006 API surface, AC-7, AC-8). Each checks the
+// caller first, writes with the caller's own session (RLS, the guards, and the audit log apply), and
+// returns expected refusals as codes. Files upload straight from the browser to a path prepared here;
+// the guard checks the stored file when the path is saved. No secret key is used.
+// Spec 0014: the logo and media actions also serve an agency login, for its own agency only (checked
+// here, and again by row level security, the storage policies, and the guards). The profile text
+// stays admin only.
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -39,6 +42,30 @@ function field(formData: FormData, name: string): string {
 
 function revalidateAdmin() {
   revalidatePath("/admin", "layout");
+  revalidatePath("/portal", "layout");
+}
+
+/**
+ * Spec 0014: an admin (any agency) or an agency login (its own agency only). With `agencyId` null
+ * (an action addressed by media id) any agency login passes here; row level security then limits it
+ * to its own rows.
+ */
+async function requireMediaEditor(agencyId: string | null) {
+  const guard = await requireStaff();
+  if (!guard.ok) return guard;
+  if (guard.staff.role === "admin") return guard;
+  const own = guard.staff.agency?.id ?? null;
+  if (guard.staff.role === "agency" && own !== null && (agencyId === null || agencyId === own)) {
+    return guard;
+  }
+  return fail("forbidden");
+}
+
+/** The agency id an input names, before validation (the schemas check it properly). */
+function inputAgencyId(input: unknown): string {
+  const value =
+    typeof input === "object" && input !== null ? (input as { agencyId?: unknown }).agencyId : null;
+  return typeof value === "string" ? value : "";
 }
 
 /** Removes the given files unless an agency media row or a logo still uses them. */
@@ -92,7 +119,7 @@ export async function updateAgencyProfile(
 export async function prepareAgencyLogoUpload(
   input: unknown,
 ): Promise<ActionResult<{ path: string }>> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(inputAgencyId(input));
   if (!guard.ok) return guard;
 
   const parsed = prepareLogoUploadSchema.safeParse(input);
@@ -114,7 +141,7 @@ export async function prepareAgencyLogoUpload(
  * guard refuses, the new upload is removed unless something already uses it.
  */
 export async function setAgencyLogo(input: unknown): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(inputAgencyId(input));
   if (!guard.ok) return guard;
 
   const parsed = setLogoSchema.safeParse(input);
@@ -157,7 +184,7 @@ export type PreparedAgencyUpload = { path: string; posterPath: string | null };
 export async function prepareAgencyMediaUpload(
   input: unknown,
 ): Promise<ActionResult<PreparedAgencyUpload>> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(inputAgencyId(input));
   if (!guard.ok) return guard;
 
   const parsed = prepareAgencyMediaSchema.safeParse(input);
@@ -190,7 +217,7 @@ export async function prepareAgencyMediaUpload(
 
 /** Records an uploaded file. On a refusal the uploaded files are removed unless something uses them. */
 export async function addAgencyMedia(input: unknown): Promise<ActionResult<{ id: string }>> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(inputAgencyId(input));
   if (!guard.ok) return guard;
 
   const parsed = addAgencyMediaSchema.safeParse(input);
@@ -221,7 +248,7 @@ export async function addAgencyMedia(input: unknown): Promise<ActionResult<{ id:
 
 /** Photos only; the caption is the photo's alt text on the agency page. */
 export async function updateAgencyMediaCaption(input: unknown): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(null);
   if (!guard.ok) return guard;
 
   const parsed = agencyMediaCaptionSchema.safeParse(input);
@@ -245,7 +272,7 @@ export async function updateAgencyMediaCaption(input: unknown): Promise<ActionRe
  * current order, then swaps the two neighbours. Only positions change, which writes no audit entry.
  */
 export async function moveAgencyMedia(input: unknown): Promise<ActionResult<{ order: string[] }>> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(null);
   if (!guard.ok) return guard;
 
   const parsed = moveAgencyMediaSchema.safeParse(input);
@@ -286,7 +313,7 @@ export async function moveAgencyMedia(input: unknown): Promise<ActionResult<{ or
 
 /** Deletes the row (audited), then its files. */
 export async function deleteAgencyMedia(input: unknown): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(null);
   if (!guard.ok) return guard;
 
   const mediaId = agencyMediaIdSchema.safeParse(

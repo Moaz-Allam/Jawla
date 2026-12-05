@@ -16,6 +16,20 @@ export const CANCELLED_STATUS: Record<
 };
 
 /**
+ * The last moment a tourist cancel still refunds in full: departure minus the booking's snapshotted
+ * free cancellation hours (strictly before it counts). The booking page shows it in Egypt time (spec
+ * 0013 round 4, AC-19).
+ */
+export function freeCancellationDeadline(departsAt: string, freeCancellationHours: number): Date {
+  return new Date(Date.parse(departsAt) - freeCancellationHours * 60 * 60 * 1000);
+}
+
+/** Whether a tourist cancel would still refund in full at `now` (the same strict line). */
+export function isFreeCancellationOpen(deadline: Date, now: Date = new Date()): boolean {
+  return now.getTime() < deadline.getTime();
+}
+
+/**
  * Brief §19: a customer cancel strictly earlier than `departsAt` minus the booking's free
  * cancellation hours refunds in full ("more than 24 hours", so exactly at the line is no refund),
  * later refunds nothing unless the admin ticks "Refund in full anyway"; an agency or Leal cancel
@@ -29,7 +43,7 @@ export function refundPercent(input: {
   now?: Date;
 }): 0 | 100 {
   if (input.initiator !== "customer") return 100;
-  const line = Date.parse(input.departsAt) - input.freeCancellationHours * 60 * 60 * 1000;
+  const line = freeCancellationDeadline(input.departsAt, input.freeCancellationHours).getTime();
   if ((input.now ?? new Date()).getTime() < line) return 100;
   return input.fullRefund ? 100 : 0;
 }

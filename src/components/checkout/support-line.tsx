@@ -20,7 +20,8 @@ export function SupportLink({ href, label }: { href: string; label: string }) {
 
 /**
  * Spec 0004 AC-31: "Contact support" on WhatsApp with the booking reference, when our support number
- * is set; otherwise the "coming soon" line. Never an agency contact.
+ * is set; otherwise nothing (spec 0013 round 4, AC-20: no "coming soon" dead ends). Never an agency
+ * contact.
  */
 export async function SupportLine({ reference, locale }: { reference: string; locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "checkout.support" });
@@ -28,6 +29,6 @@ export async function SupportLine({ reference, locale }: { reference: string; lo
     process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP,
     t("message", { reference }),
   );
-  if (!url) return <p className="text-small text-ink-muted">{t("soon")}</p>;
+  if (!url) return null;
   return <SupportLink href={url} label={t("contact")} />;
 }

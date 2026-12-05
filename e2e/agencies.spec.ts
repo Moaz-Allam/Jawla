@@ -94,7 +94,10 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   await card.getByRole("link", { name: agency.name }).click();
   await expect(visitor).toHaveURL(new RegExp(`/agencies/${agency.slug}$`));
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(agency.name);
-  await expect(visitor.getByText("Operating since 2004")).toBeVisible();
+  // The facts are label and value rows in the hero (spec 0013 DetailHero).
+  const facts = visitor.getByRole("region", { name: agency.name });
+  await expect(facts.getByRole("term").filter({ hasText: "Operating since" })).toBeVisible();
+  await expect(facts.getByRole("definition").filter({ hasText: "2004" })).toBeVisible();
   await expect(
     visitor.getByText("Small groups <b>only</b>, with guides from Dahab."),
   ).toBeVisible();
@@ -108,7 +111,9 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   // Arabic: right to left, Western digits, no sideways scroll (AC-14).
   await visitor.goto(`/ar/agencies/${agency.slug}`);
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(visitor.getByText("تعمل منذ 2004")).toBeVisible();
+  const factsAr = visitor.getByRole("region", { name: agency.name });
+  await expect(factsAr.getByRole("term").filter({ hasText: "تعمل منذ" })).toBeVisible();
+  await expect(factsAr.getByRole("definition").filter({ hasText: "2004" })).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // The trip page's agency block links to the page (AC-6). `/en/...`: the last page was Arabic.
@@ -120,12 +125,15 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   await expect(agencyBlock).toContainText("Operating since 2004");
   await expect(agencyBlock).toContainText("Dahab, South Sinai");
 
-  // Home and footer reach the list on phones; the header link waits for 640 pixels (AC-6).
+  // Home and footer reach the list on phones; the header link waits for 1280 pixels (AC-6; the
+  // phone Menu was removed, owner 2026-12-05).
   await visitor.goto("/en");
-  await expect(visitor.getByRole("link", { name: "See all agencies" })).toHaveAttribute(
-    "href",
-    "/agencies",
-  );
+  // The agencies spotlight's "See all agencies" pill (spec 0013 round 4, AC-21).
+  await expect(
+    visitor
+      .getByRole("region", { name: /agencies behind the trips/ })
+      .getByRole("link", { name: "See all agencies" }),
+  ).toHaveAttribute("href", "/agencies");
   await expect(
     visitor.getByRole("contentinfo").getByRole("link", { name: "All agencies" }),
   ).toHaveAttribute("href", "/agencies");
@@ -202,4 +210,36 @@ test("an agency with no visible trip keeps its page but is neither indexed nor l
   await visitor.goto("/agencies?page=99999");
   await expect(visitor).toHaveURL(/\/agencies(\?page=\d+)?$/);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Agencies in Egypt");
+});
+
+// Spec 0014: an agency adds its own logo and photo from the portal; they go live on its page at once.
+test("an agency uploads its own logo and photo from the portal (spec 0014)", async ({
+  browser,
+}) => {
+  const agency = await freshAgencyLogin("selfmedia");
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, agency.email, agency.password);
+  await expectPath(page, "/portal");
+  await page.goto("/portal/profile");
+
+  const logo = page.getByRole("region", { name: "Your logo" });
+  await logo.locator('input[type="file"]').setInputFiles(FIXTURE_PHOTO);
+  await expect(logo.getByText("Logo saved.")).toBeVisible({ timeout: 20_000 });
+
+  const media = page.getByRole("region", { name: "Photos and videos" });
+  await media.locator('input[type="file"][multiple]').setInputFiles(FIXTURE_PHOTO);
+  await expect(media.getByText("trip-photo.jpg: Upload complete.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await media.getByLabel("Caption (alt text)").fill("Our boat in Hurghada");
+  await media.getByRole("button", { name: "Save caption" }).click();
+  await expect(media.getByText("Caption saved.")).toBeVisible();
+
+  // Live at once on the public page: the photo in the header collage, the logo beside the name.
+  const visitor = await (await browser.newContext({ viewport: PHONE })).newPage();
+  await visitor.goto(`/agencies/${agency.slug}`);
+  await expect(visitor.getByRole("button", { name: /Our boat in Hurghada/ })).toBeVisible();
+  await expect(
+    visitor.locator(`img[src*="${agency.agencyId}"][src*="logo-"]`).first(),
+  ).toBeAttached();
 });

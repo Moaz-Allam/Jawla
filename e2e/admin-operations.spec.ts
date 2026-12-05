@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { makeSettlementEligible } from "./support/db";
 import {
   fillDetails,
+  openTripDates,
   outboxEmail,
   payAndOpenProvider,
   providerAction,
@@ -96,11 +97,8 @@ test("an admin finds, notes, and cancels a booking with a refund, and marks anot
   await expect(page.getByRole("region", { name: "Settlement" })).toContainText("Booking refunded");
 
   // Seats are back on the public trip page (rule 1), and the tourist got the email.
-  await visitor.goto(`/trips/${trip.slug}`);
   await expect(
-    visitor
-      .getByRole("group", { name: "Choose a date" })
-      .getByRole("button", { name: /9 seats available/ }),
+    (await openTripDates(visitor, trip.slug)).getByRole("button", { name: /9 seats available/ }),
   ).toBeVisible();
   const email = await outboxEmail(cancelled, "cancellation");
   expect(email.to).toBe("mona@example.com");

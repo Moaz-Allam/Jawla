@@ -77,6 +77,36 @@ export function ChevronStartIcon({ className = "size-5", ...props }: IconProps) 
   );
 }
 
+/** Four squares: the public header's Menu button (spec 0013). */
+export function GridIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="4" y="4" width="6" height="6" rx="1.5" />
+      <rect x="14" y="4" width="6" height="6" rx="1.5" />
+      <rect x="4" y="14" width="6" height="6" rx="1.5" />
+      <rect x="14" y="14" width="6" height="6" rx="1.5" />
+    </Icon>
+  );
+}
+
+/** Three lines: the header's Menu button (spec 0013 round 4, AC-24). */
+export function MenuIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </Icon>
+  );
+}
+
+/** Diagonal "go" arrow (up and toward the end of the line); mirrors in Arabic. Spec 0013. */
+export function ArrowEndIcon({ className = "size-5", ...props }: IconProps) {
+  return (
+    <Icon className={`rtl:-scale-x-100 ${className}`} {...props}>
+      <path d="M7 17 17 7M9 7h8v8" />
+    </Icon>
+  );
+}
+
 export function ArrowUpIcon(props: IconProps) {
   return (
     <Icon {...props}>

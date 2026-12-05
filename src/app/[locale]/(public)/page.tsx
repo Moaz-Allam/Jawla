@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import { CompareBar } from "@/components/compare/compare-bar";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { hasLocale } from "next-intl";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { HomepageViewed } from "@/components/discovery/discovery-events";
+import {
+  DestinationTiles,
+  FeaturedTrips,
+  HomeHero,
+  SupportBand,
+} from "@/components/discovery/home-sections";
+import { PublicFooter } from "@/components/public/public-footer";
+import { PublicHeader } from "@/components/public/public-header";
+import { brand } from "@/config/brand";
+import { platform } from "@/config/platform";
+import { routing } from "@/i18n/routing";
+import { AgencySpotlightSection } from "@/components/public/story-sections";
+import { agencySpotlights, destinationsWithTrips, featuredRow } from "@/lib/discovery/home";
+import { loadCardDepartures, loadHeroImagePath, loadVisibleTrips } from "@/lib/discovery/queries";
+import { pageMetadata } from "@/lib/discovery/seo";
+import { mediaUrl } from "@/lib/trips/media-url";
+
+type Props = { params: Promise<{ locale: string }> };
+
+// The home page (spec 0005 AC-9 to AC-12, order from spec 0013 round 4, AC-21, trimmed by the owner on
+// 2026-12-05): hero with search, featured trips, destinations, the agencies, and support (only with a
+// number). A section with nothing to show is left out. Rendered on every request, so a featured change or an unpublish shows at once.
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: "discovery.home" });
+  const tHome = await getTranslations({ locale, namespace: "home" });
+  const hero = await loadHeroImagePath();
+  return pageMetadata({
+    locale,
+    brandName: brand.name[locale],
+    title: t("metaTitle", { brand: brand.name[locale] }),
+    description: `${tHome("tagline")} ${t("supporting")}`,
+    path: "/",
+    search: "",
+    indexable: true,
+    ogImage: hero ? { url: mediaUrl(hero) } : null,
+  });
+}
+
+export default async function HomePage({ params }: Props) {
+  await connection();
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  setRequestLocale(locale);
+
+  const [trips, heroImagePath] = await Promise.all([loadVisibleTrips(), loadHeroImagePath()]);
+  const featured = featuredRow(trips, platform.homeFeaturedCount);
+  const next = await loadCardDepartures(featured.map((trip) => trip.id));
+  const allDestinations = destinationsWithTrips(trips);
+  const destinations = allDestinations.slice(0, platform.homeDestinationsMax);
+  const spotlightAgencies = agencySpotlights(trips, locale, platform.homeAgenciesMax);
+  // The admin's hero photo first; without one the hero shows the owner's photo.
+  const heroSrc = heroImagePath ? mediaUrl(heroImagePath) : null;
+
+  return (
+    <>
+      {/* Spec 0013 AC-6: the header sits over the hero photo. */}
+      <PublicHeader locale={locale} overlay />
+      <main className="relative flex flex-1 flex-col">
+        {/* Spec 0013 round 4, AC-21: a marketplace order. Search, then trips to book, then where to
+            go, then who runs the trips. */}
+        <HomeHero locale={locale} heroImageSrc={heroSrc} />
+        <FeaturedTrips locale={locale} trips={featured} nextByTrip={next} />
+        <DestinationTiles locale={locale} destinations={destinations} />
+        <AgencySpotlightSection locale={locale} agencies={spotlightAgencies} />
+        <SupportBand
+          locale={locale}
+          wrapperClassName="flex w-full justify-center bg-peach px-5 py-10 md:px-7.5 md:py-16"
+        />
+      </main>
+      {/* Owner 2026-12-05: the footer photo fades from the peach agencies band above it. */}
+      <PublicFooter locale={locale} destinations={allDestinations} fade="peach" />
+      {/* Spec 0008 AC-3: the comparison bar, after the footer so its spacer keeps the end reachable. */}
+      <CompareBar />
+      <HomepageViewed locale={locale} />
+    </>
+  );
+}
