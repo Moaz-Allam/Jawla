@@ -59,7 +59,10 @@ function from(table: string) {
   };
 }
 
-const supabase = { from, storage: { from: () => ({ remove: removed }) } };
+const supabase = {
+  from,
+  storage: { from: () => ({ remove: removed, list: async () => ({ data: [], error: null }) }) },
+};
 
 // Spec 0014: the caller's role and agency for the logo and media actions (admin by default).
 const caller = { role: "admin" as "admin" | "agency", agencyId: null as string | null };

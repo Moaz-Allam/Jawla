@@ -64,3 +64,40 @@ export async function unreferencedFiles(
 
   return files.filter((file) => !used.has(file));
 }
+
+/** An agency upload left unused this long is abandoned (spec 0014 security review). */
+export const STALE_AGENCY_UPLOAD_MS = 60 * 60 * 1000;
+
+/**
+ * Removes the agency's own unused files older than an hour. Called before every new upload: the
+ * database lets an agency login hold only 4 unused files (spec 0014 security review), so an upload
+ * abandoned halfway must not keep its place for long. Best effort: a failure is logged and never
+ * blocks the upload, and the storage delete policy refuses any file still in use.
+ */
+export async function removeStaleAgencyUploads(
+  supabase: Client,
+  agencyId: string,
+  now: number = Date.now(),
+): Promise<void> {
+  try {
+    const folder = `agencies/${agencyId}`;
+    const { data, error } = await supabase.storage.from("media").list(folder, { limit: 100 });
+    if (error) throw new Error(error.name);
+    const stale = data
+      .filter((file) => {
+        const created = file.created_at ? Date.parse(file.created_at) : NaN;
+        return (
+          file.id !== null && Number.isFinite(created) && now - created > STALE_AGENCY_UPLOAD_MS
+        );
+      })
+      .map((file) => `${folder}/${file.name}`);
+    await removeMediaFiles(supabase, await unreferencedFiles(supabase, stale, "agency"), {
+      agencyId,
+    });
+  } catch (error) {
+    logger.warn("media: stale upload cleanup failed", {
+      agencyId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}

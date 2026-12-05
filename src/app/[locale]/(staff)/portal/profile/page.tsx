@@ -132,6 +132,9 @@ export default async function PortalProfile({ params }: Props) {
             </h2>
             <AgencyLogoField agencyId={agencyId} logoPath={profile.logoPath} />
           </section>
+          <p className="rounded-card bg-surface p-4 text-small text-ink shadow-card">
+            {t("profile.mediaRule", { brand: brandName })}
+          </p>
           <MediaManager
             owner={{ kind: "agency", id: agencyId }}
             title={profile.name}

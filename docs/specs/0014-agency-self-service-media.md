@@ -1,6 +1,7 @@
 # 0014: Agency self service logo, photos, and videos
 
-Status: In Progress (built 2026-12-05 on `redesign/0013-customer-pages`; security review owed)
+Status: Accepted (merged 2026-12-05 in PR #29; security review 2026-12-05, fixes in migration
+`20261205171121_agency_upload_limits.sql`)
 
 ## Why
 
@@ -45,7 +46,14 @@ photos, and videos from the portal, **live at once** (no approval step); admins 
 - Portal: `src/app/[locale]/(staff)/portal/profile/page.tsx` adds the logo and media sections.
 - e2e: `e2e/agencies.spec.ts` "an agency uploads its own logo and photo from the portal".
 
-## Owed
+## Security review (2026-12-05)
 
-- Fresh security review (RLS, storage policies, guards) before merge.
-- The migration goes live on the cloud project with the merge (Supabase GitHub integration).
+`docs/reviews/2026-12-05-0014-security-review.md`: no critical or high findings. Fixed in migration
+`20261205171121_agency_upload_limits.sql` and pgTAP `083`:
+
+- An agency login holds at most 4 unused files in its folder. The prepare actions remove its unused
+  files older than an hour.
+- No upload is accepted under a name a media row or logo uses.
+- The portal states the media contact rule.
+
+Owner decision 2026-12-05: no admin review list; agency media stays live at once.

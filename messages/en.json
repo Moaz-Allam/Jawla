@@ -608,7 +608,8 @@
       "contactPerson": "Contact person",
       "notSet": "Not set",
       "changeNote": "To change these, message the {brand} team. You can change your logo, photos, and videos yourself below.",
-      "logoTitle": "Your logo"
+      "logoTitle": "Your logo",
+      "mediaRule": "Your logo, photos, videos, and captions go live at once. They must not show a phone number, an email address, a web address, a social media handle, or a QR code: the {brand} team removes media that does."
     },
     "pagination": {
       "label": "Pages",
