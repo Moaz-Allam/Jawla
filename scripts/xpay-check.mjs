@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm run xpay:check -- --env <env file> [--origin https://leal.world]`
+// `npm run xpay:check -- --env <env file> [--origin https://leal.world] [--live]`
 // Spec 0015 AC-6: the owner's read only check of the XPay account behind a key. Reads
 // XPAY_SECRET_KEY, XPAY_WEBHOOK_SECRET, XPAY_API_BASE, and PAYMENT_PROVIDER from the given file,
 // calls GET /account and GET /webhook-endpoints, and prints one PASS or FAIL line per check. It never
@@ -27,8 +27,11 @@ export const REQUIRED_METHODS = ["card", "valu"];
 const pass = (name, detail = "") => ({ ok: true, name, detail });
 const failed = (name, detail) => ({ ok: false, name, detail });
 
-/** Checks of the env file alone. Never echoes a value. */
-export function checkSettings(env) {
+/**
+ * Checks of the env file alone. Never echoes a value. `live`: gate G3, a live key is expected (and a
+ * test key fails); without it a live key fails, so nobody checks a live key by accident.
+ */
+export function checkSettings(env, live = false) {
   const key = env.XPAY_SECRET_KEY ?? "";
   const mode = key.startsWith("sk_test_") ? "test" : key.startsWith("sk_live_") ? "live" : null;
   const results = [
@@ -45,7 +48,12 @@ export function checkSettings(env) {
       ? pass("XPAY_WEBHOOK_SECRET is a signing secret")
       : failed("XPAY_WEBHOOK_SECRET is a signing secret", "it must start with whsec_"),
   ];
-  if (mode === "live") results.push(failed("Test mode before gate G3", "this is a live key"));
+  if (!live && mode === "live") {
+    results.push(failed("Test mode before gate G3", "this is a live key; pass --live at G3"));
+  }
+  if (live && mode === "test") {
+    results.push(failed("Live key for gate G3", "--live was passed but this is a test key"));
+  }
   // A badly copied key, described without echoing it: spaces, quotes, the dashboard's masked form.
   const problems = [];
   if (/\s/.test(key)) problems.push("contains a space or line break");
@@ -63,7 +71,7 @@ export function checkSettings(env) {
 }
 
 /** Checks of GET /account. */
-export function checkAccount(status, body, mode) {
+export function checkAccount(status, body, mode, live = false) {
   if (status !== 200) {
     const code = body?.error?.code ? ` (${body.error.code})` : "";
     return [failed("XPay accepts the key", `GET /account answered ${status}${code}`)];
@@ -77,6 +85,16 @@ export function checkAccount(status, body, mode) {
       ? pass("Key type and mode", `${body.apiKey.type}, ${keyMode}`)
       : failed("Key type and mode", `XPay says ${body.apiKey?.type ?? "?"}, ${keyMode ?? "?"}`),
   );
+  if (live) {
+    results.push(
+      body.livePaymentsEnabled === true
+        ? pass("Account approved for live payments")
+        : failed(
+            "Account approved for live payments",
+            "XPay has not activated live payments (KYC)",
+          ),
+    );
+  }
   const egp = (body.supportedCurrencies ?? []).find((c) => c.code === "EGP");
   const methods = egp?.paymentMethodTypes ?? [];
   const missing = REQUIRED_METHODS.filter((m) => !methods.includes(m));
@@ -142,13 +160,13 @@ async function getJson(fetchImpl, apiBase, key, path) {
 }
 
 /** Runs every check. Returns the result lines. */
-export async function runChecks(env, origin, fetchImpl = fetch) {
-  const { results, key, mode } = checkSettings(env);
+export async function runChecks(env, origin, fetchImpl = fetch, live = false) {
+  const { results, key, mode } = checkSettings(env, live);
   if (!mode) return results;
   const apiBase = (env.XPAY_API_BASE || "https://api.xpay.app").replace(/\/+$/, "");
   try {
     const account = await getJson(fetchImpl, apiBase, key, "/account");
-    results.push(...checkAccount(account.status, account.body, mode));
+    results.push(...checkAccount(account.status, account.body, mode, live));
     if (account.status === 200) {
       const hooks = await getJson(fetchImpl, apiBase, key, "/webhook-endpoints");
       results.push(...checkWebhooks(hooks.status, hooks.body, mode, origin));
@@ -161,7 +179,11 @@ export async function runChecks(env, origin, fetchImpl = fetch) {
 
 async function main() {
   const { values } = parseArgs({
-    options: { env: { type: "string" }, origin: { type: "string", default: "https://leal.world" } },
+    options: {
+      env: { type: "string" },
+      origin: { type: "string", default: "https://leal.world" },
+      live: { type: "boolean", default: false },
+    },
     strict: true,
   });
   if (!values.env) {
@@ -170,7 +192,7 @@ async function main() {
   }
   const origin = values.origin.replace(/\/+$/, "");
   const env = parseEnv(readFileSync(values.env, "utf8"));
-  const results = await runChecks(env, origin);
+  const results = await runChecks(env, origin, fetch, values.live);
   for (const r of results)
     console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}${r.detail ? `: ${r.detail}` : ""}`);
   const failures = results.filter((r) => !r.ok).length;

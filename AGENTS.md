@@ -1,8 +1,8 @@
 # AGENTS.md
 
 **Leal** (`leal.world`): pilot marketplace connecting tourists with Egyptian tourism agencies: browse, compare, hold seats,
-pay in EGP, instant confirmation. Launch **November 28, 2026** (owner, 2026-11-20; Q26 closed): positions
-11, 12, gate G2, and 13 before it, and XPay test mode verified end to end (done 2026-12-05). Priority: working
+pay in EGP, instant confirmation. Launch **December 6, 2026** (owner, 2026-12-05; November 28 passed): 14 (tourist accounts), 13, and G3 (live XPay keys and webhook, test data wiped) before it.
+XPay test mode verified end to end 2026-12-05; the XPay account is approved for live payments. Priority: working
 transactions > perfect design > advanced features.
 Product brief: `docs/brief/pilot-features.md`.
 
@@ -18,7 +18,7 @@ account, a paid booking confirmed through the signed webhook, a decline, and a r
 currency; spec 0005 in two slices): slice 06a merged 2026-10-14 (PR #11, after verify and a fresh
 review; its migrations `discovery` and `site_settings_read_grants` are on the cloud project); slice 06b
 merged 2026-11-10 (PR #14, on the local merge gate; its migration `display_currency` is on the cloud
-project, and no estimates show until the owner adds the Vault secret `fx_refresh_url`, S15). Terms and
+project; the owner added the Vault secret `fx_refresh_url` on 2026-12-05, S15). Terms and
 privacy pages merged 2026-11-07 (PR #13). Position 08a (agency pages; spec 0006 slice 08a) merged
 2026-11-19 (PR #16, after fresh slice and security reviews in `docs/reviews/`; migrations `agency_media`
 and `agency_contact_rule_names` are on the cloud project). Position 07 (agency portal; spec 0007) merged 2026-11-19
@@ -29,14 +29,14 @@ slice 08b) merged 2026-11-20 (PR #21, after fresh reviews; migration `agency_ver
 project; wording owner approved 2026-11-20; follow-up migration `verification_approval_requires_checks`:
 Approved needs every requirement checked). Position 11 (admin operations; spec 0009) merged 2026-11-29
 (PR #23, after fresh reviews and the first green CI since the repo went public; migration
-`admin_operations` is on the cloud project). The November 28 launch date passed; a new date is owed.
+`admin_operations` is on the cloud project). The November 28 launch date passed; the new date is December 6, 2026.
 Position 12 (support links and analytics audit; spec 0010) merged 2026-11-29 (PR #24; no migration;
-the AC-7 live PostHog check waits on S9). Gate G2's admin two step login (spec 0011) merged 2026-11-30
+AC-7 live PostHog check passed 2026-12-05). Gate G2's admin two step login (spec 0011) merged 2026-11-30
 (PR #26, after fresh slice and security reviews and their fixes; migration `admin_two_step` is on the
 cloud project, applied by the Supabase GitHub integration on the merge; the owner set up their
 authenticator the same day). Customer pages redesign (spec 0013, Travelio taste, owner 2026-11-30)
 merged 2026-12-05 (PR #29): customer routes moved to `src/app/[locale]/(public)/` with
-scoped tokens (`ui-tokens.md` → Public surface); on the same branch, spec 0014 (agencies upload their own logo, photos, and videos from the portal; migration `agency_self_media`; merged 2026-12-05 in PR #29; security review fixes in migration `agency_upload_limits` on `security/0014-review-fixes`). Next: the rest of G2, 13. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
+scoped tokens (`ui-tokens.md` → Public surface); on the same branch, spec 0014 (agencies upload their own logo, photos, and videos from the portal; migration `agency_self_media`; merged 2026-12-05 in PR #29; security review fixes merged 2026-12-05 in PR #30, migration `agency_upload_limits` on the cloud project). Spec 0015 (XPay test mode end to end, no polling, `xpay:check`) merged 2026-12-05 in PR #31. Gate G2 passed 2026-12-05 (spec 0010 AC-7 live PostHog check; PostHog discards client IPs). Next: 14, 13, G3. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model, admin two step login, and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
@@ -75,7 +75,7 @@ Never add a dependency without pinning its exact version and recording it here.
 | `npm run test:e2e` | Starts local Supabase if needed, builds with LOCAL values, seeds random per run passwords, runs Playwright at 390px (EN + AR). `-- --skip-build` reuses the last build (only if it was made by this command). Locally pass `-- --workers=2`: more workers time out under load |
 | `npm run db:seed` | LOCAL only: admin `admin@leal.local` (with a verified authenticator on the fixed public test key it prints), "Demo Agency" + its login; prints new passwords (or uses `SEED_ADMIN_PASSWORD` / `SEED_AGENCY_PASSWORD`) |
 | `npm run admin:create -- --env <file> --email <e> --name <n> [--production]` | Owner: creates an admin (first one on a project). Prints the target host; needs `--production` for a cloud project; prints the temporary password once |
-| `npm run xpay:check -- --env <file>` | Owner: read only check of the XPay account behind a key (spec 0015): key accepted and in test mode, card and ValU for EGP, webhook endpoint and its 7 events. Never prints a key; exits 1 on a failed check |
+| `npm run xpay:check -- --env <file> [--live]` | Owner: read only check of the XPay account behind a key (spec 0015): key accepted and in test mode (with `--live` at G3: a live key and an account approved for live payments), card and ValU for EGP, webhook endpoint and its 7 events. Never prints a key; exits 1 on a failed check |
 | `npm run admin:reset-two-step -- --env <file> --email <e> [--production]` | Owner: restores an admin who lost their authenticator (spec 0011): deletes their factors, ends their sessions, then audits. Prints the target host; needs `--production` for a cloud project. They set up again at next sign in |
 | `npm run db:start` / `db:stop` | Local Supabase in Docker, ports **553xx** (careery's stack keeps 543xx) |
 | `npm run db:env` | Writes LOCAL Supabase URL/keys to `.env.development.local` (dev never hits prod) |
@@ -193,7 +193,7 @@ To update a vendored skill: re-review the diff between the pinned commit and the
 |---|---|---|
 | Supabase | Docs search, advisors, logs, reading project state. Use only the Jawla org's projects; org "Moaz" projects (quraan, careery) belong to other work | Write tools (`create_project`, `apply_migration`, `execute_sql`, `deploy_edge_function`, branches, anything with cost) **only when the owner asks in chat**. Schema changes go through migration files, never `execute_sql` |
 | Vercel | Hosting: deploy status, build/runtime logs | Project creation, deploys, env changes, domains, purchases only when the owner asks |
-| PostHog | Analytics events (brief §38), session replay, server logs; US-cloud project | Writes only when the owner asks |
+| PostHog | Analytics events (brief §38), session replay, server logs; US-cloud project 631004 ("Default project"), session connector `posthog-leal` (user scope in this config dir, never in committed files); client IPs discarded | Writes only when the owner asks |
 | Sentry | Error monitoring, EU org `jawla-i1`, project `jawla` (existing orgs `careery-ww`, `moaz-gu` belong to other projects; don't use them) | Writes only when the owner asks |
 
 Other connected servers (Shopify, Tally, Typeform, Drive, docs) are unrelated to this project; don't use

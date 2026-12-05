@@ -1,7 +1,7 @@
 # 0015. XPay test mode end to end
 
 **Date**: 2026-12-05
-**Status**: In Progress
+**Status**: Accepted (merged 2026-12-05, PR #31)
 
 **AC-7 passed 2026-12-05** on `leal.world` against the owner's new XPay test account (`xpay:check` all
 passed). Booking `BK-SQAEQ4` was paid: the signed `/api/webhooks/xpay` call was answered 200 and the

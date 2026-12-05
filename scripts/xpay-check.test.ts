@@ -51,6 +51,12 @@ describe("xpay:check", () => {
     const bad = checkSettings({ XPAY_SECRET_KEY: "pk_test_SECRETVALUE", XPAY_WEBHOOK_SECRET: "x" });
     expect(bad.results.filter((r: { ok: boolean }) => !r.ok)).toHaveLength(3);
     expect(JSON.stringify(bad.results)).not.toMatch(/SECRETVALUE/);
+    const liveAtG3 = checkSettings({ ...env, XPAY_SECRET_KEY: "sk_live_x" }, true);
+    expect(liveAtG3.results.filter((r: { ok: boolean }) => !r.ok)).toHaveLength(0);
+    const testAtG3 = checkSettings(env, true);
+    expect(testAtG3.results).toContainEqual(
+      expect.objectContaining({ ok: false, name: "Live key for gate G3" }),
+    );
     const live = checkSettings({ ...env, XPAY_SECRET_KEY: "sk_live_x" });
     expect(live.results).toContainEqual(
       expect.objectContaining({ ok: false, name: "Test mode before gate G3" }),
@@ -61,6 +67,16 @@ describe("xpay:check", () => {
       detail: expect.stringMatching(/space.*masked/),
     });
     expect(JSON.stringify(masked.results)).not.toMatch(/ab|12/);
+  });
+
+  it("with --live, requires the account to be approved for live payments (G3)", () => {
+    const liveAccount = { ...account, apiKey: { type: "SECRET", mode: "live" } };
+    const notYet = checkAccount(200, { ...liveAccount, livePaymentsEnabled: false }, "live", true);
+    expect(notYet).toContainEqual(
+      expect.objectContaining({ ok: false, name: "Account approved for live payments" }),
+    );
+    const approved = checkAccount(200, { ...liveAccount, livePaymentsEnabled: true }, "live", true);
+    expect(approved.every((r: { ok: boolean }) => r.ok)).toBe(true);
   });
 
   it("names a missing payment method and a refused key", () => {

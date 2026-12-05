@@ -1,7 +1,7 @@
 # 0010. Support links and analytics audit (position 12)
 
 **Date**: 2026-11-29
-**Status**: In Progress
+**Status**: Accepted (AC-7 live check passed 2026-12-05; recorded in the progress tracker)
 
 ## Summary
 
