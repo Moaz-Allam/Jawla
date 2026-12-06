@@ -36,6 +36,7 @@ select is(
     'checkout_save_details(p_booking_id uuid, p_email text, p_phone text, p_nationality text, p_travelers jsonb): service_role',
     'checkout_start_payment(p_booking_id uuid, p_provider text, p_max_attempts integer, p_hold_minutes integer, p_min_window_minutes integer): service_role',
     'consume_rate_limit(p_key text, p_max integer, p_window_seconds integer): service_role',
+    'delete_my_account(): authenticated',
     'end_user_sessions(p_user_id uuid): service_role',
     'is_tourist_email(p_email text): service_role',
     'my_booking_access(p_reference text): authenticated',

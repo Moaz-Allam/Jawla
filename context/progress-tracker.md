@@ -746,11 +746,43 @@ in `project-overview.md` §6).*
   - Owner reported the S18 steps before the merge done (2026-12-06). Supabase's email templates need
     no change: tourist codes come from `generateLink`, which sends nothing, and go out through our
     email door.
-- **Next:** owner turns "Require current password" on (S18 step 6), tries My bookings on
-  production with their own email, and checks the first purge run (S18 step 7). Then 13, then G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
+- **2026-12-06:** Position 14b (spec 0016, owner design request the same day: "Build it as written",
+  before G3 and launch) built on `pos/14b-account-settings`, not committed yet:
+  - "Sign in" replaces "Find a trip" and the My bookings link in the header; `/sign-in` ("Sign in or
+    create an account") returns to `next`; a tourist gets a profile menu (email, My bookings, Match
+    marked Soon, Settings, Sign out back to the page); staff get "Staff area".
+  - Settings at `/account`: email (read only), email language (sign in emails), currency kept on the
+    account (follows to a new browser at sign in), sign out everywhere, delete account
+    (`api.delete_my_account()`, audited as actor role `tourist`; bookings stay).
+  - My bookings lost its "Signed in as" card and the email in its empty text.
+  - The currency picker is a full screen window with 31 currencies (Popular row first); migration
+    `account_settings` widens `fx_rates` and gives each currency its own first rate bounds.
+  - Match: "people who match your vibe" (owner), Arabic «توافق»; only the menu item for now.
+  - Checks: typecheck, lint, lint:rtl, format:check; unit 1198/1198; pgTAP 1266/1266 after
+    `db:reset`; local production build; e2e specs load (54 tests) but run on GitHub Actions only. A
+    local walkthrough at 390 and 1280 px (EN and AR, screenshots) covered every flow.
+  - The build caught one slip before review: the new strings had overwritten the staff password
+    page's `account` namespace; they now live in `touristAccount`.
+  - Fresh slice and security reviews (`docs/reviews/2026-12-06-0016-*.md`): slice 1 Critical, 3
+    Major, 7 Minor; security no Critical to Medium, 1 confirmed Low, 2 likely Lows, 5 guardrails.
+    Fixed: the first rates refresh after the merge would have been ignored (C1: the feed still has the
+    stored USD, EUR, GBP time); `/account` counted as a staff page and stopped recording; a banned
+    tourist could delete the account and start again clean (the guard is now `tourist_email()`);
+    deleting now also clears Supabase Auth's own log of the account (best effort, warning if not);
+    cookies cleared if the local sign out fails; the Sign in link's `next` drops credential keys;
+    currency cards disabled while sending; tests for each. Spec amended: AC-1 (claims only), AC-13
+    (role label and entity filter). After the fixes: unit 1206/1206, pgTAP 1275/1275 after
+    `db:reset`, typecheck, lint, lint:rtl, format:check.
+  - Owner answers the same day (Q29): the new privacy line on `/sign-in` approved; no fresh code
+    before deleting an account. Commit and CI approved.
+  - Owner reported S18 step 6 done ("Require current password" on) and a real sign in on
+    leal.world tried (2026-12-06).
+- **Next:** owner checks the first purge run (S18 step 7; it also proves on the cloud that a
+  migration-role function can delete an auth user, which delete account relies on). 14b: CI on
+  GitHub Actions, then merge. Then 13, then G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
   wiped, staging). Launch 2026-12-06.
 
-  Open owner calls: Q28 b to e (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
+  Open owner calls: Q28 b to d (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
   page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
   preview branch needs its hostname on the Turnstile widget (free plan: 10).
 
@@ -831,6 +863,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-06 | **Spec 0016 (position 14b):** "Sign in" and a profile menu (My bookings, Match marked Soon, Settings, Sign out) replace "Find a trip" and the My bookings link; `/sign-in` page; Settings at `/account` (email language, saved currency, sign out everywhere, delete account; bookings stay); My bookings without the email; full screen currency window with 31 currencies. Match = "people who match your vibe". Built before G3 and launch. Review answers (Q29): the new `/sign-in` privacy line approved; no fresh emailed code before deleting an account | Owner | spec 0016 |
 | 2026-12-05 | **Home trimmed further, all buttons blue, agency card photos:** remove "How booking works" (steps and trust facts) and the closing band from home; every customer button `primary` blue; home hero = owner photo unless an admin hero is set; agency cards show the newest trip cover. **e2e on GitHub Actions only**, repo made public for the run, private after | Owner (asked in chat) | 0013 AC-21 amended, AGENTS.md |
 | 2026-12-05 | **Spec 0013 round 4 (customer UX):** Travelio look kept, marketplace booking flow. Round 4 lives in spec 0013 (same branch and PR). Home order hero, featured trips, destinations, how booking works (with the trust facts), agencies spotlight, support band (only with a number), explore band; promise tiles, numbers band (stays on About), and tilted destination strip leave home. Support blocks hidden until `NEXT_PUBLIC_SUPPORT_WHATSAPP` is set (no "coming soon"). Nationality: "Most chosen" group, then A to Z. Phone booking in a bottom sheet; compact trip hero with the price on the first screen; list filters apply in place on change. Then "consistent through all pages": one header, three templates, token type scale | Owner (picked in chat) | [0013](../docs/specs/0013-customer-pages-redesign.md) Round 4 |
 | 2026-11-30 | **Spec 0013 round 2**: every reference section adapted (table in the spec); new pages `/destinations`, `/about`, `/contact` (no form); the reference's "top destinations" carousel used for agencies; live counts only (no invented figures, reviews, team); the reference's photos kept for now as stand-ins in `public/design/framer/` (**replace before launch, G3; confirm the template license**). Not built: blog, categories, traveler stories, newsletter | Owner (asked in chat) | [0013](../docs/specs/0013-customer-pages-redesign.md) |
@@ -956,7 +989,7 @@ they block soonest.
 
 | # | Question | Blocks |
 |---|---|---|
-| Q28 | **Spec 0012 reviews (2026-12-06), tourist sign in hardening beyond the spec:**<br>~~(a) M2: add a global hourly and daily cap on sign-in emails?~~ **Done 2026-12-06 (owner: "do the recommended")**: spec 0012 AC-9b, 20 an hour, 50 a day, warning from the 25th; raise in `platform.touristSignIn.cap` with a paid Resend plan.<br>(b) L2: let staff creation delete an unconfirmed tourist that holds the address (audited), instead of refusing with "already has a tourist account"?<br>(c) L1/L5: turn on Supabase Auth CAPTCHA (Turnstile) on `/otp`? Supabase's own endpoint reveals whether an address has an account and can replace a tourist's codes. The staff login form would need the widget.<br>(d) FAQ `a6` still says a booking opens only from the email link. Add "or sign in at My bookings with the email you booked with"?<br>(e) Add `tourist` to the admin audit filter? | The rest can follow launch |
+| Q28 | **Spec 0012 reviews (2026-12-06), tourist sign in hardening beyond the spec:**<br>~~(a) M2: add a global hourly and daily cap on sign-in emails?~~ **Done 2026-12-06 (owner: "do the recommended")**: spec 0012 AC-9b, 20 an hour, 50 a day, warning from the 25th; raise in `platform.touristSignIn.cap` with a paid Resend plan.<br>(b) L2: let staff creation delete an unconfirmed tourist that holds the address (audited), instead of refusing with "already has a tourist account"?<br>(c) L1/L5: turn on Supabase Auth CAPTCHA (Turnstile) on `/otp`? Supabase's own endpoint reveals whether an address has an account and can replace a tourist's codes. The staff login form would need the widget.<br>(d) FAQ `a6` still says a booking opens only from the email link. Add "or sign in at My bookings with the email you booked with"?<br>~~(e) Add `tourist` to the admin audit filter?~~ **Done in spec 0016 AC-13** (role label and filter). | The rest can follow launch |
 | Q27 | **G2 review (2026-11-30):** S2, audit agency reads of tourist contacts (one audit row per `agency_bookings` call that returned a contact), or accept unaudited reads for the pilot? ~~R8 (AC-7 before G2?)~~ resolved: do it after S9 (owner 2026-11-30). R9/S3, launch without a way to revoke a booking link? | Ticking G2; G3 |
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
 | Q26 | ~~**New launch date.**~~ **Closed 2026-11-20: November 28, 2026.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
@@ -994,7 +1027,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S16 | ✅ 2026-11-30 (TOTP on, merged, migration applied, owner set up). **Admin two step login rollout (spec 0011), in this order:** 1. Supabase dashboard → Authentication → Multi Factor: TOTP enrollment and verification **on**, and the enrolled factor cap at 2 (one verified plus one pending); 2. merge the G2 two step PR and apply migration `admin_two_step` to the cloud project (dry run first); 3. sign in at once and set up your authenticator (any app); 4. confirm `/admin` works and the audit page shows `staff.two_step_enrolled`; 5. keep the secret key and a working terminal ready: if you lose your phone, `npm run admin:reset-two-step -- --env <file> --email <you> --production` is the way back in. Every other admin is forced through setup at their next sign in | Apply the migration when you say so; check the cloud cap and that `postgres` can delete from `auth.sessions` (dry run) | G2 |
 | S17 | **Before launch (G3):** replace the 26 stand-in photos from the Framer "Travelio" template (`public/design/framer/`, listed in `src/config/stand-in-media.ts`: hero, steps, carousel, map, category ovals, small CTA photos, avatars, photo strip) with Leal's own photos, and until then confirm the template license covers using them. Also upload a home hero image (S15) so the stand-in hero stops showing | Every slot reads from `standIn`; real photos already win where Leal has one | 0013 |
 
-| S18 | **Position 14 (spec 0012), cloud Auth settings.** Steps 1 to 5 reported done by the owner 2026-12-06; 6 and 7 come after the merge. Before the merge (the migration goes live with it):<br>1. Authentication, Email provider on, with "Confirm email" on and "Secure email change" on.<br>2. "Allow new users to sign up" off, anonymous sign-ins off, no OAuth or SSO providers.<br>3. Email OTP length 8 and OTP expiry 600 seconds. Without this, every code request fails quietly.<br>4. Token verification limit left at its default; Site URL `https://leal.world`.<br>5. Resend: click and open tracking still off (S6), and the plan quota checked (the AC-9b cap fits the free plan's 100 a day).<br><br>**After the merge:**<br>6. "Require current password" on.<br>7. After the first 00:41 UTC run, check `cron.job_run_details` shows `purge-unconfirmed-tourists` succeeded. | Claude checks the dashboard values with you before the merge and runs the e2e suite on GitHub Actions | 14 merge |
+| S18 | **Position 14 (spec 0012), cloud Auth settings.** Steps 1 to 6 reported done by the owner 2026-12-06 (6 after the merge, with a real sign in on leal.world); 7 waits for the first 00:41 UTC run. Before the merge (the migration goes live with it):<br>1. Authentication, Email provider on, with "Confirm email" on and "Secure email change" on.<br>2. "Allow new users to sign up" off, anonymous sign-ins off, no OAuth or SSO providers.<br>3. Email OTP length 8 and OTP expiry 600 seconds. Without this, every code request fails quietly.<br>4. Token verification limit left at its default; Site URL `https://leal.world`.<br>5. Resend: click and open tracking still off (S6), and the plan quota checked (the AC-9b cap fits the free plan's 100 a day).<br><br>**After the merge:**<br>6. "Require current password" on.<br>7. After the first 00:41 UTC run, check `cron.job_run_details` shows `purge-unconfirmed-tourists` succeeded. | Claude checks the dashboard values with you before the merge and runs the e2e suite on GitHub Actions | 14 merge |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 

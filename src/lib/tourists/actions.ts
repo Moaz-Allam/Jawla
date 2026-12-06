@@ -1,17 +1,22 @@
 "use server";
 
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { platform } from "@/config/platform";
-import { redirect } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { isTouristClaims } from "@/lib/auth/claims";
 import { addressKey, clientHash, rawClientAddress } from "@/lib/bookings/client-address";
 import { consumeRateLimit, rateLimitRetryAfter, retryMinutes } from "@/lib/bookings/rate-limit";
 import { TOURIST_SIGN_IN_ACTION, verifyTurnstile } from "@/lib/bookings/turnstile";
+import { setCurrencyCookie } from "@/lib/fx/cookie";
+import { safeNextPath } from "@/lib/fx/return-path";
 import { raiseAlert } from "@/lib/observability/alerts";
+import { localePath } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { savedCurrencyOf } from "./account";
+import { isAccountOnlyPath } from "./paths";
 import { sendTouristCode, touristEmailHash } from "./send-code";
 import { normalizeTouristEmail } from "./sign-in";
 
@@ -152,7 +157,9 @@ export async function requestTouristCode(input: {
 /**
  * AC-5, AC-6: called right after the browser's `verifyOtp` set the session cookies. Only a session
  * whose signed claims carry the tourist mark stays; any other (a staff or unmarked user who got a
- * code from Supabase directly) is signed out at once, in this browser only.
+ * code from Supabase directly) is signed out at once, in this browser only. A kept session's saved
+ * display currency becomes this browser's (spec 0016 AC-7; the fresh token carries the account's
+ * `user_metadata`).
  */
 export async function confirmTouristSession(): Promise<
   { ok: true } | { ok: false; code: "invalid_code" }
@@ -165,6 +172,8 @@ export async function confirmTouristSession(): Promise<
       await supabase.auth.signOut({ scope: "local" });
       return { ok: false, code: "invalid_code" };
     }
+    const saved = savedCurrencyOf(data.claims.user_metadata);
+    if (saved) await setCurrencyCookie(saved);
     return { ok: true };
   } catch (error) {
     report("confirm", error);
@@ -173,11 +182,13 @@ export async function confirmTouristSession(): Promise<
 }
 
 /**
- * AC-12: "Sign out" ends this browser's tourist session and returns to My bookings. It never signs a
- * staff session out (the page then sends staff to `/staff`).
+ * AC-12, spec 0016 AC-2: "Sign out" (in the account menu) ends this browser's tourist session and
+ * returns to the page it was pressed on (`returnTo`, same-site only), or home from a page only a
+ * tourist can use. It never signs a staff session out.
  */
 export async function signOutTourist(formData: FormData): Promise<void> {
   const target = locale(formData.get("locale"));
+  const home = localePath(target, "/");
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getClaims();
@@ -187,5 +198,6 @@ export async function signOutTourist(formData: FormData): Promise<void> {
   } catch (error) {
     report("sign_out", error);
   }
-  redirect({ href: "/bookings", locale: target });
+  const back = safeNextPath(formData.get("returnTo"), home);
+  redirect(isAccountOnlyPath(back) ? home : back);
 }

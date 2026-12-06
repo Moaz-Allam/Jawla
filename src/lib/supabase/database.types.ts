@@ -90,6 +90,9 @@ export type Database = {
 "consume_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },
+"delete_my_account":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "end_user_sessions":
 { Args: { "p_user_id": string }; Returns: number
                            },

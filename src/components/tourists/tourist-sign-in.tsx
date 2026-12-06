@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { TurnstileWidget } from "@/components/checkout/turnstile-widget";
@@ -7,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { useHydrated } from "@/components/ui/use-hydrated";
-import { useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { track } from "@/lib/observability/analytics";
 import { createClient } from "@/lib/supabase/client";
@@ -19,11 +19,13 @@ import {
   SIGN_IN_VERIFY_TYPE,
 } from "@/lib/tourists/sign-in";
 
-// My bookings sign in (spec 0012 AC-2, AC-5): email and a managed Turnstile check, then the 8 digit
+// Sign in (spec 0012 AC-2, AC-5; on `/sign-in` since spec 0016 AC-3): email and a managed Turnstile
+// check, then the 8 digit
 // code from the email, checked by Supabase Auth in the browser (its own per address limit applies to
 // the real visitor, and @supabase/ssr writes the session cookies). The server then keeps the session
 // only when it is a tourist's. Inputs are masked in session replay (maskAllInputs) and the email shown
-// back is wrapped in data-ph-mask; nothing typed goes to analytics.
+// back is wrapped in data-ph-mask; nothing typed goes to analytics. Signed in, it goes to `next`,
+// which the page already made safe (a same-site path with its locale prefix).
 
 type Step = { name: "email" } | { name: "code"; email: string };
 type ErrorCode =
@@ -35,7 +37,15 @@ type ErrorCode =
   | "verify_limited"
   | "unavailable";
 
-export function TouristSignIn({ locale, siteKey }: { locale: AppLocale; siteKey: string | null }) {
+export function TouristSignIn({
+  locale,
+  siteKey,
+  next,
+}: {
+  locale: AppLocale;
+  siteKey: string | null;
+  next: string;
+}) {
   const t = useTranslations("myBookings");
   const router = useRouter();
   const hydrated = useHydrated();
@@ -111,7 +121,7 @@ export function TouristSignIn({ locale, siteKey }: { locale: AppLocale; siteKey:
         return;
       }
       track("tourist_signed_in", { method: "code" });
-      router.refresh();
+      router.replace(next);
     } catch {
       setError({ code: "unavailable" });
     } finally {

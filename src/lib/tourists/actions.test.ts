@@ -27,10 +27,13 @@ vi.mock("next/server", () => ({
   },
 }));
 
-const redirect = vi.fn<(target: { href: string; locale: string }) => never>(() => {
+const redirect = vi.fn<(path: string) => never>(() => {
   throw new Error("NEXT_REDIRECT");
 });
-vi.mock("@/i18n/navigation", () => ({ redirect }));
+vi.mock("next/navigation", () => ({ redirect }));
+
+const setCurrencyCookie = vi.fn<(currency: string) => Promise<void>>(async () => undefined);
+vi.mock("@/lib/fx/cookie", () => ({ setCurrencyCookie }));
 
 // `consume_rate_limit` answers from `limits` (by whole key, else by its first two parts);
 // `rate_limit_retry_after` (the warning check, which counts nothing) answers from `pastWarn`.
@@ -100,6 +103,7 @@ beforeEach(() => {
   sendTouristCode.mockResolvedValue("sent");
   signOut.mockClear();
   redirect.mockClear();
+  setCurrencyCookie.mockClear();
   claims = null;
 });
 
@@ -277,6 +281,25 @@ describe("confirmTouristSession", () => {
     claims = { sub: "u1", app_metadata: { account: "tourist" } };
     expect(await confirmTouristSession()).toEqual({ ok: true });
     expect(signOut).not.toHaveBeenCalled();
+    expect(setCurrencyCookie).not.toHaveBeenCalled();
+  });
+
+  it("makes the account's saved currency this browser's (spec 0016 AC-7)", async () => {
+    claims = {
+      sub: "u1",
+      app_metadata: { account: "tourist" },
+      user_metadata: { currency: "JPY" },
+    };
+    expect(await confirmTouristSession()).toEqual({ ok: true });
+    expect(setCurrencyCookie).toHaveBeenCalledWith("JPY");
+    setCurrencyCookie.mockClear();
+    claims = {
+      sub: "u1",
+      app_metadata: { account: "tourist" },
+      user_metadata: { currency: "XYZ" },
+    };
+    expect(await confirmTouristSession()).toEqual({ ok: true });
+    expect(setCurrencyCookie).not.toHaveBeenCalled();
   });
 
   it("signs out any other session in this browser at once", async () => {
@@ -292,23 +315,40 @@ describe("confirmTouristSession", () => {
 });
 
 describe("signOutTourist", () => {
-  function form(locale: string) {
+  function form(locale: string, returnTo?: string) {
     const data = new FormData();
     data.set("locale", locale);
+    if (returnTo !== undefined) data.set("returnTo", returnTo);
     return data;
   }
 
-  it("signs a tourist out of this browser and returns to My bookings", async () => {
+  it("signs a tourist out of this browser and returns to the page it was pressed on", async () => {
     claims = { sub: "u1", app_metadata: { account: "tourist" } };
-    await expect(signOutTourist(form("ar"))).rejects.toThrow("NEXT_REDIRECT");
+    await expect(signOutTourist(form("ar", "/ar/trips/blue-hole?adults=2"))).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
     expect(signOut).toHaveBeenCalledWith({ scope: "local" });
-    expect(redirect).toHaveBeenCalledWith({ href: "/bookings", locale: "ar" });
+    expect(redirect).toHaveBeenCalledWith("/ar/trips/blue-hole?adults=2");
+  });
+
+  it("goes home from a page only a tourist can use, or from an unsafe return", async () => {
+    claims = { sub: "u1", app_metadata: { account: "tourist" } };
+    for (const [locale, returnTo, home] of [
+      ["ar", "/ar/bookings", "/ar/"],
+      ["en", "/account", "/"],
+      ["en", "//evil.com", "/"],
+      ["en", undefined, "/"],
+    ] as const) {
+      redirect.mockClear();
+      await expect(signOutTourist(form(locale, returnTo))).rejects.toThrow("NEXT_REDIRECT");
+      expect(redirect).toHaveBeenCalledWith(home);
+    }
   });
 
   it("never signs a staff session out", async () => {
     claims = { sub: "s1", app_metadata: {}, amr: [{ method: "password" }] };
-    await expect(signOutTourist(form("en"))).rejects.toThrow("NEXT_REDIRECT");
+    await expect(signOutTourist(form("en", "/trips"))).rejects.toThrow("NEXT_REDIRECT");
     expect(signOut).not.toHaveBeenCalled();
-    expect(redirect).toHaveBeenCalledWith({ href: "/bookings", locale: "en" });
+    expect(redirect).toHaveBeenCalledWith("/trips");
   });
 });

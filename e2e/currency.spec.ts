@@ -5,7 +5,9 @@ import { completeAndPublish, createDraft, overflowX } from "./support/trips";
 
 // Spec 0005 slice 06b (AC-20 to AC-25) at 390px: rates set by SQL (the hourly job is cloud only), a
 // trip at EGP 1,500, the header picker, "about USD 29" on the trip page and the card, the note and
-// credit, the price filter in USD (29 finds it, 30 does not), and Arabic.
+// credit, the price filter in USD (29 finds it, 30 does not), and Arabic. Spec 0016 AC-10, AC-11:
+// the picker is a window the size of the screen less a margin, with 32 currency cards in 2 columns
+// on phones and more on wide screens; Escape closes it; JPY shows "about JPY".
 
 const PHONE = { width: 390, height: 844 };
 
@@ -18,7 +20,8 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
     insert into public.fx_rates (currency, per_egp_e10, source_updated_at, source_next_update_at)
     values ('USD', 190000000, now(), now() + interval '1 day'),
            ('EUR', 175000000, now(), now() + interval '1 day'),
-           ('GBP', 150000000, now(), now() + interval '1 day')
+           ('GBP', 150000000, now(), now() + interval '1 day'),
+           ('JPY', 31000000000, now(), now() + interval '1 day')
     on conflict (currency) do update
       set per_egp_e10 = excluded.per_egp_e10,
           source_updated_at = excluded.source_updated_at,
@@ -45,7 +48,12 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
     .getByLabel(/Currency: EGP/)
     .filter({ visible: true })
     .click();
-  await visitor.getByRole("button", { name: /US dollar/ }).click();
+  const window = visitor.getByRole("dialog", { name: "Choose a currency" });
+  await expect(window).toBeVisible();
+  await expect(window.getByRole("button", { pressed: true })).toHaveAccessibleName(
+    /^Egyptian Pound/,
+  );
+  await window.getByRole("button", { name: /^US Dollar/ }).click();
   await expect(visitor).toHaveURL(new RegExp(`/trips/${slug}$`));
   await expect(visitor.getByText("about USD 29").first()).toBeVisible();
   // The picker panel holds the same note, closed (hidden); check the one under the price.
@@ -79,6 +87,27 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   await visitor.goto(`/en/trips?q=${encodeURIComponent(words)}&min=30&cur=USD`);
   await expect(visitor.getByRole("article").filter({ hasText: title })).toHaveCount(0);
 
+  // Spec 0016 AC-10, AC-11: the window at 390px. 12px margins, 32 cards in 2 columns, the chosen one
+  // pressed and focused; Escape closes it and focus returns to the button. JPY gives "about JPY".
+  await visitor.goto(`/en/trips/${slug}`);
+  const opener = visitor.getByLabel(/Currency: USD/).filter({ visible: true });
+  await opener.click();
+  await expect(window).toBeVisible();
+  const box = (await window.boundingBox())!;
+  expect(Math.round(box.x)).toBe(12);
+  expect(Math.round(box.width)).toBe(PHONE.width - 24);
+  await expect(window.locator("button[aria-pressed]")).toHaveCount(32);
+  await expect(window.getByRole("button", { pressed: true })).toHaveAccessibleName(/^US Dollar/);
+  await expect(window.getByRole("button", { pressed: true })).toBeFocused();
+  expect(await columns(window)).toBe(2);
+  await visitor.keyboard.press("Escape");
+  await expect(window).toBeHidden();
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await window.getByRole("button", { name: /^Japanese Yen/ }).click();
+  await expect(visitor).toHaveURL(new RegExp(`/trips/${slug}$`));
+  await expect(visitor.getByText(/about JPY/).first()).toBeVisible();
+
   // Arabic keeps the cookie and the EGP price; the estimate reads "حوالي".
   await visitor.goto(`/ar/trips/${slug}`);
   await expect(visitor.getByText(/حوالي/).first()).toBeVisible();
@@ -87,14 +116,48 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   // Rates older than 3 days hide every estimate (AC-23).
   localSql(`update public.fx_rates set source_updated_at = now() - interval '4 days';`);
   await visitor.goto(`/en/trips/${slug}`);
-  await expect(visitor.getByText(/about USD/)).toHaveCount(0);
+  await expect(visitor.getByText(/about (USD|JPY)/)).toHaveCount(0);
   await visitor
-    .getByLabel(/Currency: USD/)
+    .getByLabel(/Currency: JPY/)
     .filter({ visible: true })
     .click();
   await expect(
     visitor.getByText(/temporarily unavailable/).filter({ visible: true }),
   ).toBeVisible();
 
+  await context.close();
+});
+
+/** How many cards sit in the first row of the "All currencies" grid. */
+async function columns(window: import("@playwright/test").Locator): Promise<number> {
+  const tops = await window
+    .getByRole("region", { name: "All currencies" })
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+    );
+  return tops.filter((top) => top === tops[0]).length;
+}
+
+test("the currency window on a wide screen: 40px margins and many columns (spec 0016 AC-10)", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const visitor = await context.newPage();
+  await visitor.goto("/en/trips");
+  await visitor
+    .getByRole("banner")
+    .getByLabel(/Currency: /)
+    .click();
+  const window = visitor.getByRole("dialog", { name: "Choose a currency" });
+  await expect(window).toBeVisible();
+  const box = (await window.boundingBox())!;
+  expect(Math.round(box.x)).toBe(40);
+  expect(Math.round(box.y)).toBe(40);
+  expect(Math.round(box.width)).toBe(1200);
+  expect(await columns(window)).toBeGreaterThanOrEqual(5);
+  // A click on the margin (the backdrop) closes it.
+  await visitor.mouse.click(10, 10);
+  await expect(window).toBeHidden();
   await context.close();
 });

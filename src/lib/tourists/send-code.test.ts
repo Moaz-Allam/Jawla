@@ -103,6 +103,31 @@ describe("sendTouristCode", () => {
     expect(sendEmail).toHaveBeenCalledOnce();
   });
 
+  it("writes to a returning tourist in their account's email language (spec 0016 AC-6)", async () => {
+    created = { data: null, error: { code: "email_exists" } };
+    link = {
+      data: {
+        user: {
+          id: "u-old",
+          app_metadata: { account: "tourist" },
+          user_metadata: { locale: "ar" },
+        },
+        properties: { email_otp: "11112222", hashed_token: HASHED },
+      },
+      error: null,
+    };
+    expect(await sendTouristCode(EMAIL, "en")).toBe("sent");
+    const message = sendEmail.mock.calls[0]?.[0] as { email: { text: string } };
+    expect(message.email.text).toContain(touristSignInUrl("ar", HASHED));
+    expect(message.email.text).toContain("استخدم هذا الرمز لتسجيل الدخول");
+  });
+
+  it("uses the page's language when the account has none saved", async () => {
+    expect(await sendTouristCode(EMAIL, "ar")).toBe("sent");
+    const message = sendEmail.mock.calls[0]?.[0] as { email: { text: string } };
+    expect(message.email.text).toContain(touristSignInUrl("ar", HASHED));
+  });
+
   it("gives a staff email nothing: no user, no code, no email", async () => {
     staffRow = { data: { user_id: "s1" }, error: null };
     expect(await sendTouristCode(EMAIL, "en")).toBe("staff");

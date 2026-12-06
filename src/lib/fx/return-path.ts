@@ -12,6 +12,18 @@ function isSameSitePath(path: string): boolean {
 }
 
 export function safeReturnPath(raw: unknown, fallback: string): string {
+  return safeSitePath(raw, fallback, DROPPED);
+}
+
+/**
+ * Spec 0016 AC-3: where sign in goes next. The same same-site rule as above, keeping the whole
+ * query (a price filter stays valid, since the currency does not change).
+ */
+export function safeNextPath(raw: unknown, fallback: string): string {
+  return safeSitePath(raw, fallback, []);
+}
+
+function safeSitePath(raw: unknown, fallback: string, dropped: readonly string[]): string {
   if (typeof raw !== "string" || raw.length > 2048) return fallback;
   // Backslashes and control characters (tab, CR, LF...) are never part of a path we write.
   if (/[\\\u0000-\u001f\u007f]/.test(raw)) return fallback;
@@ -23,7 +35,7 @@ export function safeReturnPath(raw: unknown, fallback: string): string {
     return fallback;
   }
   if (url.origin !== "https://leal.invalid") return fallback;
-  for (const key of DROPPED) url.searchParams.delete(key);
+  for (const key of dropped) url.searchParams.delete(key);
   const query = url.searchParams.toString();
   const result = `${url.pathname}${query ? `?${query}` : ""}`;
   return isSameSitePath(result) ? result : fallback;

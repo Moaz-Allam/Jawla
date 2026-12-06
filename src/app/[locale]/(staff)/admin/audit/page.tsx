@@ -108,7 +108,9 @@ export default async function AuditPage({ searchParams }: Props) {
                         <span>{row.actorName ?? row.actorId.slice(0, 8)}</span>
                         {/* Recorded role, so a renamed account can't pass as an admin or system. */}
                         <span className="block text-ink-muted">
-                          {t(`roles.${row.actorRole === "admin" ? "admin" : "agency"}`)}
+                          {t(
+                            `roles.${row.actorRole === "admin" || row.actorRole === "tourist" ? row.actorRole : "agency"}`,
+                          )}
                         </span>
                       </>
                     )}

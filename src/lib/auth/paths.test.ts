@@ -14,6 +14,8 @@ describe("isStaffPath (AC-16)", () => {
       "/ar/portal",
       "/account/password",
       "/ar/account/password",
+      "/account/two-step",
+      "/ar/account/two-step",
       "/access-disabled",
     ]) {
       expect(isStaffPath(path), path).toBe(true);
@@ -29,6 +31,10 @@ describe("isStaffPath (AC-16)", () => {
       "/administer",
       "/login-help",
       "/portals",
+      // The tourist Settings page (spec 0016) is a public page.
+      "/account",
+      "/ar/account",
+      "/account/passwords",
     ]) {
       expect(isStaffPath(path), path).toBe(false);
     }

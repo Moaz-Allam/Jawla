@@ -75,6 +75,8 @@ export const SENSITIVE_PARAMS = [
   "q",
   // Spec 0007 AC-16: a booking reference typed in the agency portal's filter.
   "ref",
+  // Spec 0016 AC-3: sign in's return address, which can carry another page's query (search text).
+  "next",
 ];
 
 /**

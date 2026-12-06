@@ -1,20 +1,19 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
-import { isDeployment, localePath } from "@/lib/site";
+import { localePath } from "@/lib/site";
+import { saveCurrencyOnAccount } from "@/lib/tourists/account";
 import { parseChosenCurrency } from "./convert";
-import { currencyCookieName } from "./display";
+import { setCurrencyCookie } from "./cookie";
 import { safeReturnPath } from "./return-path";
 
-const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
-
 /**
- * Spec 0005 AC-20: the header picker. Stores the choice in a cookie (any unknown code counts as
- * EGP) and goes back to the page it came from, without the price filter (AC-24). No account and no
- * personal data: the cookie holds only a three letter code.
+ * Spec 0005 AC-20: the header picker (the currency window since spec 0016). Stores the choice in a
+ * cookie (any unknown code counts as EGP), keeps it on a signed in tourist's account too (spec 0016
+ * AC-7), and goes back to the page it came from, without the price filter (AC-24). The cookie holds
+ * only a three letter code.
  */
 export async function setDisplayCurrency(formData: FormData): Promise<void> {
   const currency = parseChosenCurrency(formData.get("currency"));
@@ -23,12 +22,7 @@ export async function setDisplayCurrency(formData: FormData): Promise<void> {
     typeof rawLocale === "string" && hasLocale(routing.locales, rawLocale)
       ? rawLocale
       : routing.defaultLocale;
-  (await cookies()).set(currencyCookieName(), currency, {
-    path: "/",
-    maxAge: ONE_YEAR_SECONDS,
-    sameSite: "lax",
-    httpOnly: true,
-    secure: isDeployment(),
-  });
+  await setCurrencyCookie(currency);
+  await saveCurrencyOnAccount(currency);
   redirect(safeReturnPath(formData.get("returnTo"), localePath(locale, "/")));
 }

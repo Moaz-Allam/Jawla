@@ -209,6 +209,12 @@ html:has(.booking-sheet:modal) {
   overflow: hidden;
 }
 
+/* Spec 0016 AC-10: the page behind a full screen window (the currency window, the account
+   confirmations) does not scroll while it is open. */
+html:has(dialog.lock-scroll:modal) {
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .booking-sheet:modal {
     animation: sheet-up 240ms var(--ease-standard) both;

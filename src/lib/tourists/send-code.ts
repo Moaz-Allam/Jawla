@@ -5,6 +5,7 @@ import { appHmacSecret } from "@/lib/bookings/tokens";
 import { sendEmail, touristSignInEmail } from "@/lib/email";
 import { appOrigin, localePath } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { accountLocaleOf } from "./account";
 import { signInLinkToken } from "./sign-in";
 
 // The work behind "Send code" (spec 0012 AC-3, AC-4), run in `after()` so the answer and its timing
@@ -100,9 +101,15 @@ export async function sendTouristCode(email: string, locale: AppLocale): Promise
     throw new Error("Tourist sign in: Supabase Auth returned an unexpected code or link.");
   }
 
+  // Spec 0016 AC-6: the account's email language (Settings); a new account took the page's.
+  const emailLocale = accountLocaleOf(user.user_metadata) ?? locale;
   const result = await sendEmail({
     to: email,
-    email: touristSignInEmail({ locale, code, signInUrl: touristSignInUrl(locale, hashedToken) }),
+    email: touristSignInEmail({
+      locale: emailLocale,
+      code,
+      signInUrl: touristSignInUrl(emailLocale, hashedToken),
+    }),
     idempotencyKey: touristSignInKey(user.id, hashedToken),
     kind: "tourist_sign_in",
   });

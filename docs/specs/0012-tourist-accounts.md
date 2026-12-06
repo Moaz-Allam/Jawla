@@ -3,6 +3,8 @@
 **Date**: 2026-11-30
 **Status**: Accepted (merged 2026-12-06, PR #33; accepted by the owner 2026-11-30)
 
+> Amended by [spec 0016](0016-account-menu-settings-currency-window.md) (2026-12-06): sign in moved to `/sign-in`, sign out to the header's account menu (AC-12, AC-13); My bookings lost its "Signed in as" card.
+
 ## Summary
 
 Tourists can now sign in with only their email: we send an 8 digit code and a one tap link, and once
