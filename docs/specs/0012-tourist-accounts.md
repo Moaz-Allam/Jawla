@@ -1,7 +1,7 @@
 # 0012. Tourist accounts: passwordless sign in and My bookings
 
 **Date**: 2026-11-30
-**Status**: In Progress (accepted by the owner 2026-11-30; built 2026-12-05 on `pos/14-tourist-accounts`)
+**Status**: Accepted (merged 2026-12-06, PR #33; accepted by the owner 2026-11-30)
 
 ## Summary
 

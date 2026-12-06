@@ -714,8 +714,8 @@ in `project-overview.md` §6).*
 - **2026-12-05 (later): Rates job live (S15).** pg_cron's `refresh-fx-rates` called
   `POST /api/cron/refresh-rates` on production at 19:25 UTC (answered 200), and trip pages show the
   estimate under the EGP price (`EGP 50,000 per adult, about USD 927` with USD picked).
-- **2026-12-05 → 12-06: Position 14 built (spec 0012, tourist accounts) on `pos/14-tourist-accounts`,
-  rebased on `main` 660a0de after #32; not committed (owner's word first).**
+- **2026-12-05 → 12-06: Position 14 (spec 0012, tourist accounts) merged 2026-12-06 in
+  [PR #33](https://github.com/Moaz-Allam/Jawla/pull/33), on `main` 660a0de after #32.**
   - What it does: passwordless sign in at `/bookings` with an 8 digit code or a one tap link, made by
     Supabase Auth (`generateLink`) and sent through our email door. My bookings is matched in Postgres
     by the confirmed email. The booking page opens view only for the account. Staff need a password
@@ -737,21 +737,17 @@ in `project-overview.md` §6).*
     - a global cap on sign in emails (M2, owner's word 2026-12-06; spec AC-9b): 20 an hour, 50 a
       day, `busy` for everyone over it, a warning from the 25th.
   - Checks: typecheck, lint, lint:rtl, format:check; unit 1159/1159; pgTAP 1244/1244 after
-    `db:reset`; the 5 local platform probes pass. **E2e not run** (GitHub Actions only).
+    `db:reset`; the 5 local platform probes pass. E2e green on GitHub Actions before the merge. The
+    first run found a CI only bug in the e2e helper `localSql`: the Supabase CLI prints JSON under an
+    AI agent but a text table on CI, so it now passes `--agent no -o json`.
   - Local demo data (owner request, local database only, gone at the next `db:reset`): 3 trips for
     Demo Agency with photos, videos, and dates; destination images; agency logo, photos, and videos;
     booking for `demo.tourist@example.com`.
   - Owner reported the S18 steps before the merge done (2026-12-06). Supabase's email templates need
     no change: tourist codes come from `generateLink`, which sends nothing, and go out through our
     email door.
-- **Next:** finish 14:
-  1. ~~Owner sets the cloud Auth settings (S18, before the merge)~~ done 2026-12-06 (owner).
-  2. Commit and open the PR.
-  3. CI with e2e (repo public for the run).
-  4. Merge.
-  5. "Require current password" on.
-
-  Then 13, then G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
+- **Next:** owner turns "Require current password" on (S18 step 6), tries My bookings on
+  production with their own email, and checks the first purge run (S18 step 7). Then 13, then G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
   wiped, staging). Launch 2026-12-06.
 
   Open owner calls: Q28 b to e (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
