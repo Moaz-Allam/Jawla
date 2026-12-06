@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
+import { hasPasswordSignIn, isTouristClaims } from "./claims";
 import {
   type AccessCode,
   type AccessNeed,
@@ -30,6 +31,12 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
   if (!userId) return { status: "anonymous" };
+  // Spec 0012 AC-10: a tourist session is never a staff session, whatever the database says.
+  if (isTouristClaims(claims.claims)) return { status: "tourist" };
+  // Spec 0012 AC-17: staff need a password sign in. A session made from an emailed code or link
+  // (Supabase lets anyone ask for one) gets access disabled; the database refuses it too
+  // (private.current_login() checks the same `amr` claim).
+  if (!hasPasswordSignIn(claims.claims)) return { status: "inactive" };
   // `aal` is signed into the token by Supabase Auth itself (not user editable metadata).
   const aal: AssuranceLevel = claims.claims.aal === "aal2" ? "aal2" : "aal1";
 

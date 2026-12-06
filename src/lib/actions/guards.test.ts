@@ -16,7 +16,9 @@ vi.mock("@/lib/supabase/verify-password", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-let claims: { sub: string; aal?: string } | null = null;
+let claims: { sub: string; aal?: string; amr?: unknown; app_metadata?: unknown } | null = null;
+// Staff sign in with a password (spec 0012 AC-17); a test sets its own `amr` to say otherwise.
+const PASSWORD_AMR = [{ method: "password", timestamp: 1764460800 }];
 let staffRow: Record<string, unknown> | null = null;
 let verifiedFactors: { id: string; status: string }[] = [];
 const writes = vi.fn();
@@ -32,7 +34,10 @@ vi.mock("@/lib/supabase/server", () => ({
     };
     return {
       auth: {
-        getClaims: async () => ({ data: claims ? { claims } : null, error: null }),
+        getClaims: async () => ({
+          data: claims ? { claims: { amr: PASSWORD_AMR, ...claims } } : null,
+          error: null,
+        }),
         updateUser: (...args: unknown[]) => writes(...args),
         mfa: {
           listFactors: async () => ({
@@ -181,6 +186,30 @@ describe("every staff server action checks the database first (AC-18)", () => {
       expect(secretKeyClient).not.toHaveBeenCalled();
     },
   );
+
+  it.each(staffActions)(
+    "%s refuses a staff row whose session came from an emailed code (spec 0012 AC-17)",
+    async (_n, action) => {
+      claims = { sub: "b1", amr: [{ method: "otp", timestamp: 1764460800 }] };
+      staffRow = agencyUser;
+      await expect(action(null, new FormData())).resolves.toEqual({
+        ok: false,
+        code: "access_disabled",
+      });
+      expect(secretKeyClient).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(staffActions)("%s refuses a tourist session (spec 0012 AC-10)", async (_n, action) => {
+    claims = { sub: "t1", app_metadata: { account: "tourist" } };
+    await expect(action(null, new FormData())).resolves.toEqual({
+      ok: false,
+      code: "unauthenticated",
+    });
+    expect(secretKeyClient).not.toHaveBeenCalled();
+    expect(writes).not.toHaveBeenCalled();
+  });
 
   it.each(agencyOnly)("%s refuses an admin", async (_name, action) => {
     claims = { sub: "a1", aal: "aal2" };

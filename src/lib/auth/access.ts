@@ -25,8 +25,15 @@ export type Staff = {
   hasVerifiedFactor: boolean;
 };
 
+/**
+ * `tourist` (spec 0012 AC-10): a signed in tourist (the signed `app_metadata.account` mark). Never a
+ * staff session: staff pages send it to My bookings and staff actions refuse it.
+ */
 export type StaffSession =
-  { status: "anonymous" } | { status: "inactive" } | { status: "active"; staff: Staff };
+  | { status: "anonymous" }
+  | { status: "tourist" }
+  | { status: "inactive" }
+  | { status: "active"; staff: Staff };
 
 export type AccessCode =
   | "unauthenticated"
@@ -59,7 +66,10 @@ export function needsTwoStep(staff: Staff): boolean {
  * admin who has an authenticator enters the code before anything else, a password change included.
  */
 export function checkAccess(session: StaffSession, need: AccessNeed = {}): AccessResult {
-  if (session.status === "anonymous") return { ok: false, code: "unauthenticated" };
+  // A tourist session is no staff login at all (spec 0012 AC-10).
+  if (session.status === "anonymous" || session.status === "tourist") {
+    return { ok: false, code: "unauthenticated" };
+  }
   if (session.status === "inactive") return { ok: false, code: "access_disabled" };
   const { staff } = session;
   if (needsTwoStep(staff) && staff.hasVerifiedFactor) {
@@ -103,6 +113,9 @@ export function staffPageRedirect(
   if (page === "login") {
     return session.status === "active" ? { href: "/staff", locale } : null;
   }
+  // Spec 0012 AC-10: a tourist never reaches a staff area; My bookings is their home. The login page
+  // still shows (a password sign in there lands back on My bookings through /staff).
+  if (session.status === "tourist") return { href: "/bookings", locale };
   if (session.status === "anonymous") return { href: "/login", locale };
   if (page === "access-disabled") {
     return session.status === "active" ? { href: "/staff", locale } : null;

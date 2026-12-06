@@ -90,6 +90,25 @@ describe("stripSensitiveParams", () => {
     expect(stripSensitiveParams("/ar/destinations/dahab?q=safari")).toBe("/ar/destinations/dahab");
   });
 
+  it("removes the same keys from a fragment written as parameters (spec 0012 review L4)", () => {
+    expect(
+      stripSensitiveParams(
+        "https://leal.world/bookings#access_token=eyJ.x.y&refresh_token=r1&expires_in=3600&type=magiclink",
+      ),
+    ).toBe("https://leal.world/bookings#expires_in=3600&type=magiclink");
+    expect(stripSensitiveParams("/ar/bookings/sign-in#token=abc")).toBe("/ar/bookings/sign-in");
+    expect(stripSensitiveParams("/bookings?token=a#access_token=b")).toBe("/bookings");
+    expect(hasSensitiveParams("https://leal.world/bookings#access_token=x")).toBe(true);
+  });
+
+  it("keeps a plain fragment and one without sensitive keys", () => {
+    expect(stripSensitiveParams("https://leal.world/terms#refunds")).toBe(
+      "https://leal.world/terms#refunds",
+    );
+    expect(stripSensitiveParams("/trips/x#day=2")).toBe("/trips/x#day=2");
+    expect(hasSensitiveParams("https://leal.world/about#team")).toBe(false);
+  });
+
   it("tells whether an address carries a sensitive param (Sentry replay pauses there)", () => {
     expect(hasSensitiveParams("https://leal.world/trips?q=anna&sort=newest")).toBe(true);
     expect(hasSensitiveParams("https://leal.world/bookings/BK-1?token=x")).toBe(true);

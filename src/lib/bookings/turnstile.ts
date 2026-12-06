@@ -13,6 +13,8 @@ type Env = Record<string, string | undefined>;
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 export const TURNSTILE_ACTION = "reserve";
+/** Spec 0012 AC-3: the tourist sign in widget's action (same hostname checks as Reserve Now). */
+export const TOURIST_SIGN_IN_ACTION = "tourist_sign_in";
 /** Cloudflare's published test site key: always passes, visible widget. */
 export const TEST_SITE_KEY = "1x00000000000000000000AA";
 /** Cloudflare's published test secret key: always passes. */
@@ -52,9 +54,12 @@ type SiteverifyResult = {
   metadata?: { result_with_testing_key?: unknown };
 };
 
-/** True only for a token Cloudflare accepts, for our action, from one of our hostnames. */
+/**
+ * True only for a token Cloudflare accepts, for the expected action (Reserve Now unless given), from
+ * one of our hostnames.
+ */
 export async function verifyTurnstile(
-  input: { token: string; remoteIp: string },
+  input: { token: string; remoteIp: string; action?: string },
   deps: { fetch?: typeof fetch; env?: Env } = {},
 ): Promise<boolean> {
   const env = deps.env ?? process.env;
@@ -81,7 +86,7 @@ export async function verifyTurnstile(
   if (result.success !== true) return false;
   if (result.metadata?.result_with_testing_key === true) return !isDeployment(env);
   return (
-    result.action === TURNSTILE_ACTION &&
+    result.action === (input.action ?? TURNSTILE_ACTION) &&
     typeof result.hostname === "string" &&
     allowedHostnames(env).has(result.hostname)
   );

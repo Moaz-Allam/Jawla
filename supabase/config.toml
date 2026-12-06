@@ -230,10 +230,12 @@ enable_confirmations = false
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
-# Number of characters used in the email OTP.
-otp_length = 6
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Number of characters used in the email OTP. Spec 0012: tourist sign in codes are 8 digits (the
+# owner sets the same on the cloud project: Authentication → Email → Email OTP length).
+otp_length = 8
+# Number of seconds before the email OTP expires (defaults to 1 hour). Spec 0012: 10 minutes for
+# tourist sign in codes and links; this also shortens every other Supabase email link.
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]

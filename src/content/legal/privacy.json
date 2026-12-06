@@ -275,6 +275,14 @@
         ]
       },
       {
+        "type": "p",
+        "runs": [
+          {
+            "text": "An account for My bookings is optional. It holds your email address, your language, and technical records of each sign in (time, browser, and network address). To delete it, ask our support team on WhatsApp; your bookings and their records stay, as described above. Unfinished sign ins are deleted automatically after 24 hours."
+          }
+        ]
+      },
+      {
         "type": "h2",
         "runs": [
           {
@@ -684,6 +692,14 @@
         "runs": [
           {
             "text": "عند انتهاء الحاجة وعدم وجود التزام قانوني بالاحتفاظ، تُحذف البيانات أو تُجهل هوية أصحابها أو تُؤرشف بأمان حسبما يقتضي الأمر. ويجب إعداد جدول احتفاظ دقيق بالرجوع للأنظمة الفعلية والمتطلبات القانونية."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "حساب «حجوزاتي» اختياري، ويحتفظ ببريدك الإلكتروني ولغتك وسجلات تقنية لكل تسجيل دخول (الوقت والمتصفح وعنوان الشبكة). لحذفه، اطلب ذلك من فريق الدعم عبر واتساب؛ وتبقى حجوزاتك وسجلاتها كما هو موضح أعلاه. وتُحذف محاولات تسجيل الدخول غير المكتملة تلقائيًا بعد 24 ساعة."
           }
         ]
       },

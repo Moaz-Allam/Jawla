@@ -153,7 +153,7 @@ $$) as t(outcome text);
 select extensions.dblink_exec('racer', 'begin');
 select extensions.dblink_exec('racer', 'set local role authenticated');
 select * from extensions.dblink('racer',
-  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
+  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
 select extensions.dblink_send_query('racer', $$
   select (c.refund_id is null)::text || '/' || c.already_refunded::text
   from api.admin_cancel_booking('b0000000-0000-4000-8000-000000ace111', 'agency', 'race-cancel-1', false, 100) c;
@@ -168,7 +168,7 @@ select is(pg_temp.state('BK-CNCR01'), 'AGENCY_CANCELLED/REFUND_PENDING/1/HELD', 
 select extensions.dblink_exec('holder', 'begin');
 select extensions.dblink_exec('holder', 'set local role authenticated');
 select * from extensions.dblink('holder',
-  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
+  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
 select * from extensions.dblink('holder', $$
   select c.outcome from api.admin_cancel_booking('b0000000-0000-4000-8000-000000ace112', 'customer', 'race-cancel-2', false, 100) c
 $$) as t(outcome text);
@@ -198,7 +198,7 @@ select is(
 select extensions.dblink_exec('holder', 'begin');
 select extensions.dblink_exec('holder', 'set local role authenticated');
 select * from extensions.dblink('holder',
-  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
+  $$ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000ace1a","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000ace1a"}', true) $$) as t(v text);
 select * from extensions.dblink('holder', $$
   select c.outcome from api.admin_cancel_booking('b0000000-0000-4000-8000-000000ace113', 'customer', 'race-cancel-3', false, 100) c
 $$) as t(outcome text);

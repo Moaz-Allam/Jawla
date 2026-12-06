@@ -102,7 +102,7 @@ insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000011a1', '00000000-0000-4000-8000-0000000011a1', now(), now(), 'aal2');
 
 create function pg_temp.as_admin() returns void language sql as $$
-  select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000011a1"}', true);
+  select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000011a1"}', true);
 $$;
 
 insert into ids select 'b1', pg_temp.confirmed('f0000000-0000-4000-8000-000000000111', 2, '101', 1000);
@@ -756,7 +756,7 @@ select throws_ok(
 reset role;
 create temporary table b5_ref as select reference from public.bookings where id = (select id from ids where name = 'b5');
 grant select on b5_ref to authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000011b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select is((select count(*)::int from public.settlements), 0, 'an agency login reads no settlement');
 select is((select count(*)::int from public.booking_notes), 0, 'an agency login reads no note');

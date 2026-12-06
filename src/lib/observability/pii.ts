@@ -77,17 +77,36 @@ export const SENSITIVE_PARAMS = [
   "ref",
 ];
 
-/** Removes query parameters that can carry access tokens, contact details, or search text. */
+/**
+ * Removes query parameters that can carry access tokens, contact details, or search text, and the
+ * same keys from a fragment written as parameters (`#access_token=…`, Supabase Auth's implicit
+ * redirect shape; spec 0012 security review L4). A plain `#section` fragment stays.
+ */
 export function stripSensitiveParams(value: string): string {
   if (!/^https?:\/\//.test(value) && !value.startsWith("/")) return value;
-  // No query, nothing to strip: keeps this cheap on the replay recorders' hot path.
-  if (!value.includes("?")) return value;
+  // No query or fragment, nothing to strip: keeps this cheap on the replay recorders' hot path.
+  if (!value.includes("?") && !value.includes("#")) return value;
   try {
     const url = new URL(value, "http://placeholder.local");
     let changed = false;
     for (const param of SENSITIVE_PARAMS) {
       if (url.searchParams.has(param)) {
         url.searchParams.delete(param);
+        changed = true;
+      }
+    }
+    if (url.hash.includes("=")) {
+      const fragment = new URLSearchParams(url.hash.slice(1));
+      let fragmentChanged = false;
+      for (const param of SENSITIVE_PARAMS) {
+        if (fragment.has(param)) {
+          fragment.delete(param);
+          fragmentChanged = true;
+        }
+      }
+      if (fragmentChanged) {
+        const rest = fragment.toString();
+        url.hash = rest ? `#${rest}` : "";
         changed = true;
       }
     }

@@ -714,10 +714,45 @@ in `project-overview.md` §6).*
 - **2026-12-05 (later): Rates job live (S15).** pg_cron's `refresh-fx-rates` called
   `POST /api/cron/refresh-rates` on production at 19:25 UTC (answered 200), and trip pages show the
   estimate under the EGP price (`EGP 50,000 per adult, about USD 927` with USD picked).
-- **Next:** 14 (spec 0012, tourist accounts); 13; G3 (live XPay key and webhook in Production only,
-  `xpay:check --live`, test data wiped, staging). Launch 2026-12-06. Open owner calls: Q22 (draft the
-  Cancellation and Refund Policy page?) and S2/Q27 (audit agency reads of tourist contacts, or accept
-  for the pilot). Each new preview branch needs its hostname on the Turnstile widget (free plan: 10).
+- **2026-12-05 → 12-06: Position 14 (spec 0012, tourist accounts) merged 2026-12-06 in
+  [PR #33](https://github.com/Moaz-Allam/Jawla/pull/33), on `main` 660a0de after #32.**
+  - What it does: passwordless sign in at `/bookings` with an 8 digit code or a one tap link, made by
+    Supabase Auth (`generateLink`) and sent through our email door. My bookings is matched in Postgres
+    by the confirmed email. The booking page opens view only for the account. Staff need a password
+    sign in (`amr`, AC-17). Unconfirmed tourists are purged daily.
+  - Migration `20261205192208_tourist_accounts.sql` (not on the cloud yet: it goes live with the
+    merge).
+  - AC-0 proved on the local stack, plus two later probes: `amr` after TOTP is `[password, totp]`,
+    and a tourist's own email change stays pending.
+  - Fresh slice and security reviews (`docs/reviews/2026-12-06-0012-*.md`). Fixed:
+    - pin the proved email (H1, C1);
+    - `current_password` on staff password changes (M1);
+    - a hermetic purge test;
+    - a real link in the email;
+    - privacy wording;
+    - tones, separators, sign out for any tourist session;
+    - stray user cleanup (I2);
+    - fragment scrub (L4);
+    - Referrer-Policy and `storage.objects` tests;
+    - a global cap on sign in emails (M2, owner's word 2026-12-06; spec AC-9b): 20 an hour, 50 a
+      day, `busy` for everyone over it, a warning from the 25th.
+  - Checks: typecheck, lint, lint:rtl, format:check; unit 1159/1159; pgTAP 1244/1244 after
+    `db:reset`; the 5 local platform probes pass. E2e green on GitHub Actions before the merge. The
+    first run found a CI only bug in the e2e helper `localSql`: the Supabase CLI prints JSON under an
+    AI agent but a text table on CI, so it now passes `--agent no -o json`.
+  - Local demo data (owner request, local database only, gone at the next `db:reset`): 3 trips for
+    Demo Agency with photos, videos, and dates; destination images; agency logo, photos, and videos;
+    booking for `demo.tourist@example.com`.
+  - Owner reported the S18 steps before the merge done (2026-12-06). Supabase's email templates need
+    no change: tourist codes come from `generateLink`, which sends nothing, and go out through our
+    email door.
+- **Next:** owner turns "Require current password" on (S18 step 6), tries My bookings on
+  production with their own email, and checks the first purge run (S18 step 7). Then 13, then G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
+  wiped, staging). Launch 2026-12-06.
+
+  Open owner calls: Q28 b to e (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
+  page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
+  preview branch needs its hostname on the Turnstile widget (free plan: 10).
 
 ## Blockers
 
@@ -921,6 +956,7 @@ they block soonest.
 
 | # | Question | Blocks |
 |---|---|---|
+| Q28 | **Spec 0012 reviews (2026-12-06), tourist sign in hardening beyond the spec:**<br>~~(a) M2: add a global hourly and daily cap on sign-in emails?~~ **Done 2026-12-06 (owner: "do the recommended")**: spec 0012 AC-9b, 20 an hour, 50 a day, warning from the 25th; raise in `platform.touristSignIn.cap` with a paid Resend plan.<br>(b) L2: let staff creation delete an unconfirmed tourist that holds the address (audited), instead of refusing with "already has a tourist account"?<br>(c) L1/L5: turn on Supabase Auth CAPTCHA (Turnstile) on `/otp`? Supabase's own endpoint reveals whether an address has an account and can replace a tourist's codes. The staff login form would need the widget.<br>(d) FAQ `a6` still says a booking opens only from the email link. Add "or sign in at My bookings with the email you booked with"?<br>(e) Add `tourist` to the admin audit filter? | The rest can follow launch |
 | Q27 | **G2 review (2026-11-30):** S2, audit agency reads of tourist contacts (one audit row per `agency_bookings` call that returned a contact), or accept unaudited reads for the pilot? ~~R8 (AC-7 before G2?)~~ resolved: do it after S9 (owner 2026-11-30). R9/S3, launch without a way to revoke a booking link? | Ticking G2; G3 |
 | Q1 | **Skill clash:** user-level `/scope` tracks feature status in `docs/scope/`; this project tracks order in `build-plan.md`. Until decided: build-plan is authoritative, don't run `/scope` | Any `/scope`, `/develop` run |
 | Q26 | ~~**New launch date.**~~ **Closed 2026-11-20: November 28, 2026.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
@@ -957,6 +993,8 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S15 | ✅ **Vault secret `fx_refresh_url` added 2026-12-05** (owner, SQL editor). Was: 06b merged 2026-11-10, so this is due now: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`; dashboard → Vault, or the SQL editor: `select vault.create_secret('https://leal.world/api/cron/refresh-rates', 'fx_refresh_url');`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |
 | S16 | ✅ 2026-11-30 (TOTP on, merged, migration applied, owner set up). **Admin two step login rollout (spec 0011), in this order:** 1. Supabase dashboard → Authentication → Multi Factor: TOTP enrollment and verification **on**, and the enrolled factor cap at 2 (one verified plus one pending); 2. merge the G2 two step PR and apply migration `admin_two_step` to the cloud project (dry run first); 3. sign in at once and set up your authenticator (any app); 4. confirm `/admin` works and the audit page shows `staff.two_step_enrolled`; 5. keep the secret key and a working terminal ready: if you lose your phone, `npm run admin:reset-two-step -- --env <file> --email <you> --production` is the way back in. Every other admin is forced through setup at their next sign in | Apply the migration when you say so; check the cloud cap and that `postgres` can delete from `auth.sessions` (dry run) | G2 |
 | S17 | **Before launch (G3):** replace the 26 stand-in photos from the Framer "Travelio" template (`public/design/framer/`, listed in `src/config/stand-in-media.ts`: hero, steps, carousel, map, category ovals, small CTA photos, avatars, photo strip) with Leal's own photos, and until then confirm the template license covers using them. Also upload a home hero image (S15) so the stand-in hero stops showing | Every slot reads from `standIn`; real photos already win where Leal has one | 0013 |
+
+| S18 | **Position 14 (spec 0012), cloud Auth settings.** Steps 1 to 5 reported done by the owner 2026-12-06; 6 and 7 come after the merge. Before the merge (the migration goes live with it):<br>1. Authentication, Email provider on, with "Confirm email" on and "Secure email change" on.<br>2. "Allow new users to sign up" off, anonymous sign-ins off, no OAuth or SSO providers.<br>3. Email OTP length 8 and OTP expiry 600 seconds. Without this, every code request fails quietly.<br>4. Token verification limit left at its default; Site URL `https://leal.world`.<br>5. Resend: click and open tracking still off (S6), and the plan quota checked (the AC-9b cap fits the free plan's 100 a day).<br><br>**After the merge:**<br>6. "Require current password" on.<br>7. After the first 00:41 UTC run, check `cron.job_run_details` shows `purge-unconfirmed-tourists` succeeded. | Claude checks the dashboard values with you before the merge and runs the e2e suite on GitHub Actions | 14 merge |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 

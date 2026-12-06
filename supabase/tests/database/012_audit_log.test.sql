@@ -32,7 +32,7 @@ select results_eq(
 -- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', now(), now(), 'aal2');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 insert into public.agencies (id, slug, name) values ('a0000000-0000-4000-8000-0000000000aa', 'audit-agency', 'Audit Agency');
@@ -64,7 +64,7 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------- staff accounts
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 insert into public.staff_members (user_id, role, agency_id, email, display_name, phone, password_issued_at)
@@ -83,14 +83,14 @@ select results_eq(
 );
 
 -- The agency user edits their own profile
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 update public.staff_members set phone = '+20 100 000 0003' where user_id = '00000000-0000-4000-8000-0000000000b1';
 update public.staff_members set display_name = 'User One Renamed' where user_id = '00000000-0000-4000-8000-0000000000b1';
 
 -- A refused change (self disable) must leave no entry
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 select throws_ok(
   $$ update public.staff_members set disabled_at = now(), disabled_reason = 'x'

@@ -3,7 +3,7 @@ import { Logo } from "@/components/brand/logo";
 import { CurrencyPicker } from "@/components/fx/currency-picker";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { HeaderShell } from "./header-shell";
-import { ArrowEndIcon, SearchIcon } from "@/components/ui/icons";
+import { ArrowEndIcon, SearchIcon, TicketIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
@@ -18,8 +18,9 @@ const STUCK_TONE =
 
 /**
  * Public page header (spec 0003; search from spec 0005 AC-19; look from spec 0013). Owner 2026-12-05
- * (replacing round 4's Menu button): the logo, page links (from 1280px), search, currency, the
- * language switch, and the "Find a trip" pill (from 768px), across the full width. `overlay` sits in
+ * (replacing round 4's Menu button): the logo, page links (from 1280px), search, My bookings (spec
+ * 0012), currency, the language switch, and the "Find a trip" pill (from 768px), across the full
+ * width. `overlay` sits in
  * white over a full photo hero, then sticks in its solid look once the hero scrolls away; its search
  * shows only then (the hero has its own). Other site pages stick from the start. `checkout`
  * (checkout, payment return, booking pages) keeps only the logo and the language switch: an
@@ -109,6 +110,20 @@ export async function PublicHeader({
               className={`size-11 items-center justify-center rounded-full ${overlay ? "hidden max-lg:group-data-[stuck]/header:inline-flex" : "inline-flex lg:hidden"} ${tone}`}
             >
               <SearchIcon />
+            </Link>
+          )}
+          {site && (
+            // Spec 0012 AC-13: My bookings on every public page (an icon below 640px, as there is no
+            // phone menu since 2026-12-05).
+            <Link
+              href="/bookings"
+              aria-label={ts("myBookings")}
+              className={`inline-flex min-w-11 justify-center gap-2 max-sm:px-0 ${pill}`}
+            >
+              <TicketIcon className="size-5 shrink-0" />
+              <span className="hidden sm:inline" aria-hidden>
+                {ts("myBookings")}
+              </span>
             </Link>
           )}
           {site && <CurrencyPicker locale={locale} tone={overlay ? "light" : "default"} />}

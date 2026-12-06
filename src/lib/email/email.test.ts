@@ -7,6 +7,7 @@ import {
   opsAlertEmail,
   opsBookingEmail,
   refundEmail,
+  touristSignInEmail,
   type ConfirmationEmailData,
   type OpsBookingEmailData,
 } from "./templates";
@@ -46,6 +47,7 @@ const confirmation: ConfirmationEmailData = {
   freeCancellationHours: 24,
   bookingUrl: "https://leal.world/bookings/BK-7KQ2MX?token=abc&x=1",
   supportUrl: "https://wa.me/201001234567?text=Hi",
+  myBookingsUrl: "https://leal.world/bookings",
 };
 
 describe("resolveEmailSettings (AC-35)", () => {
@@ -212,6 +214,8 @@ describe("confirmation email (AC-29)", () => {
       "No refund within 24 hours of departure.",
       "https://leal.world/bookings/BK-7KQ2MX?token=abc&x=1",
       "https://wa.me/201001234567?text=Hi",
+      // Spec 0012 AC-13 (amends AC-29): every booking, after signing in with this email.
+      "See all your bookings any time: sign in with this email at https://leal.world/bookings",
     ]) {
       expect(plain(email.text)).toContain(expected);
     }
@@ -224,6 +228,8 @@ describe("confirmation email (AC-29)", () => {
     expect(email.html).toContain("Nile &amp; Sons");
     expect(email.html).toContain("Meet at the &quot;Blue&quot; gate");
     expect(email.html).toContain('href="https://leal.world/bookings/BK-7KQ2MX?token=abc&amp;x=1"');
+    // Spec 0012 AC-13: the My bookings address is a link.
+    expect(email.html).toContain('<a href="https://leal.world/bookings" style=');
   });
 
   it("is right to left in Arabic, with trip content marked English and Western digits", () => {
@@ -250,6 +256,52 @@ describe("confirmation email (AC-29)", () => {
     expect(bare.text).not.toContain("Paid on site");
     expect(bare.text).not.toContain("How to meet");
     expect(bare.text).toContain("Travelers: 2 adults\n");
+  });
+});
+
+describe("tourist sign in email (spec 0012 AC-4)", () => {
+  const data = {
+    locale: "en" as const,
+    code: "04817263",
+    signInUrl: "https://leal.world/bookings/sign-in?token=a1b2c3d4e5f6a7b8&x=<b>",
+  };
+
+  it("carries the code, the link, and how long they work, in English", () => {
+    const email = touristSignInEmail(data);
+    expect(email.subject).toBe("Your Leal sign in code");
+    for (const expected of [
+      "Your sign in code",
+      "04817263",
+      "Sign in: https://leal.world/bookings/sign-in?token=a1b2c3d4e5f6a7b8&x=<b>",
+      "This code and link work for 10 minutes and only once.",
+      "If you did not ask for this, ignore this email.",
+    ]) {
+      expect(email.text).toContain(expected);
+    }
+    expect(email.html).toContain(">04817263</p>");
+  });
+
+  it("escapes the link in the HTML", () => {
+    const email = touristSignInEmail(data);
+    expect(email.html).not.toContain("<b>");
+    expect(email.html).toContain(
+      'href="https://leal.world/bookings/sign-in?token=a1b2c3d4e5f6a7b8&amp;x=&lt;b&gt;"',
+    );
+  });
+
+  it("is right to left in Arabic, with the code left to right in Western digits", () => {
+    const email = touristSignInEmail({ ...data, locale: "ar" });
+    expect(email.html).toContain('<html lang="ar" dir="rtl">');
+    expect(email.html).toContain('<p dir="ltr"');
+    expect(email.subject).toBe("رمز تسجيل الدخول إلى Leal");
+    expect(email.text).toContain("04817263");
+    expect(email.text).toContain("10 دقائق");
+    expect(email.text).not.toMatch(/[٠-٩]/);
+  });
+
+  it("names no booking, trip, or agency", () => {
+    const email = touristSignInEmail(data);
+    expect(email.text).not.toMatch(/BK-|trip|agency/i);
   });
 });
 

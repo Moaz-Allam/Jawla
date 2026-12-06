@@ -681,7 +681,7 @@ select is(
 -- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000005a1', '00000000-0000-4000-8000-0000000005a1', now(), now(), 'aal2');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000005a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000005a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000005a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000005a1"}', true);
 set local role authenticated;
 select ok(
   exists (select 1 from public.payments) and exists (select 1 from public.refunds) and exists (select 1 from public.payment_events),
@@ -692,7 +692,7 @@ select throws_ok(
   '42501', null, 'an admin cannot change payments'
 );
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000005b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000005b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select ok(
   not exists (select 1 from public.payments) and not exists (select 1 from public.refunds)

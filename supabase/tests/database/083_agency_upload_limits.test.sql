@@ -28,7 +28,7 @@ update public.agencies set disabled_at = now(), disabled_reason = 'Test: disable
   where id = 'a0000000-0000-4000-8000-000000000833';
 
 -- ---------------------------------------------------------------- agency login (831)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 -- One upload per statement, as the Storage API does.
@@ -107,7 +107,7 @@ select results_eq(
 reset role;
 delete from storage.objects
   where name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg';
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name, metadata) values
@@ -116,7 +116,7 @@ select throws_ok(
 );
 
 -- ---------------------------------------------------------------- disabled agency login (833)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b3","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select is(
   (select count(*)::int from public.agency_media where agency_id = 'a0000000-0000-4000-8000-000000000833'),

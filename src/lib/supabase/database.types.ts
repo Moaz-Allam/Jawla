@@ -93,6 +93,20 @@ export type Database = {
 "end_user_sessions":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"is_tourist_email":
+{ Args: { "p_email": string }; Returns: boolean
+                           },
+"my_booking_access":
+{ Args: { "p_reference": string }; Returns: boolean
+                           },
+"my_bookings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "adults": number,"agency_name": string,"agency_name_ar": string,"children": number,"departs_at": string,"latest_refund_status": string,"reference": string,"status": string,"total_piasters": number,"trip_title": string
+            }[]
+                           },
+"my_tourist_email":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "rate_limit_retry_after":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },

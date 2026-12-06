@@ -17,6 +17,15 @@ export function paragraph(text: string, muted = false): string {
   return `<p style="margin:0 0 12px;color:${color};font-size:15px;line-height:1.5">${escapeHtml(text)}</p>`;
 }
 
+/** A paragraph whose text contains `url` once: that part becomes a link (both escaped). */
+export function paragraphWithLink(text: string, url: string, muted = false): string {
+  const color = muted ? COLORS.muted : COLORS.ink;
+  const shown = escapeHtml(url);
+  const anchor = `<a href="${shown}" style="color:${COLORS.primary}">${shown}</a>`;
+  const html = escapeHtml(text).replace(shown, () => anchor);
+  return `<p style="margin:0 0 12px;color:${color};font-size:15px;line-height:1.5">${html}</p>`;
+}
+
 /** Trip content is English plain text (spec 0003): marked so Arabic emails lay it out correctly. */
 export function content(text: string): string {
   return `<span lang="en" dir="auto">${escapeHtml(text)}</span>`;

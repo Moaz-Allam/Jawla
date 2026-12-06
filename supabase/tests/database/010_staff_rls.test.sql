@@ -55,7 +55,7 @@ reset role;
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', now(), now(), 'aal2'),
   ('00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a3', now(), now(), 'aal2');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 -- Counted over this file's fixtures only, so seeded or leftover local rows don't matter.
@@ -83,7 +83,7 @@ select lives_ok(
 
 -- ---------------------------------------------------------------- agency user one
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select results_eq(
@@ -152,7 +152,7 @@ select throws_ok(
 
 -- ---------------------------------------------------------------- user three (agency disabled)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b3","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select is_empty('select * from public.agencies', 'user of a disabled agency reads no agencies');
@@ -160,7 +160,7 @@ select is_empty('select * from public.staff_members', 'user of a disabled agency
 
 -- ---------------------------------------------------------------- user four (user disabled)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b4","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b4","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select is_empty('select * from public.agencies', 'disabled user reads no agencies');
@@ -168,7 +168,7 @@ select is_empty('select * from public.staff_members', 'disabled user reads not e
 
 -- ---------------------------------------------------------------- signed in, no staff row
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select is_empty('select * from public.agencies', 'user without a staff row reads no agencies');
@@ -176,7 +176,7 @@ select is_empty('select * from public.staff_members', 'user without a staff row 
 
 -- ---------------------------------------------------------------- password mark set (AC-8, enforced in the database)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a3","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a3"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a3","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a3"}', true);
 set local role authenticated;
 
 select results_eq(
@@ -200,7 +200,7 @@ select results_eq(
 );
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b5","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b5","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select results_eq(
@@ -232,20 +232,20 @@ select is_empty(
 
 -- ---------------------------------------------------------------- disabling takes effect on the next query
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 update public.agencies set disabled_at = now(), disabled_reason = 'Test: disabled mid session'
   where id = 'a0000000-0000-4000-8000-000000000001';
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select is_empty('select * from public.agencies', 'after their agency is disabled the user reads no agencies');
 select is_empty('select * from public.staff_members', 'after their agency is disabled the user reads no staff rows');
 
 -- ---------------------------------------------------------------- audit log is append only, for everyone
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 select throws_ok(

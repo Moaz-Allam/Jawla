@@ -82,8 +82,13 @@ commission rate at time of booking.
 ## Staff auth and roles (position 01, spec 0002)
 
 - **Who is staff:** `public.staff_members` (one row per login: `role` admin|agency, `agency_id`, access
-  state, `must_change_password`). Tourists never log in. Public sign up is off; logins are created
-  only by admins (admin API) or `npm run admin:create`.
+  state, `must_change_password`). Tourists sign in only to My bookings (spec 0012, Tourist accounts
+  below) and never have a staff row. Public sign up is off; staff logins are created only by admins
+  (admin API) or `npm run admin:create`. **Staff need a password sign in** (spec 0012 AC-17):
+  `private.current_login()` (so `current_staff()`, `is_admin()`, `my_agency_id()`, `my_user_id()`,
+  and `my_login_id()`) returns nothing unless the JWT's `amr` lists `password`, and the app's
+  `getStaffSession` does the same from `getClaims()`; an emailed code session for a staff email gets
+  no staff data. **Every pgTAP test acting as staff claims `"amr":[{"method":"password",...}]`.**
 - **Authorization lives in the database.** Private schema helpers, `security definer` with an empty
   `search_path`, callable by `authenticated` only: `private.current_staff()` (the caller's row, only
   while the user and their agency are active **and the "must change password" mark is cleared**),
@@ -224,6 +229,61 @@ commission rate at time of booking.
 - **Email door** (`src/lib/email/`): four hand written templates (tourist confirmation and refund notice in the booking's language, ops booking and ops alert in English, no tourist contact details in ops emails). Sent with `Idempotency-Key` `<booking id>:<kind>` and marked sent (`*_email_sent_at`) only after Resend accepts. Without Resend settings on a deployment, email is skipped with a Sentry warning and the flow continues (the booking page is the confirmation).
 - **Return and booking pages:** the return page polls `/api/checkout/<reference>/status` every 2 seconds and from 5 seconds on lets the server look the payment up at XPay (at most every 5 seconds per payment). The booking page shows confirmed, confirming, refunded, expired, or cancelled; it never selects the tourist's contact columns.
 - **Audit:** booking status changes, payment and refund creation and status changes, actor `system` on tourist and webhook paths; the audit page names them by booking reference.
+- **Account access (spec 0012):** without a token, the booking page also opens view only for a signed in tourist when `api.my_booking_access(reference)` says yes under their own session (Tourist accounts below); that check is never counted toward the failed token limit.
+
+## Tourist accounts (position 14, spec 0012)
+
+- **Optional, view only, guest checkout unchanged.** A tourist signs in with only their email at
+  `/bookings`: an 8 digit code and a one tap link, both made by Supabase Auth and sent by us. Nothing
+  in checkout reads a tourist session; the booking link and cookies work as before.
+- **Who is a tourist:** an `auth.users` row with `app_metadata.account = "tourist"` (only the secret
+  key writes it) and no `staff_members` row. Sign up also stores `app_metadata.tourist_email`, the
+  address it proved. The guard trigger `staff_members_tourist_guard` refuses a
+  staff row for a marked user (`tourist_account`); staff creation and `admin:create` say so via
+  `api.is_tourist_email` (service role). Public sign up stays off.
+- **Sending a code** (`requestTouristCode`, `src/lib/tourists/actions.ts`): Turnstile (action
+  `tourist_sign_in`), the email's shape, then `api.consume_rate_limit` with `tsign:ip:<client hash>`
+  (5 per 10 minutes) and `tsign:email:<HMAC of the email>` (3 per 10 minutes), then a global cap for
+  everyone together (AC-9b, owner 2026-12-06): `tsign:global:hour` (20), then `tsign:global:day` (50,
+  a Sentry warning from the 25th), sized so booking emails keep at least half of Resend's free 100 a
+  day; over either, `busy` for every email and a Sentry error. Past those, the same answer at exactly `platform.touristSignIn.answerMs` (1.5 s) for every email; the work runs in
+  `after()` (`src/lib/tourists/send-code.ts`, secret key): a staff email gets nothing; otherwise the
+  user is created unconfirmed with the mark (an existing one is fine only when `is_tourist_email`;
+  a plain user `generateLink` made because the purge raced the request is deleted again),
+  `auth.admin.generateLink({ type: "magiclink" })` gives `email_otp` and `hashed_token` (it sends no
+  email), and the email door sends the code and `/<locale>/bookings/sign-in?token=<hashed_token>`
+  (`Idempotency-Key` `tourist-sign-in:<user id>:<sha256 prefix>`). A new request replaces the last
+  code.
+- **Checking a code or link** happens in the browser (`verifyOtp`, type `email` for both, so
+  Supabase's per address limit applies to the real visitor and `@supabase/ssr` sets the cookies);
+  `confirmTouristSession` then signs out (this browser only) any session without the mark. The link
+  page spends the token only when its button is pressed (mail scanners open links). Code sessions
+  carry `amr` `otp`, which is why staff need `password` (Staff auth above).
+- **Reading bookings** is decided in Postgres under the tourist's own session: `private.tourist_email()`
+  (the caller's lowercased email when confirmed, marked, not banned, not deleted, not staff, and still
+  equal to `app_metadata.tourist_email`, so moving the account to another address matches nothing),
+  `api.my_tourist_email()`, `api.my_bookings()` (`lead_email` match; `CONFIRMED`, `COMPLETED`, and
+  the three cancelled states; upcoming confirmed first, at most 100; latest refund label without
+  duplicate payment refunds; agency name in Arabic when set, since trips have no Arabic title), and
+  `api.my_booking_access(reference)`. Tourists get `execute` on these three only; every staff policy
+  and function refuses them. Index `bookings_lead_email_idx`.
+- **Session split (AC-10):** `getStaffSession` returns `tourist` for a marked session, so staff pages
+  send it to `/bookings`; `/bookings` and `/bookings/sign-in` send any other session to `/staff`.
+  "Sign out" signs out tourist sessions only.
+- **Purge:** pg_cron `purge-unconfirmed-tourists` (daily 00:41 UTC) runs
+  `private.purge_unconfirmed_tourists()`: marked users never confirmed whose creation and last code
+  (`recovery_sent_at`, else `confirmation_sent_at`) are both over 24 hours old; one audit entry
+  (`tourist.purged_unconfirmed`, count only). Confirmed accounts are kept (the owner deletes on request
+  in the dashboard; bookings stay) and survive the G3 wipe.
+- **Privacy:** events `tourist_code_requested`, `tourist_signed_in`, `my_bookings_viewed` (count
+  bucket), `tourist_signed_out`, never with the email, user id, or a reference; inputs are masked in
+  replay and the shown email is `data-ph-mask`; `/bookings` pages are `noindex`, `no-referrer`. The
+  sensitive address keys are stripped from a parameter style fragment too (`#access_token=…`).
+- **Cloud settings it depends on** (owner, before the merge): sign up off, email provider on with
+  "Confirm email" and "Secure email change" on, Email OTP length 8, OTP expiry 600 s (local
+  `config.toml` matches). After the merge, "Require current password" on: `changeOwnPassword` sends
+  `current_password`, so a session made from an emailed code cannot set a staff password through
+  Supabase directly.
 
 ## Discovery pages (position 06a, spec 0005)
 

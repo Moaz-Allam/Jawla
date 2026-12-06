@@ -18,7 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { ItineraryStep } from "@/lib/trips/schemas";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { adminDepartureUrl, bookingLinkUrl } from "./links";
+import { adminDepartureUrl, bookingLinkUrl, myBookingsUrl } from "./links";
 import { fees } from "./queries";
 import { whatsAppSupportUrl } from "./support";
 
@@ -178,6 +178,7 @@ export async function sendBookingEmails(
         freeCancellationHours: row.free_cancellation_hours,
         bookingUrl,
         supportUrl: support,
+        myBookingsUrl: myBookingsUrl(locale),
       });
       if (await deliver(row.id, "confirmation", row.reference, row.lead_email, email)) sent++;
     }

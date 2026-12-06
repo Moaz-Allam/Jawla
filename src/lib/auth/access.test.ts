@@ -246,3 +246,25 @@ describe("hasEffectiveAccess (the auth ban mirrors it, AC-9)", () => {
     expect(hasEffectiveAccess({ role: "agency", disabled_at: null, agency: null })).toBe(false);
   });
 });
+
+describe("tourist sessions (spec 0012 AC-10)", () => {
+  const tourist: StaffSession = { status: "tourist" };
+
+  it("are no staff login for any server action", () => {
+    expect(checkAccess(tourist)).toEqual({ ok: false, code: "unauthenticated" });
+    expect(checkAccess(tourist, { allowMustChangePassword: true })).toEqual({
+      ok: false,
+      code: "unauthenticated",
+    });
+  });
+
+  it("go to My bookings from every staff page but the login page", () => {
+    for (const page of ["staff", "access-disabled", "account", "portal"] as const) {
+      expect(staffPageRedirect(tourist, page, "ar")).toEqual({ href: "/bookings", locale: "ar" });
+    }
+    for (const page of ["admin", "two-step"] as const) {
+      expect(staffPageRedirect(tourist, page, "en")).toEqual({ href: "/bookings", locale: "en" });
+    }
+    expect(staffPageRedirect(tourist, "login", "ar")).toBeNull();
+  });
+});

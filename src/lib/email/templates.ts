@@ -10,7 +10,18 @@ import { formatEgp, localeTag } from "@/lib/trips/format";
 import type { ItineraryStep } from "@/lib/trips/schemas";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { button, content, escapeHtml, heading, layout, list, paragraph, row, table } from "./html";
+import {
+  button,
+  content,
+  escapeHtml,
+  heading,
+  layout,
+  list,
+  paragraph,
+  paragraphWithLink,
+  row,
+  table,
+} from "./html";
 
 // The four emails of spec 0004 (AC-24, AC-29, AC-34): tourist confirmation and refund notice in the
 // booking's language, ops booking and ops alert in English. Pure functions of their data: the caller
@@ -38,6 +49,17 @@ export type ConfirmationEmailData = {
   freeCancellationHours: number;
   bookingUrl: string;
   supportUrl: string | null;
+  /** Spec 0012 AC-13: `/<locale>/bookings`, where the tourist signs in with this email. */
+  myBookingsUrl: string;
+};
+
+/** Spec 0012 AC-4: the tourist sign in email (code and one tap link). */
+export type TouristSignInEmailData = {
+  locale: Locale;
+  /** The 8 digit code from Supabase Auth. */
+  code: string;
+  /** `/<locale>/bookings/sign-in?token=<hashed token>` on our own origin. */
+  signInUrl: string;
 };
 
 export type RefundEmailData = {
@@ -196,6 +218,11 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     ]),
     button(t("viewBooking"), data.bookingUrl),
     paragraph(t("confirmation.linkNote"), true),
+    paragraphWithLink(
+      t("confirmation.myBookings", { url: data.myBookingsUrl }),
+      data.myBookingsUrl,
+      true,
+    ),
     heading(t("confirmation.pickupTitle")),
     table([
       ...(data.pickupArea ? [row(t("confirmation.pickupArea"), content(data.pickupArea))] : []),
@@ -232,6 +259,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     "",
     `${t("viewBooking")}: ${data.bookingUrl}`,
     t("confirmation.linkNote"),
+    t("confirmation.myBookings", { url: data.myBookingsUrl }),
     "",
     t("confirmation.pickupTitle"),
     ...(data.pickupArea ? [`${t("confirmation.pickupArea")}: ${data.pickupArea}`] : []),
@@ -266,6 +294,52 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
       bodyHtml,
       footer: t("footer", { brand: brand.name[data.locale] }),
     }),
+    text,
+  };
+}
+
+/**
+ * Spec 0012 AC-4: the tourist's sign in email, in the page's language (Arabic right to left), HTML and
+ * plain text, every value escaped (rule 11). The code shows left to right in both languages.
+ */
+export function touristSignInEmail(data: TouristSignInEmailData): RenderedEmail {
+  const t = createTranslator({
+    locale: data.locale,
+    messages: data.locale === "ar" ? ar : en,
+    namespace: "touristSignInEmail",
+  });
+  const brandName = brand.name[data.locale];
+  const subject = t("subject", { brand: brandName });
+  const footer = t("footer", { brand: brandName });
+
+  const bodyHtml = [
+    `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(t("title"))}</h1>`,
+    paragraph(t("intro", { brand: brandName })),
+    `<p dir="ltr" style="margin:8px 0 16px;color:#20262d;font-size:30px;font-weight:700;letter-spacing:6px;font-family:Arial,Helvetica,sans-serif">${escapeHtml(data.code)}</p>`,
+    paragraph(t("orButton")),
+    button(t("signIn"), data.signInUrl),
+    paragraph(t("validity"), true),
+    paragraph(t("ignore"), true),
+  ].join("");
+
+  const text = [
+    t("title"),
+    t("intro", { brand: brandName }),
+    "",
+    data.code,
+    "",
+    t("orButton"),
+    `${t("signIn")}: ${data.signInUrl}`,
+    "",
+    t("validity"),
+    t("ignore"),
+    "",
+    footer,
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({ locale: data.locale, title: subject, brand: brandName, bodyHtml, footer }),
     text,
   };
 }

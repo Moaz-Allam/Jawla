@@ -14,10 +14,14 @@ import { Itinerary } from "@/components/trips/itinerary";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { buttonClasses } from "@/components/ui/button";
-import { CalendarIcon, ClockIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon, TicketIcon } from "@/components/ui/icons";
 import { Link, redirect } from "@/i18n/navigation";
 import { type AppLocale, routing } from "@/i18n/routing";
-import { type BookingPageData, openBookingPage } from "@/lib/bookings/booking-page";
+import {
+  type BookingPageData,
+  loadBookingPageForTourist,
+  openBookingPage,
+} from "@/lib/bookings/booking-page";
 import { freeCancellationDeadline, isFreeCancellationOpen } from "@/lib/bookings/cancellation";
 import { rawClientAddress } from "@/lib/bookings/client-address";
 import { bookingLinkUrl } from "@/lib/bookings/links";
@@ -32,6 +36,7 @@ import {
 import { localePath } from "@/lib/site";
 import { whatsAppSupportUrl } from "@/lib/bookings/support";
 import { emailStatus } from "@/lib/email";
+import { touristBookingAccess } from "@/lib/tourists/queries";
 import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 
 type Props = {
@@ -97,11 +102,17 @@ export default async function BookingPage({ params, searchParams }: Props) {
     ? jar.get(viewCookieName(reference))?.value
     : undefined;
   // AC-28: an address over its failed check limit gets no check; a failed check is counted.
-  const loaded = await openBookingPage(
-    reference,
-    { linkToken: viewToken ?? null, cookieToken },
-    rawClientAddress(await headers()),
-  );
+  // Spec 0012 AC-8: otherwise a signed in tourist may view a booking made with their confirmed
+  // email (decided in Postgres under their own session); that check is never counted as a failure.
+  const loaded =
+    (await openBookingPage(
+      reference,
+      { linkToken: viewToken ?? null, cookieToken },
+      rawClientAddress(await headers()),
+    )) ??
+    (REFERENCE_PATTERN.test(reference) && (await touristBookingAccess(reference))
+      ? await loadBookingPageForTourist(reference)
+      : null);
   if (!loaded) notFound();
   const { booking, via } = loaded;
   const t = await getTranslations({ locale, namespace: "booking" });
@@ -219,6 +230,16 @@ export default async function BookingPage({ params, searchParams }: Props) {
       </div>
       <main className="mx-auto flex max-w-page flex-col gap-6 px-4 pt-6 pb-16 lg:px-6 print:max-w-none print:p-0">
         {content}
+        {/* Spec 0012 AC-13: every booking made with one email, after signing in with it. */}
+        <p className="text-small print:hidden">
+          <Link
+            href="/bookings"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-control font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <TicketIcon className="size-4" />
+            {t("allBookings")}
+          </Link>
+        </p>
       </main>
       <LegalFooter locale={locale} />
     </>

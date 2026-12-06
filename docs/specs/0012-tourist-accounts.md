@@ -1,7 +1,7 @@
 # 0012. Tourist accounts: passwordless sign in and My bookings
 
 **Date**: 2026-11-30
-**Status**: Proposed
+**Status**: Accepted (merged 2026-12-06, PR #33; accepted by the owner 2026-11-30)
 
 ## Summary
 
@@ -27,7 +27,9 @@ The project already runs Supabase Auth for staff (spec 0002): one `auth.users` t
 0011). Tourists share that same Auth, so the split between tourist and staff sessions must be explicit,
 in the app and in the database. Supabase lets anyone ask it, with the publishable key, to email a sign
 in code to any existing user, staff included; nothing today checks how a staff session was made, so
-whoever reads a staff inbox could open the portal without the password. This spec closes that too.
+whoever reads a staff inbox could open the portal without the password. This spec closes that too
+(AC-17), together with the "Require current password" setting the owner turns on after merge (security
+review M1, build record).
 
 Sign in by email code is an obvious target for abuse: sending codes to strangers, guessing codes, and
 probing which emails have accounts or bookings. The project already has Turnstile and a Postgres rate
@@ -71,7 +73,7 @@ to ship this with the launch (after G2, before 13), so it gets its own fresh sec
   valid email address."). The page is `noindex`.
 - **AC-3**: `requestTouristCode` checks Turnstile (action `tourist_sign_in`, same hostname checks as
   `reserve`; failure `bot_check_failed`), normalizes the email (trim, lowercase, at most 254 characters,
-  one `@`, Zod email), and applies the request limits (AC-9). It then answers the AC-2 message exactly
+  one `@`, Zod email), and applies the request limits and the global cap (AC-9, AC-9b). It then answers the AC-2 message exactly
   1.5 seconds after the request began (`platform.touristSignIn.answerMs`) and does the rest in Next.js
   `after()`, so the answer and its timing never depend on the email. The `after()` work, with the
   service role through `src/lib/supabase/admin.ts`: if `staff_members` has that email, send nothing;
@@ -141,6 +143,17 @@ to ship this with the launch (after G2, before 13), so it gets its own fresh sec
   browser against Supabase's own per address limit (`token_verifications`, cloud default kept); with an
   8 digit code that expires in 10 minutes, guessing is impractical. Accepted: someone can spend a
   victim's per email request limit and delay their sign in by up to 10 minutes.
+- **AC-9b** (owner, 2026-12-06, from security review M2): past the AC-9 limits, a global cap on code
+  requests for everyone together, from `platform.touristSignIn.cap`: 20 per clock hour
+  (`tsign:global:hour`), then 50 per UTC day (`tsign:global:day`), checked in that order so requests the
+  hour refuses never spend the day. Over either cap: `busy`, "Too many sign in requests right now.
+  Please try again later. The link in your booking email still opens your booking." (the same answer
+  for every email, so it says nothing about any one; not padded) and a Sentry error. From the 25th
+  request in a day (`warnAt`, read without counting again) a Sentry warning, which leaves the team
+  about an hour before the daily cap. The numbers fit Resend's free plan (100 emails a day for all of
+  Leal's mail), so booking emails keep at least half of it; with a paid plan the owner raises them.
+  Accepted: a bot that beats Turnstile can keep sign in `busy` for everyone until the window ends;
+  booking emails and their links still work, and sign in is optional.
 - **AC-10**: Tourist sessions never reach staff areas, and staff sessions never use the tourist pages. A
   session whose claims carry `app_metadata.account = "tourist"` that opens `/admin`, `/portal`,
   `/staff`, `/account/two-step`, or `/access-disabled` (any locale) goes to `/<locale>/bookings`. Any
@@ -258,9 +271,12 @@ uses for lead emails (spec 0009 AC-1), and `bookings.lead_email` is already stor
 'tourist'` and `raw_user_meta_data.locale`. Migration `tourist_accounts` adds (all functions definer,
 `search_path = ''`, `revoke all ... from public, anon`):
 - `private.tourist_email()` (stable): `lower(email)` of the caller's `auth.users` row when
-  `email_confirmed_at` is set, the tourist mark is present, and no `staff_members` row exists; else null.
+  `email_confirmed_at` is set, the tourist mark is present, no `staff_members` row exists, and the
+  email still equals `raw_app_meta_data.tourist_email` (the address the sign up proved, set only by the
+  service role; security review H1); else null.
 - `api.my_tourist_email()` (stable): returns `private.tourist_email()`. `execute` to `authenticated`.
-- `api.my_bookings()` (stable): rows of `reference`, `trip_title`, `trip_title_ar` (live trip),
+- `api.my_bookings()` (stable): rows of `reference`, `trip_title` (live trip; built with
+  `agency_name_ar` instead of a trip Arabic title, build record 1),
   `agency_name` (live agency), `departs_at` (booking snapshot), `adults`, `children`, total (booking
   snapshot), `status`, `latest_refund_status` (latest refund of the booking's payments by
   `created_at`), for bookings with `lead_email = private.tourist_email()` in the AC-7 states, ordered as
@@ -304,7 +320,7 @@ by the purge if never confirmed within 24 hours of its last code.
 | `requestTouristCode` | email language | the `locale` input (route locale) |
 | `requestTouristCode` | Turnstile result | as spec 0004, action `tourist_sign_in` |
 | `requestTouristCode` | address hash, email hash | spec 0004 client hash; AC-9 email HMAC with `APP_HMAC_SECRET` |
-| `requestTouristCode` | limits, answer time | `platform.touristSignIn` = { request: { ip: 5, email: 3, windowMinutes: 10 }, answerMs: 1500 } |
+| `requestTouristCode` | limits, cap, answer time | `platform.touristSignIn` = { request: { ip: 5, email: 3, windowMinutes: 10 }, cap: { hour: 20, day: 50, warnAt: 25 }, answerMs: 1500 } |
 | sign in email | subject, body, sender | `messages/*.json` `touristSignInEmail.*`; `EMAIL_FROM` |
 | sign in email | link | `appOrigin()` + `/<locale>/bookings/sign-in?token=<hashed_token>` |
 | sign in email | validity text | Supabase `otp_expiry` 600 s (local config; owner sets it on the cloud) |
@@ -312,7 +328,7 @@ by the purge if never confirmed within 24 hours of its last code.
 | link sign in | verify type | recorded in AC-0 |
 | `/bookings` | "Signed in as" | `api.my_tourist_email()` |
 | `/bookings` list | which bookings, fields | `api.my_bookings()` (live trip title and agency name, booking snapshots for time and total) |
-| `/bookings` list | trip title by language | `trip_title_ar` on `/ar` when set, else `trip_title` |
+| `/bookings` list | trip title by language | `trip_title` as entered; agency name from `agency_name_ar` on `/ar` when set (build record 1) |
 | `/bookings` list | times | `departs_at` snapshot in `Africa/Cairo` |
 | `/bookings` list | status label | AC-7 table from `status`, `departs_at`, `latest_refund_status` |
 | booking page | tourist access | `api.my_booking_access(reference)` under the tourist session |
@@ -324,28 +340,32 @@ by the purge if never confirmed within 24 hours of its last code.
 **Key invariants**:
 - A user is staff or tourist, never both (AC-3, AC-11).
 - Only the service role creates tourist users and sets the mark; public sign up stays off.
-- A tourist sees a booking only when its `lead_email` equals their confirmed Auth email and its state is
-  in AC-7, decided in Postgres.
+- A tourist sees a booking only when its `lead_email` equals their confirmed Auth email, that email is
+  still the one their sign up proved, and its state is in AC-7, decided in Postgres.
 - A tourist session grants view only; acting on a booking still needs the checkout cookie (rule 9).
 - Staff data needs a password sign in (`amr`), whatever else the session has.
-- The sign in answer and its timing are the same for every email.
+- Our sign in answer and its timing are the same for every email. Supabase Auth's own public endpoints
+  can still tell whether an address has an account (security review L1, accepted pending the owner's
+  decision on Auth CAPTCHA).
 
 **Security model**: tourists hold an `authenticated` session with no staff row, so every existing
 policy and staff function refuses them. Their only new database rights are `execute` on the three `api`
 functions; `anon` and `public` get nothing (pgTAP checks). Public pages keep the cookieless public
 client, so a tourist session changes no public read. Known and accepted: a tourist may set a password
-or change their email through Supabase Auth with their own session; a password sign in at `/login`
-lands on `/bookings` (AC-10), and a confirmed email change only moves which bookings match. Anyone can
+through Supabase Auth with their own session; a password sign in at `/login` lands on `/bookings`
+(AC-10). An email change matches nothing: the match needs the address the sign up proved (security
+review H1). Anyone can
 make Supabase email its own English code to an existing tourist, limited by Supabase's per email rate
 limit; for staff emails that session is now useless (AC-17). Anyone can book with someone else's email
 today, and that person already gets the confirmation email; with an account they also see it in their
-list, the same information. Up to 24 hours of junk unconfirmed users is capped by Turnstile and the AC-9
-limits, with a Sentry warning when a limit is hit.
+list, the same information. Up to 24 hours of junk unconfirmed users is capped by Turnstile, the AC-9
+limits, and the AC-9b cap, with a Sentry warning when a limit is hit.
 
 **Configuration required**: no new environment variable. Owner steps on the cloud project before
-merge: Authentication settings "Allow new users to sign up" stays off; Email provider on; Email OTP
-length 8; Email OTP expiration 600 seconds (this also shortens other Supabase email links); rate limit
-for token verifications left at its default.
+merge: Authentication settings "Allow new users to sign up" stays off; Email provider on with
+"Confirm email" on and "Secure email change" on; Email OTP length 8; Email OTP expiration 600 seconds
+(this also shortens other Supabase email links); rate limit for token verifications left at its
+default. After merge (the app must send the current password first): "Require current password" on.
 
 **Critical test scenarios**:
 - AC-0 probe passes on local Supabase before other work, verifies **AC-0**
@@ -364,6 +384,8 @@ for token verifications left at its default.
 - pgTAP: a staff JWT with `amr` only `otp`, or none, gets no staff row and no admin rights; with
   `password` it works as before, verifies **AC-17**
 - Limits: sixth request from one address and fourth for one email get `rate_limited`, verifies **AC-9**
+- Global cap: past 20 requests in an hour or 50 in a day every email gets `busy` and nothing is sent; the
+  hour is checked first; a warning from the 25th in a day (unit tests), verifies **AC-9b**
 - pgTAP: `my_bookings` matches only the confirmed tourist email and the AC-7 states; an unconfirmed user
   gets nothing; `anon` cannot execute any new function; purge deletes an unconfirmed tourist whose
   creation and last code are 25 hours old, keeps one with a code sent 1 hour ago, keeps a confirmed one,
@@ -401,6 +423,71 @@ Position 14 (after gate G2, before 13), one slice, one migration, tracer bullet 
 9. Docs: rule 9 amended in `context/project-overview.md` §4 (and the `AGENTS.md` summary line),
    `context/architecture.md` tourist accounts section, G3 checklist line (accounts kept), tracker;
    fresh slice and security reviews before merge. Satisfies **AC-8**, **AC-16**
+
+## Build record (2026-12-05)
+
+**AC-0 proved** on the local stack before anything else was built (`e2e/tourist-platform.spec.ts`, kept
+in the e2e suite so a Supabase change fails loudly), so no stop was needed:
+- `createUser` with the mark makes an unconfirmed user; a second call answers `email_exists`.
+- `generateLink({ type: "magiclink" })` returns an 8 digit `email_otp`, a `hashed_token`, and
+  `verification_type` `magiclink`, sends no email, and works for new and confirmed users.
+- **Verify type: `email`** for both the code and the link's token hash (`magiclink` is also accepted
+  but deprecated in the client). Each works once; the link also spends the code of the same request.
+  The first use sets `email_confirmed_at`.
+- **A second request replaces the first**: the earlier code answers `otp_expired`.
+- A code older than 600 seconds answers `otp_expired`.
+- **Last code column: `recovery_sent_at`** (`confirmation_sent_at` stays null); the purge reads
+  `greatest(recovery_sent_at, confirmation_sent_at)`, else `created_at`.
+- **`amr`**: a code or link session lists only `otp`; a password session lists `password`; both survive
+  a refresh.
+- `signInWithOtp` for an unknown email answers `signup_disabled` and creates no user.
+- A migration owned function can delete an `auth.users` row.
+
+**Differences from the text above** (each kept to the spec's intent; listed for the reviews and owner):
+1. Trips have no Arabic title column, so `api.my_bookings()` returns `agency_name_ar` instead of
+   `trip_title_ar`: on `/ar` the agency name shows in Arabic when set (the site's convention) and the
+   trip title as entered, marked English.
+2. AC-7 labels: refunds of a duplicate payment (`reason = 'duplicate_payment'`, the booking stays
+   confirmed) are left out of `latest_refund_status`, so such a booking keeps "Confirmed"; any other
+   refund labels the row as the table says.
+3. AC-17's `amr` check sits in `private.current_login()`, so every staff helper inherits it, including
+   `my_login_id()`: a code session for a staff email cannot read its own staff row either.
+4. New `api.is_tourist_email(p_email)` (service role only): `generateLink` would create a user for an
+   unknown email, so it runs only for a user just created or one that carries the mark (AC-3); staff
+   creation and `admin:create` use it for AC-11's message.
+5. The phone menu no longer exists (owner, 2026-12-05), so "My bookings" is in the site header at every
+   width (an icon below 640px). The checkout header stays enclosed; the booking page has its own link.
+6. Two extra answers on the sign in steps: `verify_limited` when Supabase's verify limit answers 429,
+   and `unavailable` on an unexpected failure.
+7. The privacy page line (AC-14) sits in section 11, "Retention and deletion", in both languages.
+
+**Probed later (2026-12-06, local):** a token issued after an admin's TOTP step lists `[password,
+totp]` and keeps both on refresh, so the `amr` check does not lock admins out. A tourist's own
+`updateUser({ email })` stays pending (`email_change`) and leaves `auth.users.email` unchanged on the
+local stack; the database pins the proved address anyway (H1).
+
+**Review fixes (2026-12-06)**; reviews in `docs/reviews/2026-12-06-0012-slice-review.md` and
+`docs/reviews/2026-12-06-0012-security-review.md`:
+8. Sign up stores `app_metadata.tourist_email`; `private.tourist_email()` matches only while the Auth
+   email still equals it (H1, slice C1). `api.is_tourist_email` keeps checking the mark only, since its
+   message is about which account holds the address.
+9. `changeOwnPassword` sends `current_password` to Supabase Auth too, and maps its
+   `current_password_invalid` and `current_password_required` codes to the wrong password message
+   (M1). Until the owner turns "Require current password" on, the code session path into a staff
+   password stays open for agency logins, as it was before through `/recover`.
+10. If `generateLink` returns a plain user it just made (the purge raced the request), that user is
+    deleted, so the email is not blocked for good (I2).
+11. Analytics and error reports strip `token`, `access_token`, `refresh_token`, and the other sensitive
+    keys from a fragment written as parameters, not only from the query (L4).
+12. The global cap of AC-9b (M2), built on the owner's word of 2026-12-06. E2e requests at most 9
+    codes a run (18 with CI's one retry), under the hourly cap on CI's fresh database.
+
+**Tests**: pgTAP `120_tourist_accounts` (97 tests) and the `amr` claim in every staff test (full run 29
+files, 1244 tests); unit tests for claims, normalization, labels, the actions (answer at exactly 1.5 s
+on every path, no email in reports), the send work, the email, the access rules, the staff guards, the
+staff password change, the fragment scrub, and the global cap (1159 in all); e2e `tourist-accounts.spec.ts` (3
+journeys, EN and AR, with the link page's `Referrer-Policy`), `tourist-platform.spec.ts` (AC-0 and the
+two later probes; all 5 pass locally), and the AC-13 line in `payment.spec.ts`, run on GitHub Actions.
 
 ## Consequences
 

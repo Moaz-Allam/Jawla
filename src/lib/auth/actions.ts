@@ -49,8 +49,18 @@ export async function changeOwnPassword(
   if (check === "wrong") return fail("wrong_current_password");
   if (check === "rate_limited") return fail("rate_limited");
 
-  const { error } = await guard.supabase.auth.updateUser({ password: newPassword });
+  // Spec 0012 security review M1: Supabase checks the current password too once the project's
+  // "Require current password" setting is on, so a session made from an emailed code (which staff
+  // pages refuse, AC-17) cannot set a password through Supabase directly and then sign in with it.
+  const { error } = await guard.supabase.auth.updateUser({
+    password: newPassword,
+    current_password: currentPassword,
+  });
   if (error) {
+    // Supabase Auth's own codes for the setting (read from the auth server, v2.197).
+    if (error.code === "current_password_invalid" || error.code === "current_password_required") {
+      return fail("wrong_current_password");
+    }
     if (error.code === "same_password") return fail("same_as_current");
     if (error.code === "weak_password") return fail("weak_password");
     throw new Error(`Password update failed (${error.code ?? error.status ?? "unknown"}).`);
