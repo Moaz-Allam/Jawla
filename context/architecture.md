@@ -14,8 +14,9 @@ One Next.js App Router application (server components, server actions, route han
 | Agency portal | Agency users | Supabase Auth login, agency role |
 | Admin panel | Internal team | Supabase Auth login, admin role |
 
-Local development runs Supabase in Docker via the Supabase CLI. Hosting: Vercel (staging from `main`,
-preview per PR) + Supabase cloud. Timezone for departures: `Africa/Cairo` unless a spec says otherwise
+Local development runs Supabase in Docker via the Supabase CLI. Hosting: Vercel (production from `main`,
+preview per PR) + one Supabase cloud project, which is production; previews use it too (no staging,
+owner 2026-12-06). Timezone for departures: `Africa/Cairo` unless a spec says otherwise
 (Q16).
 
 **Locales:** next-intl, English default at unprefixed paths, Arabic at `/ar/...` with `dir="rtl"`. UI
@@ -275,8 +276,8 @@ commission rate at time of booking.
   `private.purge_unconfirmed_tourists()`: marked users never confirmed whose creation and last code
   (`recovery_sent_at`, else `confirmation_sent_at`) are both over 24 hours old; one audit entry
   (`tourist.purged_unconfirmed`, count only). Confirmed accounts are kept (the tourist deletes their
-  own in Settings since spec 0016, or the owner on request in the dashboard; bookings stay) and
-  survive the G3 wipe.
+  own in Settings since spec 0016, or the owner on request in the dashboard; bookings stay). The G3
+  wipe removes every pre-launch tourist account (owner 2026-12-06, spec 0017).
 - **Privacy:** events `tourist_code_requested`, `tourist_signed_in`, `my_bookings_viewed` (count
   bucket), `tourist_signed_out`, never with the email, user id, or a reference; inputs are masked in
   replay and the shown email is `data-ph-mask`; `/bookings` pages are `noindex`, `no-referrer`. The

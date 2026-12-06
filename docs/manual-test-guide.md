@@ -1,5 +1,7 @@
 # Leal manual test guide (positions 00 to 04)
 
+> **Superseded 2026-12-06** by [`launch-checklist.md`](launch-checklist.md) (spec 0017). Kept for history: it describes the site as of position 04.
+
 *Written 2026-10-10, after slice 04 (checkout hold) merged to `main` (`342644c`). Tick the boxes as you
 go. Anything that does not behave as written here is a bug: note the step and send it to me.*
 
