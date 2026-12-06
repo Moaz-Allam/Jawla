@@ -95,6 +95,13 @@ describe("the chosen currency (AC-20)", () => {
         .sort(),
     ).toEqual([...platform.displayCurrencies].sort());
   });
+
+  it("matches the sample rates db:seed sends (the database refuses any other set)", () => {
+    const seed = readFileSync(join(process.cwd(), "scripts", "db-seed.mjs"), "utf8");
+    const block = /const SAMPLE_RATES = \{([^}]*)\}/.exec(seed)?.[1] ?? "";
+    const codes = [...block.matchAll(/^\s*([A-Z]{3}):/gm)].map((match) => match[1]);
+    expect(codes.sort()).toEqual([...platform.displayCurrencies].sort());
+  });
 });
 
 describe("return path (AC-20)", () => {
