@@ -15,8 +15,8 @@ for **long tail searches** that name an activity and a place, in English and Ara
 | 3 | In Search Console, inspect the home page and the top trip pages and request indexing | After step 2 | ☐ |
 | 4 | **Bing Webmaster Tools:** import the site from Search Console (one step) and submit the sitemap. ChatGPT search leans on Bing's index | After step 2 | ☐ |
 | 5 | **Ahrefs Free** (formerly Ahrefs Webmaster Tools): verify the site (import from Search Console), run Site Audit, watch backlinks | After step 1 | ☐ |
-| 6 | **Vercel redirect:** Project `jawla` → Settings → Domains → `jawla-coral.vercel.app` → redirect to `leal.world` (308). Then tell Claude, who runs the curl check (AC-17). If Vercel refuses, spec 0018 has a code fallback | Now | ☐ |
-| 7 | **`INDEXNOW_KEY`:** generate 32 hex characters (`openssl rand -hex 16`), add it in Vercel → Environment Variables → **Production only**, redeploy, then open `https://leal.world/indexnow-key.txt`: it shows the key | Now | ☐ |
+| 6 | **Vercel redirect:** Project `jawla` → Settings → Domains → `jawla-coral.vercel.app` → redirect to `leal.world` (308). Then tell Claude, who runs the curl check (AC-17). If Vercel refuses, spec 0018 has a code fallback | Now | ✅ 2026-12-06 (set by Claude with the Vercel CLI; curl check passed) |
+| 7 | **`INDEXNOW_KEY`:** generate 32 hex characters (`openssl rand -hex 16`), add it in Vercel → Environment Variables → **Production only**, redeploy, then open `https://leal.world/indexnow-key.txt`: it shows the key | Now | ✅ 2026-12-06 (set by Claude with the Vercel CLI; live from the next production deploy) |
 | 8 | **Arabic text:** in Admin → Trips, fill "Arabic (optional)" for each real trip; in Admin → Destinations, the Arabic name. Empty fields show the English text | With the real listings | ☐ |
 | 9 | **DataForSEO** (pay per call): create the account when the content work starts; the key stays in your user scope, never in the repo | Before the guides | ☐ |
 | 10 | Ask each agency with a website to link to its Leal page (genuine links only; never buy links) | Ongoing | ☐ |
