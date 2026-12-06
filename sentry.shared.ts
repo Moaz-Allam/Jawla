@@ -68,3 +68,34 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
   event.breadcrumbs?.forEach(scrubBreadcrumb);
   return event;
 }
+
+/** A value that may hold an address: a path, a full URL, a bare query, or "METHOD /path". */
+function scrubAddress(value: string): string {
+  if (value.startsWith("?")) return stripSensitiveParams(`/${value}`).slice(1);
+  const withMethod = /^([A-Z]+ )(\/.*|https?:\/\/.*)$/.exec(value);
+  if (withMethod) return `${withMethod[1]}${stripSensitiveParams(withMethod[2]!)}`;
+  return stripSensitiveParams(value);
+}
+
+type ScrubbableSpan = { name: string; attributes: Record<string, unknown> };
+
+/**
+ * `beforeSendSpan` for streamed spans (Sentry 11's default `traceLifecycle: 'stream'`, where
+ * `beforeSendTransaction` never runs): the second line behind `urlQueryParams`, so no span name or
+ * attribute carries a token, contact detail, or search text.
+ */
+export function scrubSpan<T extends ScrubbableSpan>(span: T): T {
+  span.name = scrubAddress(span.name);
+  for (const [key, raw] of Object.entries(span.attributes)) {
+    if (typeof raw === "string") {
+      span.attributes[key] = scrubAddress(raw);
+    } else if (
+      raw &&
+      typeof raw === "object" &&
+      typeof (raw as { value?: unknown }).value === "string"
+    ) {
+      (raw as { value: string }).value = scrubAddress((raw as { value: string }).value);
+    }
+  }
+  return span;
+}

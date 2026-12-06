@@ -1,8 +1,10 @@
 import * as Sentry from "@sentry/nextjs";
 import posthog from "posthog-js";
+import { config as configureZod } from "zod/v4/core";
 import {
   scrubBreadcrumb,
   scrubEvent,
+  scrubSpan,
   sentryDataCollection,
   sentryDsn,
   sentryEnvironment,
@@ -14,6 +16,11 @@ import {
   scrubRecordingEvent,
   stripSensitiveParams,
 } from "./lib/observability/pii";
+
+// Zod's fast parser probes `new Function`, which our CSP (no 'unsafe-eval') refuses: the probe is
+// caught, but the browser still reports a CSP violation on every page. `jitless` skips the probe in
+// the browser only; the server keeps the fast parser. The setting is global (`globalThis`).
+configureZod({ jitless: true });
 
 // Staff pages show temporary passwords, staff email, and phone: no recorder starts there (spec 0002
 // AC-16). StaffPrivacy stops one already running after client navigation from a public page.
@@ -49,7 +56,8 @@ Sentry.init({
 
   dataCollection: sentryDataCollection,
   beforeSend: scrubEvent,
-  beforeSendTransaction: scrubEvent,
+  // Spans are streamed (Sentry 11), so this, not beforeSendTransaction, sees them.
+  beforeSendSpan: scrubSpan,
   beforeBreadcrumb: scrubBreadcrumb,
 });
 

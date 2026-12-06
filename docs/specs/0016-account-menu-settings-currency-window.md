@@ -1,7 +1,7 @@
 # 0016. Customer account menu, Settings page, and currency window
 
 **Date**: 2026-12-06
-**Status**: In Progress (owner design request 2026-12-06; decisions below answered by the owner the same day; "Build it as written", before G3 and launch)
+**Status**: Accepted (merged 2026-12-06, PR #34; owner design request 2026-12-06; decisions below answered by the owner the same day; "Build it as written", before G3 and launch)
 **Reviews**: fresh slice and security reviews 2026-12-06 (`docs/reviews/2026-12-06-0016-slice-review.md`, `docs/reviews/2026-12-06-0016-security-review.md`); fixes folded into AC-1, AC-3, AC-9, AC-12, AC-13, AC-14
 
 ## Summary

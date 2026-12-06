@@ -747,7 +747,7 @@ in `project-overview.md` §6).*
     no change: tourist codes come from `generateLink`, which sends nothing, and go out through our
     email door.
 - **2026-12-06:** Position 14b (spec 0016, owner design request the same day: "Build it as written",
-  before G3 and launch) built on `pos/14b-account-settings`, not committed yet:
+  before G3 and launch) merged: PR #34, squash `a31af0f`:
   - "Sign in" replaces "Find a trip" and the My bookings link in the header; `/sign-in` ("Sign in or
     create an account") returns to `next`; a tourist gets a profile menu (email, My bookings, Match
     marked Soon, Settings, Sign out back to the page); staff get "Staff area".
@@ -777,9 +777,49 @@ in `project-overview.md` §6).*
     before deleting an account. Commit and CI approved.
   - Owner reported S18 step 6 done ("Require current password" on) and a real sign in on
     leal.world tried (2026-12-06).
+  - CI: the first run stopped at the e2e seed (`db-seed.mjs` still sent 3 sample rates, which the
+    new `apply_fx_rates` refuses; it now sends all 31, with a unit test tying it to the currency
+    list); the second failed one spec 0012 probe that compared the admin token's `amr` in order
+    (Supabase orders it by time; now compared sorted); the third was green: e2e 54/54, pgTAP, checks.
+    The repo went public for each run and private right after.
+  - After the merge: the Supabase integration applied `20261206091325_account_settings` (CLI
+    `migration list --linked`), Vercel deployed production, and leal.world serves `/sign-in` (EN and
+    AR), redirects a signed out `/account` and `/bookings` to sign in, and the header shows "Sign in"
+    without "Find a trip". The 28 new currencies show "temporarily unavailable" until the next hourly
+    refresh at minute 25.
+- **2026-12-06:** Browser console on leal.world (owner report), traced with Chrome's Issues list in a
+  headless probe of the live pages:
+  - Ours, fixed on `fix/console-warnings` (not committed): Sentry warned on every page that
+    `beforeSendTransaction` is ignored with streamed spans (known since 2026-10-13: span URLs are
+    filtered by `urlQueryParams`). It is replaced by `beforeSendSpan: scrubSpan` (client, server,
+    edge): the span name and every address attribute lose tokens, contact details, and search text,
+    a second line behind the deny list; unit tests. Zod 4's fast parser probes `new Function`, which
+    the CSP (no `'unsafe-eval'`) refuses: caught, but reported as a CSP violation on the home and
+    listing pages. `instrumentation-client.ts` sets `jitless` (browser only; the server keeps the fast
+    parser). A local production build shows neither any more.
+  - Not ours: the Turnstile frame's WOFF2, WebGL, WebGPU ("No available adapters"), and likely its
+    Quirks Mode and deprecation notes. Chrome's "lazy-loaded images should have explicit dimensions"
+    names three decorative, absolutely placed images (clouds, doodle) that already have width and
+    height; left as they are.
+- **2026-12-06:** Position 13 started on `pos/13-launch` (spec 0017, with the console fix above):
+  - Owner answers: launch today regardless; the G3 wipe keeps only the admin login and what belongs
+    to it, every other user goes (tourists too, replacing 2026-11-30); nothing on production is real;
+    the §44 payment is the owner's card, refunded by an agency cancel.
+  - `docs/launch-checklist.md`: the whole launch in order (optional phone run of brief §43 before the
+    wipe, paid plans, wipe, live XPay, real listings, real payment, first day, freeze); it supersedes
+    `docs/manual-test-guide.md`.
+  - `scripts/g3/1-count.sql` (read only) and `scripts/g3/2-wipe.sql` (one transaction; keeps admins,
+    destinations, site settings, rates, jobs, Vault; stops if no admin). Rehearsed on the local
+    database with data in every wiped table: only kept rows remain, triggers back on, a second run
+    is harmless, no admin means no change. Security review (`docs/reviews/2026-12-06-0017-security-review.md`):
+    one High fixed (sign in log rows of deleted users survived a `not (...)` with a missing field, and
+    the count hid it; now `is not true`), plus the Lows (rights check, lock timeout, stricter final
+    check, `run_by`, rerun in one session, checklist run advice); rehearsed again, all pass.
+  - Owner, later the same day: no staging (the current project is production for good; previews keep
+    using it, never book or sign in on one); Vercel stays on Hobby at launch, risk accepted.
 - **Next:** owner checks the first purge run (S18 step 7; it also proves on the cloud that a
-  migration-role function can delete an auth user, which delete account relies on). 14b: CI on
-  GitHub Actions, then merge. Then 13, then G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
+  migration-role function can delete an auth user, which delete account relies on). Then 13, then
+  G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
   wiped, staging). Launch 2026-12-06.
 
   Open owner calls: Q28 b to d (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
@@ -863,6 +903,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-06 | **Launch and G3 (spec 0017):** launch today regardless of what is finished; the G3 wipe keeps only the admin login and what belongs to it (authenticator, sessions, its own log entries) and removes every other user, tourist accounts included (replaces 2026-11-30); nothing on production is real; the §44 payment uses the owner's card and is refunded by an agency cancel. Later the same day: **no staging** (the current Supabase project is production; previews keep using it) and **Vercel stays on Hobby** at launch, risk accepted (replaces 2026-10-07's paid plans at G3) | Owner | spec 0017, build-plan G3 |
 | 2026-12-06 | **Spec 0016 (position 14b):** "Sign in" and a profile menu (My bookings, Match marked Soon, Settings, Sign out) replace "Find a trip" and the My bookings link; `/sign-in` page; Settings at `/account` (email language, saved currency, sign out everywhere, delete account; bookings stay); My bookings without the email; full screen currency window with 31 currencies. Match = "people who match your vibe". Built before G3 and launch. Review answers (Q29): the new `/sign-in` privacy line approved; no fresh emailed code before deleting an account | Owner | spec 0016 |
 | 2026-12-05 | **Home trimmed further, all buttons blue, agency card photos:** remove "How booking works" (steps and trust facts) and the closing band from home; every customer button `primary` blue; home hero = owner photo unless an admin hero is set; agency cards show the newest trip cover. **e2e on GitHub Actions only**, repo made public for the run, private after | Owner (asked in chat) | 0013 AC-21 amended, AGENTS.md |
 | 2026-12-05 | **Spec 0013 round 4 (customer UX):** Travelio look kept, marketplace booking flow. Round 4 lives in spec 0013 (same branch and PR). Home order hero, featured trips, destinations, how booking works (with the trust facts), agencies spotlight, support band (only with a number), explore band; promise tiles, numbers band (stays on About), and tilted destination strip leave home. Support blocks hidden until `NEXT_PUBLIC_SUPPORT_WHATSAPP` is set (no "coming soon"). Nationality: "Most chosen" group, then A to Z. Phone booking in a bottom sheet; compact trip hero with the price on the first screen; list filters apply in place on change. Then "consistent through all pages": one header, three templates, token type scale | Owner (picked in chat) | [0013](../docs/specs/0013-customer-pages-redesign.md) Round 4 |

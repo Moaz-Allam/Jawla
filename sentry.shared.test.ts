@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SENSITIVE_PARAMS } from "./src/lib/observability/pii";
-import { scrubBreadcrumb, scrubEvent, sentryDataCollection } from "./sentry.shared";
+import { scrubBreadcrumb, scrubEvent, scrubSpan, sentryDataCollection } from "./sentry.shared";
 
 // Rule 3: tourist PII never reaches Sentry.
 describe("sentryDataCollection", () => {
@@ -23,8 +23,8 @@ describe("sentryDataCollection", () => {
     expect(sentryDataCollection.httpHeaders.deny).toContain("referrer");
   });
 
-  // Spec 0005 AC-16: streamed spans skip beforeSendTransaction, so this list is the only filter on
-  // span URLs. It must cover every param stripSensitiveParams strips, search text included.
+  // Spec 0005 AC-16: streamed spans skip beforeSendTransaction, so this list is the SDK's filter on
+  // span URLs (scrubSpan is the second line). It must cover every param stripSensitiveParams strips.
   it("filters every sensitive param from span URLs, search text included", () => {
     expect(SENSITIVE_PARAMS).toContain("q");
     for (const param of SENSITIVE_PARAMS) {
@@ -79,5 +79,33 @@ describe("scrubEvent and scrubBreadcrumb", () => {
     expect(scrubBreadcrumb({ message: "x" } as { data?: Record<string, unknown> })).toEqual({
       message: "x",
     });
+  });
+});
+
+// Streamed spans (Sentry 11): `beforeSendSpan` is the second line behind the URL deny list, for the
+// span name and every attribute that holds an address or a query (2026-12-06, replacing the
+// `beforeSendTransaction` hook the SDK ignores in this mode).
+describe("scrubSpan", () => {
+  it("strips tokens and search text from the name and address attributes", () => {
+    const span = scrubSpan({
+      name: "GET /bookings/BK-7KQ2MX?token=secret-token",
+      attributes: {
+        "url.full": "https://leal.world/trips?q=private-search&page=2",
+        "url.query": "?q=private-search&page=2",
+        "http.route": "/sign-in?next=%2Ftrips%3Fq%3Dprivate-search",
+        wrapped: { value: "/bookings?token=secret-token", unit: undefined },
+        count: 3,
+      },
+    });
+    expect(JSON.stringify(span)).not.toMatch(/secret-token|private-search/);
+    expect(span.name).toBe("GET /bookings/BK-7KQ2MX");
+    expect(span.attributes["url.full"]).toBe("https://leal.world/trips?page=2");
+    expect(span.attributes["url.query"]).toBe("?page=2");
+    expect(span.attributes.count).toBe(3);
+  });
+
+  it("leaves a span without sensitive values unchanged", () => {
+    const span = { name: "/trips/[slug]", attributes: { "url.full": "https://leal.world/trips" } };
+    expect(scrubSpan(structuredClone(span))).toEqual(span);
   });
 });

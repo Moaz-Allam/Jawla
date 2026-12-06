@@ -6,6 +6,7 @@ import * as Sentry from "@sentry/nextjs";
 import {
   scrubBreadcrumb,
   scrubEvent,
+  scrubSpan,
   sentryDataCollection,
   sentryDsn,
   sentryEnvironment,
@@ -20,6 +21,7 @@ Sentry.init({
 
   dataCollection: sentryDataCollection,
   beforeSend: scrubEvent,
-  beforeSendTransaction: scrubEvent,
+  // Spans are streamed (Sentry 11), so this, not beforeSendTransaction, sees them.
+  beforeSendSpan: scrubSpan,
   beforeBreadcrumb: scrubBreadcrumb,
 });
