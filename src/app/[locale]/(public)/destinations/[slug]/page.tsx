@@ -10,6 +10,7 @@ import { ListingView } from "@/components/discovery/listing-view";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PageHero } from "@/components/public/story-sections";
 import { PublicHeader } from "@/components/public/public-header";
+import { JsonLd } from "@/components/seo/json-ld";
 import { ChevronEndIcon } from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
 import { brand } from "@/config/brand";
@@ -22,8 +23,10 @@ import { destinationsWithTrips } from "@/lib/discovery/home";
 import { filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
 import { listingQuery, scopedListingParams, type SearchParams } from "@/lib/discovery/params";
 import { loadCardDepartures, loadDestinations, loadVisibleTrips } from "@/lib/discovery/queries";
-import { listingIndexable, pageMetadata } from "@/lib/discovery/seo";
-import { localePath } from "@/lib/site";
+import { destinationName } from "@/lib/discovery/localized";
+import { listingIndexable, pageMetadata, publicPath } from "@/lib/discovery/seo";
+import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { localePath, siteUrl } from "@/lib/site";
 import { formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { standIn } from "@/config/stand-in-media";
@@ -53,11 +56,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const trips = await loadVisibleTrips();
   const empty = !trips.some((trip) => trip.destination.slug === slug);
   const t = await getTranslations({ locale, namespace: "discovery.destination" });
+  // Spec 0018 AC-13: the Arabic templates take the Arabic name where set.
+  const name = destinationName(destination, locale).text;
   return pageMetadata({
     locale,
     brandName: brand.name[locale],
-    title: t("metaTitle", { name: destination.name, brand: brand.name[locale] }),
-    description: t("metaDescription", { name: destination.name }),
+    title: t("metaTitle", { name, brand: brand.name[locale] }),
+    description: t("metaDescription", { name }),
     path: `/destinations/${slug}`,
     search: listingQuery(state),
     indexable: listingIndexable(state, empty),
@@ -88,9 +93,20 @@ export default async function DestinationPage({ params, searchParams }: Props) {
   }
   const next = await loadCardDepartures(page.items.map((trip) => trip.id));
   const agencyCount = new Set(inScope.map((trip) => trip.agency.id)).size;
+  // Spec 0018 AC-12: the Arabic name on Arabic pages where set.
+  const name = destinationName(destination, locale);
 
   return (
     <>
+      {/* Spec 0018 AC-5: the visible breadcrumb below, as structured data. */}
+      <JsonLd
+        nodes={[
+          breadcrumbJsonLd(siteUrl(), [
+            { name: t("home"), path: publicPath(locale, "/") },
+            { name: name.text, path: publicPath(locale, basePath) },
+          ]),
+        ]}
+      />
       <PublicHeader locale={locale} overlay />
       <main className="relative flex-1">
         {/* Spec 0013 round 4, AC-23: the browse page hero with the facts as one line, then the
@@ -99,7 +115,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
           id="destination-title"
           eyebrow={t("design.kicker")}
           imageSrc={destination.imagePath ? mediaUrl(destination.imagePath) : standIn.hero}
-          parts={{ before: destination.name }}
+          parts={{ before: name.text }}
           breadcrumb={
             <nav aria-label={t("breadcrumb")}>
               <ol className="flex flex-wrap items-center justify-center gap-1.5 text-small text-ink-faint">
@@ -115,8 +131,8 @@ export default async function DestinationPage({ params, searchParams }: Props) {
                 <li aria-hidden="true">
                   <ChevronEndIcon className="size-4" />
                 </li>
-                <li aria-current="page" lang="en" className="text-surface">
-                  {destination.name}
+                <li aria-current="page" lang={name.lang} dir="auto" className="text-surface">
+                  {name.text}
                 </li>
               </ol>
             </nav>

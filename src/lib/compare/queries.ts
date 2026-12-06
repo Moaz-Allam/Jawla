@@ -8,12 +8,12 @@ import type { CompareDates, CompareTrip } from "./rows";
 // of active agencies) and the existing `api.trip_departures` per trip. Nothing new in the database.
 
 const COMPARE_COLUMNS = `
-  id, slug, title, price_per_person_piasters, child_price_per_person_piasters, child_max_age,
+  id, slug, title, title_ar, price_per_person_piasters, child_price_per_person_piasters, child_max_age,
   duration_hours, duration_days, duration_nights,
   incl_transport, incl_guide, incl_meals, incl_accommodation, incl_equipment, incl_entry_tickets,
   included_other, itinerary, extra_costs, pickup_area,
   agency:agencies!inner(slug, name, name_ar),
-  destination:destinations!inner(slug, name),
+  destination:destinations!inner(slug, name, name_ar),
   media:trip_media(id, kind, storage_path, position, caption, created_at)
 `;
 

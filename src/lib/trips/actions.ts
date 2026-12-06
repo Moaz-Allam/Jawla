@@ -6,6 +6,7 @@ import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
+import { pingIndexNow } from "@/lib/seo/indexnow";
 import type { Database } from "@/lib/supabase/database.types";
 import { publishReadiness, type ReadinessItem } from "./readiness";
 import {
@@ -38,6 +39,28 @@ function field(formData: FormData, name: string): string {
 
 function revalidateAdmin() {
   revalidatePath("/admin", "layout");
+}
+
+/** What a changed trip's public pages are named by, read back from the write itself. */
+type PublicPages = { slug: string; destination: { slug: string }; agency: { slug: string } };
+
+/**
+ * Spec 0018 AC-15: the trip page, its destination page, its agency page, and any `extra` paths
+ * (production only). Runs after the write committed, so it never throws (AC-16, security review).
+ */
+function pingTripPages(trip: PublicPages, extra: readonly string[] = []) {
+  try {
+    pingIndexNow([
+      `/trips/${trip.slug}`,
+      `/destinations/${trip.destination.slug}`,
+      `/agencies/${trip.agency.slug}`,
+      ...extra,
+    ]);
+  } catch (error) {
+    logger.warn("IndexNow ping skipped", {
+      reason: error instanceof Error ? error.name : "unknown",
+    });
+  }
 }
 
 async function photoCount(supabase: Client, tripId: string): Promise<number> {
@@ -116,7 +139,7 @@ export async function updateTrip(input: UpdateTripInput): Promise<TripActionResu
 
   const { data: current, error: readError } = await guard.supabase
     .from("trips")
-    .select("slug, status, first_published_at")
+    .select("slug, status, first_published_at, destination:destinations!inner(slug)")
     .eq("id", id)
     .maybeSingle();
   if (readError) return refusal(readError, "updateTrip read");
@@ -127,7 +150,11 @@ export async function updateTrip(input: UpdateTripInput): Promise<TripActionResu
     if (missing.length > 0) return { ok: false, code: "trip_incomplete", missing };
   }
 
-  const { data, error } = await guard.supabase.from("trips").update(row).eq("id", id).select("id");
+  const { data, error } = await guard.supabase
+    .from("trips")
+    .update(row)
+    .eq("id", id)
+    .select("status, slug, destination:destinations!inner(slug), agency:agencies!inner(slug)");
   if (error) {
     const result = refusal(error, "updateTrip");
     if (result.code === "trip_incomplete") {
@@ -139,9 +166,16 @@ export async function updateTrip(input: UpdateTripInput): Promise<TripActionResu
     }
     return result;
   }
-  if (data.length === 0) return fail("not_found");
+  const saved = data[0];
+  if (!saved) return fail("not_found");
 
   revalidateAdmin();
+  // Spec 0018 AC-15: only an edit to a page the public can see is announced; a move to another
+  // destination also announces the page that lost the trip.
+  if (saved.status === "published") {
+    const before = current.destination.slug;
+    pingTripPages(saved, before === saved.destination.slug ? [] : [`/destinations/${before}`]);
+  }
   return ok(undefined);
 }
 
@@ -163,7 +197,7 @@ export async function setTripStatus(
     .from("trips")
     .update({ status: parsed.data.status })
     .eq("id", parsed.data.id)
-    .select("status");
+    .select("status, slug, destination:destinations!inner(slug), agency:agencies!inner(slug)");
   if (error) {
     const result = refusal(error, "setTripStatus");
     if (result.code === "trip_incomplete") {
@@ -175,9 +209,13 @@ export async function setTripStatus(
     }
     return result;
   }
-  if (data.length === 0) return fail("not_found");
+  const changed = data[0];
+  if (!changed) return fail("not_found");
 
   revalidateAdmin();
+  // Spec 0018 AC-15: a publish adds the page, an unpublish removes it (it becomes a 404). Asking for
+  // the status a trip already has pings again: harmless, every URL was already public.
+  pingTripPages(changed);
   return ok({ status: parsed.data.status });
 }
 

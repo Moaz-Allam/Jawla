@@ -26,6 +26,22 @@ const xpaySyntax = settingSyntax(
   "src/lib/payments/",
 );
 const resendSyntax = settingSyntax(["RESEND_API_KEY"], "src/lib/email/");
+// Spec 0018: the IndexNow key is public by protocol, but read from env in one module (owner).
+const indexNowSyntax = settingSyntax(["INDEXNOW_KEY"], "src/lib/seo/indexnow.ts");
+// Rule 11 (spec 0018): raw HTML only in the JSON-LD component, which escapes every `<`. The JSX
+// attribute, the same key in an object (spread props, createElement), and DOM HTML writes.
+const rawHtmlMessage =
+  "Raw HTML is refused (rule 11). Structured data goes through <JsonLd> in src/components/seo/json-ld.tsx.";
+const rawHtmlSyntax = [
+  "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  "Property[key.name='dangerouslySetInnerHTML']",
+  "Property[key.value='dangerouslySetInnerHTML']",
+  "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]",
+  "CallExpression[callee.property.name='insertAdjacentHTML']",
+].map((selector) => ({ selector, message: rawHtmlMessage }));
+// Flat config replaces `no-restricted-syntax` in each later block, so every door block below spreads
+// these back in (security review 0018).
+const everywhereSyntax = [...rawHtmlSyntax, ...indexNowSyntax];
 
 // Door internals: anything under payments/ or email/ except the door itself (index).
 const doorInternals = String.raw`(^|/)(payments|email)/(?!index$)[^/]+$`;
@@ -58,6 +74,8 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...indexNowSyntax,
+        ...rawHtmlSyntax,
         doorImportSyntax,
       ],
       "no-restricted-imports": [
@@ -66,11 +84,45 @@ export default defineConfig([
       ],
     },
   },
+  // The one module that reads the IndexNow key, and its tests.
+  {
+    files: ["src/lib/seo/indexnow.ts", "src/lib/seo/indexnow.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...rawHtmlSyntax,
+        doorImportSyntax,
+      ],
+    },
+  },
+  // The one component that writes raw HTML: a JSON-LD data block, escaped by serializeJsonLd.
+  {
+    files: ["src/components/seo/json-ld.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...indexNowSyntax,
+        doorImportSyntax,
+      ],
+    },
+  },
   // admin.ts is the one place the secret key is read.
   {
     files: ["src/lib/supabase/admin.ts"],
     rules: {
-      "no-restricted-syntax": ["error", ...xpaySyntax, ...resendSyntax, doorImportSyntax],
+      "no-restricted-syntax": [
+        "error",
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...everywhereSyntax,
+        doorImportSyntax,
+      ],
     },
   },
   // src/lib/supabase/ may create Supabase clients, but still may not reach into other doors.
@@ -83,27 +135,34 @@ export default defineConfig([
     files: ["src/lib/payments/**"],
     rules: {
       "no-restricted-imports": ["error", { paths: [supabaseClientPath] }],
-      "no-restricted-syntax": ["error", ...secretKeySyntax, ...resendSyntax],
+      "no-restricted-syntax": ["error", ...secretKeySyntax, ...resendSyntax, ...everywhereSyntax],
     },
   },
   {
     files: ["src/lib/email/**"],
     rules: {
       "no-restricted-imports": ["error", { paths: [supabaseClientPath] }],
-      "no-restricted-syntax": ["error", ...secretKeySyntax, ...xpaySyntax],
+      "no-restricted-syntax": ["error", ...secretKeySyntax, ...xpaySyntax, ...everywhereSyntax],
     },
   },
-  // Files that name the keys without reading them: this config, the local-env generator.
+  // Files that name the keys without reading them: this config, the local-env generator. The raw
+  // HTML rule still applies.
   {
     files: ["eslint.config.mjs", "scripts/local-supabase-env.mjs"],
-    rules: { "no-restricted-syntax": "off" },
+    rules: { "no-restricted-syntax": ["error", ...rawHtmlSyntax] },
   },
   // Documented exception (spec 0015 AC-6): the owner's read only XPay account check reads the XPay
   // settings from the env file the owner passes; the Supabase and Resend rules stay.
   {
     files: ["scripts/xpay-check.mjs", "scripts/xpay-check.test.ts"],
     rules: {
-      "no-restricted-syntax": ["error", ...secretKeySyntax, ...resendSyntax, doorImportSyntax],
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...resendSyntax,
+        ...everywhereSyntax,
+        doorImportSyntax,
+      ],
       "no-restricted-imports": ["error", { patterns: doorImportPatterns }],
     },
   },
@@ -115,14 +174,26 @@ export default defineConfig([
   {
     files: ["scripts/db-seed.mjs", "scripts/admin-create.mjs", "scripts/admin-reset-two-step.mjs"],
     rules: {
-      "no-restricted-syntax": ["error", ...xpaySyntax, ...resendSyntax, doorImportSyntax],
+      "no-restricted-syntax": [
+        "error",
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...everywhereSyntax,
+        doorImportSyntax,
+      ],
       "no-restricted-imports": ["error", { patterns: doorImportPatterns }],
     },
   },
   {
     files: ["scripts/e2e.mjs"],
     rules: {
-      "no-restricted-syntax": ["error", ...xpaySyntax, ...resendSyntax, doorImportSyntax],
+      "no-restricted-syntax": [
+        "error",
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...everywhereSyntax,
+        doorImportSyntax,
+      ],
     },
   },
   globalIgnores([

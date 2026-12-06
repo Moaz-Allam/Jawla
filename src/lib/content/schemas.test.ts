@@ -116,18 +116,43 @@ describe("destination and hero save schemas", () => {
 
 describe("destination names", () => {
   it("trims, and refuses blank or longer than 80 characters", () => {
-    expect(createDestinationSchema.parse({ name: "  Marsa Alam ", slug: "marsa-alam" })).toEqual({
-      name: "Marsa Alam",
-      slug: "marsa-alam",
-    });
-    expect(code(renameDestinationSchema.safeParse({ id: DESTINATION, name: "   " }))).toBe(
-      "invalid_name",
-    );
-    expect(code(renameDestinationSchema.safeParse({ id: DESTINATION, name: "x".repeat(81) }))).toBe(
-      "invalid_name",
-    );
     expect(
-      renameDestinationSchema.safeParse({ id: DESTINATION, name: "x".repeat(80) }).success,
+      createDestinationSchema.parse({ name: "  Marsa Alam ", nameAr: "", slug: "marsa-alam" }),
+    ).toEqual({ name: "Marsa Alam", nameAr: null, slug: "marsa-alam" });
+    expect(
+      code(renameDestinationSchema.safeParse({ id: DESTINATION, name: "   ", nameAr: "" })),
+    ).toBe("invalid_name");
+    expect(
+      code(
+        renameDestinationSchema.safeParse({ id: DESTINATION, name: "x".repeat(81), nameAr: "" }),
+      ),
+    ).toBe("invalid_name");
+    expect(
+      renameDestinationSchema.safeParse({ id: DESTINATION, name: "x".repeat(80), nameAr: "" })
+        .success,
     ).toBe(true);
+  });
+
+  it("takes an optional Arabic name: trimmed, blank clears it, at most 80 characters (spec 0018)", () => {
+    expect(
+      renameDestinationSchema.parse({ id: DESTINATION, name: "Siwa", nameAr: "  واحة سيوة " }),
+    ).toEqual({ id: DESTINATION, name: "Siwa", nameAr: "واحة سيوة" });
+    expect(
+      renameDestinationSchema.parse({ id: DESTINATION, name: "Siwa", nameAr: "   " }).nameAr,
+    ).toBeNull();
+    expect(
+      code(
+        createDestinationSchema.safeParse({ name: "Siwa", nameAr: "ع".repeat(81), slug: "siwa" }),
+      ),
+    ).toBe("invalid_name_ar");
+    expect(
+      createDestinationSchema.safeParse({ name: "Siwa", nameAr: "ع".repeat(80), slug: "siwa" })
+        .success,
+    ).toBe(true);
+    for (const nameAr of ["\u200f", "\u202eسيوة", "42"]) {
+      expect(code(createDestinationSchema.safeParse({ name: "Siwa", nameAr, slug: "siwa" }))).toBe(
+        "invalid_name_ar",
+      );
+    }
   });
 });

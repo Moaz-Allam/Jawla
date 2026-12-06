@@ -44,6 +44,9 @@ type EditorState = {
   destinationId: string;
   summary: string;
   description: string;
+  titleAr: string;
+  summaryAr: string;
+  descriptionAr: string;
   price: string;
   childPrice: string;
   childMaxAge: string;
@@ -67,6 +70,9 @@ type FieldKey =
   | "destinationId"
   | "summary"
   | "description"
+  | "titleAr"
+  | "summaryAr"
+  | "descriptionAr"
   | "price"
   | "childPrice"
   | "childMaxAge"
@@ -86,6 +92,9 @@ const FIELD_CODES: Record<string, FieldKey> = {
   invalid_destination: "destinationId",
   invalid_summary: "summary",
   invalid_description: "description",
+  invalid_title_ar: "titleAr",
+  invalid_summary_ar: "summaryAr",
+  invalid_description_ar: "descriptionAr",
   invalid_price: "price",
   invalid_child_price: "childPrice",
   child_price_incomplete: "childPrice",
@@ -114,6 +123,9 @@ function initialState(trip: TripEditorData): EditorState {
     destinationId: trip.destination.id,
     summary: trip.summary ?? "",
     description: trip.description ?? "",
+    titleAr: trip.title_ar ?? "",
+    summaryAr: trip.summary_ar ?? "",
+    descriptionAr: trip.description_ar ?? "",
     price: egp(trip.price_per_person_piasters),
     childPrice: egp(trip.child_price_per_person_piasters),
     childMaxAge: trip.child_max_age === null ? "" : String(trip.child_max_age),
@@ -155,6 +167,9 @@ function toInput(id: string, state: EditorState): UpdateTripInput {
     destinationId: state.destinationId,
     summary: state.summary,
     description: state.description,
+    titleAr: state.titleAr,
+    summaryAr: state.summaryAr,
+    descriptionAr: state.descriptionAr,
     pricePerPersonEgp: state.price,
     childPriceEgp: state.childPrice,
     childMaxAge: state.childMaxAge,
@@ -405,6 +420,44 @@ export function TripEditor({
             {t("featuredHint")}
           </p>
         </div>
+      </Section>
+
+      {/* Spec 0018 AC-11: optional Arabic text for Arabic pages, typed right to left. */}
+      <Section id="arabic" title={t("arabicTitle")} intro={t("arabicIntro")}>
+        <Field
+          label={t("titleArLabel")}
+          name="titleAr"
+          value={state.titleAr}
+          maxLength={TITLE_MAX}
+          lang="ar"
+          dir="rtl"
+          onChange={(event) => update({ titleAr: event.target.value })}
+          error={errorFor("titleAr")}
+        />
+        <TextAreaField
+          label={t("summaryArLabel")}
+          hint={`${state.summaryAr.trim().length} / ${SUMMARY_MAX}`}
+          name="summaryAr"
+          value={state.summaryAr}
+          maxLength={SUMMARY_MAX}
+          rows={2}
+          lang="ar"
+          dir="rtl"
+          onChange={(event) => update({ summaryAr: event.target.value })}
+          error={errorFor("summaryAr")}
+        />
+        <TextAreaField
+          label={t("descriptionArLabel")}
+          hint={`${state.descriptionAr.trim().length} / ${DESCRIPTION_MAX}`}
+          name="descriptionAr"
+          value={state.descriptionAr}
+          maxLength={DESCRIPTION_MAX}
+          rows={8}
+          lang="ar"
+          dir="rtl"
+          onChange={(event) => update({ descriptionAr: event.target.value })}
+          error={errorFor("descriptionAr")}
+        />
       </Section>
 
       <Section id="price-duration" title={t("priceTitle")}>

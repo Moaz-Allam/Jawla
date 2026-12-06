@@ -32,6 +32,9 @@ function editor(overrides: Partial<UpdateTripInput> = {}): UpdateTripInput {
     destinationId: DEST_ID,
     summary: "",
     description: "",
+    titleAr: "",
+    summaryAr: "",
+    descriptionAr: "",
     pricePerPersonEgp: "",
     duration: { mode: "none" },
     inclusions: {
@@ -89,6 +92,62 @@ describe("createTripSchema (AC-2)", () => {
     expect(code(createTripSchema.safeParse({ ...base, title: "T", agencyId: "" }))).toBe(
       "invalid_agency",
     );
+  });
+});
+
+describe("updateTripSchema: Arabic text (spec 0018 AC-11)", () => {
+  it("saves the optional Arabic fields trimmed, with empty as null", () => {
+    const { row } = updateTripSchema.parse(
+      editor({
+        titleAr: "  رحلة الغطس في الثقب الأزرق ",
+        summaryAr: "",
+        descriptionAr: "السطر الأول\r\n\r\nالسطر الثاني",
+      }),
+    );
+    expect(row).toMatchObject({
+      title_ar: "رحلة الغطس في الثقب الأزرق",
+      summary_ar: null,
+      description_ar: "السطر الأول\n\nالسطر الثاني",
+    });
+  });
+
+  it("clears an Arabic field saved as blank space", () => {
+    const { row } = updateTripSchema.parse(editor({ titleAr: "   ", summaryAr: "\n" }));
+    expect(row).toMatchObject({ title_ar: null, summary_ar: null });
+  });
+
+  it("refuses Arabic text with no letter or with direction override characters (security review)", () => {
+    for (const titleAr of ["\u200f\u200f", "\u202eرحلة", "رحلة\u2066"]) {
+      expect(code(updateTripSchema.safeParse(editor({ titleAr })))).toBe("invalid_title_ar");
+    }
+    expect(code(updateTripSchema.safeParse(editor({ summaryAr: "123" })))).toBe(
+      "invalid_summary_ar",
+    );
+    expect(code(updateTripSchema.safeParse(editor({ descriptionAr: "\u202d" })))).toBe(
+      "invalid_description_ar",
+    );
+    // A right to left mark beside a letter is ordinary Arabic typing.
+    expect(updateTripSchema.safeParse(editor({ titleAr: "رحلة\u200f 2" })).success).toBe(true);
+  });
+
+  it("limits the Arabic fields to the English fields' lengths", () => {
+    expect(code(updateTripSchema.safeParse(editor({ titleAr: "ع".repeat(121) })))).toBe(
+      "invalid_title_ar",
+    );
+    expect(code(updateTripSchema.safeParse(editor({ summaryAr: "ع".repeat(161) })))).toBe(
+      "invalid_summary_ar",
+    );
+    expect(code(updateTripSchema.safeParse(editor({ descriptionAr: "ع".repeat(5001) })))).toBe(
+      "invalid_description_ar",
+    );
+    const atLimits = updateTripSchema.safeParse(
+      editor({
+        titleAr: "ع".repeat(120),
+        summaryAr: "ع".repeat(160),
+        descriptionAr: "ع".repeat(5000),
+      }),
+    );
+    expect(atLimits.success).toBe(true);
   });
 });
 

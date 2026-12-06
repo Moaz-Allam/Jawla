@@ -20,6 +20,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { tripPageAddress, whatsAppSupportUrl } from "@/lib/bookings/support";
 import { formatCardDate } from "@/lib/discovery/cards";
+import { destinationName, tripText } from "@/lib/discovery/localized";
 import { appOrigin } from "@/lib/site";
 import {
   galleryOrder,
@@ -85,6 +86,12 @@ export async function TripPageView({
   checkout?: { siteKey: string } | null;
 }) {
   const t = await getTranslations({ locale, namespace: "trip" });
+  // Spec 0018 AC-12: the Arabic title, summary, description, and destination name on Arabic pages
+  // where set, each marked with the language of the text it shows.
+  const text = tripText(trip, locale);
+  const place = destinationName(trip.destination, locale);
+  const titleProps = { lang: text.title.lang, dir: "auto" } as const;
+  const placeProps = { lang: place.lang, dir: "auto" } as const;
   // Spec 0010 AC-1: our WhatsApp, prefilled with this trip's title and public address. Never in the
   // admin preview (a draft's address is not public); without a number, the "coming soon" line.
   const supportUrl = preview
@@ -92,7 +99,7 @@ export async function TripPageView({
     : whatsAppSupportUrl(
         process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP,
         t("supportMessage", {
-          title: trip.title,
+          title: text.title.text,
           url: tripPageAddress(appOrigin(), trip.slug, locale),
         }),
       );
@@ -121,7 +128,7 @@ export async function TripPageView({
     alt:
       item.kind === "photo"
         ? (item.caption ??
-          t("gallery.photoAlt", { title: trip.title, number: item.photoNumber ?? 1 }))
+          t("gallery.photoAlt", { title: text.title.text, number: item.photoNumber ?? 1 }))
         : t("gallery.videoLabel", { number: ++videoNumber }),
   }));
 
@@ -230,7 +237,8 @@ export async function TripPageView({
               src={cover.src}
               alt=""
               fill
-              sizes="100vw"
+              // Spec 0018 AC-18: the box is the page width up to 117.5rem; the page's only preload.
+              sizes="(min-width: 117.5rem) 117.5rem, 100vw"
               preload
               fetchPriority="high"
               className="-z-10 object-cover"
@@ -244,10 +252,10 @@ export async function TripPageView({
             <div className="max-w-225">
               <p className="mb-5 flex flex-wrap gap-2.5">
                 <span
-                  {...CONTENT}
+                  {...placeProps}
                   className="rounded-pill bg-surface px-3 pt-1 pb-0.75 text-small leading-tight text-ink"
                 >
-                  {trip.destination.name}
+                  {place.text}
                 </span>
               </p>
               <nav aria-label={t("breadcrumb.label")} className="mb-4 hidden lg:block">
@@ -263,33 +271,33 @@ export async function TripPageView({
                   <li aria-hidden="true">
                     <ChevronEndIcon className="size-4" />
                   </li>
-                  <li {...CONTENT}>
+                  <li {...placeProps}>
                     <Link
                       href={`/destinations/${trip.destination.slug}`}
                       className="rounded-control text-surface underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface"
                     >
-                      {trip.destination.name}
+                      {place.text}
                     </Link>
                   </li>
                   <li aria-hidden="true">
                     <ChevronEndIcon className="size-4" />
                   </li>
-                  <li aria-current="page" className="max-w-md truncate" {...CONTENT}>
-                    {trip.title}
+                  <li aria-current="page" className="max-w-md truncate" {...titleProps}>
+                    {text.title.text}
                   </li>
                 </ol>
               </nav>
               <h1
                 id="overview"
                 className="scroll-mt-20 font-display text-section font-semibold tracking-display text-balance text-surface md:text-section-md xl:text-section-xl"
-                {...CONTENT}
+                {...titleProps}
               >
-                {trip.title}
+                {text.title.text}
               </h1>
               <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-surface/80 md:text-lead">
                 <span className="inline-flex items-center gap-1.5">
                   <PinIcon className="size-4" />
-                  <span {...CONTENT}>{trip.destination.name}</span>
+                  <span {...placeProps}>{place.text}</span>
                   <span aria-hidden="true">·</span>
                   <span>
                     {t.rich("metaBy", {
@@ -355,6 +363,8 @@ export async function TripPageView({
                 ) : (
                   <span />
                 )}
+                {/* The compare bar keeps the English title it stores in the browser, shared by
+                    both languages (spec 0018 follow up); the compare page itself is localized. */}
                 {!preview && (
                   <CompareToggle
                     slug={trip.slug}
@@ -393,9 +403,13 @@ export async function TripPageView({
                   </Chip>
                 ))}
               </ul>
-              {trip.summary ? (
-                <p className="mt-6 max-w-196 text-lead text-ink-muted lg:mt-8" {...CONTENT}>
-                  {trip.summary}
+              {text.summary ? (
+                <p
+                  className="mt-6 max-w-196 text-lead text-ink-muted lg:mt-8"
+                  lang={text.summary.lang}
+                  dir="auto"
+                >
+                  {text.summary.text}
                 </p>
               ) : (
                 <div className="mt-6">{missing("summary")}</div>
@@ -566,9 +580,13 @@ export async function TripPageView({
               className="scroll-mt-20 flex flex-col gap-4"
             >
               <SectionHeading id="expect-title">{t("sections.expect")}</SectionHeading>
-              {trip.description ? (
-                <div className="flex max-w-prose flex-col gap-4 text-body text-ink" {...CONTENT}>
-                  {paragraphs(trip.description).map((paragraph, index) => (
+              {text.description ? (
+                <div
+                  className="flex max-w-prose flex-col gap-4 text-body text-ink"
+                  lang={text.description.lang}
+                  dir="auto"
+                >
+                  {paragraphs(text.description.text).map((paragraph, index) => (
                     <p key={index} className="whitespace-pre-line">
                       {paragraph}
                     </p>
@@ -701,7 +719,7 @@ export async function TripPageView({
 
         {/* The reference's photo row under the tour; here the whole gallery (photos and videos). */}
         <section aria-label={t("galleryTitle")} className="mt-12.5 lg:mt-17.5">
-          <TripGallery items={gallery} title={trip.title} emptyNote={missing("photo")} />
+          <TripGallery items={gallery} title={text.title.text} emptyNote={missing("photo")} />
         </section>
       </div>
     </article>

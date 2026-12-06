@@ -28,6 +28,7 @@ function trip(overrides: Partial<CompareTrip> = {}): CompareTrip {
     id: "t1",
     slug: "reef-day",
     title: "Reef day",
+    title_ar: null,
     price_per_person_piasters: 150000,
     child_price_per_person_piasters: null,
     child_max_age: null,
@@ -45,7 +46,7 @@ function trip(overrides: Partial<CompareTrip> = {}): CompareTrip {
     extra_costs: [],
     pickup_area: "Dahab Lighthouse",
     agency: { slug: "nile", name: "Nile Tours", name_ar: "نايل" },
-    destination: { slug: "dahab", name: "Dahab" },
+    destination: { slug: "dahab", name: "Dahab", name_ar: null },
     media: [],
     ...overrides,
   };

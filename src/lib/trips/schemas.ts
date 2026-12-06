@@ -55,6 +55,22 @@ function optionalText(max: number, code: string) {
     .transform((value) => (value === "" ? null : value));
 }
 
+/**
+ * Spec 0018: an optional Arabic field. As `optionalText`, and when set it holds at least one letter
+ * and no direction override or isolate characters (U+202A to U+202E, U+2066 to U+2069), so it can
+ * never show as an empty title or reorder the text around it (security review 0018).
+ */
+export function hasVisibleLetters(value: string): boolean {
+  return /\p{L}/u.test(value) && !/[\u202A-\u202E\u2066-\u2069]/u.test(value);
+}
+
+function optionalArabicText(max: number, code: string) {
+  return optionalText(max, code).refine(
+    (value) => value === null || hasVisibleLetters(value),
+    code,
+  );
+}
+
 function requiredText(max: number, code: string) {
   return z
     .string()
@@ -229,6 +245,11 @@ export const updateTripSchema = z
     destinationId: uuid("invalid_destination"),
     summary: optionalText(SUMMARY_MAX, "invalid_summary"),
     description: optionalText(DESCRIPTION_MAX, "invalid_description"),
+    // Spec 0018 AC-10, AC-11: optional Arabic forms for Arabic pages, the English limits; never
+    // needed to publish (English stays the fallback).
+    titleAr: optionalArabicText(TITLE_MAX, "invalid_title_ar"),
+    summaryAr: optionalArabicText(SUMMARY_MAX, "invalid_summary_ar"),
+    descriptionAr: optionalArabicText(DESCRIPTION_MAX, "invalid_description_ar"),
     pricePerPersonEgp: optionalWholeEgp("invalid_price"),
     childPriceEgp: optionalWholeEgp("invalid_child_price"),
     childMaxAge: optionalChildAge,
@@ -273,6 +294,9 @@ export const updateTripSchema = z
       destination_id: input.destinationId,
       summary: input.summary,
       description: input.description,
+      title_ar: input.titleAr,
+      summary_ar: input.summaryAr,
+      description_ar: input.descriptionAr,
       price_per_person_piasters:
         input.pricePerPersonEgp === null ? null : egpToPiasters(input.pricePerPersonEgp),
       child_price_per_person_piasters:

@@ -13,11 +13,11 @@ import type { ListingTrip } from "./listing";
 // (`select *` fails for anon by design). A page makes a fixed number of reads, none per trip.
 
 const VISIBLE_TRIP_COLUMNS = `
-  id, slug, title, summary, price_per_person_piasters, child_price_per_person_piasters,
+  id, slug, title, title_ar, summary, summary_ar, price_per_person_piasters, child_price_per_person_piasters,
   duration_hours, duration_days, duration_nights, extra_costs, is_featured, first_published_at,
   updated_at,
   agency:agencies!inner(id, slug, name, name_ar, logo_path, tagline, office_area, verified_at),
-  destination:destinations!inner(id, slug, name, image_path),
+  destination:destinations!inner(id, slug, name, name_ar, image_path),
   cover:trip_media(storage_path, caption)
 `;
 
@@ -25,7 +25,9 @@ type VisibleTripRow = {
   id: string;
   slug: string;
   title: string;
+  title_ar: string | null;
   summary: string | null;
+  summary_ar: string | null;
   price_per_person_piasters: number | null;
   child_price_per_person_piasters: number | null;
   duration_hours: number | string | null;
@@ -45,7 +47,13 @@ type VisibleTripRow = {
     office_area: string | null;
     verified_at: string | null;
   };
-  destination: { id: string; slug: string; name: string; image_path: string | null };
+  destination: {
+    id: string;
+    slug: string;
+    name: string;
+    name_ar: string | null;
+    image_path: string | null;
+  };
   cover: { storage_path: string; caption: string | null }[];
 };
 
@@ -55,7 +63,9 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
     id: row.id,
     slug: row.slug,
     title: row.title,
+    titleAr: row.title_ar,
     summary: row.summary,
+    summaryAr: row.summary_ar,
     pricePiasters: row.price_per_person_piasters ?? 0,
     childPricePiasters: row.child_price_per_person_piasters,
     durationHours: row.duration_hours === null ? null : Number(row.duration_hours),
@@ -79,6 +89,7 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
       id: row.destination.id,
       slug: row.destination.slug,
       name: row.destination.name,
+      nameAr: row.destination.name_ar,
       imagePath: row.destination.image_path,
     },
     cover: cover ? { path: cover.storage_path, caption: cover.caption } : null,
@@ -114,6 +125,8 @@ export type DestinationRecord = {
   id: string;
   slug: string;
   name: string;
+  /** Spec 0018 AC-12. */
+  nameAr: string | null;
   imagePath: string | null;
 };
 
@@ -121,13 +134,14 @@ export type DestinationRecord = {
 export const loadDestinations = cache(async (): Promise<DestinationRecord[]> => {
   const { data, error } = await createPublicClient()
     .from("destinations")
-    .select("id, slug, name, image_path")
+    .select("id, slug, name, name_ar, image_path")
     .order("name");
   if (error) throw new Error(`loadDestinations failed (${error.code ?? "unknown"}).`);
   return data.map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
+    nameAr: row.name_ar,
     imagePath: row.image_path,
   }));
 });

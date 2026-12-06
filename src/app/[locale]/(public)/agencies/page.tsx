@@ -23,6 +23,7 @@ import { agenciesFromTrips, agencyList } from "@/lib/agencies/listing";
 import { agencyListLink, parseAgencyListParams } from "@/lib/agencies/params";
 import { agencyListIndexable } from "@/lib/agencies/profile";
 import { destinationsWithTrips } from "@/lib/discovery/home";
+import { destinationName } from "@/lib/discovery/localized";
 import { pageOf } from "@/lib/discovery/listing";
 import { listingQuery, type SearchParams } from "@/lib/discovery/params";
 import { loadVisibleTrips } from "@/lib/discovery/queries";
@@ -144,8 +145,12 @@ export default async function AgenciesPage({ params, searchParams }: Props) {
                   >
                     <option value="">{t("allDestinations")}</option>
                     {destinations.map((destination) => (
-                      <option key={destination.id} value={destination.slug}>
-                        {destination.name}
+                      <option
+                        key={destination.id}
+                        value={destination.slug}
+                        lang={destinationName(destination, locale).lang}
+                      >
+                        {destinationName(destination, locale).text}
                       </option>
                     ))}
                   </select>

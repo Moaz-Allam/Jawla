@@ -10,6 +10,7 @@ import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 
 export function DetailHero({
   id,
+  breadcrumb,
   kicker,
   title,
   mark,
@@ -20,6 +21,8 @@ export function DetailHero({
   visual,
 }: {
   id: string;
+  /** Above the kicker: the page's visible breadcrumb (spec 0018 AC-6, the agency profile). */
+  breadcrumb?: ReactNode;
   kicker?: ReactNode;
   /** The h1's content (the page sets its lang and dir). */
   title: ReactNode;
@@ -59,6 +62,7 @@ export function DetailHero({
             <div className="flex flex-col gap-12.5">
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex min-w-0 flex-col gap-2">
+                  {breadcrumb}
                   {kicker && <p className="text-small text-ink-faint">{kicker}</p>}
                   <h1
                     id={id}

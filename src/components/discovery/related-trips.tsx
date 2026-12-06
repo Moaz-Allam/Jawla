@@ -4,6 +4,7 @@ import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { newestFirst } from "@/lib/discovery/listing";
+import { destinationName } from "@/lib/discovery/localized";
 import { loadCardDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
 import { TripGrid } from "./trip-grid";
 
@@ -19,7 +20,7 @@ export async function RelatedTrips({
 }: {
   locale: AppLocale;
   tripId: string;
-  destination: { id: string; name: string };
+  destination: { id: string; name: string; name_ar: string | null };
 }) {
   const related = (await loadVisibleTrips())
     .filter((trip) => trip.destination.id === destination.id && trip.id !== tripId)
@@ -41,7 +42,9 @@ export async function RelatedTrips({
             id="related-trips"
             parts={{
               before: t("title.before"),
-              accent: t("title.accent", { destination: destination.name }),
+              accent: t("title.accent", {
+                destination: destinationName(destination, locale).text,
+              }),
             }}
           />
         </div>
@@ -54,7 +57,8 @@ export async function RelatedTrips({
         </Link>
       </div>
       <div className="mt-10">
-        <TripGrid trips={related} nextByTrip={next} locale={locale} layout="row" />
+        {/* Below the fold: no eager card or preload competes with the trip cover (spec 0018 AC-18). */}
+        <TripGrid trips={related} nextByTrip={next} locale={locale} layout="row" eagerCount={0} />
       </div>
     </section>
   );

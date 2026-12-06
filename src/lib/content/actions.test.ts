@@ -12,6 +12,8 @@ const NEW_HERO = "site/hero-e0000000-0000-4000-8000-000000000002.jpg";
 let current: Record<string, string | null> | null = null;
 let updateError: { code: string; message: string } | null = null;
 let updatedRows: { id: string }[] = [];
+let insertError: { code: string; message: string } | null = null;
+const written: { op: "insert" | "update"; row: Record<string, unknown> }[] = [];
 const removed = vi.fn<(paths: string[]) => Promise<{ error: null }>>(async () => ({ error: null }));
 
 const supabase = {
@@ -20,11 +22,22 @@ const supabase = {
       eq: () => ({ maybeSingle: async () => ({ data: current, error: null }) }),
       maybeSingle: async () => ({ data: current, error: null }),
     }),
-    update: () => ({
-      eq: () => ({
-        select: async () => ({ data: updateError ? null : updatedRows, error: updateError }),
-      }),
-    }),
+    update: (row: Record<string, unknown>) => {
+      written.push({ op: "update", row });
+      return {
+        eq: () => ({
+          select: async () => ({ data: updateError ? null : updatedRows, error: updateError }),
+        }),
+      };
+    },
+    insert: (row: Record<string, unknown>) => {
+      written.push({ op: "insert", row });
+      return {
+        select: () => ({
+          single: async () => ({ data: insertError ? null : { id: ID }, error: insertError }),
+        }),
+      };
+    },
   }),
   storage: { from: () => ({ remove: removed }) },
 };
@@ -35,7 +48,13 @@ vi.mock("@/lib/auth/session", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 
-const { prepareContentImageUpload, setDestinationImage, setHeroImage } = await import("./actions");
+const {
+  createDestination,
+  prepareContentImageUpload,
+  renameDestination,
+  setDestinationImage,
+  setHeroImage,
+} = await import("./actions");
 const { isHeroImagePath } = await import("./schemas");
 
 const refused = { code: "P0001", message: "upload_missing" };
@@ -43,8 +62,55 @@ const refused = { code: "P0001", message: "upload_missing" };
 beforeEach(() => {
   current = null;
   updateError = null;
+  insertError = null;
   updatedRows = [{ id: ID }];
+  written.length = 0;
   removed.mockClear();
+});
+
+function form(values: Record<string, string>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+describe("destination Arabic names (spec 0018 AC-11)", () => {
+  it("saves the Arabic name with a new destination, and none when it is left empty", async () => {
+    await expect(
+      createDestination(null, form({ name: "Siwa", nameAr: " سيوة ", slug: "siwa" })),
+    ).resolves.toEqual({ ok: true, data: { id: ID } });
+    await createDestination(null, form({ name: "Dahab", slug: "dahab" }));
+    expect(written).toEqual([
+      { op: "insert", row: { name: "Siwa", name_ar: "سيوة", slug: "siwa" } },
+      { op: "insert", row: { name: "Dahab", name_ar: null, slug: "dahab" } },
+    ]);
+  });
+
+  it("changes or clears the Arabic name on rename", async () => {
+    await expect(
+      renameDestination(null, form({ id: ID, name: "Siwa Oasis", nameAr: "واحة سيوة" })),
+    ).resolves.toEqual({ ok: true, data: undefined });
+    await renameDestination(null, form({ id: ID, name: "Siwa Oasis", nameAr: "" }));
+    expect(written).toEqual([
+      { op: "update", row: { name: "Siwa Oasis", name_ar: "واحة سيوة" } },
+      { op: "update", row: { name: "Siwa Oasis", name_ar: null } },
+    ]);
+  });
+
+  it("names a taken Arabic name so the form can show it under the field", async () => {
+    const taken = {
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "destinations_name_ar_key"',
+    };
+    insertError = taken;
+    await expect(
+      createDestination(null, form({ name: "Siwa", nameAr: "سيوة", slug: "siwa-2" })),
+    ).resolves.toEqual({ ok: false, code: "name_ar_taken" });
+    updateError = taken;
+    await expect(
+      renameDestination(null, form({ id: ID, name: "Siwa", nameAr: "سيوة" })),
+    ).resolves.toEqual({ ok: false, code: "name_ar_taken" });
+  });
 });
 
 describe("setDestinationImage cleanup", () => {

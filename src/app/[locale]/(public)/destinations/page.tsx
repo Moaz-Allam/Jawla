@@ -16,6 +16,7 @@ import { standIn } from "@/config/stand-in-media";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { destinationsWithTrips, homeNumbers, tripLengthCounts } from "@/lib/discovery/home";
+import { destinationName } from "@/lib/discovery/localized";
 import { DEFAULT_LINK, DURATION_BUCKETS, listingQuery } from "@/lib/discovery/params";
 import { loadVisibleTrips } from "@/lib/discovery/queries";
 import { pageMetadata } from "@/lib/discovery/seo";
@@ -114,11 +115,11 @@ export default async function DestinationsPage({ params }: Props) {
                     <span className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-pill bg-surface py-2 ps-5 pe-2">
                       <span className="flex flex-col">
                         <span
-                          lang="en"
+                          lang={destinationName(destination, locale).lang}
                           dir="auto"
                           className="font-display text-lead font-semibold text-ink"
                         >
-                          {destination.name}
+                          {destinationName(destination, locale).text}
                         </span>
                         <span className="text-small text-ink-muted">
                           {tHome("tripCount", {

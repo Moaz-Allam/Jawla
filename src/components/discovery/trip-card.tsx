@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { dateLine, formatCardDate, type NextDeparture } from "@/lib/discovery/cards";
 import { agencyDisplayName } from "@/lib/discovery/home";
+import { destinationName, tripText } from "@/lib/discovery/localized";
 import { type ListingTrip, priceUnit } from "@/lib/discovery/listing";
 import { durationMessage, formatEgp, formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
@@ -20,8 +21,8 @@ import { mediaUrl } from "@/lib/trips/media-url";
 // inset in `rounded-media`, a butter Featured pill, the price in the display face; the card lifts 2px
 // and the photo scales on hover (motion-safe only).
 
-// Trip content is English (Q20); it reads correctly inside Arabic pages with these attributes.
-const CONTENT = { lang: "en", dir: "auto" } as const;
+// Trip text is English unless an admin set the Arabic form (spec 0018 AC-12, `tripText`); each block
+// carries the language of the text it shows, so it reads correctly inside either page.
 
 export type TripCardProps = {
   trip: ListingTrip;
@@ -53,6 +54,9 @@ export async function TripCard({
   const t = await getTranslations({ locale, namespace: "discovery.card" });
   const tDuration = await getTranslations({ locale, namespace: "trip.duration" });
   const Heading = headingLevel;
+  // Spec 0018 AC-12: the Arabic title, summary, and destination name on Arabic pages where set.
+  const text = tripText(trip, locale);
+  const place = destinationName(trip.destination, locale);
   const duration = durationMessage(
     {
       duration_hours: trip.durationHours,
@@ -76,7 +80,7 @@ export async function TripCard({
           {trip.cover && (
             <Image
               src={mediaUrl(trip.cover.path)}
-              alt={trip.cover.caption ?? trip.title}
+              alt={trip.cover.caption ?? text.title.text}
               fill
               sizes={sizes}
               loading={loading}
@@ -85,6 +89,7 @@ export async function TripCard({
               className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
             />
           )}
+          {/* The compare bar keeps the English title it stores (spec 0018 follow up). */}
           <CompareToggle
             slug={trip.slug}
             title={trip.title}
@@ -94,10 +99,11 @@ export async function TripCard({
           />
           <div className="absolute inset-x-5 bottom-5 z-2 flex flex-wrap items-center gap-2.5 md:inset-x-7.5 md:bottom-7.5">
             <span
-              {...CONTENT}
+              lang={place.lang}
+              dir="auto"
               className="rounded-pill bg-surface px-3 pt-1 pb-0.75 text-small leading-tight text-ink"
             >
-              {trip.destination.name}
+              {place.text}
             </span>
             {trip.isFeatured && (
               <span className="rounded-pill bg-butter px-3 pt-1 pb-0.75 text-small leading-tight text-ink">
@@ -112,14 +118,19 @@ export async function TripCard({
             <Link
               href={`/trips/${trip.slug}`}
               className="rounded-control after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
-              {...CONTENT}
+              lang={text.title.lang}
+              dir="auto"
             >
-              {trip.title}
+              {text.title.text}
             </Link>
           </Heading>
-          {trip.summary && (
-            <p {...CONTENT} className="line-clamp-2 text-body text-ink-muted">
-              {trip.summary}
+          {text.summary && (
+            <p
+              lang={text.summary.lang}
+              dir="auto"
+              className="line-clamp-2 text-body text-ink-muted"
+            >
+              {text.summary.text}
             </p>
           )}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-muted">

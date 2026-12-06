@@ -1,0 +1,232 @@
+import type {
+  BreadcrumbList,
+  ItemAvailability,
+  Offer,
+  Organization,
+  TouristTrip,
+  VideoObject,
+  WebSite,
+} from "schema-dts";
+import type { AppLocale } from "@/i18n/routing";
+import { agencyDisplayName } from "@/lib/discovery/home";
+import { tripText } from "@/lib/discovery/localized";
+import type { MediaRow } from "@/lib/media/types";
+import { localePath } from "@/lib/site";
+import { galleryOrder, hasMandatoryCosts } from "@/lib/trips/content";
+import { tripPath } from "@/lib/trips/metadata";
+import type { ExtraCost } from "@/lib/trips/schemas";
+
+// Structured data (JSON-LD) for the public pages (spec 0018 AC-1 to AC-8). Pure functions: every
+// value comes from the caller's server read, the same objects the page renders (rule 2), and every
+// URL is built on `base`, which callers take from `siteUrl()` (`leal.world` on production). Inputs
+// are narrow picks of public fields and outputs list their keys one by one, so no private field
+// (agency contacts, tourist data) can pass through (rule 3). No rating or review markup exists
+// until real reviews do. `serializeJsonLd` is the only way the output reaches a page (rule 11).
+
+/** One node of a JSON-LD graph, as written into the page. */
+export type JsonLdNode = { "@type": string | readonly string[]; [key: string]: unknown };
+
+type Graph = { "@context": "https://schema.org"; "@graph": readonly JsonLdNode[] };
+
+/** The page's one JSON-LD block. */
+export function jsonLdGraph(nodes: readonly JsonLdNode[]): Graph {
+  return { "@context": "https://schema.org", "@graph": nodes };
+}
+
+/** The Next.js guide's escaping: no `<` survives, so no text can close the script element. */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+const absolute = (base: URL, path: string) => new URL(path, base).toString();
+const organizationId = (base: URL) => absolute(base, "/#organization");
+
+/** schema-dts checks each node's properties; the page only needs the plain object. */
+const node = (value: object) => value as JsonLdNode;
+
+// ------------------------------------------------------------------------------- home (AC-1)
+
+export type HomeJsonLdInput = {
+  base: URL;
+  locale: AppLocale;
+  brandName: string;
+  /** `brand.sameAs`: Leal's social profiles; empty means no `sameAs` at all. */
+  sameAs: readonly string[];
+};
+
+export function homeJsonLd(input: HomeJsonLdInput): JsonLdNode[] {
+  const home = absolute(input.base, "/");
+  const organization: Organization = {
+    "@type": "Organization",
+    "@id": organizationId(input.base),
+    name: input.brandName,
+    url: home,
+    // The 180 by 180 app icon (`src/app/apple-icon.png`); Google asks for at least 112 by 112.
+    logo: absolute(input.base, "/apple-icon.png"),
+    ...(input.sameAs.length > 0 ? { sameAs: [...input.sameAs] } : {}),
+  };
+  const website: WebSite = {
+    "@type": "WebSite",
+    "@id": absolute(input.base, "/#website"),
+    name: input.brandName,
+    url: home,
+    inLanguage: input.locale,
+    publisher: { "@id": organizationId(input.base) },
+  };
+  return [node(organization), node(website)];
+}
+
+// ------------------------------------------------------------------------- breadcrumbs (AC-5)
+
+export type BreadcrumbItem = { name: string; path: string };
+
+/** The visible breadcrumb, item by item, with full URLs. */
+export function breadcrumbJsonLd(base: URL, items: readonly BreadcrumbItem[]): JsonLdNode {
+  const list: BreadcrumbList = {
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: absolute(base, item.path),
+    })),
+  };
+  return node(list);
+}
+
+// ------------------------------------------------------------------------------ trip (AC-2-4)
+
+export type TripJsonLdInput = {
+  base: URL;
+  locale: AppLocale;
+  /** `brand.name[locale]`: the offer's seller, Leal. */
+  brandName: string;
+  /** Storage path to public URL (`mediaUrl` on the page). */
+  toUrl: (storagePath: string) => string;
+  trip: {
+    slug: string;
+    title: string;
+    title_ar: string | null;
+    summary: string | null;
+    summary_ar: string | null;
+    price_per_person_piasters: number | null;
+    extra_costs: readonly ExtraCost[];
+    media: readonly MediaRow[];
+    agency: { slug: string; name: string; name_ar: string | null };
+  };
+  /** The page's own `publicTripDepartures` read (booking cutoff applied). */
+  departures: readonly { available: number }[];
+};
+
+/** Pounds with two decimals from integer piasters: 185000 → "1850.00". */
+function pounds(piasters: number): string {
+  return (piasters / 100).toFixed(2);
+}
+
+/**
+ * The trip node (a `Product` and `TouristTrip` when it carries an offer, else `TouristTrip` alone),
+ * a `VideoObject` for each video that has a poster, and, with an offer, Leal's own `Organization`
+ * so the offer's `seller` reference resolves on this page too (slice review 0018 m1).
+ */
+export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
+  const { trip, base, locale, toUrl } = input;
+  const url = absolute(base, tripPath(trip.slug, locale));
+  const text = tripText(trip, locale);
+  const gallery = galleryOrder(trip.media);
+  const photos = gallery
+    .filter((item) => item.kind === "photo")
+    .map((item) => toUrl(item.storage_path));
+
+  // Rule 2 (owner, 2026-12-06): no price in search results that leaves out a required cost.
+  const price = trip.price_per_person_piasters;
+  const offered = price !== null && !hasMandatoryCosts(trip.extra_costs);
+  const availability: ItemAvailability = input.departures.some((row) => row.available > 0)
+    ? "https://schema.org/InStock"
+    : "https://schema.org/OutOfStock";
+  const offer: Offer | null =
+    offered && price !== null
+      ? {
+          "@type": "Offer",
+          price: pounds(price),
+          priceCurrency: "EGP",
+          availability,
+          url,
+          seller: { "@id": organizationId(base) },
+        }
+      : null;
+
+  const tripNode: TouristTrip = {
+    "@type": "TouristTrip",
+    "@id": `${url}#trip`,
+    name: text.title.text,
+    ...(text.summary ? { description: text.summary.text } : {}),
+    url,
+    ...(photos.length > 0 ? { image: photos } : {}),
+    provider: {
+      "@type": "Organization",
+      name: agencyDisplayName({ name: trip.agency.name, nameAr: trip.agency.name_ar }, locale),
+      url: absolute(base, localePath(locale, `/agencies/${trip.agency.slug}`)),
+    },
+    ...(offer ? { offers: offer } : {}),
+  };
+
+  const videos = gallery
+    .filter((item) => item.kind === "video" && item.poster_path !== null)
+    .map((item) => {
+      const video: VideoObject = {
+        "@type": "VideoObject",
+        "@id": `${url}#video-${item.id}`,
+        name: item.caption ?? text.title.text,
+        description: text.summary?.text ?? text.title.text,
+        thumbnailUrl: toUrl(item.poster_path!),
+        contentUrl: toUrl(item.storage_path),
+        uploadDate: item.created_at,
+      };
+      return node(video);
+    });
+
+  const main = offer ? { ...tripNode, "@type": ["Product", "TouristTrip"] } : tripNode;
+  const seller: Organization = {
+    "@type": "Organization",
+    "@id": organizationId(base),
+    name: input.brandName,
+    url: absolute(base, "/"),
+  };
+  return [node(main), ...videos, ...(offer ? [node(seller)] : [])];
+}
+
+// ------------------------------------------------------------------------------ agency (AC-6)
+
+export type AgencyJsonLdInput = {
+  base: URL;
+  locale: AppLocale;
+  toUrl: (storagePath: string) => string;
+  agency: {
+    slug: string;
+    name: string;
+    nameAr: string | null;
+    logoPath: string | null;
+    foundedYear: number | null;
+  };
+  /** The page's meta description (from the About text, else the template). */
+  description: string;
+};
+
+/** The agency as an `Organization`: never an address, phone, email, website, or staff. */
+export function agencyJsonLd(input: AgencyJsonLdInput): JsonLdNode {
+  const { agency, base, locale } = input;
+  const url = absolute(base, localePath(locale, `/agencies/${agency.slug}`));
+  const name = agencyDisplayName(agency, locale);
+  const otherName = name === agency.name ? agency.nameAr : agency.name;
+  const organization: Organization = {
+    "@type": "Organization",
+    "@id": `${url}#organization`,
+    name,
+    ...(otherName ? { alternateName: otherName } : {}),
+    url,
+    ...(agency.logoPath ? { logo: input.toUrl(agency.logoPath) } : {}),
+    description: input.description,
+    ...(agency.foundedYear !== null ? { foundingDate: String(agency.foundedYear) } : {}),
+  };
+  return node(organization);
+}

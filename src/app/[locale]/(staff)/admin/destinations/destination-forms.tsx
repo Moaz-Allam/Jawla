@@ -15,6 +15,7 @@ import { useActionError } from "../use-action-error";
 // Spec 0005 AC-13 (takes over spec 0003 AC-24): add a destination and rename one.
 
 const NAME_CODES = new Set(["invalid_name", "name_taken"]);
+const NAME_AR_CODES = new Set(["invalid_name_ar", "name_ar_taken"]);
 const SLUG_CODES = new Set(["invalid_slug", "slug_taken"]);
 
 export function CreateDestinationForm() {
@@ -37,7 +38,7 @@ export function CreateDestinationForm() {
           {t("added")}
         </Notice>
       )}
-      {error && !NAME_CODES.has(error) && !SLUG_CODES.has(error) && (
+      {error && !NAME_CODES.has(error) && !NAME_AR_CODES.has(error) && !SLUG_CODES.has(error) && (
         <Notice tone="error" className="md:col-span-2">
           {message(error)}
         </Notice>
@@ -55,6 +56,17 @@ export function CreateDestinationForm() {
           if (!slugEdited) setSlug(slugify(event.target.value));
         }}
         error={error && NAME_CODES.has(error) ? message(error) : undefined}
+      />
+      {/* Spec 0018 AC-11: the optional Arabic name, typed right to left. */}
+      <Field
+        id="destination-new-name-ar"
+        label={t("nameAr")}
+        hint={t("nameArHint")}
+        name="nameAr"
+        maxLength={DESTINATION_NAME_MAX}
+        lang="ar"
+        dir="rtl"
+        error={error && NAME_AR_CODES.has(error) ? message(error) : undefined}
       />
       <Field
         id="destination-new-slug"
@@ -82,7 +94,15 @@ export function CreateDestinationForm() {
   );
 }
 
-export function RenameDestinationForm({ id, name }: { id: string; name: string }) {
+export function RenameDestinationForm({
+  id,
+  name,
+  nameAr,
+}: {
+  id: string;
+  name: string;
+  nameAr: string | null;
+}) {
   const t = useTranslations("admin.destinations");
   const tStaff = useTranslations("staff");
   const message = useActionError();
@@ -93,7 +113,9 @@ export function RenameDestinationForm({ id, name }: { id: string; name: string }
     <form method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={id} />
       {state?.ok && <Notice tone="success">{t("renamed")}</Notice>}
-      {error && !NAME_CODES.has(error) && <Notice tone="error">{message(error)}</Notice>}
+      {error && !NAME_CODES.has(error) && !NAME_AR_CODES.has(error) && (
+        <Notice tone="error">{message(error)}</Notice>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-56 flex-1">
           <Field
@@ -105,6 +127,18 @@ export function RenameDestinationForm({ id, name }: { id: string; name: string }
             lang="en"
             required
             error={error && NAME_CODES.has(error) ? message(error) : undefined}
+          />
+        </div>
+        <div className="min-w-56 flex-1">
+          <Field
+            id={`destination-${id}-name-ar`}
+            label={t("nameAr")}
+            name="nameAr"
+            defaultValue={nameAr ?? ""}
+            maxLength={DESTINATION_NAME_MAX}
+            lang="ar"
+            dir="rtl"
+            error={error && NAME_AR_CODES.has(error) ? message(error) : undefined}
           />
         </div>
         <Button

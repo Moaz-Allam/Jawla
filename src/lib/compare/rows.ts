@@ -4,6 +4,7 @@ import type { PublicDeparture } from "@/lib/departures/queries";
 import { seatState } from "@/lib/departures/seats";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { agencyDisplayName } from "@/lib/discovery/home";
+import { type ContentLang, destinationName, tripText } from "@/lib/discovery/localized";
 import { galleryOrder, groupItinerary, inclusionsWith } from "@/lib/trips/content";
 import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
 import { durationMessage, formatNumber } from "@/lib/trips/format";
@@ -19,6 +20,8 @@ export type CompareTrip = {
   id: string;
   slug: string;
   title: string;
+  /** Spec 0018 AC-12. */
+  title_ar: string | null;
   price_per_person_piasters: number | null;
   child_price_per_person_piasters: number | null;
   child_max_age: number | null;
@@ -36,7 +39,7 @@ export type CompareTrip = {
   extra_costs: ExtraCost[];
   pickup_area: string | null;
   agency: { slug: string; name: string; name_ar: string | null };
-  destination: { slug: string; name: string };
+  destination: { slug: string; name: string; name_ar: string | null };
   media: {
     id: string;
     kind: "photo" | "video";
@@ -56,7 +59,14 @@ export type Translate = (key: string, values?: Record<string, string | number>) 
 export type CompareLine = { text: string; content?: boolean };
 
 export type CompareCell =
-  | { type: "trip"; title: string; href: string; cover: { path: string; alt: string } | null }
+  | {
+      type: "trip";
+      title: string;
+      /** Spec 0018 AC-12: the language of `title` (Arabic only on Arabic pages with an Arabic title). */
+      lang: ContentLang;
+      href: string;
+      cover: { path: string; alt: string } | null;
+    }
   | { type: "link"; text: string; href: string; content?: boolean }
   | { type: "lines"; lines: CompareLine[]; more?: { text: string; href: string } }
   | { type: "dates"; items: { iso: string; day: string; time: string; seats: string }[] };
@@ -135,14 +145,16 @@ export function buildCompareRows(
       label: t("compare.rows.trip"),
       cells: trips.map((trip) => {
         const cover = galleryOrder(trip.media).find((item) => item.kind === "photo");
+        const title = tripText(trip, locale).title;
         return {
           type: "trip",
-          title: trip.title,
+          title: title.text,
+          lang: title.lang,
           href: tripHref(trip),
           cover: cover
             ? {
                 path: cover.storage_path,
-                alt: cover.caption ?? t("trip.gallery.photoAlt", { title: trip.title, number: 1 }),
+                alt: cover.caption ?? t("trip.gallery.photoAlt", { title: title.text, number: 1 }),
               }
             : null,
         };
@@ -161,7 +173,10 @@ export function buildCompareRows(
     {
       id: "destination",
       label: t("compare.rows.destination"),
-      cells: trips.map((trip) => text(trip.destination.name, true)),
+      cells: trips.map((trip) => {
+        const name = destinationName(trip.destination, locale);
+        return text(name.text, name.lang === "en");
+      }),
     },
     {
       id: "price",
