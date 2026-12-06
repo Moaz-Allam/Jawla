@@ -2,6 +2,7 @@ import type { Metadata, MetadataRoute } from "next";
 import { type AppLocale, routing } from "@/i18n/routing";
 import { agenciesFromTrips, sortAgencies } from "@/lib/agencies/listing";
 import { LEGAL_EFFECTIVE_DATE, LEGAL_PATHS } from "@/lib/legal/content";
+import { previewImage, twitterCard } from "@/lib/seo/share-image";
 import { localePath } from "@/lib/site";
 import { destinationsWithTrips } from "./home";
 import type { ListingTrip } from "./listing";
@@ -31,6 +32,7 @@ export type PageMetadataInput = {
   /** The normalized query string of this page ("" or "?..."); the canonical is the page itself. */
   search: string;
   indexable: boolean;
+  /** The page's own photo; without one the page shares the branded image (spec 0018 follow up). */
   ogImage: { url: string; width?: number; height?: number } | null;
 };
 
@@ -38,6 +40,7 @@ export function pageMetadata(input: PageMetadataInput): Metadata {
   const en = `${publicPath("en", input.path)}${input.search}`;
   const ar = `${publicPath("ar", input.path)}${input.search}`;
   const own = input.locale === "ar" ? ar : en;
+  const image = previewImage(input.ogImage, input.brandName);
   return {
     title: { absolute: input.title },
     description: input.description,
@@ -49,8 +52,9 @@ export function pageMetadata(input: PageMetadataInput): Metadata {
       title: input.title,
       description: input.description,
       locale: input.locale === "ar" ? "ar_EG" : "en_US",
-      images: input.ogImage ? [input.ogImage] : undefined,
+      images: [image],
     },
+    twitter: twitterCard(image),
     robots: { index: input.indexable, follow: true },
   };
 }

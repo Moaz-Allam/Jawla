@@ -473,6 +473,29 @@ describe("search engine metadata (AC-15)", () => {
     expect(metadata.robots).toEqual({ index: true, follow: true });
   });
 
+  it("shares the branded preview image unless the page has its own photo (spec 0018 follow up)", () => {
+    const input = {
+      locale: "en" as const,
+      brandName: "Leal",
+      title: "About Leal",
+      description: "About",
+      path: "/about",
+      search: "",
+      indexable: true,
+    };
+    const fallback = pageMetadata({ ...input, ogImage: null });
+    expect(fallback.openGraph?.images).toEqual([
+      { url: "/share-image.png", width: 1200, height: 630, alt: "Leal" },
+    ]);
+    expect(fallback.twitter).toEqual({ card: "summary_large_image", images: ["/share-image.png"] });
+    const own = pageMetadata({ ...input, ogImage: { url: "https://cdn.example/hero.jpg" } });
+    expect(own.openGraph?.images).toEqual([{ url: "https://cdn.example/hero.jpg" }]);
+    expect(own.twitter).toEqual({
+      card: "summary_large_image",
+      images: ["https://cdn.example/hero.jpg"],
+    });
+  });
+
   it("lists home, the listings, the destinations index, about, contact, destinations and agencies with trips, trips, and the legal pages in both languages", () => {
     const base = new URL("https://leal.world");
     const a = trip({ slug: "nile-felucca", updatedAt: "2026-10-03T10:00:00+00:00" });

@@ -455,5 +455,10 @@ commission rate at time of booking.
   `insertAdjacentHTML`, in every lint block); it writes `serializeJsonLd`, which escapes every `<`.
   Trip pages with an offer also carry a minimal Leal `Organization` node so the offer's `seller`
   reference resolves.
+- **Share image** (follow up 2026-12-07): a page with no photo of its own shares `/share-image.png`
+  (drawn at build time by `src/app/share-image.png/route.tsx`; outside the i18n proxy), through
+  `previewImage` in `src/lib/seo/share-image.ts`, used by `pageMetadata` and `tripMetadata`; every
+  page also sends a `summary_large_image` Twitter card. Not an `opengraph-image` file: file based
+  metadata would override the trip cover and other page photos.
 - **Plan and owner steps**: `docs/seo-plan.md` (Search Console, Bing, Ahrefs Free, the
   `jawla-coral.vercel.app` redirect, `INDEXNOW_KEY`, keyword list, guide plan, measurement).
