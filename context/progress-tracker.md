@@ -866,10 +866,37 @@ in `project-overview.md` §6).*
   the cloud project after CI is green and before the merge. Checks: typecheck, lint, lint:rtl, format clean; unit tests 89 files, 1,271 pass; pgTAP
   31 files, 1,303 pass (local Supabase, no reset). Production build not rerun after the fixes (CI
   builds).
-- **Next:** the owner's launch steps in `docs/launch-checklist.md`; for position 15, the owner says
-  commit and PR (CI: secret scan, repo public for the run, private after); owner approves the
-  `arabic_content` migration and its cloud apply before the preview check and the merge; owner steps
-  in `docs/seo-plan.md` §1 (Vercel redirect, `INDEXNOW_KEY`, Search Console, Bing, Ahrefs Free).
+- **2026-12-06:** Position 15 committed (`6f04b4a`) and PR [#36](https://github.com/Moaz-Allam/Jawla/pull/36)
+  opened after a clean secret scan; repo public only for each CI run, private again right after. First
+  run (`47680273927`): 54 of 55 e2e passed; `e2e/seo.spec.ts` saw the Arabic title on the English trip
+  page because opening `/ar` sets next-intl's `NEXT_LOCALE` cookie, which redirects unprefixed paths
+  to `/ar`. Fixed in the test (`7c8716c`, clears that cookie); second run (`47681673994`) green on all
+  three jobs. Migration `arabic_content` applied to the cloud project with `npx supabase db push`
+  (owner's choice: after CI, before the merge; dry run listed only it; history and a second dry run
+  show up to date), so the merge's GitHub integration finds it applied. The PR preview is behind
+  Vercel's login, so the Rich Results Test moves to production after the merge (a trip page with an
+  offer needs the first real listing).
+- **2026-12-06:** **PR #36 squash-merged to `main` (`7aec67b`)** at the owner's request ("do the pr
+  merge! do anything that does not require me!"). On the merge commit: Vercel production deploy
+  success, Supabase integration success (the migration was already applied), and CI green on all
+  three jobs **while the repo was private** (Actions started on its own; earlier it did not, for
+  billing). Owner steps done by Claude with the signed in Vercel CLI (the owner's "do anything"):
+  `jawla-coral.vercel.app` now redirects to `leal.world` (308, the same setting as `www.leal.world`;
+  path and query kept; curl check passed, AC-17). Before it, Vercel's request logs (Hobby keeps about
+  an hour) showed the payment recheck job calling `leal.world` and nothing calling the old host; the
+  XPay webhook and `fx_refresh_url` are recorded as `leal.world`. `INDEXNOW_KEY` (32 hex characters,
+  new) added to Vercel **Production** only; it takes effect with the next production deploy (this
+  docs PR's merge), then `/indexnow-key.txt` shows it. Live checks: home and `/ar` carry
+  `Organization` and `WebSite` with `https://leal.world` URLs and canonicals; the Schema Markup
+  Validator on both live URLs: 0 errors, 0 warnings. Production lists no trip, agency, or destination
+  page yet, so the trip Rich Results Test and PageSpeed (AC-9, AC-18) wait for the first real listing;
+  the keyless PageSpeed API was over its daily quota. The previous `main` run's failure (`83eb6ff`)
+  was a one-off Google Fonts fetch in the build, green on its PR and on later runs. Spec 0018
+  Accepted.
+- **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); with the first real listings,
+  the owner's `docs/seo-plan.md` §1 steps 1 to 5 and 8 (Search Console, sitemap, Bing, Ahrefs Free,
+  Arabic text), then the trip page Rich Results Test and PageSpeed (AC-9, AC-18). Follow ups: the
+  compare bar's stored English title; the "Book us on Leal" agency badge slice (15b, owner decision 4).
 
   Open owner calls: Q28 b to d (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
   page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
@@ -1115,7 +1142,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S10 | Create Cloudflare account, Turnstile widget, add secret to Vercel env | Bot check on start-checkout | 04 |
 | S11 | Create Better Stack or UptimeRobot monitor → your phone | Health endpoint | G1 |
 | S12 | After launch: Google Search Console (Domain property, DNS TXT), then Bing Webmaster Tools (import) and Ahrefs Free; submit the sitemap only after the G3 wipe and real listings. Full list: `docs/seo-plan.md` §1 | Sitemap route; measurement table in `docs/seo-plan.md` §4 | Post-launch |
-| S19 | **Position 15 (spec 0018):** 1. approve applying migration `arabic_content` to the cloud project (it goes live with the merge anyway); 2. Vercel → Domains: redirect `jawla-coral.vercel.app` to `leal.world` (308); 3. `INDEXNOW_KEY` (32 hex characters, `openssl rand -hex 16`) in Vercel **Production only**, then redeploy | 1: Rich Results Test on the preview; 2: the curl check (AC-17); 3: check `/indexnow-key.txt` | 15 merge |
+| S19 | ✅ **Position 15 (spec 0018), 2026-12-06:** 1. migration `arabic_content` applied to the cloud project before the merge (owner's choice; `db push`); 2. `jawla-coral.vercel.app` redirects to `leal.world` (308; set by Claude with the Vercel CLI at the owner's request); 3. `INDEXNOW_KEY` in Vercel **Production only** (set by Claude the same way) | 1: the preview is behind Vercel's login, so the Rich Results Test runs on production with the first listing; 2: curl check passed (AC-17); 3: `/indexnow-key.txt` after the next production deploy | 15 merge |
 | S13 | ✅ Design screenshots shared in `docs/design/` (Klook references, 2026-10-08) | ✅ Mapped in `docs/design/README.md` | — |
 | S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
 | S15 | ✅ **Vault secret `fx_refresh_url` added 2026-12-05** (owner, SQL editor). Was: 06b merged 2026-11-10, so this is due now: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`; dashboard → Vault, or the SQL editor: `select vault.create_secret('https://leal.world/api/cron/refresh-rates', 'fx_refresh_url');`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |

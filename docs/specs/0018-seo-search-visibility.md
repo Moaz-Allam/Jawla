@@ -1,7 +1,7 @@
 # 0018. Search visibility: structured data, Arabic text, IndexNow, and the SEO plan
 
 **Date**: 2026-12-06
-**Status**: In Progress (position 15; owner request 2026-12-06, after launch; owner OK 2026-12-06, "ok")
+**Status**: Accepted (merged 2026-12-06, PR #36; position 15; owner request 2026-12-06, after launch; owner OK 2026-12-06, "ok"). Live checks still open: AC-9 Rich Results Test and AC-18 PageSpeed on a trip page, once production lists one
 **Builds on**: `docs/research/2026-12-06-seo-research.md`; specs 0003 (trip page metadata), 0005 (discovery
 metadata, sitemap, robots), 0006 (agency pages), 0013 (public pages)
 
