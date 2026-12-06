@@ -90,6 +90,15 @@ describe("stripSensitiveParams", () => {
     expect(stripSensitiveParams("/ar/destinations/dahab?q=safari")).toBe("/ar/destinations/dahab");
   });
 
+  it("removes sign in's return address, with any search text inside it (spec 0016 AC-3)", () => {
+    expect(stripSensitiveParams("https://leal.world/ar/sign-in?next=%2Ftrips%3Fq%3Danna")).toBe(
+      "https://leal.world/ar/sign-in",
+    );
+    expect(stripSensitiveParams("/sign-in?notice=account_deleted&next=/account")).toBe(
+      "/sign-in?notice=account_deleted",
+    );
+  });
+
   it("removes the same keys from a fragment written as parameters (spec 0012 review L4)", () => {
     expect(
       stripSensitiveParams(

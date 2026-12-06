@@ -290,7 +290,11 @@ test("AC-17: an admin's token still lists the password after the TOTP step and a
       code: totp(factor.data.totp.secret),
     });
     if (verified.error) throw verified.error;
-    const methods = (token: string) => claimsOf(token).amr?.map((entry) => entry.method) ?? [];
+    // Sorted: Supabase orders `amr` by time, so the order depends on whether the password and the
+    // TOTP step fell in the same second (it flipped on a CI runner, 2026-12-06). Every check of `amr`
+    // (`private.current_login()`'s `@>`, `hasPasswordSignIn`'s `.some`) ignores the order.
+    const methods = (token: string) =>
+      (claimsOf(token).amr?.map((entry) => entry.method) ?? []).sort();
     expect(methods(verified.data.access_token)).toEqual(["password", "totp"]);
     const refreshed = await browser.auth.refreshSession();
     if (refreshed.error) throw refreshed.error;
@@ -327,6 +331,76 @@ test("a tourist cannot move their account to another email with their own sessio
       `select count(*) as n from auth.users where id = '${id}' and email = '${email}';`,
     );
     expect(row).toMatch(/"n":\s*1\b/);
+  } finally {
+    await admin.auth.admin.deleteUser(id);
+  }
+});
+
+type AccountClient = {
+  auth: {
+    verifyOtp(p: { email: string; token: string; type: "email" }): Promise<{
+      data: { session: Session | null };
+      error: AuthError;
+    }>;
+    updateUser(p: { data: Record<string, unknown> }): Promise<{ error: AuthError }>;
+    signOut(p: { scope: "global" | "local" }): Promise<{ error: AuthError }>;
+    refreshSession(): Promise<{ data: { session: Session | null }; error: AuthError }>;
+  };
+};
+
+test("spec 0016 AC-7, AC-8: a tourist writes only user_metadata; a global sign out ends every refresh token", async () => {
+  const admin = localAdminClient() as AdminClient;
+  const email = `e2e-global-${unique()}@example.com`;
+  const created = await admin.auth.admin.createUser({
+    email,
+    email_confirm: false,
+    app_metadata: { account: "tourist", tourist_email: email },
+  });
+  if (created.error) throw created.error;
+  const id = created.data.user.id;
+  const signInOnce = async () => {
+    const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    if (link.error) throw link.error;
+    const client = localPublicClient() as AccountClient;
+    const signedIn = await client.auth.verifyOtp({
+      email,
+      token: link.data.properties.email_otp,
+      type: "email",
+    });
+    if (signedIn.error) throw signedIn.error;
+    return client;
+  };
+  try {
+    const phone = await signInOnce();
+    const laptop = await signInOnce();
+
+    // The account's preferences go in user_metadata; an `account` key there changes nothing, and the
+    // tourist mark stays in app_metadata, which only the secret key writes.
+    const saved = await phone.auth.updateUser({
+      data: { locale: "ar", currency: "JPY", account: "staff" },
+    });
+    expect(saved.error).toBeNull();
+    const row = localSql(
+      `select json_build_object('mark', raw_app_meta_data ->> 'account', 'locale', raw_user_meta_data ->> 'locale', 'currency', raw_user_meta_data ->> 'currency') as row from auth.users where id = '${id}';`,
+    );
+    const values = JSON.parse(/"row":\s*(\{[^}]*\})/.exec(row)![1]!);
+    expect(values).toEqual({ mark: "tourist", locale: "ar", currency: "JPY" });
+
+    // A fresh token carries the saved preferences (the sign in applies the currency, AC-7).
+    const fresh = await laptop.auth.refreshSession();
+    if (fresh.error) throw fresh.error;
+    const freshClaims = JSON.parse(
+      Buffer.from(fresh.data.session!.access_token.split(".")[1]!, "base64url").toString("utf8"),
+    );
+    expect(freshClaims.user_metadata).toMatchObject({ locale: "ar", currency: "JPY" });
+    expect(freshClaims.app_metadata.account).toBe("tourist");
+
+    // AC-8: sign out everywhere from the phone; the laptop's refresh token stops working at once.
+    const out = await phone.auth.signOut({ scope: "global" });
+    expect(out.error).toBeNull();
+    const refreshed = await laptop.auth.refreshSession();
+    expect(refreshed.error).not.toBeNull();
+    expect(refreshed.data.session).toBeNull();
   } finally {
     await admin.auth.admin.deleteUser(id);
   }

@@ -204,11 +204,12 @@ export async function seed({ adminPassword, agencyPassword } = {}) {
     display_name: SEED.agencyUser.displayName,
   });
 
-  // Sample display currency rates (spec 0005 slice 06b), so local pages can show estimates without
-  // the hourly job (cloud only). An older or equal update time is ignored by the database.
+  // Sample display currency rates (spec 0005 slice 06b; all 31 since spec 0016, which the database
+  // requires), so local pages can show estimates without the hourly job (cloud only): the 2026-12-06
+  // feed, with the earlier USD, EUR, and GBP samples. An older update time is ignored.
   const now = new Date();
   const { error: ratesError } = await admin.schema("api").rpc("apply_fx_rates", {
-    p_rates: { USD: 190000000, EUR: 175000000, GBP: 150000000 },
+    p_rates: SAMPLE_RATES,
     p_source_updated_at: now.toISOString(),
     p_source_next_update_at: new Date(now.getTime() + 86_400_000).toISOString(),
   });
@@ -216,6 +217,41 @@ export async function seed({ adminPassword, agencyPassword } = {}) {
 
   return passwords;
 }
+
+// Units per EGP times 10^10, one per configured display currency (`platform.displayCurrencies`).
+const SAMPLE_RATES = {
+  AED: 681080000,
+  AUD: 281590000,
+  BHD: 69730000,
+  BRL: 1052120000,
+  CAD: 264500000,
+  CHF: 158280000,
+  CNY: 1239930000,
+  CZK: 4177030000,
+  DKK: 1281210000,
+  EUR: 175000000,
+  GBP: 150000000,
+  HUF: 63393530000,
+  INR: 17245390000,
+  JOD: 131490000,
+  JPY: 29843600000,
+  KRW: 244848020000,
+  KWD: 57990000,
+  KZT: 85054690000,
+  MAD: 1874090000,
+  NOK: 1839390000,
+  OMR: 71310000,
+  PLN: 762620000,
+  QAR: 675050000,
+  RON: 916870000,
+  RUB: 15380220000,
+  SAR: 695450000,
+  SEK: 1924440000,
+  TRY: 9451930000,
+  UAH: 8390360000,
+  USD: 190000000,
+  ZAR: 3227120000,
+};
 
 // Run directly: `npm run db:seed`
 if (import.meta.main) {

@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { expect, type Browser, type Page, test } from "@playwright/test";
 import {
   capturedEvents,
@@ -12,120 +10,66 @@ import {
   fillDetails,
   outboxEmail,
   payAndOpenProvider,
-  PHONE,
   providerAction,
   reserve,
   visitorPage,
 } from "./support/payments";
 import { expectPath, freshAgencyLogin, pageAlert, seeded, signIn, unique } from "./support/staff";
 import {
+  accountMenu,
+  codeOf,
+  copy,
+  enterCode,
+  freshPage,
+  linkOf,
+  nthSignInEmail,
+  requestCode,
+  signInEmails,
+  signInWithCode,
+} from "./support/tourists";
+import {
   addDeparture,
   cairoDate,
   completeAndPublish,
   createDraft,
   overflowX,
-  visitorAddress,
 } from "./support/trips";
 
 // Spec 0012 at 390px on `next start`, against the local Supabase, with the email outbox: a tourist
-// books without an account, then signs in to My bookings with the emailed code (English) or link
-// (Arabic, once only), sees only bookings made with their own confirmed email in the My bookings
-// states, views one, and signs out; staff and tourist sessions never cross; the limits answer.
+// books without an account, then signs in (on `/sign-in` since spec 0016) with the emailed code
+// (English) or link (Arabic, once only), sees only bookings made with their own confirmed email in the
+// My bookings states, views one, and signs out from the account menu; staff and tourist sessions
+// never cross; the limits answer.
 
-const OUTBOX = ".outbox";
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
-
-type SignInEmail = { to: string; subject: string; text: string; html: string; kind: string };
-
-function signInEmails(to: string): SignInEmail[] {
-  let files: string[];
-  try {
-    files = readdirSync(OUTBOX).filter((file) => file.endsWith(".json"));
-  } catch {
-    return [];
-  }
-  return files
-    .map((file) => ({ file, mtime: statSync(join(OUTBOX, file)).mtimeMs }))
-    .sort((a, b) => a.mtime - b.mtime)
-    .map(({ file }) => JSON.parse(readFileSync(join(OUTBOX, file), "utf8")) as SignInEmail)
-    .filter((email) => email.kind === "tourist_sign_in" && email.to === to);
-}
-
-/** Waits for the `count`th sign in email to this address (sent after the answer) and returns it. */
-async function nthSignInEmail(to: string, count: number): Promise<SignInEmail> {
-  await expect
-    .poll(() => signInEmails(to).length, { timeout: 20_000 })
-    .toBeGreaterThanOrEqual(count);
-  return signInEmails(to)[count - 1]!;
-}
-
-function codeOf(email: SignInEmail): string {
-  const code = /^(\d{8})$/m.exec(email.text)?.[1];
-  if (!code) throw new Error("No 8 digit code in the sign in email.");
-  return code;
-}
-
-/** The email's sign in link, as a path on the app under test (the email names the app's origin). */
-function linkOf(email: SignInEmail): string {
-  const link = /https?:\/\/\S+\/bookings\/sign-in\?token=[\w-]+/.exec(email.text)?.[0];
-  if (!link) throw new Error("No sign in link in the sign in email.");
-  const url = new URL(link);
-  return url.pathname + url.search;
-}
-
-const copy = {
-  en: {
-    path: "/bookings",
-    send: "Send code",
-    signIn: "Sign in",
-    sent: "If this email can be used, we sent a code. It works for 10 minutes.",
-    signedIn: "Signed in as",
-    signOut: "Sign out",
-    newCode: "Send a new code",
-    otherEmail: "Use a different email",
-  },
-  ar: {
-    path: "/ar/bookings",
-    send: "أرسل الرمز",
-    signIn: "تسجيل الدخول",
-    sent: "إن كان هذا البريد صالحًا للاستخدام فقد أرسلنا رمزًا. يعمل لمدة 10 دقائق.",
-    signedIn: "مسجّل الدخول باسم",
-    signOut: "تسجيل الخروج",
-    newCode: "أرسل رمزًا جديدًا",
-    otherEmail: "استخدم بريدًا إلكترونيًا آخر",
-  },
-} as const;
-
-/** A fresh phone sized browser with its own address (the sign in limits count per address). */
-async function freshPage(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ viewport: PHONE, extraHTTPHeaders: visitorAddress() });
-  return context.newPage();
-}
-
-/** "Send code" for `email` from the email step; waits for Turnstile, then the generic answer. */
-async function requestCode(page: Page, email: string, locale: "en" | "ar") {
-  const main = page.locator("main");
-  await main.locator('input[name="email"]').fill(email);
-  const send = main.getByRole("button", { name: copy[locale].send, exact: true });
-  await expect(send).toBeEnabled({ timeout: 20_000 });
-  await send.click();
-  await expect(main.getByRole("status").filter({ hasText: copy[locale].sent })).toBeVisible();
-}
-
-async function enterCode(page: Page, code: string, locale: "en" | "ar") {
-  const main = page.locator("main");
-  await main.locator('input[name="code"]').fill(code);
-  await main.getByRole("button", { name: copy[locale].signIn, exact: true }).click();
-}
 
 /** A tourist signed in with the emailed code (English), for the session split checks. */
 async function signedInTourist(browser: Browser, email: string): Promise<Page> {
   const page = await freshPage(browser);
-  await page.goto("/bookings");
+  await page.goto("/sign-in");
   await requestCode(page, email, "en");
   await enterCode(page, codeOf(await nthSignInEmail(email, 1)), "en");
-  await expect(page.locator("main").getByText(copy.en.signedIn)).toBeVisible({ timeout: 20_000 });
+  await expectPath(page, "/bookings");
+  await expect(accountMenu(page, "en")).toBeVisible({ timeout: 20_000 });
   return page;
+}
+
+function userId(email: string): string {
+  if (!/^[a-z0-9.@-]+$/.test(email)) throw new Error("Unexpected email.");
+  const out = localSql(`select id as row from auth.users where email = '${email}';`);
+  const match = /"row":\s*"([0-9a-f-]{36})"/.exec(out);
+  if (!match) throw new Error("No user id returned.");
+  return match[1]!;
+}
+
+function deletionAudits(id: string): { entries: number; tourist: number; empty: number } {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("Unexpected id.");
+  const out = localSql(
+    `select json_build_object('entries', count(*), 'tourist', count(*) filter (where actor_role = 'tourist' and actor_user_id = '${id}'), 'empty', count(*) filter (where old_value is null and new_value is null)) as row from public.audit_log where action = 'tourist.account_deleted' and entity_id = '${id}';`,
+  );
+  const match = /"row":\s*(\{[^}]*\})/.exec(out);
+  if (!match) throw new Error("No count returned.");
+  return JSON.parse(match[1]!);
 }
 
 function authUsers(email: string): { users: number; tourists: number } {
@@ -142,7 +86,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
   page,
   browser,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   const id = unique();
   const typed = `E2E.Tourist.${id}@Example.com`;
   const emailA = typed.toLowerCase();
@@ -181,11 +125,12 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
   await visitor.locator('#checkout-form [name="email"]').fill(typed);
   await payAndOpenProvider(visitor);
 
-  // AC-2, AC-5: a fresh browser signs in with the code, typed with a space and in any case.
+  // AC-2, AC-5: a fresh browser signs in with the code, typed with a space and in any case. Spec
+  // 0016 AC-4: signed out, My bookings (the confirmation email's link) leads to sign in.
   const tourist = await freshPage(browser);
-  await tourist.goto("/");
-  await tourist.getByRole("link", { name: "My bookings" }).first().click();
-  await expectPath(tourist, "/bookings");
+  await tourist.goto("/bookings");
+  await expectPath(tourist, "/sign-in");
+  await expect(tourist).toHaveURL(/\?next=%2Fbookings$/);
   await expect(tourist.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   const touristId = await posthogDistinctId(tourist);
   await requestCode(tourist, `  ${typed} `, "en");
@@ -200,10 +145,16 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
   );
   await enterCode(tourist, `${code.slice(0, 4)} ${code.slice(4)}`, "en");
 
-  // AC-7: the list, with the confirmed email; the open booking is not in a My bookings state.
+  // AC-7: the list; the open booking is not in a My bookings state. Spec 0016 AC-2, AC-4: the
+  // confirmed email is in the account menu, not on the page.
   const main = tourist.locator("main");
-  await expect(main.getByText(copy.en.signedIn)).toBeVisible({ timeout: 20_000 });
-  await expect(main.locator("[data-ph-mask]").first()).toHaveText(emailA);
+  await expectPath(tourist, "/bookings");
+  await expect(accountMenu(tourist, "en")).toBeVisible({ timeout: 20_000 });
+  await expect(main).not.toContainText(emailA);
+  await expect(main.getByRole("button", { name: copy.en.signOut })).toHaveCount(0);
+  await accountMenu(tourist, "en").click();
+  await expect(tourist.getByRole("banner").locator("[data-ph-mask]")).toHaveText(emailA);
+  await tourist.keyboard.press("Escape");
   const rows = main.getByRole("listitem");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(confirmed);
@@ -224,12 +175,45 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
   await expect(tourist.locator("main")).not.toContainText(/mona adel|\+20 ?100|1001234567/i);
   expect((await tourist.goto(`/bookings/${open}`))?.status()).toBe(404);
 
-  // AC-12: sign out ends the session; the booking is a 404 again without a token.
+  // AC-12, spec 0016 AC-2: sign out (in the menu) ends the session and leaves My bookings for home;
+  // the booking is a 404 again without a token.
   await tourist.goto("/bookings");
-  await main.getByRole("button", { name: copy.en.signOut }).click();
-  await expect(main.getByRole("button", { name: copy.en.send })).toBeVisible();
+  await accountMenu(tourist, "en").click();
+  await tourist.getByRole("banner").getByRole("button", { name: copy.en.signOut }).click();
+  await expectPath(tourist, "/");
+  await expect(tourist.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   await expectOneEvent("tourist_signed_out", { distinct_id: touristId });
   expect((await tourist.goto(`/bookings/${confirmed}`))?.status()).toBe(404);
+
+  // Spec 0016 AC-9: deleting the account (from Settings) keeps the booking. Its page still opens with
+  // its own access, one audit entry without the email records it, and a new account with the same
+  // email shows the booking again.
+  const deleter = await freshPage(browser);
+  await deleter.goto("/account");
+  await expectPath(deleter, "/sign-in");
+  await signInWithCode(deleter, emailA, 2, "en");
+  await expectPath(deleter, "/account");
+  const deletedId = userId(emailA);
+  await deleter.getByRole("button", { name: "Delete account" }).click();
+  const confirmDelete = deleter.getByRole("dialog", { name: "Delete your account?" });
+  await expect(confirmDelete).toContainText(
+    "The link in each booking email still opens its booking.",
+  );
+  await confirmDelete.getByRole("button", { name: "Delete my account" }).click();
+  await expectPath(deleter, "/sign-in");
+  await expect(
+    deleter.getByRole("status").filter({ hasText: "Your account was deleted." }),
+  ).toBeVisible();
+  await expect(accountMenu(deleter, "en")).toHaveCount(0);
+  expect(authUsers(emailA)).toEqual({ users: 0, tourists: 0 });
+  expect(deletionAudits(deletedId)).toEqual({ entries: 1, tourist: 1, empty: 1 });
+  await visitor.goto(`/bookings/${confirmed}`);
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Booking confirmed");
+  await deleter.goto("/bookings");
+  await signInWithCode(deleter, emailA, 3, "en");
+  await expectPath(deleter, "/bookings");
+  await expect(deleter.locator("main").getByRole("listitem").first()).toContainText(confirmed);
+  expect(authUsers(emailA)).toEqual({ users: 1, tourists: 1 });
 
   // AC-6 in Arabic: B's link signs in once, on the button only; B sees none of A's bookings.
   const requester = await freshPage(browser);
@@ -248,9 +232,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
   await expect(viaLink.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await viaLink.locator("main").getByRole("button", { name: copy.ar.signIn }).click();
   await expectPath(viaLink, "/ar/bookings");
-  await expect(viaLink.locator("main").getByText(copy.ar.signedIn)).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(accountMenu(viaLink, "ar")).toBeVisible({ timeout: 20_000 });
   await expect(
     viaLink.locator("main").getByText("لا توجد حجوزات لهذا البريد بعد.", { exact: false }),
   ).toBeVisible();
@@ -275,7 +257,8 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
     second.replace(/\d/g, (digit) => ARABIC_DIGITS[Number(digit)]!),
     "ar",
   );
-  await expect(again.locator("main").getByText(copy.ar.signedIn)).toBeVisible({ timeout: 20_000 });
+  await expectPath(again, "/ar/bookings");
+  await expect(accountMenu(again, "ar")).toBeVisible({ timeout: 20_000 });
   await expect(pageAlert(again)).toHaveCount(0);
 
   expectNoPersonalData(

@@ -3,6 +3,8 @@
 **Date**: 2026-10-12
 **Status**: Accepted (ratified by owner 2026-10-12)
 
+> Amended by [spec 0016](../0016-account-menu-settings-currency-window.md) (2026-12-06): the picker (AC-20) is a full screen window that needs JavaScript, with 31 currencies, each with its own first rate bounds.
+
 > Decision history (context, options considered, rationale, references, cross check): [rationale.md](rationale.md).
 
 ## Summary

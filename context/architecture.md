@@ -234,7 +234,8 @@ commission rate at time of booking.
 ## Tourist accounts (position 14, spec 0012)
 
 - **Optional, view only, guest checkout unchanged.** A tourist signs in with only their email at
-  `/bookings`: an 8 digit code and a one tap link, both made by Supabase Auth and sent by us. Nothing
+  `/sign-in` (since spec 0016; `/bookings` sends a signed out visitor there): an 8 digit code and a
+  one tap link, both made by Supabase Auth and sent by us. Nothing
   in checkout reads a tourist session; the booking link and cookies work as before.
 - **Who is a tourist:** an `auth.users` row with `app_metadata.account = "tourist"` (only the secret
   key writes it) and no `staff_members` row. Sign up also stores `app_metadata.tourist_email`, the
@@ -268,13 +269,14 @@ commission rate at time of booking.
   `api.my_booking_access(reference)`. Tourists get `execute` on these three only; every staff policy
   and function refuses them. Index `bookings_lead_email_idx`.
 - **Session split (AC-10):** `getStaffSession` returns `tourist` for a marked session, so staff pages
-  send it to `/bookings`; `/bookings` and `/bookings/sign-in` send any other session to `/staff`.
-  "Sign out" signs out tourist sessions only.
+  send it to `/bookings`; `/bookings`, `/bookings/sign-in`, `/sign-in`, and `/account` send any other
+  session to `/staff`. "Sign out" signs out tourist sessions only.
 - **Purge:** pg_cron `purge-unconfirmed-tourists` (daily 00:41 UTC) runs
   `private.purge_unconfirmed_tourists()`: marked users never confirmed whose creation and last code
   (`recovery_sent_at`, else `confirmation_sent_at`) are both over 24 hours old; one audit entry
-  (`tourist.purged_unconfirmed`, count only). Confirmed accounts are kept (the owner deletes on request
-  in the dashboard; bookings stay) and survive the G3 wipe.
+  (`tourist.purged_unconfirmed`, count only). Confirmed accounts are kept (the tourist deletes their
+  own in Settings since spec 0016, or the owner on request in the dashboard; bookings stay) and
+  survive the G3 wipe.
 - **Privacy:** events `tourist_code_requested`, `tourist_signed_in`, `my_bookings_viewed` (count
   bucket), `tourist_signed_out`, never with the email, user id, or a reference; inputs are masked in
   replay and the shown email is `data-ph-mask`; `/bookings` pages are `noindex`, `no-referrer`. The
@@ -284,6 +286,43 @@ commission rate at time of booking.
   `config.toml` matches). After the merge, "Require current password" on: `changeOwnPassword` sends
   `current_password`, so a session made from an emailed code cannot set a staff password through
   Supabase directly.
+
+## Account menu, sign in page, and Settings (position 14b, spec 0016)
+
+- **Header.** `AccountControl` (server) decides from the session's signed claims only, with no
+  database read: "Sign in" (a link to `/sign-in?next=<this page>`), the tourist's `AccountMenu`
+  (native `popover`: email masked in replay, My bookings, Match marked Soon and `aria-disabled`,
+  Settings, Sign out), or "Staff area" for any other session. The checkout header has none of it.
+  The Sign in link's `next` (`headerSignInNext`) drops `token`, `access_token`, `refresh_token`, and
+  `code`, and is left out on both sign in pages, so the emailed link's token never reaches a link.
+  `/account` is a public page for recording: `isStaffPath` matches only `account/password` and
+  `account/two-step` (the staff layout's `StaffPrivacy` guards those).
+- **`next`.** `afterSignInPath` (`src/lib/tourists/paths.ts`) keeps a same site path (`safeNextPath`:
+  one leading `/`, no backslash, every parameter kept), never `/sign-in` itself, else My bookings.
+  The browser goes there with `router.replace` after `confirmTouristSession`. `next` is in
+  `SENSITIVE_PARAMS`, so analytics, replay, and Sentry never record it. Sign out goes back to
+  `returnTo`, or home from My bookings, booking pages, and Settings.
+- **What an account remembers** sits in `user_metadata`, written by the tourist's own session (no
+  secret key) and validated on every read, because the user can write it: `locale` (the email
+  language, read fresh with `getUser` on Settings, used by `sendTouristCode` for an existing tourist,
+  else the page's language) and `currency` (saved by `setDisplayCurrency` for a tourist session, best
+  effort; `confirmTouristSession` sets it as the currency cookie from the fresh token's claims).
+  Nothing reads `user_metadata` for access: the mark stays in `app_metadata`.
+- **Sign out everywhere** is `auth.signOut({ scope: "global" })`: every refresh token ends at once,
+  other devices' access tokens last until they expire (JWT expiry 1 hour; the page says "within an
+  hour"). **Delete account** calls `api.delete_my_account()` (security definer, migration role, empty
+  search path, `authenticated` only, no argument): it refuses anyone `private.tourist_email()` does
+  not count (`not_allowed`: no stored mark, a staff row, banned, unconfirmed, or a gone user), writes
+  `tourist.account_deleted` (actor role `tourist`, entity `tourist`/user id, no values), deletes the
+  caller's `auth.users` row, and deletes Supabase Auth's log rows of the account
+  (`auth.audit_log_entries` by `actor_id` or `traits.user_id`; they hold the email and network
+  address and have no foreign key), all in one transaction. The log part is best effort: without the
+  right, the function returns `false` and the app raises a warning. Bookings, payments, and booking
+  tokens are untouched; a new account with the same email sees them again. The app then clears this
+  browser's cookies (local sign out, or removing `sb-*-auth-token*` itself if that fails) and shows the
+  notice on `/sign-in`; a refused tourist goes to `/sign-in`, which offers sign out.
+- **Strings:** `signIn.*`, `touristAccount.menu.*`, `touristAccount.settings.*` (`account.*` belongs to
+  the staff password page).
 
 ## Discovery pages (position 06a, spec 0005)
 
@@ -298,9 +337,9 @@ commission rate at time of booking.
 
 ## Display currency (position 06b, spec 0005 slice 06b)
 
-- **Display only.** Visitors pick EGP, USD, EUR, or GBP in the header picker (`CurrencyPicker`, discovery and trip pages only, never checkout, payment return, booking, staff, or the admin preview). The choice is a cookie `leal_currency` (`__Host-` on deployments, httpOnly, one year) set by the server action `setDisplayCurrency`, which goes back to a same site path without `min`, `max`, `cur`, and `page` (`safeReturnPath`). Estimates ("about USD 29") sit under the EGP price on cards and the trip page price block and bar; EGP is always shown and always charged. No booking, payment, email, or admin screen carries a converted amount.
+- **Display only.** Visitors pick EGP or one of 31 currencies (`platform.displayCurrencies`; Popular row EGP, USD, EUR, GBP, SAR, AED; spec 0016) in the currency window (`CurrencyPicker` opens `CurrencyWindow`, a native modal `<dialog>` the size of the screen less a margin, with names from `Intl.DisplayNames`; discovery, trip, and Settings pages only, never checkout, payment return, booking, staff, or the admin preview). It needs JavaScript since spec 0016. The choice is a cookie `leal_currency` (`__Host-` on deployments, httpOnly, one year) set by the server action `setDisplayCurrency`, which goes back to a same site path without `min`, `max`, `cur`, and `page` (`safeReturnPath`). Estimates ("about USD 29") sit under the EGP price on cards and the trip page price block and bar; EGP is always shown and always charged. No booking, payment, email, or admin screen carries a converted amount.
 - **Integer maths only.** `fx_rates.per_egp_e10` is units per EGP times 10^10; `convertPiasters` rounds half up with BigInt (`floor((p × r + 5×10^11) / 10^12)`), and the listing's price filter in a display currency turns typed bounds into piaster bounds with the same rounding (`piasterBounds`), so a card showing "about USD 29" is found by a minimum of 29 and not by 30. The URL's `cur` decides how `min` and `max` are read (EGP without it); `cur` without a bound never reaches a link; a `cur` without a fresh rate drops the price filter with a notice (`priceFilter` in `src/lib/fx/filter.ts`).
-- **Rates.** `fx_rates` (USD, EUR, GBP; public read, no direct writes) is written only by `api.apply_fx_rates` (service role): all or nothing, allowlist and every configured code, whole positive values, plausibility band (0.2 to 5 times the stored rate, or 0.002 to 0.2 per EGP with none stored), older answers ignored, future times clamped. Pages read it once per request (`displayContext`, React `cache()`); rates older than `platform.ratesMaxAgeDays` (3) hide every estimate and the picker says they are unavailable.
+- **Rates.** `fx_rates` (the 31 codes; public read, no direct writes) is written only by `api.apply_fx_rates` (service role): all or nothing, allowlist and every configured code, whole positive values, plausibility band (0.2 to 5 times the stored rate, or, with none stored, one tenth to ten times that currency's rate in the 2026-12-06 feed, listed in migration `account_settings`), older answers ignored (and answers as new as the stored ones, once every currency is stored: while some are missing such an answer adds them), future times clamped. Pages read it once per request (`displayContext`, React `cache()`); rates older than `platform.ratesMaxAgeDays` (3) hide every estimate and the picker says they are unavailable.
 - **Refresh.** pg_cron `refresh-fx-rates` at minute 25 runs `private.fx_refresh_tick()`, which posts `/api/cron/refresh-rates` with the `CRON_SECRET` bearer when the Vault secrets `fx_refresh_url` and `reconcile_secret` exist (cloud only; quietly nothing otherwise). The route fetches `https://open.er-api.com/v6/latest/EGP` only when a currency is missing or the feed's next update passed (GET, 5 second timeout, no credentials), parses strictly, and applies with the secret key; a failure keeps the old rates and warns, and once stored rates are older than the limit each failure is a Sentry error. The feed's terms require the credit link "Rates by Exchange Rate API", shown in the note and the picker.
 
 ## Agency pages (position 08a, spec 0006 slice 08a)

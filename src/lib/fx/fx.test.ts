@@ -13,7 +13,7 @@ import {
 import { FEED_URL, fetchFeed, parseFeed } from "./feed";
 import { priceFilter } from "./filter";
 import { refreshDue, refreshRates, type StoredRates } from "./rates";
-import { safeReturnPath } from "./return-path";
+import { safeNextPath, safeReturnPath } from "./return-path";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -75,21 +75,32 @@ describe("the chosen currency (AC-20)", () => {
   it("accepts only the configured codes, anything else is EGP", () => {
     expect(parseChosenCurrency("USD")).toBe("USD");
     expect(parseChosenCurrency("usd")).toBe("EGP");
-    expect(parseChosenCurrency("JPY")).toBe("EGP");
+    expect(parseChosenCurrency("JPY")).toBe("JPY");
+    expect(parseChosenCurrency("XYZ")).toBe("EGP");
     expect(parseChosenCurrency(undefined)).toBe("EGP");
   });
 
-  it("matches the database allowlist of fx_rates.currency", () => {
+  it("matches the database allowlist of fx_rates.currency (its newest definition)", () => {
     const dir = join(process.cwd(), "supabase", "migrations");
-    const file = readdirSync(dir).find((name) => name.endsWith("_display_currency.sql"));
-    const sql = readFileSync(join(dir, file ?? ""), "utf8");
-    const allowed = /currency in \(([^)]*)\)/.exec(sql)?.[1] ?? "";
+    const sql = readdirSync(dir)
+      .sort()
+      .map((name) => readFileSync(join(dir, name), "utf8"))
+      .filter((text) => /fx_rates_currency check/.test(text))
+      .at(-1);
+    const allowed = /fx_rates_currency check \(currency in \(([^)]*)\)/.exec(sql ?? "")?.[1] ?? "";
     expect(
       allowed
         .split(",")
         .map((code) => code.trim().replace(/'/g, ""))
         .sort(),
     ).toEqual([...platform.displayCurrencies].sort());
+  });
+
+  it("matches the sample rates db:seed sends (the database refuses any other set)", () => {
+    const seed = readFileSync(join(process.cwd(), "scripts", "db-seed.mjs"), "utf8");
+    const block = /const SAMPLE_RATES = \{([^}]*)\}/.exec(seed)?.[1] ?? "";
+    const codes = [...block.matchAll(/^\s*([A-Z]{3}):/gm)].map((match) => match[1]);
+    expect(codes.sort()).toEqual([...platform.displayCurrencies].sort());
   });
 });
 
@@ -128,15 +139,49 @@ const GOOD_FEED = {
   base_code: "EGP",
   time_last_update_unix: 1_762_732_800,
   time_next_update_unix: 1_762_819_200,
-  rates: { EGP: 1, USD: 0.019047, EUR: 0.0175, GBP: 0.015 },
+  rates: {
+    EGP: 1,
+    ...Object.fromEntries(platform.displayCurrencies.map((code) => [code, 0.05])),
+    USD: 0.019047,
+    EUR: 0.0175,
+    GBP: 0.015,
+  } as Record<string, number>,
 };
+
+describe("next path after sign in (spec 0016 AC-3)", () => {
+  it("keeps a same-site path with its whole query", () => {
+    expect(safeNextPath("/ar/trips/blue-hole?min=100&max=900&cur=USD", "/bookings")).toBe(
+      "/ar/trips/blue-hole?min=100&max=900&cur=USD",
+    );
+    expect(safeNextPath("/account", "/bookings")).toBe("/account");
+  });
+
+  it("refuses anything that could leave the site", () => {
+    for (const raw of [
+      "//evil.com",
+      "/\\evil.com",
+      "https://evil.com",
+      "/a/..//evil.com",
+      "",
+      null,
+    ]) {
+      expect(safeNextPath(raw, "/bookings")).toBe("/bookings");
+    }
+  });
+});
 
 describe("feed (AC-22)", () => {
   it("parses a good answer into integer rates and ISO times", () => {
     const result = parseFeed(GOOD_FEED);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.answer.rates).toEqual({ USD: 190_470_000, EUR: 175_000_000, GBP: 150_000_000 });
+    expect(result.answer.rates).toMatchObject({
+      USD: 190_470_000,
+      EUR: 175_000_000,
+      GBP: 150_000_000,
+      JPY: 500_000_000,
+    });
+    expect(Object.keys(result.answer.rates)).toHaveLength(platform.displayCurrencies.length);
     expect(result.answer.sourceUpdatedAt).toBe("2025-11-10T00:00:00.000Z");
   });
 
@@ -147,7 +192,13 @@ describe("feed (AC-22)", () => {
     });
     expect(parseFeed({ ...GOOD_FEED, base_code: "USD" }).ok).toBe(false);
     expect(parseFeed({ ...GOOD_FEED, rates: { USD: 0.019, EUR: 0.0175 } }).ok).toBe(false);
-    expect(parseFeed({ ...GOOD_FEED, rates: { USD: 0, EUR: 0.0175, GBP: 0.015 } }).ok).toBe(false);
+    expect(parseFeed({ ...GOOD_FEED, rates: { ...GOOD_FEED.rates, USD: 0 } }).ok).toBe(false);
+    const withoutKrw = { ...GOOD_FEED.rates };
+    delete withoutKrw.KRW;
+    expect(parseFeed({ ...GOOD_FEED, rates: withoutKrw })).toEqual({
+      ok: false,
+      reason: "bad_rate_KRW",
+    });
     expect(parseFeed("nope").ok).toBe(false);
   });
 
@@ -177,7 +228,12 @@ function stored(updatedAt: string, nextAt: string): StoredRates {
     sourceUpdatedAt: updatedAt,
     sourceNextUpdateAt: nextAt,
   });
-  return { USD: rate(190_470_000n), EUR: rate(175_000_000n), GBP: rate(150_000_000n) };
+  return {
+    ...Object.fromEntries(platform.displayCurrencies.map((code) => [code, rate(500_000_000n)])),
+    USD: rate(190_470_000n),
+    EUR: rate(175_000_000n),
+    GBP: rate(150_000_000n),
+  } as StoredRates;
 }
 
 describe("refresh (AC-22, AC-23)", () => {

@@ -106,10 +106,46 @@ export const platform = {
   searchMaxLength: 80,
   searchMaxWords: 6,
   /**
-   * Guest display currencies (spec 0005 slice 06b, AC-20): an estimate under the EGP price, never
-   * charged. Must equal the `fx_rates.currency` check; adding one is a migration.
+   * Guest display currencies (spec 0005 slice 06b, AC-20; 31 since spec 0016 AC-11): an estimate
+   * under the EGP price, never charged. Must equal the `fx_rates.currency` check and the bounds in
+   * `api.apply_fx_rates`; adding one is a migration. The Popular five come first, the rest are sorted
+   * by name in the page's language.
    */
-  displayCurrencies: ["USD", "EUR", "GBP"],
+  displayCurrencies: [
+    "USD",
+    "EUR",
+    "GBP",
+    "SAR",
+    "AED",
+    "AUD",
+    "BHD",
+    "BRL",
+    "CAD",
+    "CHF",
+    "CNY",
+    "CZK",
+    "DKK",
+    "HUF",
+    "INR",
+    "JOD",
+    "JPY",
+    "KRW",
+    "KWD",
+    "KZT",
+    "MAD",
+    "NOK",
+    "OMR",
+    "PLN",
+    "QAR",
+    "RON",
+    "RUB",
+    "SEK",
+    "TRY",
+    "UAH",
+    "ZAR",
+  ],
+  /** The currency window's Popular row after EGP (spec 0016 AC-10). */
+  popularCurrencies: ["USD", "EUR", "GBP", "SAR", "AED"],
   /** Estimates hide when the feed's last update is older than this (AC-23). */
   ratesMaxAgeDays: 3,
 } as const;

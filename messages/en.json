@@ -10,7 +10,6 @@
       "searchButton": "Search",
       "searchLink": "Search trips",
       "agencies": "Agencies",
-      "findTrip": "Find a trip",
       "destinations": "Destinations",
       "about": "About",
       "contact": "Contact",
@@ -18,8 +17,7 @@
       "menuLabel": "Site pages",
       "home": "Home",
       "trips": "Trips",
-      "compare": "Compare",
-      "myBookings": "My bookings"
+      "compare": "Compare"
     },
     "card": {
       "featured": "Featured",
@@ -362,21 +360,21 @@
     }
   },
   "fx": {
-    "pickerLabel": "Currency: {code}. Change the currency estimates",
-    "pickerIntro": "Show an estimate under EGP prices. You always pay in EGP.",
-    "names": {
-      "EGP": "Egyptian pound",
-      "USD": "US dollar",
-      "EUR": "Euro",
-      "GBP": "British pound"
-    },
     "about": "about {amount}",
     "under": "under {amount}",
     "note": "Estimates only: you always pay in EGP. Rates updated on {date}.",
     "credit": "Rates by Exchange Rate API",
     "unavailable": "Currency estimates are temporarily unavailable. Prices show in EGP.",
     "filterDropped": "Currency estimates are unavailable right now, so the price filter was removed.",
-    "pickerHeading": "Currency"
+    "window": {
+      "button": "Currency: {code}. Change",
+      "title": "Choose a currency",
+      "close": "Close",
+      "popular": "Popular",
+      "all": "All currencies",
+      "change": "Change",
+      "payInEgp": "Estimates only: you always pay in EGP."
+    }
   },
   "errors": {
     "notFoundTitle": "We couldn't find that page.",
@@ -829,7 +827,7 @@
     },
     "audit": {
       "title": "Audit log",
-      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, agency verification, departures, bookings, payments, refunds, settlements, and the home page settings, newest first. Times are Cairo time; amounts are in EGP.",
+      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, agency verification, departures, bookings, payments, refunds, settlements, the home page settings, and deleted tourist accounts, newest first. Times are Cairo time; amounts are in EGP.",
       "filter": "Show",
       "filterAll": "All changes",
       "entities": {
@@ -847,7 +845,8 @@
         "agency_media": "Agency media",
         "agency_verification": "Agency verification",
         "agency_verification_item": "Verification items",
-        "settlement": "Settlements"
+        "settlement": "Settlements",
+        "tourist": "Tourist accounts"
       },
       "entity": {
         "agency": "Agency",
@@ -864,7 +863,8 @@
         "agency_media": "Agency media",
         "agency_verification": "Verification",
         "agency_verification_item": "Verification item",
-        "settlement": "Settlement"
+        "settlement": "Settlement",
+        "tourist": "Tourist account"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -879,7 +879,8 @@
       "system": "system",
       "roles": {
         "admin": "admin",
-        "agency": "agency login"
+        "agency": "agency login",
+        "tourist": "tourist"
       },
       "empty_value": "empty",
       "fields": {
@@ -2173,7 +2174,6 @@
   "myBookings": {
     "metaTitle": "My bookings · {brand}",
     "title": "My bookings",
-    "intro": "Sign in with the email you booked with to see all your bookings, including ones made before today. No password needed.",
     "emailLabel": "Email",
     "emailHint": "The email you used when booking.",
     "sendCode": "Send code",
@@ -2184,10 +2184,8 @@
     "signIn": "Sign in",
     "differentEmail": "Use a different email",
     "newCode": "Send a new code",
-    "signedInAs": "Signed in as",
-    "signOut": "Sign out",
     "listLabel": "Your bookings",
-    "empty": "No bookings for this email yet. Bookings made with <email></email> show up here.",
+    "empty": "No bookings for this email yet. Bookings made with the email you signed in with show up here.",
     "reference": "Reference",
     "departure": "Departure",
     "total": "Total",
@@ -2216,6 +2214,64 @@
       "button": "Sign in",
       "expired": "This link has expired or was already used.",
       "back": "Back to My bookings"
+    }
+  },
+  "signIn": {
+    "metaTitle": "Sign in · {brand}",
+    "title": "Sign in or create an account",
+    "intro": "We'll email you a code. No password needed.",
+    "privacy": "We use your email only to sign you in and show your bookings. <link>Privacy policy</link>",
+    "notices": {
+      "signed_out_everywhere": "You're signed out on all devices.",
+      "account_deleted": "Your account was deleted."
+    }
+  },
+  "touristAccount": {
+    "menu": {
+      "open": "Account menu",
+      "label": "Account",
+      "myBookings": "My bookings",
+      "match": "Match",
+      "matchHint": "People who match your vibe",
+      "soon": "Soon",
+      "settings": "Settings",
+      "signOut": "Sign out",
+      "signIn": "Sign in",
+      "staffArea": "Staff area"
+    },
+    "settings": {
+      "metaTitle": "Settings · {brand}",
+      "title": "Settings",
+      "emailHeading": "Email",
+      "emailNote": "Your bookings are matched to this email, so it can't be changed.",
+      "languageHeading": "Email language",
+      "languageIntro": "The language of your sign in emails. Booking emails stay in the language you booked in.",
+      "english": "English",
+      "arabic": "العربية",
+      "save": "Save",
+      "saved": "Saved.",
+      "currencyHeading": "Currency",
+      "currencyIntro": "Prices show in EGP with an estimate in this currency. It's kept on your account, so it follows you when you sign in on another device. You always pay in EGP.",
+      "signOutHeading": "Sign out everywhere",
+      "signOutIntro": "Signs you out on every phone and computer, this one included. Other devices are signed out within an hour.",
+      "signOutButton": "Sign out everywhere",
+      "signOutConfirmTitle": "Sign out on all devices?",
+      "signOutConfirmBody": "You'll need a new code to sign in again on each device. Other devices are signed out within an hour.",
+      "cancel": "Cancel",
+      "deleteHeading": "Delete account",
+      "deleteIntro": "Removes your account for good. Your bookings stay.",
+      "deleteButton": "Delete account",
+      "deleteConfirmTitle": "Delete your account?",
+      "deletePoints": {
+        "gone": "Your account is removed for good.",
+        "bookings": "Your bookings are not deleted. The link in each booking email still opens its booking.",
+        "again": "If you sign in again later with the same email, a new account is created and shows those bookings."
+      },
+      "deleteConfirm": "Delete my account",
+      "errors": {
+        "invalid": "Choose English or Arabic.",
+        "unavailable": "Something went wrong. Please try again."
+      }
     }
   }
 }

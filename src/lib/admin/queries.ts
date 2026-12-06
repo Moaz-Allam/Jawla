@@ -193,6 +193,8 @@ export const AUDIT_ENTITIES = [
   "agency_verification",
   "agency_verification_item",
   "settlement",
+  // Spec 0016 AC-13: a tourist deleting their own account (actor role `tourist`, no email).
+  "tourist",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 
@@ -201,7 +203,7 @@ export type AuditRow = {
   occurredAt: string;
   actorName: string | null; // the actor's current display name; null for system or deleted
   actorId: string | null;
-  actorRole: string; // recorded at the time of the change: admin, agency, or system
+  actorRole: string; // recorded at the time of the change: admin, agency, system, or tourist
   action: string;
   entityType: string;
   entityId: string;

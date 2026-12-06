@@ -80,7 +80,8 @@ test("destinations, about, and contact pages render in both languages without si
 });
 
 // Owner 2026-12-05: the header Menu is gone; from 1280 pixels the header lists the pages itself
-// (the logo goes home, "Find a trip" opens the trips), and phones reach them through the footer.
+// (the logo goes home; spec 0016 AC-1: "Sign in" replaced "Find a trip"), and phones reach them
+// through the footer.
 test("the header links reach every customer page on wide screens", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
@@ -90,7 +91,11 @@ test("the header links reach every customer page on wide screens", async ({ page
   for (const name of ["Destinations", "Agencies", "Compare", "About", "Contact"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
   }
-  await expect(banner.getByRole("link", { name: /Find a trip/ })).toBeVisible();
+  await expect(banner.getByRole("link", { name: /Find a trip/ })).toHaveCount(0);
+  await expect(banner.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/sign-in?next=%2F",
+  );
   await nav.getByRole("link", { name: "Contact", exact: true }).click();
   await expect(page).toHaveURL(/\/contact$/);
 });
