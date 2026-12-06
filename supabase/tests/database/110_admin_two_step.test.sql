@@ -67,7 +67,7 @@ select ok(not has_function_privilege('service_role', 'private.assert_admin_login
 select ok(not has_function_privilege('authenticated', 'private.guard_staff_two_step()', 'execute'), 'signed in users cannot call the two step guard directly');
 
 -- ---------------------------------------------------------------- admin, aal claim missing
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","session_id":"e0000000-0000-4000-8000-0000000110a3"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"session_id":"e0000000-0000-4000-8000-0000000110a3"}', true);
 set local role authenticated;
 
 select ok(not private.is_admin(), 'missing aal claim: not an admin');
@@ -76,7 +76,7 @@ select is_empty('select id from public.audit_log', 'missing aal claim: no audit 
 
 -- ---------------------------------------------------------------- admin at aal1 (password only)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","aal":"aal1","session_id":"e0000000-0000-4000-8000-0000000110a5"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1","session_id":"e0000000-0000-4000-8000-0000000110a5"}', true);
 set local role authenticated;
 
 select ok(not private.is_admin(), 'aal1: not an admin');
@@ -119,28 +119,28 @@ select throws_ok(
 
 -- ---------------------------------------------------------------- aal2 claim, but the session is not an aal2 one of this user (C1)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2"}', true);
 set local role authenticated;
 select ok(not private.is_admin(), 'aal2 claim without a session id: not an admin');
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110ff"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110ff"}', true);
 set local role authenticated;
 select ok(not private.is_admin(), 'aal2 claim for a session that no longer exists (reset or sign out): not an admin');
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a5"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a5"}', true);
 set local role authenticated;
 select ok(not private.is_admin(), 'aal2 claim on a session Supabase holds at aal1: not an admin');
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a4"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a4"}', true);
 set local role authenticated;
 select ok(not private.is_admin(), 'aal2 claim on another user''s session: not an admin');
 
 -- ---------------------------------------------------------------- admin at aal2
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a3"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a3"}', true);
 set local role authenticated;
 
 select ok(private.is_admin(), 'aal2 on a live aal2 session: admin');
@@ -187,12 +187,12 @@ select ok(private.is_admin(), 'back to one authenticator: admin again');
 
 -- ---------------------------------------------------------------- admin without a verified factor
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a2","role":"authenticated","aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a4"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a2","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a4"}', true);
 set local role authenticated;
 select throws_ok('select api.record_two_step_enrolled()', '42501', 'forbidden', 'only a pending factor: nothing recorded');
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a2","role":"authenticated","aal":"aal1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a2","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1"}', true);
 set local role authenticated;
 select lives_ok(
   $$ update public.staff_members set display_name = 'Fresh Admin Renamed' where user_id = '00000000-0000-4000-8000-0000000110a2' $$,
@@ -201,7 +201,7 @@ select lives_ok(
 
 -- ---------------------------------------------------------------- agency user (unchanged at aal1)
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110b1","role":"authenticated","aal":"aal1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1"}', true);
 set local role authenticated;
 select results_eq(
   'select id from public.agencies',
@@ -211,7 +211,7 @@ select results_eq(
 select ok(private.my_agency_id() = 'a0000000-0000-4000-8000-0000000110a1', 'agency at aal1 keeps its agency id');
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110b1","role":"authenticated","aal":"aal2"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2"}', true);
 set local role authenticated;
 select ok(not private.is_admin(), 'an agency user is never an admin, even at aal2');
 select throws_ok('select api.record_two_step_enrolled()', '42501', 'forbidden', 'an agency user cannot record a setup');
@@ -271,7 +271,7 @@ select results_eq(
 
 -- C1 end to end: once its session row is gone, an aal2 token loses admin rights at once.
 delete from auth.sessions where id = 'e0000000-0000-4000-8000-0000000110a3';
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a3"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000110a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000110a3"}', true);
 set local role authenticated;
 select ok(not private.is_admin(), 'a still unexpired aal2 token whose session was ended: not an admin');
 

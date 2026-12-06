@@ -127,7 +127,7 @@ select throws_ok('select * from api.agency_trips()', '42501', null, 'anon callin
 reset role;
 
 -- ---------------------------------------------------------------- agency one reads (AC-3 to AC-10)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select results_eq(
@@ -427,7 +427,7 @@ select throws_ok(
 -- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000070a1', '00000000-0000-4000-8000-0000000070a1', now(), now(), 'aal2');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000070a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000070a1"}', true);
 set local role authenticated;
 select results_eq(
   $$ select (select count(*) from api.agency_profile())::int, (select count(*) from api.agency_trips())::int,
@@ -446,7 +446,7 @@ select results_eq(
 );
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b3","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select results_eq(
   $$ select (select count(*) from api.agency_profile())::int, (select count(*) from api.agency_trips())::int,
@@ -465,7 +465,7 @@ select throws_ok(
 );
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b4","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b4","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select results_eq(
   $$ select (select count(*) from api.agency_profile())::int, (select count(*) from api.agency_trips())::int,
@@ -484,7 +484,7 @@ select throws_ok(
 );
 
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b2","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000070b2","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select results_eq(
   $$ select (select string_agg(id::text, ',') from api.agency_trips()), (select string_agg(reference, ',') from api.agency_bookings())  $$,

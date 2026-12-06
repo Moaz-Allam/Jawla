@@ -4,7 +4,8 @@ import posthog from "posthog-js";
 import { scrubPii } from "./pii";
 
 // Typed product events (brief §38). Each build position adds the events it owns; position 12 (spec
-// 0010) audited them: every browser event is asserted in e2e/analytics-support.spec.ts.
+// 0010) audited them: every browser event is asserted in e2e/analytics-support.spec.ts (spec 0012's
+// tourist account events in e2e/tourist-accounts.spec.ts).
 export type AnalyticsEvent =
   | "homepage_viewed"
   | "search_submitted"
@@ -18,7 +19,12 @@ export type AnalyticsEvent =
   | "payment_attempted"
   | "payment_succeeded"
   | "booking_confirmed"
-  | "cancellation_requested";
+  | "cancellation_requested"
+  // Spec 0012 AC-15: tourist accounts, with no email, user id, or booking reference.
+  | "tourist_code_requested"
+  | "tourist_signed_in"
+  | "my_bookings_viewed"
+  | "tourist_signed_out";
 
 type Properties = Record<string, string | number | boolean | null | undefined>;
 

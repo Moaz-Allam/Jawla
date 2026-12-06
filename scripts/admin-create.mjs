@@ -96,6 +96,14 @@ async function createAdmin({ envFile, email, name, production }) {
   });
   if (createError) {
     if (createError.code === "email_exists") {
+      // Spec 0012 AC-11: a tourist's email can never become a staff login.
+      const { data: tourist, error: touristError } = await supabase
+        .schema("api")
+        .rpc("is_tourist_email", { p_email: email });
+      if (touristError) throw new Error(`Checking the email failed (${touristError.code}).`);
+      if (tourist) {
+        throw new CliError("tourist_account", "This email already has a tourist account.");
+      }
       throw new CliError("email_in_use", `${email} already has an auth user.`);
     }
     throw new Error(`Creating the auth user failed (${createError.code ?? "unknown"}).`);

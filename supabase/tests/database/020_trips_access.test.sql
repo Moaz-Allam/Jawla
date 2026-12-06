@@ -186,7 +186,7 @@ select throws_ok(
 
 -- ---------------------------------------------------------------- agency user one
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select is_empty('select 1 from public.trips', 'agency user reads no trips yet (position 07 adds them)');
@@ -244,7 +244,7 @@ select set_config('storage.allow_delete_query', 'false', true);
 
 -- ---------------------------------------------------------------- agency user two
 reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b2","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b2","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 select is_empty(
@@ -257,7 +257,7 @@ reset role;
 -- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a1', now(), now(), 'aal2');
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000000a1"}', true);
 set local role authenticated;
 
 select results_eq(

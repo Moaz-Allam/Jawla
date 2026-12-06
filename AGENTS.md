@@ -36,11 +36,11 @@ AC-7 live PostHog check passed 2026-12-05). Gate G2's admin two step login (spec
 cloud project, applied by the Supabase GitHub integration on the merge; the owner set up their
 authenticator the same day). Customer pages redesign (spec 0013, Travelio taste, owner 2026-11-30)
 merged 2026-12-05 (PR #29): customer routes moved to `src/app/[locale]/(public)/` with
-scoped tokens (`ui-tokens.md` → Public surface); on the same branch, spec 0014 (agencies upload their own logo, photos, and videos from the portal; migration `agency_self_media`; merged 2026-12-05 in PR #29; security review fixes merged 2026-12-05 in PR #30, migration `agency_upload_limits` on the cloud project). Spec 0015 (XPay test mode end to end, no polling, `xpay:check`) merged 2026-12-05 in PR #31. Gate G2 passed 2026-12-05 (spec 0010 AC-7 live PostHog check; PostHog discards client IPs). Next: 14, 13, G3. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
+scoped tokens (`ui-tokens.md` → Public surface); on the same branch, spec 0014 (agencies upload their own logo, photos, and videos from the portal; migration `agency_self_media`; merged 2026-12-05 in PR #29; security review fixes merged 2026-12-05 in PR #30, migration `agency_upload_limits` on the cloud project). Spec 0015 (XPay test mode end to end, no polling, `xpay:check`) merged 2026-12-05 in PR #31. Gate G2 passed 2026-12-05 (spec 0010 AC-7 live PostHog check; PostHog discards client IPs). Position 14 (tourist accounts; spec 0012) built 2026-12-06 on `pos/14-tourist-accounts` after fresh slice and security reviews and their fixes; not committed; its migration `tourist_accounts` goes live with the merge; the owner set the cloud Auth settings for it on 2026-12-06 (tracker S18; "Require current password" comes after the merge). Next: finish 14 (PR, e2e on Actions), 13, G3. Target schedule 3 (owner, 2026-11-19): 08a by 11-20
 (done 11-19), 07 by 11-22 (done 11-19), 09 by 11-24 (done 11-19; `context/build-plan.md`). Auth model, admin two step login, and the reusable audit pattern:
 `context/architecture.md` → Staff auth; trips, media, and public reads → Trips and media; payments →
 Checkout, payment, and booking; home, listing, and destination pages → Discovery pages; currency
-estimates → Display currency; agency list, profile, and media → Agency pages; verification and the mark → Agency verification; agency portal and seat control → Agency portal; comparison → Comparison; admin operations → Admin operations; support links, events, and the e2e PostHog sink → Support links and analytics. Current state and open
+estimates → Display currency; agency list, profile, and media → Agency pages; verification and the mark → Agency verification; agency portal and seat control → Agency portal; comparison → Comparison; admin operations → Admin operations; support links, events, and the e2e PostHog sink → Support links and analytics; tourist sign in and My bookings → Tourist accounts. Current state and open
 questions: `context/progress-tracker.md`.
 
 ## Stack (pinned exactly; installed at position 00, spec 0001)
@@ -111,7 +111,7 @@ Canonical text and reasons: `context/project-overview.md` §4 (it wins if this s
 6. **No automatic payouts; commission is config**, never a literal `0`.
 7. **Consequential operations are audit-logged** (who, when, old, new) in the same transaction.
 8. **Only verified payments confirm.** `CONFIRMED` and `PAID` come only from a signed webhook or a server to server lookup that shows the paid amount, never from the browser's return redirect.
-9. **Tourist booking access needs an unguessable token** (HMAC cookie to act, link token to view), never a reference alone; failed checks are rate limited.
+9. **Tourist booking access needs an unguessable token** (HMAC cookie to act, link token to view) or a signed in tourist account with the booking's confirmed email (view only, spec 0012), never a reference alone; failed checks are rate limited.
 10. **Secrets never reach the client.** Only publishable values use `NEXT_PUBLIC_`; provider keys are read only inside their door (lint enforced).
 11. **Content is rendered escaped**, emails included: agency, admin, and tourist text is never raw HTML.
 

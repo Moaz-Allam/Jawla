@@ -30,7 +30,7 @@ insert into public.agency_media (id, agency_id, kind, storage_path, width, heigh
    'agencies/a0000000-0000-4000-8000-000000000822/e0000000-0000-4000-8000-000000000001.jpg', 800, 600);
 
 -- ---------------------------------------------------------------- agency login (821)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000082b1","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000082b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
 -- storage
@@ -178,7 +178,7 @@ select ok(
 );
 
 -- ---------------------------------------------------------------- disabled agency login (823)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000082b3","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000082b3","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name, metadata) values

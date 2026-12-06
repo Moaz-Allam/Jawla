@@ -28,6 +28,11 @@ export function bookingOpenPath(reference: string, locale: AppLocale): string {
   return localePath(locale, `/bookings/${reference}/open`);
 }
 
+/** Spec 0012 AC-13: My bookings, where a tourist signs in with their email (no token). */
+export function myBookingsUrl(locale: AppLocale): string {
+  return `${appOrigin()}${localePath(locale, "/bookings")}`;
+}
+
 /** The checkout page path (the checkout cookie opens it). */
 export function checkoutPagePath(reference: string, locale: AppLocale): string {
   return localePath(locale, `/checkout/${reference}`);

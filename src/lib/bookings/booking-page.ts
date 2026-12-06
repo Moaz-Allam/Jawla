@@ -54,19 +54,30 @@ const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, 
   payments(status, created_at),
   refunds(amount_piasters, currency, created_at, reason)`;
 
-/** The booking when one of the two tokens matches, else null (the page renders the 404 page). */
-export async function loadBookingPage(
-  reference: string,
-  access: { linkToken?: string | null; cookieToken?: string | null },
-): Promise<{ booking: BookingPageData; via: "link" | "cookie" } | null> {
-  if (!REFERENCE_PATTERN.test(reference) || (!access.linkToken && !access.cookieToken)) return null;
+/**
+ * How the page was opened: the checkout cookie (can act), the link token's view cookie (view only),
+ * or a signed in tourist whose email the booking was made with (spec 0012 AC-8, view only).
+ */
+export type BookingPageAccess = "link" | "cookie" | "account";
 
+async function readBooking(reference: string) {
   const { data, error } = await createAdminClient()
     .from("bookings")
     .select(COLUMNS)
     .eq("reference", reference)
     .maybeSingle();
   if (error) throw new Error(`loadBookingPage failed (${error.code ?? "unknown"}).`);
+  return data;
+}
+
+/** The booking when one of the two tokens matches, else null (the page renders the 404 page). */
+export async function loadBookingPage(
+  reference: string,
+  access: { linkToken?: string | null; cookieToken?: string | null },
+): Promise<{ booking: BookingPageData; via: BookingPageAccess } | null> {
+  if (!REFERENCE_PATTERN.test(reference) || (!access.linkToken && !access.cookieToken)) return null;
+
+  const data = await readBooking(reference);
   if (!data) return null;
 
   const subject = { id: data.id, tokenVersion: data.token_version };
@@ -76,6 +87,26 @@ export async function loadBookingPage(
       ? "link"
       : null;
   if (!via) return null;
+  return { via, booking: toBookingPageData(data) };
+}
+
+/**
+ * Spec 0012 AC-8: the page for a signed in tourist, only after `api.my_booking_access` said yes under
+ * the tourist's own session (the caller checks it first). View only, like the link: the same columns,
+ * never the tourist's contact details.
+ */
+export async function loadBookingPageForTourist(
+  reference: string,
+): Promise<{ booking: BookingPageData; via: BookingPageAccess } | null> {
+  if (!REFERENCE_PATTERN.test(reference)) return null;
+  const data = await readBooking(reference);
+  if (!data) return null;
+  return { via: "account", booking: toBookingPageData(data) };
+}
+
+type BookingRow = NonNullable<Awaited<ReturnType<typeof readBooking>>>;
+
+function toBookingPageData(data: BookingRow): BookingPageData {
   if (!data.trip || !data.agency)
     throw new Error("loadBookingPage: booking without trip or agency.");
 
@@ -85,46 +116,43 @@ export async function loadBookingPage(
   const latest = newestFirst(data.payments)[0];
 
   return {
-    via,
-    booking: {
-      id: data.id,
-      reference: data.reference,
-      status: (BOOKING_STATUSES as readonly string[]).includes(data.status)
-        ? (data.status as BookingStatus)
-        : "CHECKOUT_HOLD",
-      tokenVersion: data.token_version,
-      locale: data.locale === "ar" ? "ar" : "en",
-      holdExpiresAt: data.hold_expires_at,
-      adults: data.adults,
-      children: data.children,
-      totalPiasters: data.total_piasters,
-      departsAt: data.departs_at,
-      mandatoryFees: fees(data.mandatory_fees),
-      freeCancellationHours: data.free_cancellation_hours,
-      cancelledBy: data.cancelled_by,
-      trip: {
-        title: data.trip.title,
-        slug: data.trip.slug,
-        pickupArea: data.trip.pickup_area,
-        pickupInstructions: data.trip.pickup_instructions,
-        itinerary: Array.isArray(data.trip.itinerary)
-          ? (data.trip.itinerary as unknown as ItineraryStep[])
-          : [],
-      },
-      agencyName: data.agency.name,
-      latestPayment: latest
-        ? { status: latest.status as PaymentStatus, createdAt: latest.created_at }
-        : null,
-      refund: refund ? { amountPiasters: refund.amount_piasters, currency: refund.currency } : null,
-      cancelRefund:
-        data.cancelled_by && data.cancelled_by !== "system" && data.status.endsWith("_CANCELLED")
-          ? (data.refunds ?? []).some((row) => row.reason === "booking_cancelled")
-            ? "full"
-            : (data.refunds ?? []).some((row) => row.reason !== "duplicate_payment")
-              ? "already"
-              : "none"
-          : null,
+    id: data.id,
+    reference: data.reference,
+    status: (BOOKING_STATUSES as readonly string[]).includes(data.status)
+      ? (data.status as BookingStatus)
+      : "CHECKOUT_HOLD",
+    tokenVersion: data.token_version,
+    locale: data.locale === "ar" ? "ar" : "en",
+    holdExpiresAt: data.hold_expires_at,
+    adults: data.adults,
+    children: data.children,
+    totalPiasters: data.total_piasters,
+    departsAt: data.departs_at,
+    mandatoryFees: fees(data.mandatory_fees),
+    freeCancellationHours: data.free_cancellation_hours,
+    cancelledBy: data.cancelled_by,
+    trip: {
+      title: data.trip.title,
+      slug: data.trip.slug,
+      pickupArea: data.trip.pickup_area,
+      pickupInstructions: data.trip.pickup_instructions,
+      itinerary: Array.isArray(data.trip.itinerary)
+        ? (data.trip.itinerary as unknown as ItineraryStep[])
+        : [],
     },
+    agencyName: data.agency.name,
+    latestPayment: latest
+      ? { status: latest.status as PaymentStatus, createdAt: latest.created_at }
+      : null,
+    refund: refund ? { amountPiasters: refund.amount_piasters, currency: refund.currency } : null,
+    cancelRefund:
+      data.cancelled_by && data.cancelled_by !== "system" && data.status.endsWith("_CANCELLED")
+        ? (data.refunds ?? []).some((row) => row.reason === "booking_cancelled")
+          ? "full"
+          : (data.refunds ?? []).some((row) => row.reason !== "duplicate_payment")
+            ? "already"
+            : "none"
+        : null,
   };
 }
 
@@ -139,7 +167,7 @@ export async function openBookingPage(
   reference: string,
   access: { linkToken?: string | null; cookieToken?: string | null },
   rawAddress: string,
-): Promise<{ booking: BookingPageData; via: "link" | "cookie" } | null> {
+): Promise<{ booking: BookingPageData; via: BookingPageAccess } | null> {
   const supabase = createAdminClient();
   if (!access.linkToken && !access.cookieToken) return null;
   const key = `link:${clientHash(addressKey(rawAddress))}:${reference}`;

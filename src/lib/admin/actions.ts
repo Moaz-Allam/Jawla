@@ -234,7 +234,14 @@ export async function createStaffUser(
     email_confirm: true,
   });
   if (createError) {
-    if (createError.code === "email_exists") return fail("email_in_use");
+    if (createError.code === "email_exists") {
+      // Spec 0012 AC-11: a tourist's email can never become a staff login.
+      const { data: tourist, error: touristError } = await admin
+        .schema("api")
+        .rpc("is_tourist_email", { p_email: input.email });
+      if (touristError) return refusal(touristError, "createStaffUser tourist check");
+      return fail(tourist ? "tourist_account" : "email_in_use");
+    }
     throw new Error(`Creating the auth user failed (${createError.code ?? "unknown"}).`);
   }
   const userId = created.user.id;

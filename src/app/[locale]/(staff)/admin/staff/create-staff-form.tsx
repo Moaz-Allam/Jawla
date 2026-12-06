@@ -16,6 +16,7 @@ type Created = { userId: string; email: string; temporaryPassword: string };
 const FIELD_CODES: Record<string, string> = {
   invalid_email: "email",
   email_in_use: "email",
+  tourist_account: "email",
   invalid_display_name: "displayName",
   invalid_phone: "phone",
   agency_required: "agencyId",

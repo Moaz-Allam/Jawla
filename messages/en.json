@@ -18,7 +18,8 @@
       "menuLabel": "Site pages",
       "home": "Home",
       "trips": "Trips",
-      "compare": "Compare"
+      "compare": "Compare",
+      "myBookings": "My bookings"
     },
     "card": {
       "featured": "Featured",
@@ -940,6 +941,7 @@
       "already_disabled": "It was already disabled. Its sign in block is now in sync.",
       "ban_sync_failed": "Saved, but blocking or unblocking sign in didn't finish. Use \"Retry the sign in block\" below to complete it.",
       "email_in_use": "That email already has an account.",
+      "tourist_account": "This email already has a tourist account.",
       "agency_required": "Choose an agency for this login.",
       "agency_has_login": "That agency already has a login.",
       "agency_disabled": "That agency is disabled. Enable it first.",
@@ -1932,7 +1934,8 @@
       "cancellationFree": "Free cancellation until {hours} hours before departure.",
       "cancellationLate": "No refund within {hours} hours of departure.",
       "cancellationAgency": "Full refund if the agency cancels the trip.",
-      "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link."
+      "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link.",
+      "myBookings": "See all your bookings any time: sign in with this email at {url}"
     },
     "refund": {
       "subject": "We couldn't confirm your booking {reference}: full refund on its way",
@@ -2008,7 +2011,8 @@
       "where": "Pickup: <place>{area}</place>.",
       "cancelUntil": "Free cancellation until <ltr>{deadline}</ltr>, Egypt time.",
       "cancelEnded": "The free cancellation period has ended."
-    }
+    },
+    "allBookings": "See all your bookings"
   },
   "compare": {
     "metaTitle": "Compare trips",
@@ -2155,5 +2159,63 @@
     "a5": "Local tourism agencies. {brand} lists their trips and handles booking and payment; the agency runs the trip.",
     "q6": "How do I see my booking again?",
     "a6": "Open it from the link in your confirmation email. Keep that link to yourself: anyone with it can see your booking, but no one can change or cancel it with the link."
+  },
+  "touristSignInEmail": {
+    "subject": "Your {brand} sign in code",
+    "title": "Your sign in code",
+    "intro": "Use this code to sign in to {brand} and see your bookings:",
+    "orButton": "Or sign in with one tap:",
+    "signIn": "Sign in",
+    "validity": "This code and link work for 10 minutes and only once.",
+    "ignore": "If you did not ask for this, ignore this email.",
+    "footer": "You get this email because someone asked to sign in to {brand} with this address."
+  },
+  "myBookings": {
+    "metaTitle": "My bookings · {brand}",
+    "title": "My bookings",
+    "intro": "Sign in with the email you booked with to see all your bookings, including ones made before today. No password needed.",
+    "emailLabel": "Email",
+    "emailHint": "The email you used when booking.",
+    "sendCode": "Send code",
+    "sent": "If this email can be used, we sent a code. It works for 10 minutes.",
+    "sentTo": "Sent to",
+    "codeLabel": "8 digit code",
+    "codeHint": "From the email we sent. You can also press the Sign in button in that email.",
+    "signIn": "Sign in",
+    "differentEmail": "Use a different email",
+    "newCode": "Send a new code",
+    "signedInAs": "Signed in as",
+    "signOut": "Sign out",
+    "listLabel": "Your bookings",
+    "empty": "No bookings for this email yet. Bookings made with <email></email> show up here.",
+    "reference": "Reference",
+    "departure": "Departure",
+    "total": "Total",
+    "view": "View booking {reference}",
+    "supportMessage": "Hi, I need help with my bookings.",
+    "labels": {
+      "confirmed": "Confirmed",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "refund_pending": "Cancelled · Refund on its way",
+      "refunded": "Cancelled · Refunded"
+    },
+    "errors": {
+      "invalid_email": "Enter a valid email address.",
+      "invalid_code": "That code is wrong or has expired. Request a new one.",
+      "bot_check_failed": "We couldn't verify your browser. Please try again.",
+      "rate_limited": "{count, plural, one {Too many attempts. Please try again in {minutes} minute.} other {Too many attempts. Please try again in {minutes} minutes.}}",
+      "busy": "Too many sign in requests right now. Please try again later. The link in your booking email still opens your booking.",
+      "verify_limited": "Too many attempts. Please wait a few minutes, then try again.",
+      "unavailable": "Something went wrong. Please try again."
+    },
+    "link": {
+      "metaTitle": "Sign in · {brand}",
+      "title": "Sign in to see your bookings",
+      "body": "Press the button to sign in on this device.",
+      "button": "Sign in",
+      "expired": "This link has expired or was already used.",
+      "back": "Back to My bookings"
+    }
   }
 }

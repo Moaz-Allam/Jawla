@@ -39,6 +39,19 @@ export const platform = {
   paymentRateLimit: { attempts: 6, windowMinutes: 10 },
   /** Failed booking link checks per network address (AC-28). */
   bookingLinkFailureLimit: { attempts: 30, windowMinutes: 10 },
+  /**
+   * Tourist sign in (spec 0012 AC-3, AC-9): code requests per network address and per email in a
+   * window, and the fixed time the generic answer takes, so it never depends on the email.
+   * `cap` (AC-9b, owner 2026-12-06): sign in emails for everyone together, per clock hour and per UTC
+   * day, with a team warning from `warnAt` in a day. Sized for Resend's free plan (100 emails a day
+   * for all of Leal's mail, booking emails included); raise all three with a paid plan. The hourly
+   * cap leaves the team about an hour between the warning and the daily cap.
+   */
+  touristSignIn: {
+    request: { ip: 5, email: 3, windowMinutes: 10 },
+    cap: { hour: 20, day: 50, warnAt: 25 },
+    answerMs: 1500,
+  },
   /** Trips per listing page (spec 0005 AC-1). */
   listingPageSize: 12,
   /**

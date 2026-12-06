@@ -139,7 +139,7 @@ $$;
 create temporary table agency_session (sql text);
 insert into agency_session values (
   $$ set role authenticated;
-     set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000ace7","role":"authenticated"}' $$
+     set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000ace7","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}' $$
 );
 
 -- ---------------------------------------------------------------- a cut waits for a hold, then is refused
@@ -162,7 +162,7 @@ select is(pg_temp.seats('f0000000-0000-4000-8000-000000ace071'), '5/0/3', 'the a
 select extensions.dblink_exec('holder', 'begin');
 select extensions.dblink_exec('holder', $$
   set local role authenticated;
-  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000ace7","role":"authenticated"}'
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000ace7","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}'
 $$);
 select * from extensions.dblink('holder', $$
   select s.allocated from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000ace072', 1) s
@@ -199,7 +199,7 @@ select is(pg_temp.seats('f0000000-0000-4000-8000-000000ace073'), '2/2/0', 'the l
 select extensions.dblink_exec('holder', 'begin');
 select extensions.dblink_exec('holder', $$
   set local role authenticated;
-  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000ace7","role":"authenticated"}'
+  set local request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000ace7","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}'
 $$);
 select * from extensions.dblink('holder', $$
   select s.allocated from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000ace074', 0) s

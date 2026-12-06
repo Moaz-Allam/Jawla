@@ -109,6 +109,10 @@ test("a tourist pays and gets the booking page and email; replays and the link t
     /https?:\/\/\S+\/bookings\/BK-\w{6}\/open\?token=[\w-]+/,
   )?.[0];
   expect(link).toBeTruthy();
+  // Spec 0012 AC-13 (amends AC-29): one line pointing to My bookings.
+  expect(confirmation.text).toMatch(
+    /See all your bookings any time: sign in with this email at https?:\/\/\S+\/bookings(?:\s|$)/,
+  );
   const ops = await outboxEmail(reference, "ops");
   expect(ops.to).toBe("ops@leal.local");
   expect(ops.subject).toMatch(new RegExp(`^New booking ${reference}: `));

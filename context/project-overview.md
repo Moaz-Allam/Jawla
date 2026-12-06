@@ -91,8 +91,10 @@ Rules 8 to 11 were candidates until the owner approved them on 2026-10-09 (Q2, s
    a server to server lookup with our secret key that shows the paid amount. Never from the
    browser's return redirect. *Why:* brief §16; a URL proves nothing.
 9. **Tourist booking access needs an unguessable token.** An HMAC token (checkout cookie to act, link
-   token to view only), or later a booking reference **plus** the booking's email or phone; never a
-   reference alone. Failed checks are rate limited. *Why:* brief §21, Q7; references are short.
+   token to view only), or a signed in tourist account whose confirmed email is the booking's email
+   (view only, decided in Postgres; spec 0012, owner 2026-11-30), or later a booking reference
+   **plus** the booking's email or phone; never a reference alone. Failed checks are rate limited.
+   *Why:* brief §21, Q7; references are short.
 10. **Secrets never reach the client.** Only publishable values use `NEXT_PUBLIC_`; provider keys are
     read only inside their door (rule 4, lint enforced). *Why:* one leaked key is everyone's data.
 11. **Content is rendered escaped.** Agency, admin, and tourist written text is never raw HTML,
