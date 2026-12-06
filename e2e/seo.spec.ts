@@ -90,7 +90,11 @@ test("a trip page's structured data matches the page in both languages, the agen
       .filter({ hasText: "Morning on the reef with mask and fins." }),
   ).toBeVisible();
 
+  // Opening /ar set next-intl's locale cookie, which sends unprefixed paths to /ar; without it the
+  // English page shows its English title (search engines keep no cookies).
+  await visitor.context().clearCookies({ name: "NEXT_LOCALE" });
   expect((await visitor.goto(`/trips/${trip.slug}`))?.status()).toBe(200);
+  expect(new URL(visitor.url()).pathname).toBe(`/trips/${trip.slug}`);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(trip.title);
 
   // Agency page: the visible breadcrumb and an organization with no contact fields (AC-5, AC-6).
