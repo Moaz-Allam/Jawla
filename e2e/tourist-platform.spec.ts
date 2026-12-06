@@ -290,7 +290,11 @@ test("AC-17: an admin's token still lists the password after the TOTP step and a
       code: totp(factor.data.totp.secret),
     });
     if (verified.error) throw verified.error;
-    const methods = (token: string) => claimsOf(token).amr?.map((entry) => entry.method) ?? [];
+    // Sorted: Supabase orders `amr` by time, so the order depends on whether the password and the
+    // TOTP step fell in the same second (it flipped on a CI runner, 2026-12-06). Every check of `amr`
+    // (`private.current_login()`'s `@>`, `hasPasswordSignIn`'s `.some`) ignores the order.
+    const methods = (token: string) =>
+      (claimsOf(token).amr?.map((entry) => entry.method) ?? []).sort();
     expect(methods(verified.data.access_token)).toEqual(["password", "totp"]);
     const refreshed = await browser.auth.refreshSession();
     if (refreshed.error) throw refreshed.error;
