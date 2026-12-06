@@ -405,3 +405,55 @@ commission rate at time of booking.
   (`LEAL_E2E_INGEST`, `e2e/support/ingest-sink.mjs`, a second Playwright web server); tests read it
   through `e2e/support/analytics.ts`, matching on the visitor's distinct id. No PostHog host there, so
   server events stay off in e2e and are covered by unit tests.
+
+## Search visibility (position 15, spec 0018)
+
+- **Structured data (JSON-LD)**: pure builders in `src/lib/seo/json-ld.ts` (`homeJsonLd`,
+  `tripJsonLd`, `breadcrumbJsonLd`, `agencyJsonLd`), rendered by `<JsonLd>`
+  (`src/components/seo/json-ld.tsx`), the only place raw HTML is allowed (lint:
+  `dangerouslySetInnerHTML` is refused elsewhere). `serializeJsonLd` escapes every `<` (rule 11).
+  Each page builds its block in the page component from the same read it renders (the trip page's
+  `loadPublicTrip` and `publicTripDepartures`), never in `generateMetadata`, so the offer price is the
+  shown price (rule 2). Every URL is built on `siteUrl()` (`leal.world` on production).
+- **What each page carries**: home: Leal's `Organization` (`#organization`, the 180 px app icon, `sameAs`
+  from `brand.sameAs`, empty today) and `WebSite`; trip: a `Product` and `TouristTrip` with an `Offer`
+  (EGP, two decimals from piasters, `InStock` when a bookable departure has a seat, seller Leal,
+  provider the agency) only when the trip has a price and no mandatory extra cost, else `TouristTrip`
+  alone with no price; a `VideoObject` per video with a poster; the visible breadcrumb; destination:
+  its breadcrumb; agency: its breadcrumb (now visible too, in `DetailHero`) and an `Organization`
+  with name, alternate name, URL, logo, description (the meta description's text), and founding
+  year, never contacts, address, staff, or verification records (rule 3; builder inputs are narrow
+  picks). No rating or review markup until real reviews exist. Hidden trips are the 404, which has
+  no block.
+- **Arabic text**: migration `arabic_content` adds optional `trips.title_ar`, `summary_ar`,
+  `description_ar` and `destinations.name_ar` (unique), null or non blank, the English limits; anon
+  reads them (column grants), admins write them (existing guards). `title_ar` joins the trip audit
+  column list and `name_ar` the destination's (`destination.renamed`). `tripText` and
+  `destinationName` (`src/lib/discovery/localized.ts`) return `{ text, lang }` per field: the Arabic
+  form on `/ar` when set, else English, and each block carries that `lang` with `dir="auto"` (the
+  agencies filter's `<option>` gets `lang` only: the select sets the direction). An Arabic field, when
+  set, needs a letter and refuses direction override and isolate characters (`hasVisibleLetters` in
+  `src/lib/trips/schemas.ts`). Used by
+  the trip page (h1, breadcrumb, summary, description, gallery alt, support message), cards, related
+  trips, home tiles, listing chips, footer, destination pages, the agencies filter, compare, `/ar`
+  metadata, and JSON-LD. Checkout, booking pages, emails, the portal, and admin lists stay English;
+  so do itinerary, inclusions, pickup, and extra cost labels. The compare bar keeps the English title
+  it stores in the browser (follow up).
+- **IndexNow** (`src/lib/seo/indexnow.ts`, the only reader of `INDEXNOW_KEY`, lint enforced): the key
+  (8 to 128 letters, digits, hyphens) is served at `/indexnow-key.txt` (a route handler outside the
+  i18n proxy; 404 without a valid key) and named in `keyLocation`. `pingIndexNow(paths)` sends one POST
+  to `https://api.indexnow.org/indexnow` through Next's `after()`, only when `VERCEL_ENV` is
+  `production` and the key is valid, with both language URLs on `siteUrl()`, a 5 second timeout, and
+  a key free warning on any failure; it never throws into the action. Callers: `setTripStatus` (trip,
+  destination, and agency pages), `updateTrip` when the saved trip is published (same pages), and
+  `setAgencyDisabled` when the state changes (agency page and its published trips); a published trip
+  moved to another destination also names the old destination page. The slugs come back from the
+  write itself (`.select(...)`). A `setTripStatus` call with the status the trip already has pings
+  again: accepted, every URL was already public.
+- **Raw HTML** (rule 11): only `src/components/seo/json-ld.tsx` may use `dangerouslySetInnerHTML`
+  (lint: the JSX attribute, the same object key, `innerHTML`/`outerHTML` writes, and
+  `insertAdjacentHTML`, in every lint block); it writes `serializeJsonLd`, which escapes every `<`.
+  Trip pages with an offer also carry a minimal Leal `Organization` node so the offer's `seller`
+  reference resolves.
+- **Plan and owner steps**: `docs/seo-plan.md` (Search Console, Bing, Ahrefs Free, the
+  `jawla-coral.vercel.app` redirect, `INDEXNOW_KEY`, keyword list, guide plan, measurement).

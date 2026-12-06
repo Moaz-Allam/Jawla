@@ -31,9 +31,11 @@ export async function completeAndPublish(page: Page) {
     timeout: 20_000,
   });
 
-  await page.getByLabel("Summary").fill("Snorkel the reef and walk the canyon in one easy day.");
   await page
-    .getByLabel("What to expect")
+    .getByLabel("Summary", { exact: true })
+    .fill("Snorkel the reef and walk the canyon in one easy day.");
+  await page
+    .getByLabel("What to expect", { exact: true })
     .fill("Morning on the reef with mask and fins.\n\nAfternoon walk in the canyon.");
   await page.getByLabel("Price per person (EGP)", { exact: true }).fill("1500");
   // The duration choice is a styled label around a visually hidden radio: click it like a user.

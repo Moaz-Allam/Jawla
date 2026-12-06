@@ -107,7 +107,8 @@ export async function CompareTable({
                     <Link
                       href={cell.href}
                       className="inline-flex min-h-11 items-center rounded-control text-body font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      {...CONTENT}
+                      lang={cell.lang}
+                      dir="auto"
                     >
                       <span className="line-clamp-3">{cell.title}</span>
                     </Link>

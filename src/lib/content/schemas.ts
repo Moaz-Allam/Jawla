@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasVisibleLetters } from "@/lib/trips/schemas";
 import { slugSchema } from "@/lib/admin/schemas";
 
 // Admin content inputs (spec 0005 AC-13): destinations and the home hero image. Each issue message
@@ -28,11 +29,27 @@ const destinationName = z
   .min(1, "invalid_name")
   .max(DESTINATION_NAME_MAX, "invalid_name");
 
-export const createDestinationSchema = z.object({ name: destinationName, slug: slugSchema });
+/**
+ * Spec 0018 AC-10, AC-11: the optional Arabic name for Arabic pages; blank clears it. When set it
+ * holds a letter and no direction override characters (`hasVisibleLetters`).
+ */
+const destinationNameAr = z
+  .string()
+  .trim()
+  .max(DESTINATION_NAME_MAX, "invalid_name_ar")
+  .refine((value) => value === "" || hasVisibleLetters(value), "invalid_name_ar")
+  .transform((value) => (value === "" ? null : value));
+
+export const createDestinationSchema = z.object({
+  name: destinationName,
+  nameAr: destinationNameAr,
+  slug: slugSchema,
+});
 
 export const renameDestinationSchema = z.object({
   id: z.uuid("not_found"),
   name: destinationName,
+  nameAr: destinationNameAr,
 });
 
 export const setDestinationImageSchema = z

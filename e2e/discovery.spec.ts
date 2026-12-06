@@ -28,7 +28,7 @@ test("admin adds a destination with an image and features a trip; tourists find 
   const destinationSlug = `e2e-oasis-${id}`;
   await page.goto("/admin/destinations");
   const addForm = page.getByRole("region", { name: "Add a destination" });
-  await addForm.getByLabel("Name").fill(destinationName);
+  await addForm.getByLabel("Name", { exact: true }).fill(destinationName);
   await expect(addForm.getByLabel("Web address")).toHaveValue(destinationSlug);
   await addForm.getByRole("button", { name: "Add destination" }).click();
   await expect(addForm.getByRole("status").filter({ hasText: "Destination added." })).toBeVisible({

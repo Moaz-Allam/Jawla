@@ -18,7 +18,7 @@ export default async function AdminDestinationsPage() {
     await createClient()
   )
     .from("destinations")
-    .select("id, slug, name, image_path")
+    .select("id, slug, name, name_ar, image_path")
     .order("name");
   if (error) throw new Error(`Reading destinations failed (${error.code ?? "unknown"}).`);
   const visible = new Map(
@@ -66,7 +66,11 @@ export default async function AdminDestinationsPage() {
                 {t("viewPublic")}
               </Link>
             </div>
-            <RenameDestinationForm id={destination.id} name={destination.name} />
+            <RenameDestinationForm
+              id={destination.id}
+              name={destination.name}
+              nameAr={destination.name_ar}
+            />
             <div className="flex flex-col gap-3">
               <h3 className="text-body font-semibold text-ink">{t("imageTitle")}</h3>
               <ContentImageField

@@ -54,6 +54,15 @@ describe("dbErrorCode", () => {
         message: 'duplicate key value violates unique constraint "destinations_name_lower_key"',
       }),
     ).toBe("name_taken");
+    // Spec 0018 AC-10: the Arabic destination name is unique too, and a typed value that contains
+    // another constraint's name never wins over the constraint the message names.
+    expect(
+      dbErrorCode({
+        code: "23505",
+        message: 'duplicate key value violates unique constraint "destinations_name_ar_key"',
+        details: "Key (name_ar)=(agencies_slug_key) already exists.",
+      }),
+    ).toBe("name_ar_taken");
     expect(
       dbErrorCode({
         code: "23505",

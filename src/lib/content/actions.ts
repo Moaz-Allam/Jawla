@@ -88,13 +88,14 @@ export async function createDestination(
 
   const parsed = createDestinationSchema.safeParse({
     name: field(formData, "name"),
+    nameAr: field(formData, "nameAr"),
     slug: field(formData, "slug"),
   });
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
 
   const { data, error } = await guard.supabase
     .from("destinations")
-    .insert({ name: parsed.data.name, slug: parsed.data.slug })
+    .insert({ name: parsed.data.name, name_ar: parsed.data.nameAr, slug: parsed.data.slug })
     .select("id")
     .single();
   if (error) return refusal(error, "createDestination");
@@ -113,12 +114,13 @@ export async function renameDestination(
   const parsed = renameDestinationSchema.safeParse({
     id: field(formData, "id"),
     name: field(formData, "name"),
+    nameAr: field(formData, "nameAr"),
   });
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
 
   const { data, error } = await guard.supabase
     .from("destinations")
-    .update({ name: parsed.data.name })
+    .update({ name: parsed.data.name, name_ar: parsed.data.nameAr })
     .eq("id", parsed.data.id)
     .select("id");
   if (error) return refusal(error, "renameDestination");

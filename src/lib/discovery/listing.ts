@@ -8,7 +8,10 @@ export type ListingTrip = {
   id: string;
   slug: string;
   title: string;
+  /** Spec 0018 AC-12: optional Arabic forms for Arabic pages (`tripText`). */
+  titleAr: string | null;
   summary: string | null;
+  summaryAr: string | null;
   pricePiasters: number;
   childPricePiasters: number | null;
   durationHours: number | null;
@@ -30,7 +33,14 @@ export type ListingTrip = {
     /** Spec 0006 slice 08b, AC-18: set while the agency is Verified; drives the mark, never shown. */
     verifiedAt: string | null;
   };
-  destination: { id: string; slug: string; name: string; imagePath: string | null };
+  destination: {
+    id: string;
+    slug: string;
+    name: string;
+    /** Spec 0018 AC-12: the optional Arabic name (`destinationName`). */
+    nameAr: string | null;
+    imagePath: string | null;
+  };
   cover: { path: string; caption: string | null } | null;
 };
 

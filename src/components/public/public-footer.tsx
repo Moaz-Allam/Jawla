@@ -10,6 +10,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { cairoToday } from "@/lib/departures/time";
 import type { DestinationSummary } from "@/lib/discovery/home";
+import { destinationName } from "@/lib/discovery/localized";
 
 const LINK =
   "inline-flex min-h-6 items-center rounded-control text-body text-surface underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface";
@@ -90,11 +91,12 @@ export async function PublicFooter({
                     <li key={destination.id}>
                       <Link
                         href={`/destinations/${destination.slug}`}
-                        lang="en"
+                        lang={destinationName(destination, locale).lang}
+                        dir="auto"
                         className="inline-flex min-h-7 items-center gap-2 text-small text-surface underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface"
                       >
                         <span aria-hidden="true" className="size-2 rounded-full bg-peach" />
-                        {destination.name}
+                        {destinationName(destination, locale).text}
                       </Link>
                     </li>
                   ))}

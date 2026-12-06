@@ -6,21 +6,26 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { hasLocale } from "next-intl";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { cache } from "react";
 import { PublicHeader } from "@/components/public/public-header";
+import { JsonLd } from "@/components/seo/json-ld";
 import { TripPageView } from "@/components/trips/trip-page-view";
 import { TripViewed } from "@/components/trips/trip-viewed";
 import { brand } from "@/config/brand";
 import { turnstileSiteKey } from "@/lib/bookings/turnstile";
-import { publicTripDepartures } from "@/lib/departures/queries";
-import { routing } from "@/i18n/routing";
+import { type PublicDeparture, publicTripDepartures } from "@/lib/departures/queries";
+import { type AppLocale, routing } from "@/i18n/routing";
+import { destinationName, tripText } from "@/lib/discovery/localized";
+import { publicPath } from "@/lib/discovery/seo";
+import { breadcrumbJsonLd, tripJsonLd } from "@/lib/seo/json-ld";
+import { siteUrl } from "@/lib/site";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
 import { createPublicClient } from "@/lib/supabase/public";
 import { galleryOrder } from "@/lib/trips/content";
 import { mediaUrl } from "@/lib/trips/media-url";
-import { firstSrcSetUrl, tripMetadata } from "@/lib/trips/metadata";
-import { loadTripPage } from "@/lib/trips/queries";
+import { firstSrcSetUrl, tripMetadata, tripPath } from "@/lib/trips/metadata";
+import { loadTripPage, type TripPage as TripPageData } from "@/lib/trips/queries";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
@@ -49,14 +54,47 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       )
     : null;
 
+  // Spec 0018 AC-13: the Arabic title and summary on Arabic pages where set.
+  const text = tripText(trip, locale);
   return tripMetadata({
-    title: trip.title,
-    summary: trip.summary,
+    title: text.title.text,
+    summary: text.summary?.text ?? null,
     slug: trip.slug,
     locale,
     brandName: brand.name[locale],
     ogImage: ogUrl ? { url: ogUrl, height: ogHeight } : null,
   });
+}
+
+/**
+ * Spec 0018 AC-2 to AC-5: the trip, its breadcrumb, and its videos, built from the same `trip` and
+ * `departures` the page renders (rule 2), so the offer price is the shown price.
+ */
+async function tripStructuredData(
+  trip: TripPageData,
+  departures: readonly PublicDeparture[],
+  locale: AppLocale,
+) {
+  const base = siteUrl();
+  const t = await getTranslations({ locale, namespace: "trip" });
+  return [
+    ...tripJsonLd({
+      base,
+      locale,
+      brandName: brand.name[locale],
+      toUrl: mediaUrl,
+      trip,
+      departures,
+    }),
+    breadcrumbJsonLd(base, [
+      { name: t("breadcrumb.home"), path: publicPath(locale, "/") },
+      {
+        name: destinationName(trip.destination, locale).text,
+        path: publicPath(locale, `/destinations/${trip.destination.slug}`),
+      },
+      { name: tripText(trip, locale).title.text, path: tripPath(trip.slug, locale) },
+    ]),
+  ];
 }
 
 export default async function TripPage({ params }: Props) {
@@ -69,9 +107,11 @@ export default async function TripPage({ params }: Props) {
   const departures = await publicTripDepartures(trip.id);
   // A deployment without Turnstile keys keeps Reserve Now closed (spec 0004 AC-35, owner step S10).
   const siteKey = turnstileSiteKey();
+  const structuredData = await tripStructuredData(trip, departures, locale);
 
   return (
     <>
+      <JsonLd nodes={structuredData} />
       <PublicHeader locale={locale} />
       <main>
         <TripPageView

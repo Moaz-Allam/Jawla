@@ -20,14 +20,14 @@ export type TripStatus = "draft" | "published" | "unpublished";
 // ------------------------------------------------------------------------------ the trip page
 
 const TRIP_PAGE_COLUMNS = `
-  id, slug, title, summary, description, price_per_person_piasters,
+  id, slug, title, title_ar, summary, summary_ar, description, description_ar, price_per_person_piasters,
   child_price_per_person_piasters, child_max_age,
   duration_hours, duration_days, duration_nights,
   incl_transport, incl_guide, incl_meals, incl_accommodation, incl_equipment, incl_entry_tickets,
   included_other, not_included_other, itinerary, extra_costs, pickup_area, pickup_instructions,
   status, published_at, updated_at,
   agency:agencies!inner(id, slug, name, name_ar, logo_path, about, office_area, founded_year, verified_at),
-  destination:destinations!inner(id, slug, name),
+  destination:destinations!inner(id, slug, name, name_ar),
   media:trip_media(id, kind, storage_path, poster_path, position, width, height, caption, created_at)
 `;
 
@@ -38,8 +38,12 @@ export type TripPage = {
   id: string;
   slug: string;
   title: string;
+  /** Spec 0018 AC-11, AC-12: optional Arabic text for Arabic pages (`tripText`). */
+  title_ar: string | null;
   summary: string | null;
+  summary_ar: string | null;
   description: string | null;
+  description_ar: string | null;
   price_per_person_piasters: number | null;
   /** Spec 0004 AC-8: optional child price and the oldest child age, set together. */
   child_price_per_person_piasters: number | null;
@@ -74,7 +78,7 @@ export type TripPage = {
     /** Spec 0006 slice 08b, AC-18: the mark in the agency block; never displayed as a date. */
     verified_at: string | null;
   };
-  destination: { id: string; slug: string; name: string };
+  destination: { id: string; slug: string; name: string; name_ar: string | null };
   media: TripMedia[];
 };
 

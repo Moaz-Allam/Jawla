@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import type { NextDeparture } from "@/lib/discovery/cards";
 import type { DestinationSummary } from "@/lib/discovery/home";
+import { destinationName } from "@/lib/discovery/localized";
 import { type ChosenCurrency, convertPiasters, formatUnits } from "@/lib/fx/convert";
 import type { ListingPage } from "@/lib/discovery/listing";
 import {
@@ -195,14 +196,15 @@ export async function ListingView({
                   href={chipHref(destination.slug)}
                   scroll={destinationChips === "page"}
                   aria-current={currentDestination === destination.slug ? "page" : undefined}
-                  lang="en"
+                  lang={destinationName(destination, locale).lang}
+                  dir="auto"
                   className={`${CHIP} ${
                     currentDestination === destination.slug
                       ? "border-ink bg-ink text-surface"
                       : "border-transparent bg-muted text-ink hover:bg-butter"
                   }`}
                 >
-                  {destination.name}
+                  {destinationName(destination, locale).text}
                 </Link>
               </li>
             ))}

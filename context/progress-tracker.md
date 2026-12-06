@@ -817,10 +817,59 @@ in `project-overview.md` §6).*
     check, `run_by`, rerun in one session, checklist run advice); rehearsed again, all pass.
   - Owner, later the same day: no staging (the current project is production for good; previews keep
     using it, never book or sign in on one); Vercel stays on Hobby at launch, risk accepted.
-- **Next:** owner checks the first purge run (S18 step 7; it also proves on the cloud that a
-  migration-role function can delete an auth user, which delete account relies on). Then 13, then
-  G3 (live XPay key and webhook in Production only, `xpay:check --live`, test data
-  wiped, staging). Launch 2026-12-06.
+- **2026-12-06:** Position 13's PR merged and deployed ([PR #35](https://github.com/Moaz-Allam/Jawla/pull/35),
+  squash `83eb6ff`, CI green on all three jobs; repo public for the run, private again right after;
+  no migration). AC-1 checked on leal.world after the Vercel production build: no Sentry
+  `beforeSendTransaction` warning and no CSP `eval` issue on `/`, `/ar`, `/trips`, `/sign-in` (the
+  only console lines left come from Cloudflare's Turnstile frame). SEO research for position 15:
+  `docs/research/2026-12-06-seo-research.md` (six owner decisions at its end).
+- **2026-12-06:** Position 15 (SEO) started on `pos/15-seo`, in the worktree `D:/work/web/jawla-pos15`
+  (another session works in the main folder). Spec 0018 written, **Proposed**, waiting for the
+  owner's OK before code. Owner answers the same day: Arabic fields with a migration (`arabic_content`:
+  Arabic title, summary, description on trips, Arabic name on destinations); no price markup on a trip
+  with a mandatory extra cost; the "Book us on Leal" badge as its own slice after 15a; no `sameAs` yet.
+  Correction: the duplicate host is `jawla-coral.vercel.app` (our production alias, 200), not
+  `jawla.vercel.app` (someone else's "Jawla Player"); the research doc is corrected.
+- **2026-12-06:** Spec 0018 OK'd by the owner ("ok"); status In Progress. Built in the worktree, not
+  committed:
+  - **Migration** `arabic_content` (applied to the local database only; pgTAP `140`, 26 checks; `020`
+    pins the new anon columns). **It goes live on the cloud project the moment the PR merges**: the
+    owner hears about it and approves before the merge, and before the preview check (previews share
+    the production database).
+  - **Structured data** on home, trip, destination, and agency pages (`src/lib/seo/json-ld.ts`,
+    `<JsonLd>`, lint rule against raw HTML elsewhere). Sample markup from the builders passed the
+    Schema Markup Validator with 0 errors and 0 warnings (home, trip, agency). The Rich Results Test
+    needs a live URL: preview or production, after the migration is on the cloud.
+  - **Arabic text** on the public surfaces (`tripText`, `destinationName`), `/ar` metadata, the admin
+    trip editor's "Arabic (optional)" group, and the Arabic destination name in Admin → Destinations.
+    The compare bar keeps the English title it stores in the browser (follow up).
+  - **IndexNow**: `/indexnow-key.txt`, pings from `setTripStatus`, `updateTrip` (published), and
+    `setAgencyDisabled`, production only.
+  - **Agency page** visible breadcrumb; cover `sizes` matched to its 117.5rem box (AC-18).
+  - `schema-dts` 2.1.0 pinned (devDependency); `INDEXNOW_KEY` in `.env.example`; `docs/seo-plan.md`.
+  - Unit tests 1,253 pass; typecheck, lint, lint:rtl, format clean; local production build passes.
+    New e2e journey `e2e/seo.spec.ts` (runs on GitHub Actions only). Existing e2e label lookups for
+    "Summary", "What to expect", and the destination "Name" are now exact (the new Arabic labels
+    contain them).
+  - AC-18's PageSpeed run waits for a live trip page (the production sitemap lists none today).
+- **2026-12-06:** Position 15's fresh slice and security reviews (`docs/reviews/2026-12-06-0018-*`):
+  slice "Fix then merge" (0 critical, 5 major, 9 minor), security no confirmed vulnerability. All
+  fixed or accepted on the same branch, not committed (each review's Fixes section): the rule 11 lint
+  now covers every lint block and more raw HTML forms; the gallery tile and first related card no
+  longer preload (the cover is the one preload, AC-18); tests for the IndexNow hooks, the Arabic
+  destination name actions, and `<JsonLd>`; pgTAP 140 adds a tourist login and pins the exact audit
+  rows (28 checks); the trip graph carries Leal's `Organization` for the offer's `seller`; a trip
+  moved to another destination also pings the old destination page; Arabic fields need a letter and
+  refuse direction override characters; `dbErrorCode` matches constraint names in the message first.
+  Accepted: the trip breadcrumb stays hidden below `lg` (spec 0013 design; owner kept it) and a
+  repeat status call pings again. Owner (2026-12-06): commit, PR, and CI now; `arabic_content` goes to
+  the cloud project after CI is green and before the merge. Checks: typecheck, lint, lint:rtl, format clean; unit tests 89 files, 1,271 pass; pgTAP
+  31 files, 1,303 pass (local Supabase, no reset). Production build not rerun after the fixes (CI
+  builds).
+- **Next:** the owner's launch steps in `docs/launch-checklist.md`; for position 15, the owner says
+  commit and PR (CI: secret scan, repo public for the run, private after); owner approves the
+  `arabic_content` migration and its cloud apply before the preview check and the merge; owner steps
+  in `docs/seo-plan.md` §1 (Vercel redirect, `INDEXNOW_KEY`, Search Console, Bing, Ahrefs Free).
 
   Open owner calls: Q28 b to d (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
   page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
@@ -903,6 +952,10 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-06 | Position 15 (spec 0018): Arabic trip title, summary, description and destination name as optional admin fields with English fallback (migration `arabic_content`). **Partly overrides Q20** (trip content English only) for these four fields on public pages | Owner | spec 0018, architecture → Search visibility |
+| 2026-12-06 | No price in structured data for a trip with a mandatory extra cost; no `sameAs` until Leal has social profiles; no rating or review markup until real reviews exist; AI crawlers stay allowed; the "Book us on Leal" badge is its own slice after 15a | Owner | spec 0018 |
+| 2026-12-06 | SEO skills: only the `SKILL.md` of `schema`, `seo-audit`, `ai-seo`, `content-strategy` (marketingskills @ `7f27586`), with overrides in AGENTS.md; keyword data from DataForSEO pay per call later (owner's account, user scope); guides and trip texts AI drafted in English and Arabic, owner approved | Owner | AGENTS.md skills, `docs/seo-plan.md` |
+| 2026-12-06 | `leal.world` is the only host for every URL; `jawla-coral.vercel.app` gets a redirect | Owner | spec 0018 |
 | 2026-12-06 | **Launch and G3 (spec 0017):** launch today regardless of what is finished; the G3 wipe keeps only the admin login and what belongs to it (authenticator, sessions, its own log entries) and removes every other user, tourist accounts included (replaces 2026-11-30); nothing on production is real; the §44 payment uses the owner's card and is refunded by an agency cancel. Later the same day: **no staging** (the current Supabase project is production; previews keep using it) and **Vercel stays on Hobby** at launch, risk accepted (replaces 2026-10-07's paid plans at G3) | Owner | spec 0017, build-plan G3 |
 | 2026-12-06 | **Spec 0016 (position 14b):** "Sign in" and a profile menu (My bookings, Match marked Soon, Settings, Sign out) replace "Find a trip" and the My bookings link; `/sign-in` page; Settings at `/account` (email language, saved currency, sign out everywhere, delete account; bookings stay); My bookings without the email; full screen currency window with 31 currencies. Match = "people who match your vibe". Built before G3 and launch. Review answers (Q29): the new `/sign-in` privacy line approved; no fresh emailed code before deleting an account | Owner | spec 0016 |
 | 2026-12-05 | **Home trimmed further, all buttons blue, agency card photos:** remove "How booking works" (steps and trust facts) and the closing band from home; every customer button `primary` blue; home hero = owner photo unless an admin hero is set; agency cards show the newest trip cover. **e2e on GitHub Actions only**, repo made public for the run, private after | Owner (asked in chat) | 0013 AC-21 amended, AGENTS.md |
@@ -1061,7 +1114,8 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S9 | ☐ **Reopened 2026-11-30, blocks G2:** the PostHog connector now signs in to another account (only org "Aldebyani", EU cloud, project "aldebyani"), so Leal's project is unreachable. Owner: reconnect the PostHog connector with the account that owns org **Jawla** (US cloud) and select project 631004; then Claude runs spec 0010 AC-7 (11 events from one click through, no personal data, abandonment funnel saved). Before: PostHog project (US cloud), created by the Vercel integration: org **Jawla**, project 631004 (key `phc_twU…`). Connector reconnected to it 2026-10-08; production sends `$pageview`, `$exception`, `$rageclick`. Unused Nuxt/Vite/`PUBLIC_` copies in Vercel env may be deleted. **Consider:** project setting "Discard client IP data" is off (`anonymize_ips: false`), so tourist IPs are stored (rule 3) | Client init exists (wizard); proxy, masked replay, OTel logs at position 00 | 00 |
 | S10 | Create Cloudflare account, Turnstile widget, add secret to Vercel env | Bot check on start-checkout | 04 |
 | S11 | Create Better Stack or UptimeRobot monitor → your phone | Health endpoint | G1 |
-| S12 | After launch: Google Search Console, verify domain via DNS, submit sitemap | Sitemap route | Post-launch |
+| S12 | After launch: Google Search Console (Domain property, DNS TXT), then Bing Webmaster Tools (import) and Ahrefs Free; submit the sitemap only after the G3 wipe and real listings. Full list: `docs/seo-plan.md` §1 | Sitemap route; measurement table in `docs/seo-plan.md` §4 | Post-launch |
+| S19 | **Position 15 (spec 0018):** 1. approve applying migration `arabic_content` to the cloud project (it goes live with the merge anyway); 2. Vercel → Domains: redirect `jawla-coral.vercel.app` to `leal.world` (308); 3. `INDEXNOW_KEY` (32 hex characters, `openssl rand -hex 16`) in Vercel **Production only**, then redeploy | 1: Rich Results Test on the preview; 2: the curl check (AC-17); 3: check `/indexnow-key.txt` | 15 merge |
 | S13 | ✅ Design screenshots shared in `docs/design/` (Klook references, 2026-10-08) | ✅ Mapped in `docs/design/README.md` | — |
 | S14 | ✅ OpenRouter key + model in Vercel (all 3 envs) and `.env.local` (2026-10-08). Model `dots-studio/dots-3-note-preview:free` works but is a reasoning model (empty answers when it over thinks); consider a non reasoning free model before 02b | Spec 0003 handles empty answers; task 12 tests low reasoning effort | 02b task 12 |
 | S15 | ✅ **Vault secret `fx_refresh_url` added 2026-12-05** (owner, SQL editor). Was: 06b merged 2026-11-10, so this is due now: add the Supabase Vault secret `fx_refresh_url` (`https://leal.world/api/cron/refresh-rates`; dashboard → Vault, or the SQL editor: `select vault.create_secret('https://leal.world/api/cron/refresh-rates', 'fx_refresh_url');`) on the cloud project next to `reconcile_url` and `reconcile_secret` (the same `CRON_SECRET` is the bearer). Without it the site stays correct but shows no currency estimates. Also, after 06a: upload the hero image and destination images, flag featured trips, enter agency titles | Hourly rates job runs; home page content | 06b |

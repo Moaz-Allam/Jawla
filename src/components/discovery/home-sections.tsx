@@ -13,6 +13,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { whatsAppSupportUrl } from "@/lib/bookings/support";
 import type { NextDeparture } from "@/lib/discovery/cards";
 import type { DestinationSummary } from "@/lib/discovery/home";
+import { destinationName } from "@/lib/discovery/localized";
 import type { ListingTrip } from "@/lib/discovery/listing";
 import { localePath } from "@/lib/site";
 import { formatNumber } from "@/lib/trips/format";
@@ -193,11 +194,11 @@ export async function DestinationTiles({
       </span>
       <span className="flex flex-col items-center gap-0.5">
         <span
-          lang="en"
+          lang={destinationName(destination, locale).lang}
           dir="auto"
           className="font-display text-h3 font-semibold text-ink md:text-h3-md"
         >
-          {destination.name}
+          {destinationName(destination, locale).text}
         </span>
         <span className="text-small text-ink-muted">
           {t("tripCount", {
@@ -241,7 +242,9 @@ export async function DestinationTiles({
         <OvalSlider
           items={items}
           label={t("design.destinationsList")}
-          dotLabels={destinations.map((d) => t("design.destinationsShow", { name: d.name }))}
+          dotLabels={destinations.map((d) =>
+            t("design.destinationsShow", { name: destinationName(d, locale).text }),
+          )}
         />
         <Link href="/destinations" className={buttonClasses("dark", "", { arrow: true })}>
           {t("design.destinationsCta")}

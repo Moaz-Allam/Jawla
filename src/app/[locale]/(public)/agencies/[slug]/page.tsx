@@ -13,9 +13,12 @@ import type { GalleryItemView } from "@/components/media/media-gallery";
 import { PublicFooter } from "@/components/public/public-footer";
 import { DetailHero } from "@/components/public/detail-hero";
 import { PublicHeader } from "@/components/public/public-header";
+import { JsonLd } from "@/components/seo/json-ld";
+import { ChevronEndIcon } from "@/components/ui/icons";
 import { standIn } from "@/config/stand-in-media";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
+import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { agencyOgImage, descriptionFromAbout, profileIndexable } from "@/lib/agencies/profile";
 import { loadAgencyBySlug, loadAgencyMedia } from "@/lib/agencies/queries";
@@ -23,10 +26,11 @@ import { agencyDisplayName } from "@/lib/discovery/home";
 import { filterTrips, pageOf, priceRange, sortTrips } from "@/lib/discovery/listing";
 import { listingQuery, scopedListingParams, type SearchParams } from "@/lib/discovery/params";
 import { loadCardDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
-import { pageMetadata } from "@/lib/discovery/seo";
+import { pageMetadata, publicPath } from "@/lib/discovery/seo";
 import { displayContext } from "@/lib/fx/display";
 import { priceFilter } from "@/lib/fx/filter";
-import { localePath } from "@/lib/site";
+import { agencyJsonLd, breadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { localePath, siteUrl } from "@/lib/site";
 import { paragraphs } from "@/lib/trips/content";
 import { formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
@@ -107,9 +111,31 @@ export default async function AgencyPage({ params, searchParams }: Props) {
     // AC-9: the caption, else the agency's name.
     alt: item.caption ?? name,
   }));
+  // Spec 0018 AC-6: the breadcrumb and the agency's public facts as structured data, from this read
+  // (public columns only, rule 3); the description is the meta description's text.
+  const base = siteUrl();
+  const structuredData = [
+    breadcrumbJsonLd(base, [
+      { name: t("home"), path: publicPath(locale, "/") },
+      { name: t("agencies"), path: publicPath(locale, "/agencies") },
+      { name, path: publicPath(locale, basePath) },
+    ]),
+    agencyJsonLd({
+      base,
+      locale,
+      toUrl: mediaUrl,
+      agency,
+      description:
+        descriptionFromAbout(agency.about) ??
+        t("metaDescription", { name, brand: brand.name[locale] }),
+    }),
+  ];
+  const crumbLink =
+    "inline-flex min-h-11 items-center rounded-control underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface";
 
   return (
     <>
+      <JsonLd nodes={structuredData} />
       {/* Spec 0013 round 4, AC-24: detail pages get the solid header (as the trip page). */}
       <PublicHeader locale={locale} />
       <main className="relative flex-1">
@@ -121,6 +147,32 @@ export default async function AgencyPage({ params, searchParams }: Props) {
             gallery.length > 0 ? (
               <AgencyCollage items={gallery} title={name} label={t("galleryLabel", { name })} />
             ) : undefined
+          }
+          breadcrumb={
+            // Spec 0018 AC-6: Home, Agencies, the agency, with 44px tap targets (spec 0005 AC-18).
+            <nav aria-label={t("breadcrumb")}>
+              <ol className="flex flex-wrap items-center gap-x-1.5 text-small text-ink-faint">
+                <li>
+                  <Link href="/" className={crumbLink}>
+                    {t("home")}
+                  </Link>
+                </li>
+                <li aria-hidden="true">
+                  <ChevronEndIcon className="size-4" />
+                </li>
+                <li>
+                  <Link href="/agencies" className={crumbLink}>
+                    {t("agencies")}
+                  </Link>
+                </li>
+                <li aria-hidden="true">
+                  <ChevronEndIcon className="size-4" />
+                </li>
+                <li aria-current="page" className="text-surface" lang={nameLang} dir="auto">
+                  {name}
+                </li>
+              </ol>
+            </nav>
           }
           kicker={tDesign("kicker")}
           imageSrc={gallery.find((item) => item.kind === "photo")?.src ?? standIn.spotlight}

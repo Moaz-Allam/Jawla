@@ -153,8 +153,8 @@ export function MediaGallery({
                   alt=""
                   fill
                   sizes={mosaicSizes(index, total)}
-                  preload={index === 0}
-                  fetchPriority={index === 0 ? "high" : undefined}
+                  // Below the fold on the trip page: the cover above is the page's only preload
+                  // (spec 0018 AC-18), so the tiles load lazily.
                   className="object-cover transition-transform duration-300 motion-safe:lg:group-hover:scale-[1.02]"
                 />
                 {item.kind === "video" && (

@@ -13,6 +13,7 @@ import {
 } from "@/components/discovery/home-sections";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
+import { JsonLd } from "@/components/seo/json-ld";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { routing } from "@/i18n/routing";
@@ -20,6 +21,8 @@ import { AgencySpotlightSection } from "@/components/public/story-sections";
 import { agencySpotlights, destinationsWithTrips, featuredRow } from "@/lib/discovery/home";
 import { loadCardDepartures, loadHeroImagePath, loadVisibleTrips } from "@/lib/discovery/queries";
 import { pageMetadata } from "@/lib/discovery/seo";
+import { homeJsonLd } from "@/lib/seo/json-ld";
+import { siteUrl } from "@/lib/site";
 import { mediaUrl } from "@/lib/trips/media-url";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -65,6 +68,15 @@ export default async function HomePage({ params }: Props) {
   return (
     <>
       {/* Spec 0013 AC-6: the header sits over the hero photo. */}
+      {/* Spec 0018 AC-1: Leal and its site, for brand searches. */}
+      <JsonLd
+        nodes={homeJsonLd({
+          base: siteUrl(),
+          locale,
+          brandName: brand.name[locale],
+          sameAs: brand.sameAs,
+        })}
+      />
       <PublicHeader locale={locale} overlay />
       <main className="relative flex flex-1 flex-col">
         {/* Spec 0013 round 4, AC-21: a marketplace order. Search, then trips to book, then where to

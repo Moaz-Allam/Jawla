@@ -74,6 +74,7 @@ const UNIQUE_CONSTRAINTS: Record<string, string> = {
   trips_slug_key: "slug_taken",
   destinations_slug_key: "slug_taken",
   destinations_name_lower_key: "name_taken",
+  destinations_name_ar_key: "name_ar_taken",
   trip_media_storage_path_key: "already_added",
   trip_media_poster_path_key: "already_added",
   agency_media_storage_path_key: "already_added",
@@ -95,9 +96,13 @@ export function dbErrorCode(error: DbError): string | null {
     return error.message;
   }
   if (error.code === "23505") {
-    const text = `${error.message ?? ""} ${error.details ?? ""}`;
-    for (const [constraint, code] of Object.entries(UNIQUE_CONSTRAINTS)) {
-      if (text.includes(constraint)) return code;
+    // The message names the constraint; the details hold the typed value, so they are searched only
+    // when the message names none (a value containing another constraint's name never wins;
+    // security review 0018).
+    for (const text of [error.message ?? "", error.details ?? ""]) {
+      for (const [constraint, code] of Object.entries(UNIQUE_CONSTRAINTS)) {
+        if (text.includes(constraint)) return code;
+      }
     }
   }
   return null;

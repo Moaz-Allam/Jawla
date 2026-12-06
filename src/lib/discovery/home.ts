@@ -21,6 +21,8 @@ export type DestinationSummary = {
   id: string;
   slug: string;
   name: string;
+  /** Spec 0018 AC-12. */
+  nameAr: string | null;
   tripCount: number;
   /** The destination's own image, else the cover of its newest visible trip, else null. */
   imagePath: string | null;
@@ -37,6 +39,7 @@ export function destinationsWithTrips(trips: readonly ListingTrip[]): Destinatio
           id: trip.destination.id,
           slug: trip.destination.slug,
           name: trip.destination.name,
+          nameAr: trip.destination.nameAr,
           tripCount: 1,
           imagePath: trip.destination.imagePath,
         },

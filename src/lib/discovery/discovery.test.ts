@@ -44,7 +44,9 @@ function trip(overrides: Partial<ListingTrip> = {}): ListingTrip {
     id,
     slug: `trip-${sequence}`,
     title: `Trip ${sequence}`,
+    titleAr: null,
     summary: null,
+    summaryAr: null,
     pricePiasters: 150000,
     childPricePiasters: null,
     durationHours: 8,
@@ -64,7 +66,7 @@ function trip(overrides: Partial<ListingTrip> = {}): ListingTrip {
       officeArea: null,
       verifiedAt: null,
     },
-    destination: { id: "d1", slug: "dahab", name: "Dahab", imagePath: null },
+    destination: { id: "d1", slug: "dahab", name: "Dahab", nameAr: null, imagePath: null },
     cover: { path: `trips/${id}/cover.jpg`, caption: null },
     ...overrides,
   };
@@ -188,7 +190,7 @@ describe("filtering, sorting, paging (AC-1, AC-4 to AC-6)", () => {
     const sample = trip({
       title: "Desert Safari",
       summary: "Quad bikes at sunset",
-      destination: { id: "d2", slug: "hurghada", name: "Hurghada", imagePath: null },
+      destination: { id: "d2", slug: "hurghada", name: "Hurghada", nameAr: null, imagePath: null },
       agency: {
         id: "a2",
         slug: "red-sea-tours",
@@ -219,7 +221,7 @@ describe("filtering, sorting, paging (AC-1, AC-4 to AC-6)", () => {
     });
     const elsewhere = trip({
       pricePiasters: 90000,
-      destination: { id: "d3", slug: "siwa", name: "Siwa", imagePath: null },
+      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
     });
     const all = [cheap, middle, multi, elsewhere];
     const none = { words: [], dur: [] };
@@ -355,26 +357,40 @@ describe("home rows (AC-10 to AC-12)", () => {
   it("lists destinations with trips alphabetically, own image first, else the newest cover", () => {
     const siwaOld = trip({
       firstPublishedAt: "2026-09-01T10:00:00+00:00",
-      destination: { id: "d3", slug: "siwa", name: "Siwa", imagePath: null },
+      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
       cover: { path: "trips/old/cover.jpg", caption: null },
     });
     const siwaNew = trip({
       firstPublishedAt: "2026-10-01T10:00:00+00:00",
-      destination: { id: "d3", slug: "siwa", name: "Siwa", imagePath: null },
+      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
       cover: { path: "trips/new/cover.jpg", caption: null },
     });
     const dahab = trip({
-      destination: { id: "d1", slug: "dahab", name: "Dahab", imagePath: "destinations/d1/own.jpg" },
+      destination: {
+        id: "d1",
+        slug: "dahab",
+        name: "Dahab",
+        nameAr: null,
+        imagePath: "destinations/d1/own.jpg",
+      },
     });
     expect(destinationsWithTrips([siwaOld, dahab, siwaNew])).toEqual([
       {
         id: "d1",
         slug: "dahab",
         name: "Dahab",
+        nameAr: null,
         tripCount: 1,
         imagePath: "destinations/d1/own.jpg",
       },
-      { id: "d3", slug: "siwa", name: "Siwa", tripCount: 2, imagePath: "trips/new/cover.jpg" },
+      {
+        id: "d3",
+        slug: "siwa",
+        name: "Siwa",
+        nameAr: null,
+        tripCount: 2,
+        imagePath: "trips/new/cover.jpg",
+      },
     ]);
     expect(destinationsWithTrips([])).toEqual([]);
   });
@@ -463,7 +479,7 @@ describe("search engine metadata (AC-15)", () => {
     const b = trip({
       slug: "siwa-oasis",
       updatedAt: "2026-10-09T10:00:00+00:00",
-      destination: { id: "d3", slug: "siwa", name: "Siwa", imagePath: null },
+      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
     });
     const entries = sitemapEntries([a, b], base);
     const urls = entries.map((entry) => entry.url);
@@ -578,7 +594,7 @@ describe("home numbers and spotlights (spec 0013)", () => {
     slug: "agency-two",
     verifiedAt: "2026-11-20T10:00:00Z",
   };
-  const luxor = { id: "d2", slug: "luxor", name: "Luxor", imagePath: null };
+  const luxor = { id: "d2", slug: "luxor", name: "Luxor", nameAr: null, imagePath: null };
 
   it("counts only what the visible trips show", () => {
     expect(homeNumbers([])).toEqual({

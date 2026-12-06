@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
+import { pingIndexNow } from "@/lib/seo/indexnow";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   agencyIdSchema,
@@ -171,8 +172,22 @@ export async function setAgencyDisabled(
   if (!alreadyInState) {
     const change = stateChange(disabled, formData);
     if (!change.ok) return change;
-    const { error } = await guard.supabase.from("agencies").update(change.data).eq("id", agency.id);
+    const { data: changed, error } = await guard.supabase
+      .from("agencies")
+      .update(change.data)
+      .eq("id", agency.id)
+      .select("slug, trips(slug, status)");
     if (error) return refusal(error, "setAgencyDisabled");
+    // Spec 0018 AC-15: the agency page and its published trips appear or disappear together.
+    const pages = changed[0];
+    if (pages) {
+      pingIndexNow([
+        `/agencies/${pages.slug}`,
+        ...pages.trips
+          .filter((trip) => trip.status === "published")
+          .map((trip) => `/trips/${trip.slug}`),
+      ]);
+    }
   }
 
   const synced = await syncAccessBans(loginIds(agency.login));

@@ -4,4 +4,9 @@
 // messages/*.json.
 export const brand = {
   name: { en: "Leal", ar: "Leal" },
+  /**
+   * Leal's own social profiles, as full URLs, for the home page's structured data (`sameAs`, spec
+   * 0018 AC-1). None yet (owner, 2026-12-06): an empty list writes no `sameAs`. Never an agency's.
+   */
+  sameAs: [] as readonly string[],
 } as const;
