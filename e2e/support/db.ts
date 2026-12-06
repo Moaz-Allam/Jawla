@@ -6,12 +6,18 @@ import { join } from "node:path";
 // SQL for steps no user can take in a journey (time passing). Always the LOCAL database: the e2e
 // wrapper already refuses a non local Supabase, and `--local` never reaches a linked project.
 
+/**
+ * Returns the rows as JSON (`[{"column": value}]`). The CLI picks its output from whoever runs it
+ * (JSON under an AI agent, a text table on CI, where a JSON column prints as `map[...]`), so both are
+ * fixed here: agent detection off, JSON on.
+ */
 export function localSql(sql: string): string {
   const dir = mkdtempSync(join(tmpdir(), "leal-e2e-"));
   const file = join(dir, "step.sql");
   try {
     writeFileSync(file, sql);
-    return execFileSync("npx", ["supabase", "db", "query", "--local", "-f", file], {
+    const args = ["supabase", "db", "query", "--local", "--agent", "no", "-o", "json", "-f", file];
+    return execFileSync("npx", args, {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       shell: process.platform === "win32",
