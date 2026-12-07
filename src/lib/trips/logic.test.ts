@@ -207,8 +207,17 @@ describe("tripMetadata (AC-13)", () => {
         locale: "en_US",
         images: [{ url: "/_next/image?url=x&w=1200&q=75", width: 1200, height: 800 }],
       },
+      twitter: { card: "summary_large_image", images: ["/_next/image?url=x&w=1200&q=75"] },
       robots: { index: true, follow: true },
     });
+  });
+
+  it("shares the branded preview image when the trip has no photo (spec 0018 follow up)", () => {
+    const metadata = tripMetadata({ ...input, locale: "en", ogImage: null });
+    expect(metadata.openGraph?.images).toEqual([
+      { url: "/share-image.png", width: 1200, height: 630, alt: "Leal" },
+    ]);
+    expect(metadata.twitter).toEqual({ card: "summary_large_image", images: ["/share-image.png"] });
   });
 
   it("points the Arabic page's canonical at itself", () => {

@@ -34,8 +34,8 @@
     "listing": {
       "title": "Trips across Egypt",
       "intro": "Live seats and prices in EGP from local agencies. Open a trip to see its dates.",
-      "metaTitle": "Trips in Egypt | {brand}",
-      "metaDescription": "Browse trips across Egypt from local agencies, with live seats and prices in EGP.",
+      "metaTitle": "Trips and tours in Egypt | {brand}",
+      "metaDescription": "Browse trips and tours across Egypt from local agencies. Compare them side by side, see live seats and prices in EGP, and book online.",
       "searchLabel": "Search trips",
       "searchPlaceholder": "Destination or trip name",
       "searchButton": "Search",
@@ -288,8 +288,8 @@
     "agencies": {
       "title": "Agencies in Egypt",
       "intro": "The local agencies that run the trips on {brand}. Open one to see who they are and what they run.",
-      "metaTitle": "Agencies in Egypt | {brand}",
-      "metaDescription": "Local tourism agencies on {brand}, with live seats and prices in EGP.",
+      "metaTitle": "Tourism agencies in Egypt | {brand}",
+      "metaDescription": "Local tourism agencies on {brand}, each with its own page, trips, and dates. See live seats and prices in EGP, and look for the Verified Provider mark.",
       "count": "{count, plural, =0 {No agencies} one {{number} agency} other {{number} agencies}}",
       "searchLabel": "Search agencies",
       "searchPlaceholder": "Name, title, or area",
@@ -352,11 +352,11 @@
     "privacyLink": "Privacy policy",
     "terms": {
       "metaTitle": "Terms and conditions | {brand}",
-      "metaDescription": "The terms for browsing, booking, cancelling, and refunding trips on {brand}."
+      "metaDescription": "Read the terms for browsing, booking, cancelling, and refunding trips on {brand}: what you agree to when you book, and how cancellations and refunds work."
     },
     "privacy": {
       "metaTitle": "Privacy policy | {brand}",
-      "metaDescription": "How {brand} collects, uses, shares, and protects personal data."
+      "metaDescription": "How {brand} collects, uses, shares, and protects personal data when you browse or book a trip, and how to ask for access to, correction of, or deletion of it."
     }
   },
   "fx": {
@@ -2085,7 +2085,7 @@
   },
   "destinations": {
     "metaTitle": "Destinations in Egypt | {brand}",
-    "metaDescription": "Every place you can book a trip to on {brand}, with live trip counts.",
+    "metaDescription": "Every place in Egypt you can book a trip to on {brand}. Pick a destination to see its trips from local agencies, with live seats and prices in EGP.",
     "eyebrow": "Destinations",
     "title": {
       "before": "Where will you",
@@ -2103,8 +2103,8 @@
     "lengthCount": "{count, plural, one {One trip} other {{number} trips}}"
   },
   "about": {
-    "metaTitle": "About {brand}",
-    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live seats, clear fees, prices in EGP.",
+    "metaTitle": "About {brand}: book trips with local agencies in Egypt",
+    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live seats, clear fees, prices in EGP, and bookings confirmed once payment is verified.",
     "eyebrow": "Our story",
     "title": {
       "before": "We don't sell trips we can't",
@@ -2142,8 +2142,8 @@
     "ctaBody": "Message our team on WhatsApp, or browse every trip."
   },
   "contact": {
-    "metaTitle": "Contact {brand}",
-    "metaDescription": "Questions about a trip or a booking? Message the {brand} team on WhatsApp.",
+    "metaTitle": "Contact {brand}: help with trips and bookings",
+    "metaDescription": "Questions about a trip or a booking? Message the {brand} team on WhatsApp for help choosing a trip, paying, or with a booking you have already made.",
     "eyebrow": "Contact us",
     "title": {
       "before": "Let's plan your next",

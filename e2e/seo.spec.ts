@@ -126,3 +126,24 @@ test("a trip page's structured data matches the page in both languages, the agen
   expect((await visitor.goto(`/trips/${trip.slug}`))?.status()).toBe(404);
   await expect(visitor.locator('script[type="application/ld+json"]')).toHaveCount(0);
 });
+
+test("a page without a photo shares the branded image, served as a PNG (spec 0018 follow up)", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize(PHONE);
+  for (const path of ["/about", "/ar/trips"]) {
+    expect((await page.goto(path))?.status()).toBe(200);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      /\/share-image\.png$/,
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      "content",
+      "summary_large_image",
+    );
+  }
+  const image = await request.get("/share-image.png");
+  expect(image.status()).toBe(200);
+  expect(image.headers()["content-type"]).toBe("image/png");
+});

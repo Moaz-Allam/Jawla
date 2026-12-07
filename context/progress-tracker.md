@@ -893,6 +893,14 @@ in `project-overview.md` §6).*
   the keyless PageSpeed API was over its daily quota. The previous `main` run's failure (`83eb6ff`)
   was a one-off Google Fonts fetch in the build, green on its PR and on later runs. Spec 0018
   Accepted.
+- **2026-12-07:** Owner did Search Console (DNS TXT record added by Claude on Vercel DNS, verified),
+  submitted the sitemap, requested indexing for `/` and `/ar`, and connected Ahrefs Free. Ahrefs Site
+  Audit: health 100, 0 errors; warnings for Open Graph tags (no preview image), short descriptions,
+  and short titles. Owner: "yess" to one fix PR. Built on `seo/share-image-meta`: the branded share
+  image `/share-image.png` as the fallback in both metadata builders, `summary_large_image` cards,
+  and longer titles and descriptions in English and Arabic (spec 0018 → Follow up: share image and
+  meta copy). Typecheck, lint, lint:rtl, format clean; unit tests 90 files, 1,274 pass; build lists
+  `/share-image.png` as static. **The new wording waits for the owner's OK before the merge.**
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); with the first real listings,
   the owner's `docs/seo-plan.md` §1 steps 1 to 5 and 8 (Search Console, sitemap, Bing, Ahrefs Free,
   Arabic text), then the trip page Rich Results Test and PageSpeed (AC-9, AC-18). Follow ups: the

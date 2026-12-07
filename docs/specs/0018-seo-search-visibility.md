@@ -431,6 +431,28 @@ preview until merge.
 - **E2e:** the new Arabic labels contain "Summary", "What to expect", and "Name", so those lookups in
   `e2e/support/trips.ts` and `e2e/discovery.spec.ts` are now exact.
 
+## Follow up: share image and meta copy (2026-12-07)
+
+The owner's Ahrefs Site Audit of `leal.world` (2026-12-07; health 100, 0 errors) flagged incomplete
+Open Graph tags on every page, short meta descriptions, and short titles; Claude's own crawl of the
+same pages agreed. Owner: "yess" to one fix PR, with the new wording approved before the merge.
+
+- **Share image:** `/share-image.png` (`src/app/share-image.png/route.tsx`), 1200 by 630, drawn at
+  build time with `next/og` and its bundled font (no fetch at build): the Leal wordmark on ink, the
+  existing English tagline (`home.tagline`; the renderer cannot shape Arabic), and `brand.domain`,
+  centred so a square crop keeps them. `pageMetadata` and `tripMetadata` fall back to it when a page
+  has no photo of its own (`previewImage` in `src/lib/seo/share-image.ts`, alt text the brand name);
+  a page's own photo (home hero, destination image, agency photo, trip cover) still wins. Every page
+  also gets `twitter:card` `summary_large_image` with the same image. A file convention
+  (`opengraph-image`) was not used: file based metadata overrides a page's own images.
+- **Copy:** longer titles (about, contact, the trip and agency lists) and descriptions (trips,
+  agencies, destinations, about, contact, terms, privacy), English and Arabic, 30 to 60 and 110 to
+  160 characters. Claims only the site already makes: local agencies, live seats, prices in EGP,
+  comparison, the "Verified Provider" mark (approved wording), WhatsApp support, bookings confirmed
+  once payment is verified. Not flagged and unchanged: home, destination, agency, and trip pages.
+- **Left as is:** `noindex` on sign in and compare (intended), and the language switcher's `/en/...`
+  links (a redirect to the unprefixed page, whose canonical is set).
+
 ## References
 
 **Project sources**: `docs/research/2026-12-06-seo-research.md` (sources and links in its last
