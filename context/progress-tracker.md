@@ -906,6 +906,11 @@ in `project-overview.md` §6).*
   indexable page sends og:image and twitter:image `https://leal.world/share-image.png` (1200 by 630,
   `summary_large_image`) and the new titles and descriptions; the image is served as `image/png`
   from Vercel's cache. Only `/sign-in` (noindex, nofollow) has no Open Graph tags, as before.
+- **2026-12-07:** Owner: the home hero's label pill ("Trips by local agencies across Egypt") should
+  be transparent, "with a white border like the other pages". It now uses `Eyebrow` tone `dark`
+  (no fill, white text, thin white outline), as the other pages' photo banners do, instead of
+  `butter`; no blur, since `ui-rules.md` bans glassmorphism. Previewed on the live page at 390px and
+  1440px, English and Arabic, before the change. Owner: no PR, commit to `main` and deploy.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

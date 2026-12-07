@@ -101,7 +101,8 @@ export async function HomeHero({
       </div>
       {/* Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
       <div className="relative z-3 flex w-full max-w-360 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
-        <Eyebrow tone="butter">{t("design.heroEyebrow")}</Eyebrow>
+        {/* Owner 2026-12-07: transparent over the photo (no blur: ui-rules bans glassmorphism). */}
+        <Eyebrow tone="dark">{t("design.heroEyebrow")}</Eyebrow>
         <DisplayHeading
           as="h1"
           id="home-title"
