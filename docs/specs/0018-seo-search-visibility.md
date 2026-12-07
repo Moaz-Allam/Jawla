@@ -435,7 +435,8 @@ preview until merge.
 
 The owner's Ahrefs Site Audit of `leal.world` (2026-12-07; health 100, 0 errors) flagged incomplete
 Open Graph tags on every page, short meta descriptions, and short titles; Claude's own crawl of the
-same pages agreed. Owner: "yess" to one fix PR, with the new wording approved before the merge.
+same pages agreed. Owner: "yess" to one fix PR, with the new wording approved before the merge
+("continue", 2026-12-07). Merged 2026-12-07 (PR #38).
 
 - **Share image:** `/share-image.png` (`src/app/share-image.png/route.tsx`), 1200 by 630, drawn at
   build time with `next/og` and its bundled font (no fetch at build): the Leal wordmark on ink, the
