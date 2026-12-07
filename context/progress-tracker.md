@@ -894,17 +894,23 @@ in `project-overview.md` §6).*
   was a one-off Google Fonts fetch in the build, green on its PR and on later runs. Spec 0018
   Accepted.
 - **2026-12-07:** Owner did Search Console (DNS TXT record added by Claude on Vercel DNS, verified),
-  submitted the sitemap, requested indexing for `/` and `/ar`, and connected Ahrefs Free. Ahrefs Site
-  Audit: health 100, 0 errors; warnings for Open Graph tags (no preview image), short descriptions,
-  and short titles. Owner: "yess" to one fix PR. Built on `seo/share-image-meta`: the branded share
-  image `/share-image.png` as the fallback in both metadata builders, `summary_large_image` cards,
-  and longer titles and descriptions in English and Arabic (spec 0018 → Follow up: share image and
-  meta copy). Typecheck, lint, lint:rtl, format clean; unit tests 90 files, 1,274 pass; build lists
-  `/share-image.png` as static. **The new wording waits for the owner's OK before the merge.**
-- **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); with the first real listings,
-  the owner's `docs/seo-plan.md` §1 steps 1 to 5 and 8 (Search Console, sitemap, Bing, Ahrefs Free,
-  Arabic text), then the trip page Rich Results Test and PageSpeed (AC-9, AC-18). Follow ups: the
-  compare bar's stored English title; the "Book us on Leal" agency badge slice (15b, owner decision 4).
+  submitted the sitemap, requested indexing for `/` and `/ar`, and connected Ahrefs Free. Ahrefs
+  Site Audit: health 100, 0 errors; warnings for Open Graph tags (no preview image), short
+  descriptions, and short titles. Owner: "yess" to one fix PR. Built on `seo/share-image-meta`: the
+  branded share image `/share-image.png` as the fallback in both metadata builders,
+  `summary_large_image` cards, and longer titles and descriptions in English and Arabic (spec 0018 →
+  Follow up: share image and meta copy). Typecheck, lint, lint:rtl, format clean; unit tests 90
+  files, 1,274 pass; build lists `/share-image.png` as static. Owner approved the wording
+  ("continue", 2026-12-07). Merged 2026-12-07 (PR #38, `da6c2af`, CI green; the first e2e run failed
+  on the build's Google Fonts download, the rerun passed; no migration). Live 2026-12-07: every
+  indexable page sends og:image and twitter:image `https://leal.world/share-image.png` (1200 by 630,
+  `summary_large_image`) and the new titles and descriptions; the image is served as `image/png`
+  from Vercel's cache. Only `/sign-in` (noindex, nofollow) has no Open Graph tags, as before.
+- **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
+  Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
+  steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
+  PageSpeed (AC-9, AC-18). Follow ups: the compare bar's stored English title; the "Book us on Leal"
+  agency badge slice (15b, owner decision 4).
 
   Open owner calls: Q28 b to d (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
   page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new

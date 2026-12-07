@@ -10,11 +10,11 @@ for **long tail searches** that name an activity and a place, in English and Ara
 
 | # | Step | When | Done |
 |---|---|---|---|
-| 1 | **Google Search Console:** add a **Domain** property for `leal.world`, verified by a DNS TXT record at the registrar | Now | ☐ |
-| 2 | **Submit the sitemap** (`https://leal.world/sitemap.xml`) in Search Console | Only after the G3 wipe and the first real listings: the sitemap lists whatever is published | ☐ |
-| 3 | In Search Console, inspect the home page and the top trip pages and request indexing | After step 2 | ☐ |
+| 1 | **Google Search Console:** add a **Domain** property for `leal.world`, verified by a DNS TXT record at the registrar | Now | ✅ 2026-12-07 (the TXT record was added by Claude on Vercel DNS, which serves `leal.world`; owner verified) |
+| 2 | **Submit the sitemap** (`https://leal.world/sitemap.xml`) in Search Console | Only after the G3 wipe and the first real listings: the sitemap lists whatever is published | ✅ 2026-12-07 (submitted before the first listings; Google reads it again on its own, so new trips appear without resubmitting) |
+| 3 | In Search Console, inspect the home page and the top trip pages and request indexing | After step 2 | Home and `/ar` requested 2026-12-07; trip pages once real listings exist |
 | 4 | **Bing Webmaster Tools:** import the site from Search Console (one step) and submit the sitemap. ChatGPT search leans on Bing's index | After step 2 | ☐ |
-| 5 | **Ahrefs Free** (formerly Ahrefs Webmaster Tools): verify the site (import from Search Console), run Site Audit, watch backlinks | After step 1 | ☐ |
+| 5 | **Ahrefs Free** (formerly Ahrefs Webmaster Tools): verify the site (import from Search Console), run Site Audit, watch backlinks | After step 1 | ✅ 2026-12-07 (Site Audit health 100, 0 errors; its warnings fixed in PR #38: share image, longer titles and descriptions) |
 | 6 | **Vercel redirect:** Project `jawla` → Settings → Domains → `jawla-coral.vercel.app` → redirect to `leal.world` (308). Then tell Claude, who runs the curl check (AC-17). If Vercel refuses, spec 0018 has a code fallback | Now | ✅ 2026-12-06 (set by Claude with the Vercel CLI; curl check passed) |
 | 7 | **`INDEXNOW_KEY`:** generate 32 hex characters (`openssl rand -hex 16`), add it in Vercel → Environment Variables → **Production only**, redeploy, then open `https://leal.world/indexnow-key.txt`: it shows the key | Now | ✅ 2026-12-06 (set by Claude with the Vercel CLI; live from the next production deploy) |
 | 8 | **Arabic text:** in Admin → Trips, fill "Arabic (optional)" for each real trip; in Admin → Destinations, the Arabic name. Empty fields show the English text | With the real listings | ☐ |
