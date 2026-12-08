@@ -911,6 +911,22 @@ in `project-overview.md` §6).*
   (no fill, white text, thin white outline), as the other pages' photo banners do, instead of
   `butter`; no blur, since `ui-rules.md` bans glassmorphism. Previewed on the live page at 390px and
   1440px, English and Arabic, before the change. Owner: no PR, commit to `main` and deploy.
+- **2026-12-07:** After the Ahrefs audit's IndexNow notice, Claude submitted the 16 sitemap URLs to
+  IndexNow once with the production key (HTTP 202 accepted). New trips ping IndexNow on publish
+  (spec 0018); nothing else needs a manual submission.
+- **2026-12-08:** Owner asked for showcase data on production ("be the admin", every destination
+  with images, 2 agencies, 2 trips per destination, "keep a code to erase all of this later"; real
+  and bookable while XPay is on test keys). Built `scripts/showcase/` (`data.mjs` content, `run.mjs`
+  seed and erase through the Supabase CLI, two original logos), tested locally (seed, erase with
+  `--with-destinations`, then seed, a fake paid booking, and erase: every row and file gone, other
+  rows untouched, no trigger left off), then seeded production: 6 destination photos and Arabic
+  names, 2 agencies with logos and 3 photos each, 12 published trips (6 featured) with 3 photos
+  each, 324 departures over twelve weeks. Audit rows `system.showcase_seed` and
+  `system.showcase_erase`. Photos are free Unsplash photos (credits in `data.mjs`). Checked live on
+  leal.world (home, `/trips`, an agency, a trip, `/ar`; 1280px and 390px). On the Arabic pages the
+  itinerary, inclusions, pickup text, agency tagline, and office stay English: only the trip title,
+  summary, description, and destination name have Arabic fields. Departures run out after about
+  twelve weeks (to early March 2027); erase and seed again to refresh them.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
@@ -998,6 +1014,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-08 | Showcase listings on production for demos: 2 fictional agencies (Coral & Dune Expeditions, Nile Lantern Travel) and 2 trips per destination, real and bookable while XPay is in test mode ("forget about Google indexing"), seeded and erased by `scripts/showcase/`. **Owner's exception to rule 2** (the agencies and trips are samples, not real offers) until the erase, which must run before live XPay keys (`docs/launch-checklist.md` §5 step 0). Kept: no Verified Provider mark, no reviews or ratings, honest content (no "best", no invented statistics, wildlife and balloon caveats) | Owner | `scripts/showcase/`, launch checklist §5 |
 | 2026-12-06 | Position 15 (spec 0018): Arabic trip title, summary, description and destination name as optional admin fields with English fallback (migration `arabic_content`). **Partly overrides Q20** (trip content English only) for these four fields on public pages | Owner | spec 0018, architecture → Search visibility |
 | 2026-12-06 | No price in structured data for a trip with a mandatory extra cost; no `sameAs` until Leal has social profiles; no rating or review markup until real reviews exist; AI crawlers stay allowed; the "Book us on Leal" badge is its own slice after 15a | Owner | spec 0018 |
 | 2026-12-06 | SEO skills: only the `SKILL.md` of `schema`, `seo-audit`, `ai-seo`, `content-strategy` (marketingskills @ `7f27586`), with overrides in AGENTS.md; keyword data from DataForSEO pay per call later (owner's account, user scope); guides and trip texts AI drafted in English and Arabic, owner approved | Owner | AGENTS.md skills, `docs/seo-plan.md` |

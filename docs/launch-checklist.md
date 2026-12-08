@@ -67,6 +67,12 @@ Don't create staff or agencies while it runs.
 
 ## 5. Live payments
 
+0. [ ] The showcase listings are gone (owner decision 2026-12-08: two sample agencies, Coral & Dune
+   Expeditions and Nile Lantern Travel, with 12 bookable trips, for demos while XPay is in test
+   mode). Step 4 removes them if it ran after 2026-12-08. Otherwise ask Claude, or run
+   `npm run showcase:erase -- --production` (add `--with-destinations` to clear the destination
+   photos too). It also removes any test bookings on those trips. Then https://leal.world/agencies
+   shows neither agency. **Never take live payments while they are listed.**
 1. [ ] XPay dashboard (live mode): register the webhook `https://leal.world/api/webhooks/xpay` with
    these 7 events: `checkout.session.completed`, `checkout.session.expired`,
    `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
