@@ -436,7 +436,11 @@ async function CancellationCard({
           {t("title")}
         </h2>
         <p className="text-small text-ink">
-          {isFreeCancellationOpen(deadline)
+          {/* Terms 16.5: an open request keeps the refund that applied when it arrived. */}
+          {isFreeCancellationOpen(
+            deadline,
+            request?.status === "PENDING" ? new Date(request.createdAt) : undefined,
+          )
             ? t.rich("refundFull", {
                 deadline: formatDepartureDateTime(deadline.toISOString(), locale),
                 amount: formatEgp(booking.totalPiasters, locale),

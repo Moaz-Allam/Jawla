@@ -300,20 +300,23 @@ export function DeparturePicker({
       </fieldset>
 
       {bookingOpen && checkout && active && (
-        <TurnstileWidget
-          siteKey={checkout.siteKey}
-          action="reserve"
-          locale={locale}
-          onToken={setToken}
-          resetKey={resetKey}
-        />
+        // Above the sheet's foot on phones; right under the Reserve box from lg, next to its hint.
+        <div className="lg:order-[-9998]">
+          <TurnstileWidget
+            siteKey={checkout.siteKey}
+            action="reserve"
+            locale={locale}
+            onToken={setToken}
+            resetKey={resetKey}
+          />
+        </div>
       )}
 
       {/* Spec 0019 AC-8 (owner 2026-12-10): the Reserve box, one light blue box with the total on
           the start side and Reserve Now in the primary colour on the end side, the fees, error, and
           hint under it. At the top of the booking card from lg (visual order only: the tab order
           stays dates, travelers, Reserve); the sticky foot of the phone sheet. The bot check sits
-          above it, outside the box, so the box never jumps. */}
+          outside the box (above it on phones, under it from lg), so the box never jumps. */}
       <div className={`flex flex-col gap-3 bg-muted lg:order-first ${footClassName}`}>
         <div className="flex items-center justify-between gap-4 rounded-card bg-sky p-4">
           <div className="flex min-w-0 flex-col" aria-live="polite">

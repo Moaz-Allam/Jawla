@@ -49,8 +49,8 @@ select is(
     'record_two_step_reset(p_user_id uuid, p_factors_removed integer, p_sessions_ended integer): service_role',
     'refund_request_failed(p_refund_id uuid): service_role',
     'refund_requested(p_refund_id uuid, p_provider_refund_id text): service_role',
-    'request_cancellation_by_link(p_booking_id uuid, p_reason text): service_role',
-    'request_my_cancellation(p_reference text, p_reason text): authenticated',
+    'request_cancellation_by_account(p_user_id uuid, p_reference text, p_reason text): service_role',
+    'request_cancellation_by_token(p_booking_id uuid, p_via text, p_reason text): service_role',
     'save_my_details(p_full_name text, p_phone text, p_nationality text): authenticated',
     'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated',
     'trips_next_departures(p_trip_ids uuid[], p_cutoff_hours integer): anon'

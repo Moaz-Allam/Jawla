@@ -202,7 +202,9 @@ test("the Arabic comparison: right to left, labels sticky at the right, scrolls 
   await page.goto(`/ar/compare?trips=${slugs.a},${slugs.b},${slugs.d}`);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("columnheader")).toHaveCount(3);
-  await expect(cell(page, "المواعيد المتاحة", 0)).toContainText("تبقّى مقعدان فقط");
+  // Spec 0019: dates and times only, no seat counts.
+  await expect(cell(page, "المواعيد المتاحة", 0).locator("time").first()).toBeVisible();
+  await expect(cell(page, "المواعيد المتاحة", 0)).not.toContainText(/مقعد|مقاعد/);
   await expect(cell(page, "السعر", 0)).toContainText("للبالغ");
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
 

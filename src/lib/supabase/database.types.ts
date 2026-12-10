@@ -133,13 +133,13 @@ export type Database = {
 "refund_requested":
 { Args: { "p_provider_refund_id": string,"p_refund_id": string }; Returns: undefined
                            },
-"request_cancellation_by_link":
-{ Args: { "p_booking_id": string,"p_reason": string }; Returns: {
+"request_cancellation_by_account":
+{ Args: { "p_reason": string,"p_reference": string,"p_user_id": string }; Returns: {
               "booking_id": string,"created_at": string,"request_id": string
             }[]
                            },
-"request_my_cancellation":
-{ Args: { "p_reason": string,"p_reference": string }; Returns: {
+"request_cancellation_by_token":
+{ Args: { "p_booking_id": string,"p_reason": string,"p_via": string }; Returns: {
               "booking_id": string,"created_at": string,"request_id": string
             }[]
                            },

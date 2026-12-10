@@ -209,4 +209,34 @@ describe("cancellationRequestSchema (spec 0019 AC-12)", () => {
       false,
     );
   });
+
+  it("counts a line break as one character, as the text box does, and turns tabs into spaces", () => {
+    const crlf = String.fromCharCode(13, 10);
+    const lines = `${"x".repeat(249)}${crlf}${"y".repeat(250)}`;
+    const parsed = cancellationRequestSchema.safeParse({ reference, reason: lines });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.reason).toHaveLength(500);
+    expect(
+      cancellationRequestSchema.parse({
+        reference,
+        reason: `Plans${String.fromCharCode(9)}changed`,
+      }).reason,
+    ).toBe("Plans changed");
+  });
+
+  it("refuses hidden characters: controls and bidi overrides or isolates (security review)", () => {
+    for (const code of [0x07, 0x1b, 0x85, 0x202a, 0x202e, 0x2066, 0x2069]) {
+      const reason = `Plans${String.fromCodePoint(code)}changed`;
+      const result = cancellationRequestSchema.safeParse({ reference, reason });
+      expect(result.success, `U+${code.toString(16)}`).toBe(false);
+      if (!result.success) expect(result.error.issues[0]?.message).toBe("invalid_reason");
+    }
+    // Arabic text and the right-to-left mark stay allowed.
+    expect(
+      cancellationRequestSchema.safeParse({
+        reference,
+        reason: `تغيّرت خططي${String.fromCodePoint(0x200f)}`,
+      }).success,
+    ).toBe(true);
+  });
 });

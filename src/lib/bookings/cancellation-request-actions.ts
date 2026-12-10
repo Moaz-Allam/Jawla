@@ -6,8 +6,7 @@ import { logger } from "@/lib/observability/logger";
 import { captureServerEvent } from "@/lib/observability/server-analytics";
 import { appOrigin } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
-import { touristBookingAccess } from "@/lib/tourists/queries";
+import { touristBookingAccess, touristUserId } from "@/lib/tourists/queries";
 import { openBookingPage } from "./booking-page";
 import { rawClientAddress } from "./client-address";
 import { sendOpsAlert } from "./notifications";
@@ -16,11 +15,15 @@ import { checkoutCookieName, viewCookieName } from "./tokens";
 
 // A tourist asks to cancel a confirmed booking (spec 0019 AC-12, AC-13, AC-15; owner decision
 // 2026-12-10: anyone who can open the booking page may ask). Access is checked exactly as the page
-// checks it, failed token checks counted (rule 9): the link or checkout token goes to the service
-// role writer with the booking it opened; a signed in tourist's own session goes to the account
-// writer, which decides in Postgres. Nothing changes on the booking until an admin confirms. The
-// team's alert and the event run after the commit; a failure is logged and never undoes the request.
-// The reason is never logged.
+// checks it, failed token checks counted (rule 9): the link (`link`) or the checkout cookie of the
+// browser that booked (`browser`) goes to the token writer with the booking it opened; a signed in
+// tourist passes the My bookings test under their own session, then the account writer checks that
+// test again in Postgres for their user id. Both writers are service role only, so every request
+// passes here and alerts the team (security review 2026-12-10). Nothing changes on the booking until
+// an admin confirms. The alert and the event run after the commit; a failure is logged and never
+// undoes the request. The reason is never logged.
+
+export type CancellationRequestVia = "link" | "browser" | "account";
 
 export type CancellationRequestState = { ok: true } | { ok: false; code: string } | null;
 
@@ -54,21 +57,25 @@ export async function requestCancellation(
     rawClientAddress(await headers()),
   );
 
-  let via: "link" | "account";
+  let via: CancellationRequestVia;
   let result: { data: Written[] | null; error: { code?: string; message?: string } | null };
   if (opened) {
-    via = "link";
-    result = await createAdminClient()
-      .schema("api")
-      .rpc("request_cancellation_by_link", { p_booking_id: opened.booking.id, p_reason: reason });
-  } else if (await touristBookingAccess(reference)) {
-    via = "account";
-    const supabase = await createClient();
-    result = await supabase
-      .schema("api")
-      .rpc("request_my_cancellation", { p_reference: reference, p_reason: reason });
+    via = opened.via === "cookie" ? "browser" : "link";
+    result = await createAdminClient().schema("api").rpc("request_cancellation_by_token", {
+      p_booking_id: opened.booking.id,
+      p_via: via,
+      p_reason: reason,
+    });
   } else {
-    return { ok: false, code: "not_found" };
+    const userId = await touristUserId();
+    if (!userId || !(await touristBookingAccess(reference)))
+      return { ok: false, code: "not_found" };
+    via = "account";
+    result = await createAdminClient().schema("api").rpc("request_cancellation_by_account", {
+      p_user_id: userId,
+      p_reference: reference,
+      p_reason: reason,
+    });
   }
 
   if (result.error) {
@@ -84,7 +91,7 @@ export async function requestCancellation(
 }
 
 /** AC-15: the team's alert email and the product event; neither carries personal data. */
-async function afterRequest(reference: string, written: Written, via: "link" | "account") {
+async function afterRequest(reference: string, written: Written, via: CancellationRequestVia) {
   logger.info("booking.cancellation_requested", { reference, via });
   try {
     await sendOpsAlert(

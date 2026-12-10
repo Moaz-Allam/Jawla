@@ -462,9 +462,16 @@ export default async function AdminBookingPage({ params }: Props) {
                   {request.status === "PENDING" && (
                     <>
                       <p className="text-small text-ink-muted">{tRequests("confirmHint")}</p>
+                      {request.via === "link" && (
+                        <p className="rounded-control bg-surface px-3 py-2 text-small font-semibold text-ink">
+                          {tRequests("linkCaution")}
+                        </p>
+                      )}
                       {askedInTime && !isFreeCancellationOpen(deadline) && (
                         <p className="rounded-control bg-surface px-3 py-2 text-small font-semibold text-ink">
-                          {tRequests("lateNote", { deadline: formatCairo(deadline.toISOString()) })}
+                          {tRequests("inTimeNote", {
+                            deadline: formatCairo(deadline.toISOString()),
+                          })}
                         </p>
                       )}
                       <DeclineRequestForm requestId={request.id} />
@@ -494,7 +501,7 @@ export default async function AdminBookingPage({ params }: Props) {
           )}
           alreadyRefunded={refundedOutside}
           renderedAt={new Date().toISOString()}
-          defaultReason={openRequest?.reason}
+          requestAskedAt={openRequest?.createdAt}
         />
       </section>
     </div>

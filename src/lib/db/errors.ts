@@ -66,7 +66,6 @@ const GUARD_CODES = new Set([
   "tourist_account",
   // spec 0019 (saved details and cancellation requests)
   "not_allowed",
-  "forbidden",
   "request_pending",
   "too_many_requests",
 ]);

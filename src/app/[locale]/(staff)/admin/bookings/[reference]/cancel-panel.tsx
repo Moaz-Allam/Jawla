@@ -18,7 +18,9 @@ import { useActionError } from "../../use-action-error";
 // Spec 0009 AC-11 to AC-13: who cancels, why, and the outcome stated before confirming, computed with
 // the database's own rule (`refundPercent`); the percent shown is sent back, and the database refuses
 // `outcome_changed` if its own computation differs. A dialog repeats the outcome. Never says
-// "refunded": only "refund requested" (rule 8).
+// "refunded": only "refund requested" (rule 8). Spec 0019: with an open request, a customer cancel
+// counts from the request's arrival (Terms 16.5), and the reason starts as a neutral line, never the
+// tourist's own words (they would stay in the audit log; security review 2026-12-10).
 
 export function CancelPanel({
   cancellable,
@@ -29,7 +31,7 @@ export function CancelPanel({
   refundAmount,
   alreadyRefunded,
   renderedAt,
-  defaultReason,
+  requestAskedAt,
 }: {
   /** False once cancelled (or not yet paid); the outcome of a cancel made here still shows. */
   cancellable: boolean;
@@ -42,8 +44,8 @@ export function CancelPanel({
   alreadyRefunded: boolean;
   /** The server's clock when the page rendered: the same outcome on the server and in the browser. */
   renderedAt: string;
-  /** Spec 0019 AC-14: an open request's reason, filled in (the initiator is already "The tourist"). */
-  defaultReason?: string;
+  /** Spec 0019 AC-14: when the open request arrived (the initiator is already "The tourist"). */
+  requestAskedAt?: string;
 }) {
   const t = useTranslations("admin.ops.cancel");
   const tStaff = useTranslations("staff");
@@ -59,10 +61,10 @@ export function CancelPanel({
 
   // The page's render time; the database checks again with its own clock at submit.
   const now = new Date(renderedAt);
-  const percent = refundPercent({ initiator, departsAt, freeCancellationHours, fullRefund, now });
+  const rule = { initiator, departsAt, freeCancellationHours, now, askedAt: requestAskedAt };
+  const percent = refundPercent({ ...rule, fullRefund });
   const lateCustomer =
-    initiator === "customer" &&
-    refundPercent({ initiator, departsAt, freeCancellationHours, fullRefund: false, now }) === 0;
+    initiator === "customer" && refundPercent({ ...rule, fullRefund: false }) === 0;
   const outcome = alreadyRefunded
     ? t("outcomeAlready")
     : percent === 100
@@ -113,8 +115,8 @@ export function CancelPanel({
         id={`cancel-reason-${bookingId}`}
         maxLength={CANCEL_REASON_MAX}
         required
-        defaultValue={defaultReason}
-        {...(defaultReason ? { dir: "auto" } : { lang: "en" })}
+        defaultValue={requestAskedAt ? t("fromRequest") : undefined}
+        lang="en"
       />
       {lateCustomer && !alreadyRefunded && (
         <label className="flex min-h-11 items-center gap-3 text-body text-ink">

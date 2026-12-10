@@ -62,7 +62,7 @@ export async function PublicHeader({
               <Logo className="h-7" />
             </Link>
             <p
-              className={`-mt-1.5 max-w-44 text-xs leading-snug text-balance sm:max-w-64 xl:max-w-none ${overlay ? "text-surface/85 group-data-[stuck]/header:text-ink-muted" : "text-ink-muted"}`}
+              className={`-mt-1.5 max-w-48 text-small leading-snug text-balance sm:max-w-64 xl:max-w-none ${overlay ? "text-surface/85 group-data-[stuck]/header:text-ink-muted" : "text-ink-muted"}`}
             >
               {th("tagline")}
             </p>

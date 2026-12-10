@@ -400,29 +400,39 @@ commission rate at time of booking.
   only (the nationality as text with a hidden input). Settings "Your details" (`DetailsForm`,
   `saveDetails`) changes them. The account deletion purge removes the row with the user (foreign key
   cascade).
-- **Cancellation requests**: `public.cancellation_requests` (reason 1 to 500 characters, `via` link
-  or account, PENDING, APPROVED, DECLINED, or CLOSED with `decided_at`, a decline note only when
-  declined; one PENDING per booking by a unique partial index; at most
-  `platform.cancellationRequestsPerBooking` = 3 per booking, enforced in SQL). Only admins read it
-  through RLS; tourists see their own requests through the booking page loader, which already passed
-  rule 9. Writers: `private.create_cancellation_request` (CONFIRMED and before departure, the checks
-  above, audit `booking.cancellation_requested` with the request id and via, never the reason) behind
-  `api.request_cancellation_by_link(booking id, reason)` (service role only: `requestCancellation`
-  in `src/lib/bookings/cancellation-request-actions.ts` first opens the booking with the link or
-  checkout cookie through `openBookingPage`, which counts a failed token) and
-  `api.request_my_cancellation(reference, reason)` (a signed in tourist whose confirmed email is the
-  booking's, decided in Postgres as for the booking page). `api.admin_decline_cancellation_request`
-  (admins, a note 1 to 500 characters, audit `booking.cancellation_declined`). Confirming is the
-  existing admin cancel with "The tourist": the `bookings_close_cancellation_requests` trigger closes
-  an open request in the same transaction (APPROVED for a customer cancel, CLOSED for an agency or
-  Leal cancel). Nothing on the booking changes until an admin cancels (rules 5 and 8 untouched).
-  After a new request the team gets an ops alert email (`cancellation_requested`, the reference and
-  the admin link only) and PostHog gets `cancellation_request_sent` with `via`; both failures are
-  logged and never undo the request. Pages: the booking page's "Cancel this booking" card (refund
-  that applies now, the form, the pending or declined state, support), `/admin/bookings` "Open
-  cancellation requests", and the booking's "Cancellation requests" section with the decline form and
-  the cancel panel prefilled with the reason. The G3 wipe and the showcase erase include the new
-  table; `tourist_details` goes with the auth users.
+- **Cancellation requests**: `public.cancellation_requests` (reason: plain text of 1 to 500
+  characters, no control characters but the line break and no bidi overrides or isolates,
+  `private.has_hidden_characters`; `via` `link` (the email link, which works for anyone it was
+  forwarded to), `browser` (the checkout cookie of the browser that booked), or `account`; PENDING,
+  APPROVED, DECLINED, or CLOSED with `decided_at`; a decline note only when declined; one PENDING per
+  booking by a unique partial index; at most `platform.cancellationRequestsPerBooking` = 3 per
+  booking, enforced in SQL). Only admins read it through RLS; tourists see their own requests through
+  the booking page loader, which already passed rule 9. Writers, both **service role only** so every
+  request passes `requestCancellation` (`src/lib/bookings/cancellation-request-actions.ts`) and alerts
+  the team: `api.request_cancellation_by_token(booking id, via, reason)` after `openBookingPage`
+  opened the booking with the link or checkout cookie (a failed token counted), and
+  `api.request_cancellation_by_account(user id, reference, reason)` after `touristBookingAccess`
+  passed under the tourist's session (`touristUserId` reads the verified claims; the function checks
+  `private.tourist_email_of(user)` against the booking's lead email again). Both go through
+  `private.create_cancellation_request` (booking locked; CONFIRMED and before departure; the checks
+  above; audit `booking.cancellation_requested` with the request id and via, never the reason).
+  `api.admin_decline_cancellation_request` (admins, the booking locked first as the admin cancel
+  does, a plain text note, audit `booking.cancellation_declined`). Confirming is the admin cancel with
+  "The tourist": `api.admin_cancel_booking` (replaced in this migration with one change) counts a
+  customer cancel from the open request's `created_at` (Terms 16.5: the time Leal receives the
+  request), `refundPercent({ askedAt })` shows the same outcome, and the panel's reason starts as a
+  neutral line, never the tourist's words (the booking's `cancellation_reason` is audited). The
+  `bookings_close_cancellation_requests` trigger closes an open request in the same transaction
+  (APPROVED for a customer cancel, CLOSED for an agency or Leal cancel or when the operations job
+  completes the booking). Nothing on the booking changes until an admin cancels (rules 5 and 8
+  untouched). After a new request the team gets an ops alert email (`cancellation_requested`, the
+  reference and the admin link only) and PostHog gets `cancellation_request_sent` with `via`; both
+  failures are logged and never undo the request. Pages: the booking page's "Cancel this booking"
+  card (the refund that applies now, or the one the open request was asked under, the form, the
+  pending or declined state, support), `/admin/bookings` "Open cancellation requests", the booking's
+  "Cancellation requests" section (a caution on `link` requests, the decline form), and the
+  settlements page's mark on bookings with an open request. The G3 wipe and the showcase erase include
+  the new table; `tourist_details` goes with the auth users.
 - **Seat counts** stay in `/api/trips/<id>/departures` (the picker's "Sold out" and travellers
   limit, and e2e's `expectSeats`); no customer page prints them since spec 0019.
 

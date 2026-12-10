@@ -41,7 +41,8 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   // count, so the numbers come from the public departures API the page itself reads.
   await expectSeats(visitor, trip.slug, [10]);
   const dates = await openTripDates(visitor, trip.slug);
-  await expect(visitor.locator("article")).not.toContainText(/seats? (available|left)/i);
+  // The trip page itself (related trip cards are articles too) shows no seat counts.
+  await expect(visitor.locator("article").first()).not.toContainText(/seats? (available|left)/i);
   await dateButtons(dates).first().click();
   await visitor.getByRole("button", { name: "More Adults" }).click();
   // Spec 0019 AC-8: the Reserve box holds the total for the travelers and Reserve Now.

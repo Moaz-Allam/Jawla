@@ -55,9 +55,10 @@ only, every value from `ui-tokens.md`). Later pages (home, listing, checkout) us
 Order of importance: title, destination, agency, price per person (EGP), duration, real photos → then
 description, itinerary as a timeline, included, not included, extra costs split into **mandatory** vs
 **optional** (mandatory never hidden), pickup (area, instructions, time; no agency phone), departures
-with live seats, cancellation rules in plain words, CTA "Reserve Now" (primary) + "Compare" (secondary).
+(date and time; sold out dates marked and closed), cancellation rules in plain words, CTA "Reserve Now" (primary) + "Compare" (secondary).
 
-Low availability wording uses real numbers only ("Only 3 seats left"); no artificial urgency (rule 2).
+No seat counts anywhere a customer looks (cards, trip page, compare, hold refusals; owner 2026-12-10,
+spec 0019): a date is open or "Sold out". No artificial urgency (rule 2).
 
 Booking widget (spec 0013 round 4, AC-14 to AC-17): one `BookingWidget` per trip page, one Reserve
 Now inside it, nothing else reserves. Phones: price block, then next date and "+ Compare", then chips,
@@ -85,8 +86,9 @@ Plain, reassuring, actionable copy. Never show raw error codes.
 "Contact Support" (WhatsApp, prefilled with booking reference where known) on trip page, confirmation,
 booking management, and cancellation pages. Never shows agency contact details. Without
 `NEXT_PUBLIC_SUPPORT_WHATSAPP` every support block is hidden: no "coming soon" text on any customer
-page (spec 0013 round 4, AC-20). Once per page: the confirmed booking page carries it inside "What
-happens next".
+page (spec 0013 round 4, AC-20). Once per section: the confirmed booking page carries it inside "What
+happens next" and, while the booking can still be cancelled, beside the cancellation request (spec
+0019).
 
 ## Customer pages look (spec 0013, owner 2026-11-30)
 

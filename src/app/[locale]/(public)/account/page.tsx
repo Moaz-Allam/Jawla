@@ -19,6 +19,7 @@ import { displayContext } from "@/lib/fx/display";
 import { localePath } from "@/lib/site";
 import { loadAccountLocale } from "@/lib/tourists/account";
 import { deleteMyAccount, signOutEverywhere } from "@/lib/tourists/account-actions";
+import { logger } from "@/lib/observability/logger";
 import { loadMyDetails } from "@/lib/tourists/details";
 import { signInPath } from "@/lib/tourists/paths";
 import { getTouristSession } from "@/lib/tourists/queries";
@@ -80,7 +81,13 @@ export default async function AccountPage({ params }: Props) {
   const [savedLocale, { chosen }, details] = await Promise.all([
     loadAccountLocale(),
     displayContext(),
-    loadMyDetails(),
+    // A failed read shows the form empty rather than failing Settings (and Delete account).
+    loadMyDetails().catch((error: unknown) => {
+      logger.warn("tourist.details_unavailable", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return null;
+    }),
   ]);
   const countries = countryOptions(locale);
   const currencyName =

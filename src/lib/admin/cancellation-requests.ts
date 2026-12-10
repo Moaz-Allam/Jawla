@@ -13,7 +13,8 @@ export type BookingRequest = {
   id: string;
   status: CancellationRequestStatus;
   reason: string;
-  via: "link" | "account";
+  /** `link`: the email link (anyone it was forwarded to); `browser`: the browser that booked. */
+  via: "link" | "browser" | "account";
   createdAt: string;
   decidedAt: string | null;
   declineNote: string | null;
@@ -42,7 +43,7 @@ export async function bookingRequests(
     id: row.id,
     status: row.status as CancellationRequestStatus,
     reason: row.reason,
-    via: row.via === "account" ? "account" : "link",
+    via: row.via === "account" || row.via === "browser" ? row.via : "link",
     createdAt: row.created_at,
     decidedAt: row.decided_at,
     declineNote: row.decline_note,
@@ -71,4 +72,22 @@ export async function pendingRequests(supabase: Client, limit = 50): Promise<Pen
         ]
       : [],
   );
+}
+
+/**
+ * The references among `references` that have an open request (security review 2026-12-10: the
+ * settlements page flags them, so a payout is not processed while a tourist waits for an answer).
+ */
+export async function openRequestReferences(
+  supabase: Client,
+  references: readonly string[],
+): Promise<Set<string>> {
+  if (references.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from("cancellation_requests")
+    .select("booking:bookings!inner(reference)")
+    .eq("status", "PENDING")
+    .in("booking.reference", [...references]);
+  if (error) throw new Error(`openRequestReferences failed (${error.code ?? "unknown"}).`);
+  return new Set((data ?? []).flatMap((row) => (row.booking ? [row.booking.reference] : [])));
 }

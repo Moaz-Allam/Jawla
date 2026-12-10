@@ -5,6 +5,7 @@ import { Field, SelectField } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { CAIRO_TIME_ZONE, formatCairo } from "@/lib/admin/audit-format";
+import { openRequestReferences } from "@/lib/admin/cancellation-requests";
 import { parseSettlementQuery, SETTLEMENT_STATUSES } from "@/lib/admin/operations-params";
 import { filterOptions, listSettlements } from "@/lib/admin/operations-queries";
 import { requireStaffPage } from "@/lib/auth/session";
@@ -30,6 +31,10 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
     listSettlements(supabase, query),
     filterOptions(supabase),
   ]);
+  const requested = await openRequestReferences(
+    supabase,
+    rows.map((row) => row.reference),
+  );
   const t = await getTranslations({ locale: "en", namespace: "admin.ops.settlements" });
   const tSettlement = await getTranslations({ locale: "en", namespace: "admin.ops.settlement" });
   const agencyName = options.agencies.find((agency) => agency.id === query.agency)?.name;
@@ -178,6 +183,11 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
                       {row.holdReason && (
                         <span className="mt-1 block text-ink-muted" lang="en" dir="auto">
                           {row.holdReason}
+                        </span>
+                      )}
+                      {requested.has(row.reference) && (
+                        <span className="mt-1 block font-semibold text-danger">
+                          {tSettlement("cancellationRequested")}
                         </span>
                       )}
                       {row.bookingRefundedAt &&

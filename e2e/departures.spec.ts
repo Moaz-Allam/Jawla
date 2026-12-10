@@ -80,7 +80,7 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
   await expectSeats(visitor, trip.slug, [3, 10]);
   const dates = await openTripDates(visitor, trip.slug);
   await expect(dates.getByRole("button")).toHaveCount(2);
-  await expect(visitor.locator("article")).not.toContainText(/seats? (available|left)/i);
+  await expect(visitor.locator("article").first()).not.toContainText(/seats? (available|left)/i);
   // Exact: the footer line also mentions Egypt time (spec 0013 added the footer to trip pages).
   await expect(visitor.getByText("Egypt time", { exact: true })).toBeVisible();
   await expect(visitor.getByText(/EGP\s900 per child \(up to age 11\)/).first()).toBeVisible();

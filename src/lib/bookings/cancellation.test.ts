@@ -46,3 +46,28 @@ describe("canRequestCancellation (spec 0019 AC-12)", () => {
     }
   });
 });
+
+describe("refundPercent with an open request (spec 0019, Terms 16.5)", () => {
+  const departsAt = "2026-12-14T05:00:00Z";
+  const line = freeCancellationDeadline(departsAt, 24).getTime();
+  const rule = {
+    initiator: "customer" as const,
+    departsAt,
+    freeCancellationHours: 24,
+    fullRefund: false,
+    now: new Date(line + 60 * 60 * 1000),
+  };
+
+  it("counts from when the request arrived, not when the admin confirms", () => {
+    expect(refundPercent(rule)).toBe(0);
+    expect(refundPercent({ ...rule, askedAt: new Date(line - 1).toISOString() })).toBe(100);
+    expect(refundPercent({ ...rule, askedAt: new Date(line).toISOString() })).toBe(0);
+  });
+
+  it("never counts a request time later than now, and leaves agency and Leal cancels at 100", () => {
+    const early = { ...rule, now: new Date(line - 1000) };
+    expect(refundPercent({ ...early, askedAt: new Date(line + 1000).toISOString() })).toBe(100);
+    expect(refundPercent({ ...rule, initiator: "agency", askedAt: null })).toBe(100);
+    expect(refundPercent({ ...rule, fullRefund: true, askedAt: null })).toBe(100);
+  });
+});

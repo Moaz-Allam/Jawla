@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CANCEL_INITIATORS } from "@/lib/bookings/cancellation";
+import { HIDDEN_TEXT, plainText } from "@/lib/bookings/schemas";
 import { calendarDate } from "./operations-params";
 
 // Admin operations inputs (spec 0009 AC-8, AC-10, AC-11). Each issue message is the action's result
@@ -85,8 +86,20 @@ export const cancelBookingSchema = z.object({
     .pipe(z.union([z.literal(0), z.literal(100)], { error: "outcome_changed" })),
 });
 
-/** Spec 0019 AC-12, AC-14: an admin declines a tourist's cancellation request with a note. */
+/**
+ * Spec 0019 AC-12, AC-14: an admin declines a tourist's cancellation request with a note shown on the
+ * booking page: plain text, no hidden characters (the database checks the same).
+ */
 export const declineRequestSchema = z.object({
   requestId: id,
-  note: text(CANCEL_REASON_MAX, "invalid_reason"),
+  note: z
+    .string({ error: "invalid_reason" })
+    .transform(plainText)
+    .pipe(
+      z
+        .string()
+        .min(1, "invalid_reason")
+        .max(CANCEL_REASON_MAX, "invalid_reason")
+        .refine((value) => !HIDDEN_TEXT.test(value), "invalid_reason"),
+    ),
 });

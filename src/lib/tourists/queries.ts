@@ -67,6 +67,17 @@ export async function loadMyBookings(now: Date = new Date()): Promise<MyBookingR
  * bookings state, decided by `api.my_booking_access` under their own session). False for anyone
  * who is not a tourist; never counted toward the failed token limit.
  */
+/**
+ * Spec 0019: the verified session's user id when it is a tourist session, for the account request
+ * writer (service role, which checks the My bookings test again for this user). Null otherwise.
+ */
+export async function touristUserId(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const sub = data?.claims.sub;
+  return sub && isTouristClaims(data.claims) ? sub : null;
+}
+
 export async function touristBookingAccess(reference: string): Promise<boolean> {
   const session = await getTouristSession();
   if (session.status !== "tourist" || !session.email) return false;

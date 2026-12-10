@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Spec 0019 AC-12, AC-13, AC-15: a tourist's cancellation request. Access is checked exactly as the
 // booking page checks it (the link or checkout token through `openBookingPage`, which counts failed
-// checks, then a signed in tourist's own session); the token path writes with the service role for
-// the booking it opened, the account path with the tourist's own session; nothing is written without
-// access; the alert and the event carry no personal data and never undo the request.
+// checks, then a signed in tourist's own session); both paths write with the service role (the token
+// path for the booking it opened, as `link` or `browser`; the account path for the session's user id,
+// checked again in Postgres), so every request alerts the team; nothing is written without access;
+// the alert and the event carry no personal data and never undo the request.
 
 const BOOKING_ID = "b0000000-0000-4000-8000-000000000001";
 const REQUEST_ID = "c0000000-0000-4000-8000-000000000001";
@@ -26,7 +27,9 @@ const openBookingPage = vi.fn(
 );
 vi.mock("./booking-page", () => ({ openBookingPage }));
 const touristBookingAccess = vi.fn(async (_reference: string) => false); // eslint-disable-line @typescript-eslint/no-unused-vars
-vi.mock("@/lib/tourists/queries", () => ({ touristBookingAccess }));
+const touristUserId = vi.fn(async (): Promise<string | null> => null);
+vi.mock("@/lib/tourists/queries", () => ({ touristBookingAccess, touristUserId }));
+const USER_ID = "00000000-0000-4000-8000-0000000000a1";
 
 type Answer = { data: unknown; error: { code: string; message: string } | null };
 const written: Answer = {
@@ -34,9 +37,7 @@ const written: Answer = {
   error: null,
 };
 let adminAnswer: Answer = written;
-let touristAnswer: Answer = written;
 const adminRpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => adminAnswer); // eslint-disable-line @typescript-eslint/no-unused-vars
-const touristRpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => touristAnswer); // eslint-disable-line @typescript-eslint/no-unused-vars
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     schema: () => ({ rpc: adminRpc }),
@@ -49,9 +50,6 @@ vi.mock("@/lib/supabase/admin", () => ({
       return query;
     },
   }),
-}));
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ schema: () => ({ rpc: touristRpc }) }),
 }));
 
 const sendOpsAlert = vi.fn(async (..._args: unknown[]) => undefined); // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -75,9 +73,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   cookieJar.clear();
   adminAnswer = written;
-  touristAnswer = written;
   openBookingPage.mockResolvedValue(null);
   touristBookingAccess.mockResolvedValue(false);
+  touristUserId.mockResolvedValue(null);
 });
 
 describe("requestCancellation", () => {
@@ -91,8 +89,14 @@ describe("requestCancellation", () => {
   it("is not found without a token or an account, and writes nothing (rule 9)", async () => {
     expect(await ask()).toEqual({ ok: false, code: "not_found" });
     expect(adminRpc).not.toHaveBeenCalled();
-    expect(touristRpc).not.toHaveBeenCalled();
     expect(sendOpsAlert).not.toHaveBeenCalled();
+  });
+
+  it("is not found for a tourist session without access to this booking, and writes nothing", async () => {
+    touristUserId.mockResolvedValue(USER_ID);
+    expect(await ask()).toEqual({ ok: false, code: "not_found" });
+    expect(touristBookingAccess).toHaveBeenCalledWith(REFERENCE);
+    expect(adminRpc).not.toHaveBeenCalled();
   });
 
   it("checks the page's tokens through openBookingPage with the client address (failed checks counted)", async () => {
@@ -109,11 +113,12 @@ describe("requestCancellation", () => {
   it("writes with the service role for the booking the token opened, then alerts and sends the event", async () => {
     openBookingPage.mockResolvedValue({ booking: { id: BOOKING_ID }, via: "link" });
     expect(await ask()).toEqual({ ok: true });
-    expect(adminRpc).toHaveBeenCalledWith("request_cancellation_by_link", {
+    expect(adminRpc).toHaveBeenCalledWith("request_cancellation_by_token", {
       p_booking_id: BOOKING_ID,
+      p_via: "link",
       p_reason: "My flight was moved.",
     });
-    expect(touristRpc).not.toHaveBeenCalled();
+    expect(adminRpc).toHaveBeenCalledTimes(1);
     expect(touristBookingAccess).not.toHaveBeenCalled();
     expect(sendOpsAlert).toHaveBeenCalledWith(
       {
@@ -136,14 +141,25 @@ describe("requestCancellation", () => {
     );
   });
 
-  it("writes with the tourist's own session when only the account opens the booking", async () => {
+  it("records the checkout cookie of the browser that booked as `browser`", async () => {
+    openBookingPage.mockResolvedValue({ booking: { id: BOOKING_ID }, via: "cookie" });
+    expect(await ask()).toEqual({ ok: true });
+    expect(adminRpc).toHaveBeenCalledWith(
+      "request_cancellation_by_token",
+      expect.objectContaining({ p_via: "browser" }),
+    );
+  });
+
+  it("writes for the session's user with the service role when only the account opens the booking", async () => {
+    touristUserId.mockResolvedValue(USER_ID);
     touristBookingAccess.mockResolvedValue(true);
     expect(await ask()).toEqual({ ok: true });
-    expect(touristRpc).toHaveBeenCalledWith("request_my_cancellation", {
+    expect(adminRpc).toHaveBeenCalledWith("request_cancellation_by_account", {
+      p_user_id: USER_ID,
       p_reference: REFERENCE,
       p_reason: "My flight was moved.",
     });
-    expect(adminRpc).not.toHaveBeenCalled();
+    expect(sendOpsAlert).toHaveBeenCalledTimes(1);
     expect(captureServerEvent).toHaveBeenCalledWith(
       "cancellation_request_sent",
       expect.anything(),

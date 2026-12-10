@@ -285,6 +285,13 @@ describe("declineCancellationRequest (spec 0019 AC-14)", () => {
     expect(await declineCancellationRequest(null, form({ requestId: "nope", note: "No" }))).toEqual(
       { ok: false, code: "not_found" },
     );
+    // A bidi override in the note (security review 2026-12-10).
+    expect(
+      await declineCancellationRequest(
+        null,
+        form({ requestId: REQUEST, note: `No${String.fromCodePoint(0x202e)}te` }),
+      ),
+    ).toEqual({ ok: false, code: "invalid_reason" });
     expect(rpc).not.toHaveBeenCalled();
   });
 

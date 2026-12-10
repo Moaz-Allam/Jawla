@@ -31,9 +31,9 @@
     },
     "listing": {
       "title": "Trips across Egypt",
-      "intro": "Live seats and prices in EGP from local agencies. Open a trip to see its dates.",
+      "intro": "Live availability and prices in EGP from local agencies. Open a trip to see its dates.",
       "metaTitle": "Trips and tours in Egypt | {brand}",
-      "metaDescription": "Browse trips and tours across Egypt from local agencies. Compare them side by side, see live seats and prices in EGP, and book online.",
+      "metaDescription": "Browse trips and tours across Egypt from local agencies. Compare them side by side, see live availability and prices in EGP, and book online.",
       "searchLabel": "Search trips",
       "searchPlaceholder": "Destination or trip name",
       "searchButton": "Search",
@@ -99,7 +99,7 @@
     },
     "destination": {
       "metaTitle": "{name} trips | {brand}",
-      "metaDescription": "Trips in {name} from local agencies, with live seats and prices in EGP.",
+      "metaDescription": "Trips in {name} from local agencies, with live availability and prices in EGP.",
       "breadcrumb": "Breadcrumb",
       "home": "Home",
       "count": "{count, plural, =0 {No trips yet} one {{number} trip} other {{number} trips}}",
@@ -141,7 +141,7 @@
         "chooseTitle": "Choose a trip",
         "chooseBody": "Each trip page shows the price, what is included, extra costs, and pickup.",
         "dateTitle": "Pick a date",
-        "dateBody": "See the real seats left on each date and choose how many travelers.",
+        "dateBody": "See which dates are open and choose how many travelers.",
         "holdTitle": "Hold your seats",
         "holdBody": "Your seats are held for {count, plural, one {{minutes} minute} other {{minutes} minutes}} while you pay in EGP.",
         "confirmTitle": "Get confirmed",
@@ -183,7 +183,7 @@
           "before": "Featured",
           "accent": "trips"
         },
-        "tripsIntro": "Every trip is run by a local agency, priced in EGP, with live seats.",
+        "tripsIntro": "Every trip is run by a local agency, priced in EGP, with live availability.",
         "howEyebrow": "Four steps",
         "how": {
           "before": "How booking",
@@ -281,13 +281,13 @@
         "accent": "booked",
         "after": "with care"
       },
-      "ctaBody": "Live seats, every fee shown, prices in EGP."
+      "ctaBody": "Live availability, every fee shown, prices in EGP."
     },
     "agencies": {
       "title": "Agencies in Egypt",
       "intro": "The local agencies that run the trips on {brand}. Open one to see who they are and what they run.",
       "metaTitle": "Tourism agencies in Egypt | {brand}",
-      "metaDescription": "Local tourism agencies on {brand}, each with its own page, trips, and dates. See live seats and prices in EGP, and look for the Verified Provider mark.",
+      "metaDescription": "Local tourism agencies on {brand}, each with its own page, trips, and dates. See live availability and prices in EGP, and look for the Verified Provider mark.",
       "count": "{count, plural, =0 {No agencies} one {{number} agency} other {{number} agencies}}",
       "searchLabel": "Search agencies",
       "searchPlaceholder": "Name, title, or area",
@@ -310,7 +310,7 @@
     },
     "agency": {
       "metaTitle": "{name} | {brand}",
-      "metaDescription": "Trips by {name} on {brand}, with live seats and prices in EGP.",
+      "metaDescription": "Trips by {name} on {brand}, with live availability and prices in EGP.",
       "breadcrumb": "Breadcrumb",
       "home": "Home",
       "agencies": "Agencies",
@@ -1541,7 +1541,8 @@
         "reasonLabel": "Hold reason",
         "apply": "Apply",
         "done": "{count, plural, one {Settlement updated.} other {# settlements updated.}}",
-        "noMoney": "These buttons only record what you did by hand. No money moves."
+        "noMoney": "These buttons only record what you did by hand. No money moves.",
+        "cancellationRequested": "Open cancellation request: answer it before paying out."
       },
       "notes": {
         "title": "Internal notes",
@@ -1577,7 +1578,8 @@
         "doneFailed": "Booking cancelled. Refund requested, not confirmed yet: the recheck keeps trying.",
         "doneNone": "Booking cancelled. No refund.",
         "doneAlready": "Booking cancelled. It was already refunded.",
-        "doneAfterPayout": "This booking was refunded after its agency was paid. The team was alerted: recover the money by hand."
+        "doneAfterPayout": "This booking was refunded after its agency was paid. The team was alerted: recover the money by hand.",
+        "fromRequest": "The tourist's cancellation request (see Cancellation requests above)."
       },
       "payments": {
         "title": "Payments",
@@ -1646,18 +1648,20 @@
         },
         "via": {
           "link": "From the booking link",
-          "account": "From their account"
+          "account": "From their account",
+          "browser": "From the browser that booked"
         },
         "requestedAt": "Requested {date}",
         "decidedAt": "Decided {date}",
         "reason": "Tourist's reason",
         "declineNote": "Note to the tourist",
         "note": "Note to the tourist",
-        "noteHint": "Up to 500 characters. The tourist sees it on the booking page.",
+        "noteHint": "Up to 500 characters. Anyone with the booking link sees it on the booking page: leave out names and contact details.",
         "decline": "Decline request",
         "declined": "Request declined.",
-        "confirmHint": "To confirm, cancel the booking below with \"The tourist\" as who cancels; the request closes with it.",
-        "lateNote": "Asked before the free cancellation line ({deadline}, Egypt time), which has passed since: tick \"Refund in full anyway\" to honour it."
+        "confirmHint": "To confirm, cancel the booking below with \"The tourist\" as who cancels; the refund counts from when the request arrived, and the request closes with it.",
+        "linkCaution": "Asked with the booking link, which works for anyone the booking email was forwarded to. If anything looks off, contact the lead traveler before confirming.",
+        "inTimeNote": "Asked before the free cancellation line ({deadline}, Egypt time): confirming it refunds in full, because the Terms count the time the request arrived."
       }
     }
   },
@@ -1909,7 +1913,7 @@
       "too_many_holds_later": "You already have 2 reservations in progress. Finish or cancel one, or try again later.",
       "departure_closed": "This date is no longer available. Please pick another one.",
       "invalid_travelers": "Choose 1 to 10 travelers, with at least one adult.",
-      "seats_unavailable": "{count, plural, one {Only {available} seat is still available for this departure.} other {Only {available} seats are still available for this departure.}}",
+      "seats_unavailable": "There aren't enough seats left on this date for that many travelers. Choose fewer travelers or another date.",
       "sold_out": "This date just sold out.",
       "hold_expired": "Your seat reservation expired. Please check availability again.",
       "invalid_state": "This reservation can't be changed anymore.",
@@ -2082,7 +2086,7 @@
   "compare": {
     "metaTitle": "Compare trips",
     "title": "Compare trips",
-    "metaDescription": "Compare up to 3 trips side by side: prices, fees, inclusions, and live dates and seats.",
+    "metaDescription": "Compare up to 3 trips side by side: prices, fees, inclusions, and the dates you can book.",
     "intro": "Facts side by side, straight from each trip. Nothing is ranked.",
     "caption": "Comparison of the selected trips",
     "regionLabel": "Comparison table",
@@ -2136,7 +2140,7 @@
   },
   "destinations": {
     "metaTitle": "Destinations in Egypt | {brand}",
-    "metaDescription": "Every place in Egypt you can book a trip to on {brand}. Pick a destination to see its trips from local agencies, with live seats and prices in EGP.",
+    "metaDescription": "Every place in Egypt you can book a trip to on {brand}. Pick a destination to see its trips from local agencies, with live availability and prices in EGP.",
     "eyebrow": "Destinations",
     "title": {
       "before": "Where will you",
@@ -2155,19 +2159,19 @@
   },
   "about": {
     "metaTitle": "About {brand}: book trips with local agencies in Egypt",
-    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live seats, clear fees, prices in EGP, and bookings confirmed once payment is verified.",
+    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live availability, clear fees, prices in EGP, and bookings confirmed once payment is verified.",
     "eyebrow": "Our story",
     "title": {
       "before": "We don't sell trips we can't",
       "accent": "confirm"
     },
-    "intro": "{brand} is a new way to book trips run by local agencies across Egypt: compare them side by side, see live seats, and pay in Egyptian pounds.",
+    "intro": "{brand} is a new way to book trips run by local agencies across Egypt: compare them side by side, see live availability, and pay in Egyptian pounds.",
     "whoEyebrow": "Who we are",
     "who": {
       "before": "One place to book trips",
       "accent": "with care"
     },
-    "whoBody": "{brand} is a pilot marketplace that connects travellers with tourism agencies across Egypt. Each trip page shows what's included, every fee you pay on site, and the seats that are really left, and you pay online in Egyptian pounds.",
+    "whoBody": "{brand} is a pilot marketplace that connects travellers with tourism agencies across Egypt. Each trip page shows what's included, every fee you pay on site, and which dates can still be booked, and you pay online in Egyptian pounds.",
     "valuesEyebrow": "What we stand for",
     "values": {
       "before": "What we",

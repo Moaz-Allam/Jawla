@@ -115,7 +115,7 @@ export const touristDetailsSchema = z.object({
 export type TouristDetails = z.output<typeof touristDetailsSchema>;
 
 export const CANCELLATION_REASON_MAX = 500;
-// The admin's cancel copies the reason; a system code would be read as one (spec 0009).
+// A system code is never a reason (refund reasons use them; spec 0009).
 const SYSTEM_REASONS = new Set([
   "seats_unavailable",
   "departure_unavailable",
@@ -124,13 +124,36 @@ const SYSTEM_REASONS = new Set([
   "booking_cancelled",
 ]);
 
+const range = (from: number, to: number) =>
+  `${String.fromCodePoint(from)}-${String.fromCodePoint(to)}`;
+/**
+ * Spec 0019 (security review 2026-12-10): what a request reason or decline note may not hold. Control
+ * characters but the line break, and the bidi overrides and isolates (U+202A to U+202E, U+2066 to
+ * U+2069) that could make the admin view read differently from what was sent. The same set as
+ * `private.has_hidden_characters`; built from code points so no invisible character is in this file.
+ */
+export const HIDDEN_TEXT = new RegExp(
+  `[${range(0x01, 0x09)}${range(0x0b, 0x1f)}${range(0x7f, 0x9f)}${range(0x202a, 0x202e)}${range(0x2066, 0x2069)}]`,
+  "u",
+);
+
+/** Line breaks as a browser sends them (CRLF) become LF and tabs spaces, then the text is trimmed. */
+export function plainText(value: string): string {
+  return value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").trim();
+}
+
 /** Spec 0019 AC-12, AC-13: a tourist's cancellation request from the booking page. */
 export const cancellationRequestSchema = z.object({
   reference: referenceSchema,
   reason: z
     .string("invalid_reason")
-    .trim()
-    .min(1, "invalid_reason")
-    .max(CANCELLATION_REASON_MAX, "invalid_reason")
-    .refine((value) => !SYSTEM_REASONS.has(value.toLowerCase()), "invalid_reason"),
+    .transform(plainText)
+    .pipe(
+      z
+        .string()
+        .min(1, "invalid_reason")
+        .max(CANCELLATION_REASON_MAX, "invalid_reason")
+        .refine((value) => !HIDDEN_TEXT.test(value), "invalid_reason")
+        .refine((value) => !SYSTEM_REASONS.has(value.toLowerCase()), "invalid_reason"),
+    ),
 });

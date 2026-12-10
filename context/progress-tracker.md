@@ -949,8 +949,23 @@ in `project-overview.md` §6).*
   `cancellation_requests`, writers in `api`, a trigger closing them when the booking is cancelled,
   booking page card with support, admin list, decline form, and the cancel panel prefilled; team
   alert email). Migration `20261210105205_customer_requests` goes live with the merge (no cloud
-  prerequisite). Local: pgTAP all pass, unit tests 92 files and 1,314 pass, typecheck, lint, lint:rtl,
-  format clean. Rule 9 text changed with the owner's answer (view, and ask to cancel).
+  prerequisite). Local: pgTAP 32 files and 1,359 pass, unit tests 92 files and 1,314 pass, typecheck,
+  lint, lint:rtl, format, and build clean. Rule 9 text changed with the owner's answer (view, and ask
+  to cancel). [PR #40](https://github.com/Moaz-Allam/Jawla/pull/40): CI started with the repo private
+  (the owner: "run the e2e on github"). First run: typecheck, lint, unit, build, and pgTAP green; e2e
+  52 passed, 6 failed, all in test selectors (an ambiguous "Save" button, `article` matching related
+  trip cards, two Arabic seat checks missed, the confirmed booking still listed in the bookings
+  table). Fresh slice and security reviews (`docs/reviews/2026-12-10-0019-*.md`) and their fixes in
+  a second commit: confirming a request counts from its arrival (Terms 16.5; `api.admin_cancel_booking`
+  replaced with that one change), a neutral cancel reason (the tourist's words stayed in the audit
+  log), both request writers service role only, `via` `link` / `browser` / `account` with a caution
+  on link requests, plain text reasons and notes (no control or bidi characters), the decline locking
+  the booking first, requests closing on COMPLETED, the settlements page marking open requests, the
+  privacy policy naming the saved details and the reason, the 14px tagline, no seat count in the hold
+  refusal, "live availability" copy. pgTAP 32 files and 1,374 pass.
+  Owner questions: approve the privacy wording; a tourist email when a link request arrives (security
+  review guardrail, a new email, left out by the spec); the deploy order (apply `customer_requests`
+  before merging, or watch the integration right after: the booking page reads the new table).
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

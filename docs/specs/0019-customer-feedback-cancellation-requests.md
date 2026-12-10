@@ -52,15 +52,38 @@ only rule for the booking page (item 9).
 - **The travellers limit message** no longer names a number: "No more seats on this date."
 - **Cancellation requests**: a reason of 1 to 500 characters; one open request per booking and at
   most 3 per booking; only for a confirmed booking before its departure time. Confirming is the
-  existing admin cancel (spec 0009) with "The tourist" as who cancels, so the refund rule is
-  unchanged: a full refund strictly before the free cancellation line, otherwise none unless the admin
-  ticks "Refund in full anyway". Declining needs a short note the tourist sees on the booking page.
-  When the booking is cancelled any other way, an open request closes.
+  existing admin cancel (spec 0009) with "The tourist" as who cancels. The refund rule is brief
+  section 19's (a full refund strictly before the free cancellation line, otherwise none unless the
+  admin ticks "Refund in full anyway"), measured at the time the request arrived, as Terms 16.5
+  already says ("the cancellation time is the time Leal receives the request ... not when support
+  later reviews it"; slice review 2026-12-10). Declining needs a short note shown on the booking
+  page. When the booking is cancelled any other way, or completes after its trip, an open request
+  closes.
 - **No new tourist email** for a request or a decline in this version: the booking page shows the
   request's state, the existing cancellation email goes out when it is confirmed, and the team gets an
   ops alert email for each new request.
-- **A request asked before the free cancellation line but confirmed after it**: the admin's request
-  card says so and points to "Refund in full anyway" (the refund rule itself is unchanged).
+- **A request asked before the free cancellation line but confirmed after it** refunds in full: the
+  database counts the request's arrival (`api.admin_cancel_booking` replaced with that one change),
+  the cancel panel shows the same outcome, the admin's request card says so, and the tourist's card
+  keeps showing the refund the request was asked under.
+- **Review fixes (2026-12-10, `docs/reviews/2026-12-10-0019-*.md`)**:
+  - The cancel panel's reason starts as a neutral line ("The tourist's cancellation request (see
+    Cancellation requests above).") instead of the tourist's words, which would stay in the audit log
+    through the booking's `cancellation_reason`.
+  - Both request writers are service role only, so every request passes the server action that
+    alerts the team; the account writer takes the session's user id and checks the My bookings test
+    again for it.
+  - `via` tells three ways apart: `link` (the email link, which works for anyone it was forwarded
+    to; the admin card says so), `browser` (the checkout cookie of the browser that booked), and
+    `account`.
+  - A reason or note is plain text: line breaks normalized, no control characters but the line
+    break, no bidi overrides or isolates (`private.has_hidden_characters`, the same set in TypeScript).
+  - A decline locks the booking first, in the admin cancel's lock order.
+  - The settlements page marks bookings with an open request ("answer it before paying out").
+  - The decline note hint says anyone with the booking link sees it.
+  - The privacy policy names the saved details and the cancellation reason (both languages).
+  - The tagline is 14px (`text-small`), the hold refusal names no seat count, and the pages that
+    promised "live seats" now say "live availability".
 - **The tagline sits under the logo, beside the home link** (not inside it), so the link keeps its
   name ("Leal home") and its 44px tap target.
 - **The link texts that said "no one can change or cancel it with the link"** (booking page,
@@ -79,8 +102,8 @@ only rule for the booking page (item 9).
 
 - **AC-1**: The home hero's label has no flower icons (`Eyebrow` gains `icons`, default on).
 - **AC-2**: The public header shows the tagline under the logo on every public page, in both
-  languages, small and muted, under the logo beside the home link; it wraps on phones without
-  widening the page.
+  languages, at 14px (`text-small`) and muted, under the logo beside the home link; it wraps on
+  phones without widening the page.
 - **AC-3**: The destinations section comes right after the hero, before featured trips. Its label and
   heading sit at the start with "View all destinations" at the end (as featured trips); no stamps, no
   flower icons; the destinations are box cards (`rounded-card`, photo filling the box, name and trip
@@ -91,8 +114,9 @@ only rule for the booking page (item 9).
 - **AC-4**: Trip cards show no summary and no seat count; the next date line stays ("Next date:
   12 Dec"), and "Sold out" or "No dates available yet" when there is no open date.
 - **AC-5**: The trip page shows no seat count: not in the next date line, not on the date buttons,
-  not in the travellers limit message. A sold out date still says "Sold out" and is disabled. The hold
-  still checks seats in the database (rule 1 unchanged).
+  not in the travellers limit message, not in a hold refusal. A sold out date still says "Sold out"
+  and is disabled. The hold still checks seats in the database (rule 1 unchanged). Page texts that
+  promised "live seats" say "live availability".
 - **AC-6**: The compare page has no "Current availability" row, and "Available dates" lists dates
   and times without seat counts ("Sold out" when every date is full).
 
@@ -131,26 +155,29 @@ only rule for the booking page (item 9).
 
 ### Cancellation requests
 
-- **AC-12**: Table `public.cancellation_requests` (booking, reason, how it came: `link` or `account`,
-  the account's user id when signed in, status `PENDING`, `APPROVED`, `DECLINED`, or `CLOSED`, the
+- **AC-12**: Table `public.cancellation_requests` (booking, reason, how it came: `link`, `browser`,
+  or `account`, the account's user id when signed in, status `PENDING`, `APPROVED`, `DECLINED`, or `CLOSED`, the
   decline note, created, decided at and by). At most one `PENDING` per booking (unique index). RLS on;
   admins may read; nobody writes directly. Writers:
-  - `api.request_cancellation_by_link(booking id, reason)`, service role only: the server has checked
-    the link or checkout token first and passes the booking it opened;
-  - `api.request_my_cancellation(reference, reason)`, a signed in tourist whose `tourist_email()`
-    is the booking's lead email;
+  - `api.request_cancellation_by_token(booking id, via, reason)`, service role only: the server has
+    checked the link (`link`) or checkout cookie (`browser`) first and passes the booking it opened;
+  - `api.request_cancellation_by_account(user id, reference, reason)`, service role only: the server
+    read the user from the verified session and passed the My bookings test; the function checks that
+    the user's proved email is the booking's lead email again;
   - both refuse unless the booking is `CONFIRMED` and before departure (`booking_not_cancellable`),
     with an open request (`request_pending`), or after 3 requests (`too_many_requests`); the reason is
-    checked as the admin cancel's reason is (1 to 500 characters, never a system code); each writes
+    plain text of 1 to 500 characters, never a system code, without hidden characters; each writes
     `booking.cancellation_requested` to the audit log (actor role `tourist`, no reason text) in the
     same transaction;
-  - `api.admin_decline_cancellation_request(request id, note)`, admins only: `PENDING` to
-    `DECLINED` with the note (1 to 500), audited `booking.cancellation_declined`;
-  - a trigger on bookings: when a booking becomes cancelled, its `PENDING` request becomes `APPROVED`
-    for a customer cancel, else `CLOSED`, with the time and the acting user.
+  - `api.admin_decline_cancellation_request(request id, note)`, admins only, the booking locked
+    first: `PENDING` to `DECLINED` with the note (plain text, 1 to 500), audited
+    `booking.cancellation_declined`;
+  - a trigger on bookings: when a booking becomes cancelled or completed, its `PENDING` request
+    becomes `APPROVED` for a customer cancel, else `CLOSED`, with the time and the acting user;
+  - `api.admin_cancel_booking` counts a customer cancel from the open request's arrival (Terms 16.5).
 - **AC-13**: The booking page (confirmed, before departure) has a "Cancel this booking" card for
-  every way the page opens: the refund that would apply now (full refund of EGP X before the line, in
-  Egypt time; no refund after it), a reason box and "Request cancellation", a line saying Leal reviews
+  every way the page opens: the refund that would apply now, or with an open request the one that
+  applied when it arrived (full refund of EGP X before the line, in Egypt time; no refund after it), a reason box and "Request cancellation", a line saying Leal reviews
   it and emails when it is cancelled, and the WhatsApp "Contact support" link (only with a number).
   With an open request: "Cancellation requested on <date>. We're reviewing it." With a declined last
   request: its note, and the form again while fewer than 3 were sent. The server action re-checks
@@ -158,8 +185,9 @@ only rule for the booking page (item 9).
   writer. The page never shows the reason back.
 - **AC-14**: Admin: the bookings page lists open cancellation requests (reference, trip, departure,
   requested at) linking to each booking; the booking page shows the request (reason, when, how,
-  status) with a Decline form, and its cancel panel opens with "The tourist" and the request's reason
-  filled in.
+  status; for `link`, a caution that a forwarded link can ask) with a Decline form, and its cancel
+  panel opens with "The tourist", a neutral reason, and the outcome measured at the request's
+  arrival. The settlements page marks a booking with an open request.
 - **AC-15**: After a request is stored: an ops alert email to the team (reason
   `cancellation_requested`, the reference and the admin link, no personal data; idempotency key
   `<booking id>:cancellation_request:<request id>`) and the server event
@@ -171,5 +199,6 @@ only rule for the booking page (item 9).
   bookings, and the G3 count shows both new tables (`tourist_details` goes with the auth users).
 - **AC-17**: Tests: pgTAP for both tables (RLS, privileges, every refusal, the trigger, audit rows);
   unit tests for the new schemas and actions; e2e: seat counts read through the public departures API
-  instead of the page, a request from the booking link confirmed by the admin, a decline, and a signed
-  in tourist's locked checkout fields.
+  instead of the page, a request from the booking link confirmed by the admin (the audit log free of
+  the reason), a request from the browser that booked declined, a request from the account, and a
+  signed in tourist's locked checkout fields.
