@@ -9,7 +9,8 @@ import { loadCardDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
 import { TripGrid } from "./trip-grid";
 
 // Spec 0013: the reference's "You might also love" row under a tour, filled with other visible trips
-// in the same destination (newest first). Left out when there are none.
+// in the same destination (newest first). Left out when there are none. Owner (2026-12-10, second
+// round): the trip page's own width and side padding, not the narrower content page width.
 
 const RELATED_MAX = 3;
 
@@ -33,7 +34,7 @@ export async function RelatedTrips({
   return (
     <section
       aria-labelledby="related-trips"
-      className="mx-auto w-full max-w-page px-4 py-16 lg:px-8 lg:py-25"
+      className="mx-auto w-full max-w-[91.25rem] px-5 py-16 md:px-7.5 lg:py-25"
     >
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col items-start gap-4">

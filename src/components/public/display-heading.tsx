@@ -1,4 +1,3 @@
-import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 // Spec 0013 AC-3, AC-7, AC-8: the customer pages' headings. Display face, tight tracking, and at most
@@ -104,38 +103,23 @@ const eyebrowTones = {
 } as const;
 
 /**
- * The reference's section label (its export: 6px 16px padding, 14px Stack Sans, a 16px sparkle on
- * each side, pill). Text is `ink` on light grounds, white on the ink band.
+ * The reference's section label (its export: 6px 16px padding, 14px Stack Sans, pill). Text is `ink`
+ * on light grounds, white on the ink band. No flower icons anywhere (owner 2026-12-10).
  */
 export function Eyebrow({
   children,
   tone = "plain",
-  icons = true,
   className = "",
 }: {
   children: ReactNode;
   tone?: keyof typeof eyebrowTones;
-  /** The flower on each side; off on the home hero and destinations (owner 2026-12-10, spec 0019). */
-  icons?: boolean;
   className?: string;
 }) {
-  const flower = icons ? (
-    <Image
-      src="/design/framer/sparkle.svg"
-      alt=""
-      width={16}
-      height={16}
-      unoptimized
-      className="size-4"
-    />
-  ) : null;
   return (
     <p
-      className={`inline-flex items-center gap-2.5 rounded-pill px-4 py-1.5 text-small leading-tight ${eyebrowTones[tone]} ${className}`}
+      className={`inline-flex items-center rounded-pill px-4 py-1.5 text-small leading-tight ${eyebrowTones[tone]} ${className}`}
     >
-      {flower}
       {children}
-      {flower}
     </p>
   );
 }

@@ -100,6 +100,18 @@ only rule for the booking page (item 9).
   removed.
 - **The Reserve box comes first in the booking card from 1024px by visual order only**: the tab
   order stays dates, travellers, Reserve Now (a date has to be chosen first).
+- **Second round (owner, 2026-12-10, after the merge; no review round by the owner's choice)**:
+  - the header shows a short slogan of 3 words at most, "Trusted Egypt trips" ("رحلات مصر
+    الموثوقة"), in one line; the long tagline stays the home heading, the site description, and the
+    share image text (AC-2);
+  - the home destinations are one row that scrolls sideways and snaps, each box a fixed share of the
+    width so the next peeks in (AC-3);
+  - no flower icons anywhere: `Eyebrow` is text only and `sparkle.svg` is gone (AC-1);
+  - from 1024px the title opens the main column, so the sticky booking card starts beside it, and
+    the price card is gone: the prices (per adult, per child, the estimate, the mandatory fees link)
+    head the booking card above the Reserve box; on phones they stay under the title as plain text
+    (AC-8);
+  - "More trips in <destination>" uses the trip page's width and side padding.
 
 ## Acceptance criteria
 
