@@ -260,7 +260,9 @@
         },
         "destinationsShow": "Show {name}",
         "destinationsCta": "View all destinations",
-        "destinationsList": "Destinations"
+        "destinationsList": "Destinations",
+        "destinationsPrevious": "Previous destinations",
+        "destinationsNext": "Next destinations"
       }
     },
     "footer": {
@@ -1743,7 +1745,8 @@
       "pickDate": "Pick a date to reserve.",
       "checkingBrowser": "Checking your browser…",
       "holdHint": "We hold your seats for {minutes} minutes while you enter your details.",
-      "showMore": "{count, plural, one {Show {dates} more date} other {Show {dates} more dates}}"
+      "showMore": "{count, plural, one {Show {dates} more date} other {Show {dates} more dates}}",
+      "priceEach": "{price} each"
     },
     "booking": {
       "checkAvailability": "Check availability",
