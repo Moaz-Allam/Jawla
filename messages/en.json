@@ -25,8 +25,6 @@
       "perAdult": "per adult",
       "fees": "+ mandatory fees paid on site",
       "nextDate": "Next date: {date}",
-      "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",
-      "seatsLow": "{count, plural, one {Only {seats} seat left} other {Only {seats} seats left}}",
       "soldOut": "Sold out",
       "noDates": "No dates available yet",
       "viewTrip": "View trip"
@@ -1029,7 +1027,8 @@
       "invalid_summary_ar": "Keep the Arabic summary to 160 characters.",
       "invalid_description_ar": "Keep the Arabic text to 5,000 characters.",
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
-      "name_ar_taken": "Another destination already has that Arabic name."
+      "name_ar_taken": "Another destination already has that Arabic name.",
+      "invalid_state": "That has already changed. Reload the page."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1367,14 +1366,16 @@
         "refund_failed": "refund request failed",
         "refund_stuck": "refund needs a manual refund",
         "paid_without_amount": "paid without an amount",
-        "refunded_after_payout": "refunded after payout"
+        "refunded_after_payout": "refunded after payout",
+        "cancellation_requested": "cancellation requested"
       },
       "alertBody": {
         "refund_started": "A payment for {reference} could not be confirmed ({detail}). An automatic full refund of {amount} was requested from XPay. The tourist was told by email.",
         "refund_failed": "The automatic refund of {amount} for {reference} failed at XPay ({detail}). The recheck tries again for 24 hours; if this keeps failing, refund it by hand in the XPay dashboard.",
         "refund_stuck": "The refund of {amount} for {reference} could not be requested for 24 hours. Refund it by hand in the XPay dashboard; the payment is recognized when XPay reports it.",
         "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
-        "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand."
+        "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand.",
+        "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",
@@ -1628,6 +1629,35 @@
           "eligible": "Eligible from",
           "payout": "Payout"
         }
+      },
+      "requests": {
+        "listTitle": "Open cancellation requests",
+        "listIntro": "Tourists asked to cancel these bookings, oldest first. Open one to confirm it (cancel with \"The tourist\") or decline it.",
+        "reference": "Reference",
+        "trip": "Trip",
+        "departure": "Departure",
+        "requested": "Requested",
+        "title": "Cancellation requests",
+        "statuses": {
+          "PENDING": "Open",
+          "APPROVED": "Confirmed",
+          "DECLINED": "Declined",
+          "CLOSED": "Closed"
+        },
+        "via": {
+          "link": "From the booking link",
+          "account": "From their account"
+        },
+        "requestedAt": "Requested {date}",
+        "decidedAt": "Decided {date}",
+        "reason": "Tourist's reason",
+        "declineNote": "Note to the tourist",
+        "note": "Note to the tourist",
+        "noteHint": "Up to 500 characters. The tourist sees it on the booking page.",
+        "decline": "Decline request",
+        "declined": "Request declined.",
+        "confirmHint": "To confirm, cancel the booking below with \"The tourist\" as who cancels; the request closes with it.",
+        "lateNote": "Asked before the free cancellation line ({deadline}, Egypt time), which has passed since: tick \"Refund in full anyway\" to honour it."
       }
     }
   },
@@ -1686,8 +1716,6 @@
       "reserve": "Reserve Now",
       "egyptTime": "Egypt time",
       "chooseDate": "Choose a date",
-      "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",
-      "seatsLow": "{count, plural, one {Only {seats} seat left} other {Only {seats} seats left}}",
       "soldOut": "Sold out",
       "none": "No upcoming dates",
       "noneBody": "New dates appear here as soon as the agency confirms them.",
@@ -1700,7 +1728,7 @@
       "more": "More {type}",
       "count": "{type}: {count}",
       "maxTravelers": "Up to {max} travelers per booking.",
-      "maxSeats": "{count, plural, one {Only {seats} seat is left on this date.} other {Only {seats} seats are left on this date.}}",
+      "noMoreSeats": "No more seats on this date.",
       "total": "Total",
       "totalFor": "{count, plural, one {for {travelers} traveler} other {for {travelers} travelers}}",
       "feesOnSite": "+ <name>{label}</name>: {amount}, paid on site",
@@ -1839,6 +1867,8 @@
       "leadIntro": "We send your booking confirmation here and contact you only about this booking.",
       "fullName": "Full name",
       "email": "Email",
+      "lockedEmail": "Your account email. This booking will show in My bookings.",
+      "lockedSaved": "From your account. Change it in <link>Settings</link>.",
       "phone": "Phone or WhatsApp",
       "phoneHint": "With + and the country code, for example +20 100 123 4567",
       "nationality": "Nationality",
@@ -1947,7 +1977,7 @@
       "cancellationFree": "Free cancellation until {hours} hours before departure.",
       "cancellationLate": "No refund within {hours} hours of departure.",
       "cancellationAgency": "Full refund if the agency cancels the trip.",
-      "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link.",
+      "linkNote": "Anyone with this link can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it.",
       "myBookings": "See all your bookings any time: sign in with this email at {url}"
     },
     "refund": {
@@ -2000,7 +2030,7 @@
     "copied": "Link copied",
     "shareTitle": "My booking {reference}",
     "print": "Save as PDF",
-    "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link.",
+    "linkNote": "Anyone with this link can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it.",
     "confirmingTitle": "Confirming your payment",
     "confirmingBody": "We're confirming your payment. Check your email for your booking confirmation.",
     "refundTitle": "We couldn't confirm your booking",
@@ -2024,6 +2054,28 @@
       "where": "Pickup: <place>{area}</place>.",
       "cancelUntil": "Free cancellation until <ltr>{deadline}</ltr>, Egypt time.",
       "cancelEnded": "The free cancellation period has ended."
+    },
+    "cancelRequest": {
+      "title": "Cancel this booking",
+      "refundFull": "Asked before <ltr>{deadline}</ltr>, Egypt time: a full refund of {amount}.",
+      "refundNone": "The free cancellation period has ended: a cancellation now gets no refund.",
+      "reason": "Why do you want to cancel?",
+      "reasonHint": "Up to 500 characters. Only our team sees it.",
+      "submit": "Request cancellation",
+      "sending": "Sending…",
+      "review": "Our team reviews your request. Nothing changes until then; if we cancel the booking, we email you.",
+      "pending": "Cancellation requested on {date}. We're reviewing it.",
+      "declined": "We couldn't cancel this booking:",
+      "limit": "You've sent the most requests for this booking. For anything else, please contact support.",
+      "sent": "Request sent. We're reviewing it.",
+      "errors": {
+        "invalid_reason": "Write a reason of 1 to 500 characters in your own words.",
+        "booking_not_cancellable": "This booking can no longer be cancelled online. Please contact support.",
+        "request_pending": "You already have a request open. We're reviewing it.",
+        "too_many_requests": "You've sent the most requests for this booking. Please contact support.",
+        "not_found": "We couldn't open this booking. Open it again from the link in your email.",
+        "unavailable": "Something went wrong. Please try again."
+      }
     },
     "allBookings": "See all your bookings"
   },
@@ -2049,8 +2101,7 @@
       "pickup": "Pickup",
       "inclusions": "Key inclusions",
       "cancellation": "Cancellation policy",
-      "dates": "Available dates",
-      "availability": "Current availability"
+      "dates": "Available dates"
     },
     "included": "Included",
     "notIncluded": "Not included",
@@ -2171,7 +2222,7 @@
     "q5": "Who runs the trips?",
     "a5": "Local tourism agencies. {brand} lists their trips and handles booking and payment; the agency runs the trip.",
     "q6": "How do I see my booking again?",
-    "a6": "Open it from the link in your confirmation email. Keep that link to yourself: anyone with it can see your booking, but no one can change or cancel it with the link."
+    "a6": "Open it from the link in your confirmation email. Keep that link to yourself: anyone with it can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it."
   },
   "touristSignInEmail": {
     "subject": "Your {brand} sign in code",
@@ -2256,6 +2307,10 @@
       "title": "Settings",
       "emailHeading": "Email",
       "emailNote": "Your bookings are matched to this email, so it can't be changed.",
+      "detailsHeading": "Your details",
+      "detailsIntro": "Your next booking fills these in. Your name and nationality can only be changed here; your phone can also be changed at checkout.",
+      "detailsNone": "Nothing saved yet: your details are saved with your first booking, or you can add them now.",
+      "detailsSaved": "Your details are saved.",
       "languageHeading": "Email language",
       "languageIntro": "The language of your sign in emails. Booking emails stay in the language you booked in.",
       "english": "English",
@@ -2275,7 +2330,7 @@
       "deleteButton": "Delete account",
       "deleteConfirmTitle": "Delete your account?",
       "deletePoints": {
-        "gone": "Your account is removed for good.",
+        "gone": "Your account and its saved details are removed for good.",
         "bookings": "Your bookings are not deleted. The link in each booking email still opens its booking.",
         "again": "If you sign in again later with the same email, a new account is created and shows those bookings."
       },

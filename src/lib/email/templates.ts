@@ -92,7 +92,9 @@ export type OpsAlertReason =
   | "refund_stuck"
   | "paid_without_amount"
   // spec 0009 AC-7: a booking refunded after its agency was paid; the money is recovered by hand
-  | "refunded_after_payout";
+  | "refunded_after_payout"
+  // spec 0019 AC-15: a tourist asked to cancel; an admin confirms or declines in Admin
+  | "cancellation_requested";
 
 export type OpsAlertEmailData = {
   reason: OpsAlertReason;

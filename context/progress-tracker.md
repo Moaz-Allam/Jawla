@@ -893,6 +893,15 @@ in `project-overview.md` §6).*
   the keyless PageSpeed API was over its daily quota. The previous `main` run's failure (`83eb6ff`)
   was a one-off Google Fonts fetch in the build, green on its PR and on later runs. Spec 0018
   Accepted.
+- **2026-12-06, gate G3 wipe done on production** (recorded here 2026-12-10; the owner asked Claude
+  to do every step it could and confirmed the kept admin and the wipe in chat). Run through
+  `npx supabase db query --linked`: `1-count.sql` before; `2-wipe.sql` at 13:07 UTC, committed
+  (agencies 1, agency staff rows 1, other auth users 3, trips 2, departures 3, bookings 5, payments 3,
+  refunds 1, settlements 1, and 45 audit entries not kept, all to 0; kept: the admin with its
+  authenticator, 6 destinations, site settings, 31 rates, 5 database jobs, 3 Vault secrets; audit
+  entry `system.prelaunch_wipe`); the 10 files under `media/trips/` removed with
+  `supabase storage rm --linked`; `1-count.sql` after: every wiped and files row 0. Checklist §2
+  (phone run in test mode) is moot: no test data was left; the 10 scenarios stay covered by CI.
 - **2026-12-07:** Owner did Search Console (DNS TXT record added by Claude on Vercel DNS, verified),
   submitted the sitemap, requested indexing for `/` and `/ar`, and connected Ahrefs Free. Ahrefs
   Site Audit: health 100, 0 errors; warnings for Open Graph tags (no preview image), short
@@ -927,6 +936,21 @@ in `project-overview.md` §6).*
   itinerary, inclusions, pickup text, agency tagline, and office stay English: only the trip title,
   summary, description, and destination name have Arabic fields. Departures run out after about
   twelve weeks (to early March 2027); erase and seed again to refresh them.
+- **2026-12-10:** Owner's customer feedback list (9 items, pasted twice; the first paste was lost)
+  and four answers (slogan = the existing tagline; lock name, email, and nationality; cancellation
+  requests from the email link, the booking browser, or the account; the Reserve box shows the total).
+  Spec 0019 written and built on `feat/customer-requests-0019`: hero without flowers, the tagline
+  under the logo, destinations right after the hero as box cards, no summary or seat counts on cards,
+  no seat counts on the trip and compare pages (the public departures API keeps them, e2e reads them
+  there), the gallery collage back at the top of the trip page, the light blue Reserve box at the top
+  of the booking card (the sheet's sticky foot on phones), saved checkout details for signed in
+  tourists (new table `tourist_details`; email always the account's; name and nationality read only
+  once saved; Settings "Your details"), and cancellation requests (new table
+  `cancellation_requests`, writers in `api`, a trigger closing them when the booking is cancelled,
+  booking page card with support, admin list, decline form, and the cancel panel prefilled; team
+  alert email). Migration `20261210105205_customer_requests` goes live with the merge (no cloud
+  prerequisite). Local: pgTAP all pass, unit tests 92 files and 1,314 pass, typecheck, lint, lint:rtl,
+  format clean. Rule 9 text changed with the owner's answer (view, and ask to cancel).
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
@@ -1014,6 +1038,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-10 | **Spec 0019 (customer feedback round):** no flowers in the home hero; the tagline under the logo; destinations right after the hero as box cards; trip cards without the summary; **no seat counts anywhere a customer looks** (cards, trip page, compare; overrides brief §5 "View live availability" as a number; sold out still shows); the gallery collage back at the top of the trip page; a light blue Reserve box with the total and Reserve Now at the top of the booking card; signed in tourists book with the account email, and their name, phone, and nationality are saved after each booking (name and nationality read only once saved, phone editable; Settings "Your details"); customers ask to cancel with a reason from the email link, the booking browser, or the account, an admin confirms (the existing cancel, refund rules unchanged) or declines with a note, with WhatsApp support beside it; **rule 9: the link token and the account view and ask to cancel** | Owner (chat) | [0019](../docs/specs/0019-customer-feedback-cancellation-requests.md), project-overview §4 rule 9 |
 | 2026-12-08 | Showcase listings on production for demos: 2 fictional agencies (Coral & Dune Expeditions, Nile Lantern Travel) and 2 trips per destination, real and bookable while XPay is in test mode ("forget about Google indexing"), seeded and erased by `scripts/showcase/`. **Owner's exception to rule 2** (the agencies and trips are samples, not real offers) until the erase, which must run before live XPay keys (`docs/launch-checklist.md` §5 step 0). Kept: no Verified Provider mark, no reviews or ratings, honest content (no "best", no invented statistics, wildlife and balloon caveats) | Owner | `scripts/showcase/`, launch checklist §5 |
 | 2026-12-06 | Position 15 (spec 0018): Arabic trip title, summary, description and destination name as optional admin fields with English fallback (migration `arabic_content`). **Partly overrides Q20** (trip content English only) for these four fields on public pages | Owner | spec 0018, architecture → Search visibility |
 | 2026-12-06 | No price in structured data for a trip with a mandatory extra cost; no `sameAs` until Leal has social profiles; no rating or review markup until real reviews exist; AI crawlers stay allowed; the "Book us on Leal" badge is its own slice after 15a | Owner | spec 0018 |

@@ -84,3 +84,9 @@ export const cancelBookingSchema = z.object({
     .transform((value) => Number(value))
     .pipe(z.union([z.literal(0), z.literal(100)], { error: "outcome_changed" })),
 });
+
+/** Spec 0019 AC-12, AC-14: an admin declines a tourist's cancellation request with a note. */
+export const declineRequestSchema = z.object({
+  requestId: id,
+  note: text(CANCEL_REASON_MAX, "invalid_reason"),
+});

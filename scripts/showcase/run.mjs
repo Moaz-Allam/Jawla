@@ -342,6 +342,7 @@ const ERASE_TABLES = [
     "settlements",
     "booking_id in (select id from sc_bookings) or agency_id in (select id from sc_agencies)",
   ],
+  ["cancellation_requests", "booking_id in (select id from sc_bookings)"],
   ["booking_notes", "booking_id in (select id from sc_bookings)"],
   ["booking_travelers", "booking_id in (select id from sc_bookings)"],
   ["payments", "id in (select id from sc_payments)"],

@@ -140,12 +140,6 @@ html[lang="ar"] [data-surface="public"] {
   }
 
   @supports (animation-timeline: view()) {
-    /* Spec 0013: the destinations slider's neighbours shrink and fade away from the centre. */
-    [data-oval-slide] {
-      animation: oval-focus linear both;
-      animation-timeline: view(inline);
-    }
-
     [data-fade] {
       animation: fade-up linear both;
       animation-timeline: view();
@@ -158,18 +152,6 @@ html[lang="ar"] [data-surface="public"] {
   from {
     opacity: 0;
     transform: translateY(0.35em);
-  }
-}
-
-@keyframes oval-focus {
-  0%,
-  100% {
-    opacity: 0.6;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
   }
 }
 

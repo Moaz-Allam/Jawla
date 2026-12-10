@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AgencyLogo } from "@/components/agencies/agency-logo";
@@ -40,7 +39,8 @@ import { Itinerary } from "./itinerary";
 import { SectionTabs } from "./section-tabs";
 import { type GalleryItemView, TripGallery } from "./trip-gallery";
 
-// The public trip page (spec 0003 AC-11, AC-12; layout per docs/design/README.md). Rendered for
+// The public trip page (spec 0003 AC-11, AC-12; layout per docs/design/README.md; gallery first and
+// no seat counts from spec 0019 AC-5, AC-7, AC-8). Rendered for
 // tourists by /trips/<slug> and for admins by the preview page, which passes `preview` so empty
 // fields show a "Missing" placeholder. Trip content is English: every content block is marked
 // lang="en" dir="auto" so it reads correctly inside Arabic pages. No agency contact ever appears.
@@ -132,7 +132,6 @@ export async function TripPageView({
         : t("gallery.videoLabel", { number: ++videoNumber }),
   }));
 
-  const cover = gallery.find((item) => item.kind === "photo") ?? null;
   const nextDeparture = departures[0] ?? null;
   const tCard = await getTranslations({ locale, namespace: "discovery.card" });
 
@@ -161,44 +160,38 @@ export async function TripPageView({
     return message.key === "extraCosts.varies" ? t(message.key) : t(message.key, message.values);
   };
 
-  const priceBlock = (dark = false) => (
+  const priceBlock = () => (
     <div className="flex flex-col gap-1">
-      <p className={`text-body ${dark ? "text-surface" : "text-ink-muted"}`}>
+      <p className="text-body text-ink-muted">
         {childPrice ? t("price.labelSplit") : t("price.label")}
       </p>
       {price ? (
         <p className="flex flex-wrap items-end gap-x-1">
           <span
-            className={`font-display text-section font-semibold tracking-display ${dark ? "text-surface" : "text-ink"}`}
+            className="font-display text-section font-semibold tracking-display text-ink"
             dir="ltr"
           >
             {price}
           </span>
-          <span className={`pb-1.5 text-small ${dark ? "text-ink-faint" : "text-ink-muted"}`}>
-            {perUnit}
-          </span>
+          <span className="pb-1.5 text-small text-ink-muted">{perUnit}</span>
         </p>
       ) : (
-        (missing("price") ?? (
-          <p className={`text-body ${dark ? "text-ink-faint" : "text-ink-muted"}`}>
-            {t("price.missing")}
-          </p>
-        ))
+        (missing("price") ?? <p className="text-body text-ink-muted">{t("price.missing")}</p>)
       )}
       {estimate && (
-        <p className={`text-body ${dark ? "text-ink-faint" : "text-ink-muted"}`} dir="auto">
+        <p className="text-body text-ink-muted" dir="auto">
           {estimate}
         </p>
       )}
       {price && childPrice && (
-        <p className={`text-body ${dark ? "text-surface" : "text-ink"}`} dir="auto">
+        <p className="text-body text-ink" dir="auto">
           {t("price.childLine", childPrice)}
         </p>
       )}
       {feesLine && (
         <a
           href="#extra-costs"
-          className={`inline-flex min-h-11 w-fit items-center text-small font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 ${dark ? "text-surface focus-visible:outline-surface" : "text-primary focus-visible:outline-primary"}`}
+          className="inline-flex min-h-11 w-fit items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           {t("price.mandatoryFees")}
         </a>
@@ -225,140 +218,109 @@ export async function TripPageView({
     <article className="bg-surface pb-28 has-[[data-compare-row]]:pb-44 lg:pb-16 lg:has-[[data-compare-row]]:pb-16">
       <SectionTabs sections={tabs} watchId={GALLERY_ID} label={t("sections.tabsLabel")} />
 
-      {/* Spec 0013: the reference's tour detail page (read from its live page): a rounded photo box
-          with the title at its foot, then the sections beside a sticky price card, then the photos. */}
-      <div className="mx-auto max-w-[117.5rem] px-2.5 pt-2.5 md:px-7.5">
-        <div
+      {/* Spec 0019 AC-7 (owner 2026-12-10, "like the old version"): every photo and video in the
+          collage at the top (a swipe carousel on phones), its first tile the page's only preload;
+          then the place, breadcrumb, title, and agency on white, the sections beside the sticky
+          booking card. */}
+      <div className="mx-auto max-w-[91.25rem] px-2.5 pt-2.5 md:px-7.5 lg:pt-6">
+        <section
           id={GALLERY_ID}
-          className="relative isolate flex min-h-[40svh] flex-col justify-end overflow-hidden rounded-card bg-ink px-5 pt-16 pb-6 md:px-7.5 md:pb-12 lg:min-h-[60svh] lg:pb-16"
+          aria-label={t("galleryTitle")}
+          className="overflow-hidden rounded-card lg:overflow-visible"
         >
-          {cover && (
-            <Image
-              src={cover.src}
-              alt=""
-              fill
-              // Spec 0018 AC-18: the box is the page width up to 117.5rem; the page's only preload.
-              sizes="(min-width: 117.5rem) 117.5rem, 100vw"
-              preload
-              fetchPriority="high"
-              className="-z-10 object-cover"
-            />
-          )}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 -z-10 bg-linear-to-t from-ink/80 via-ink/40 to-ink/20"
-          />
-          <div className="relative mx-auto w-full max-w-[85.5rem]">
-            <div className="max-w-225">
-              <p className="mb-5 flex flex-wrap gap-2.5">
-                <span
-                  {...placeProps}
-                  className="rounded-pill bg-surface px-3 pt-1 pb-0.75 text-small leading-tight text-ink"
-                >
-                  {place.text}
-                </span>
-              </p>
-              <nav aria-label={t("breadcrumb.label")} className="mb-4 hidden lg:block">
-                <ol className="flex flex-wrap items-center gap-1.5 text-small text-surface/80">
-                  <li>
-                    <Link
-                      href="/"
-                      className="rounded-control text-surface underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface"
-                    >
-                      {t("breadcrumb.home")}
-                    </Link>
-                  </li>
-                  <li aria-hidden="true">
-                    <ChevronEndIcon className="size-4" />
-                  </li>
-                  <li {...placeProps}>
-                    <Link
-                      href={`/destinations/${trip.destination.slug}`}
-                      className="rounded-control text-surface underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-surface"
-                    >
-                      {place.text}
-                    </Link>
-                  </li>
-                  <li aria-hidden="true">
-                    <ChevronEndIcon className="size-4" />
-                  </li>
-                  <li aria-current="page" className="max-w-md truncate" {...titleProps}>
-                    {text.title.text}
-                  </li>
-                </ol>
-              </nav>
-              <h1
-                id="overview"
-                className="scroll-mt-20 font-display text-section font-semibold tracking-display text-balance text-surface md:text-section-md xl:text-section-xl"
-                {...titleProps}
+          <TripGallery items={gallery} title={text.title.text} emptyNote={missing("photo")} />
+        </section>
+        <div className="px-2.5 pt-6 md:px-0 lg:pt-10">
+          <div className="max-w-225">
+            <p className="mb-4 flex flex-wrap gap-2.5">
+              <span
+                {...placeProps}
+                className="rounded-pill bg-sky px-3 pt-1 pb-0.75 text-small leading-tight text-ink"
               >
-                {text.title.text}
-              </h1>
-              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-surface/80 md:text-lead">
-                <span className="inline-flex items-center gap-1.5">
-                  <PinIcon className="size-4" />
-                  <span {...placeProps}>{place.text}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {t.rich("metaBy", {
-                      name: agencyName,
-                      agency: (chunks) => (
-                        <span lang={agencyLang} dir="auto">
-                          {chunks}
-                        </span>
-                      ),
-                    })}
-                  </span>
+                {place.text}
+              </span>
+            </p>
+            <nav aria-label={t("breadcrumb.label")} className="mb-3 hidden lg:block">
+              <ol className="flex flex-wrap items-center gap-1.5 text-small text-ink-muted">
+                <li>
+                  <Link
+                    href="/"
+                    className="rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {t("breadcrumb.home")}
+                  </Link>
+                </li>
+                <li aria-hidden="true">
+                  <ChevronEndIcon className="size-4" />
+                </li>
+                <li {...placeProps}>
+                  <Link
+                    href={`/destinations/${trip.destination.slug}`}
+                    className="rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {place.text}
+                  </Link>
+                </li>
+                <li aria-hidden="true">
+                  <ChevronEndIcon className="size-4" />
+                </li>
+                <li aria-current="page" className="max-w-md truncate" {...titleProps}>
+                  {text.title.text}
+                </li>
+              </ol>
+            </nav>
+            <h1
+              id="overview"
+              className="scroll-mt-20 font-display text-section font-semibold tracking-display text-balance text-ink md:text-section-md xl:text-section-xl"
+              {...titleProps}
+            >
+              {text.title.text}
+            </h1>
+            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted md:text-lead">
+              <span className="inline-flex items-center gap-1.5">
+                <PinIcon className="size-4" />
+                <span {...placeProps}>{place.text}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {t.rich("metaBy", {
+                    name: agencyName,
+                    agency: (chunks) => (
+                      <span lang={agencyLang} dir="auto">
+                        {chunks}
+                      </span>
+                    ),
+                  })}
                 </span>
-              </p>
-              {preview && (!durationText || !trip.pickup_area) && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {!durationText && missing("duration")}
-                  {!trip.pickup_area && missing("pickupArea")}
-                </div>
-              )}
-            </div>
+              </span>
+            </p>
+            {preview && (!durationText || !trip.pickup_area) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {!durationText && missing("duration")}
+                {!trip.pickup_area && missing("pickupArea")}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[91.25rem] px-5 pt-5 md:px-7.5 lg:pt-12">
+      <div className="mx-auto max-w-[91.25rem] px-5 pt-6 md:px-7.5 lg:pt-10">
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_31.25rem] lg:items-start lg:gap-20">
           <div className="flex min-w-0 flex-col gap-12 lg:gap-17.5">
             {/* Round 4 AC-17: the first screen facts sit beside the sticky booking card on desktop. */}
             <div>
-              {/* Round 4 AC-17: on phones the price block comes first so price and next date fit the first
-                screen; from lg the price sits in the sticky card instead. */}
-              <div className="mb-4 flex flex-col gap-3 rounded-card bg-muted p-5 lg:hidden">
+              {/* Spec 0019 AC-8: the price block at every width (the dark desktop card is gone; the
+                  booking card leads with the Reserve box), with the estimates note beside it. */}
+              <div className="mb-4 flex flex-col gap-3 rounded-card bg-muted p-5">
                 {priceBlock()}
-                {/* Spec 0005 AC-25: the estimates note beside the estimate (the desktop card has its own). */}
                 {estimate && <RatesNote locale={locale} />}
               </div>
 
-              {/* Round 4 AC-17: the next date in neutral ink (red stays for errors), and Compare out of
-                the booking path. */}
+              {/* Round 4 AC-17: the next date, and Compare out of the booking path. Spec 0019 AC-5
+                  (owner 2026-12-10): never a seat count. */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {nextDeparture ? (
                   <p className="text-small text-ink-muted">
                     {tCard("nextDate", { date: formatCardDate(nextDeparture.departsAt, locale) })}
-                    <span aria-hidden="true"> · </span>
-                    <span
-                      className={
-                        nextDeparture.available <= platform.lowSeatsThreshold
-                          ? "font-semibold text-ink"
-                          : undefined
-                      }
-                    >
-                      {nextDeparture.available <= platform.lowSeatsThreshold
-                        ? tCard("seatsLow", {
-                            count: nextDeparture.available,
-                            seats: String(nextDeparture.available),
-                          })
-                        : tCard("seatsAvailable", {
-                            count: nextDeparture.available,
-                            seats: String(nextDeparture.available),
-                          })}
-                    </span>
                   </p>
                 ) : (
                   <span />
@@ -655,9 +617,6 @@ export async function TripPageView({
             aria-label={t("sections.tripDetails")}
             className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:rounded-card lg:bg-muted"
           >
-            <div className="hidden flex-col gap-3 rounded-card bg-ink p-6 lg:flex">
-              {priceBlock(true)}
-            </div>
             <BookingWidget
               locale={locale}
               preview={preview}
@@ -701,26 +660,14 @@ export async function TripPageView({
                 </>
               }
             />
-            {(supportUrl || estimate) && (
+            {supportUrl && (
               <div className="hidden flex-col gap-3 border-t border-dashed border-ink/30 p-5 lg:flex">
-                {supportUrl && (
-                  <>
-                    <p className="font-display text-lead font-semibold text-ink">
-                      {t("helpTitle")}
-                    </p>
-                    <SupportLink href={supportUrl} label={t("supportContact")} />
-                  </>
-                )}
-                {estimate && <RatesNote locale={locale} />}
+                <p className="font-display text-lead font-semibold text-ink">{t("helpTitle")}</p>
+                <SupportLink href={supportUrl} label={t("supportContact")} />
               </div>
             )}
           </aside>
         </div>
-
-        {/* The reference's photo row under the tour; here the whole gallery (photos and videos). */}
-        <section aria-label={t("galleryTitle")} className="mt-12.5 lg:mt-17.5">
-          <TripGallery items={gallery} title={text.title.text} emptyNote={missing("photo")} />
-        </section>
       </div>
     </article>
   );

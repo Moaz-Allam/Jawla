@@ -110,33 +110,32 @@ const eyebrowTones = {
 export function Eyebrow({
   children,
   tone = "plain",
+  icons = true,
   className = "",
 }: {
   children: ReactNode;
   tone?: keyof typeof eyebrowTones;
+  /** The flower on each side; off on the home hero and destinations (owner 2026-12-10, spec 0019). */
+  icons?: boolean;
   className?: string;
 }) {
+  const flower = icons ? (
+    <Image
+      src="/design/framer/sparkle.svg"
+      alt=""
+      width={16}
+      height={16}
+      unoptimized
+      className="size-4"
+    />
+  ) : null;
   return (
     <p
       className={`inline-flex items-center gap-2.5 rounded-pill px-4 py-1.5 text-small leading-tight ${eyebrowTones[tone]} ${className}`}
     >
-      <Image
-        src="/design/framer/sparkle.svg"
-        alt=""
-        width={16}
-        height={16}
-        unoptimized
-        className="size-4"
-      />
+      {flower}
       {children}
-      <Image
-        src="/design/framer/sparkle.svg"
-        alt=""
-        width={16}
-        height={16}
-        unoptimized
-        className="size-4"
-      />
+      {flower}
     </p>
   );
 }

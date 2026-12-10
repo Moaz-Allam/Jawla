@@ -384,6 +384,48 @@ commission rate at time of booking.
 - **Search and pages**: `public.admin_search_bookings` (invoker; reference in any case, customer as email, the last 9 phone digits, or an escaped lead traveler name; agency, trip, Cairo date range; status with "Expired" exactly `holdEndedWithoutPayment`; expired holds hidden by default), `public.admin_payment_counts`, `public.admin_list_settlements` (filtered count and total in SQL). Pages `/admin/bookings`, `/admin/bookings/[reference]` (snapshot, contacts masked from recording, payments and refunds through the shared `booking-money.tsx`, settlement panel, append only notes, cancel panel with a confirmation dialog, outside refund warning, the acting admin), `/admin/payments` (status tabs with counts), `/admin/settlements` (checkboxes pointing at one batch form, totals per agency), and `/admin/audit?booking=<reference>`. `customer` is stripped from analytics addresses.
 
 
+## Saved details and cancellation requests (spec 0019)
+
+- **Saved checkout details** (migration `customer_requests`): `public.tourist_details` (one row per
+  tourist account: full name, phone in E.164, nationality code), no grants, read and written only
+  through `api.my_details()` and `api.save_my_details()` (security definer, the caller's own
+  `auth.uid()` with a confirmed tourist email, `not_allowed` otherwise; the same name, phone, and
+  nationality checks as checkout). `src/lib/tourists/details.ts` is the server door
+  (`loadCheckoutAccount`, `loadMyDetails`, `saveMyDetails`). `payBooking` asks for the signed in
+  account first: `applyCheckoutAccount` (`src/lib/bookings/account-details.ts`) replaces the posted
+  email with the account email always, and the lead name and nationality with the saved ones when
+  they exist, so a locked field edited in the browser changes nothing; the phone and other
+  travellers' names stay the form's. After the booking's details save, the details are saved to the
+  account (a failure is logged, the payment goes on). The checkout page renders the locked fields read
+  only (the nationality as text with a hidden input). Settings "Your details" (`DetailsForm`,
+  `saveDetails`) changes them. The account deletion purge removes the row with the user (foreign key
+  cascade).
+- **Cancellation requests**: `public.cancellation_requests` (reason 1 to 500 characters, `via` link
+  or account, PENDING, APPROVED, DECLINED, or CLOSED with `decided_at`, a decline note only when
+  declined; one PENDING per booking by a unique partial index; at most
+  `platform.cancellationRequestsPerBooking` = 3 per booking, enforced in SQL). Only admins read it
+  through RLS; tourists see their own requests through the booking page loader, which already passed
+  rule 9. Writers: `private.create_cancellation_request` (CONFIRMED and before departure, the checks
+  above, audit `booking.cancellation_requested` with the request id and via, never the reason) behind
+  `api.request_cancellation_by_link(booking id, reason)` (service role only: `requestCancellation`
+  in `src/lib/bookings/cancellation-request-actions.ts` first opens the booking with the link or
+  checkout cookie through `openBookingPage`, which counts a failed token) and
+  `api.request_my_cancellation(reference, reason)` (a signed in tourist whose confirmed email is the
+  booking's, decided in Postgres as for the booking page). `api.admin_decline_cancellation_request`
+  (admins, a note 1 to 500 characters, audit `booking.cancellation_declined`). Confirming is the
+  existing admin cancel with "The tourist": the `bookings_close_cancellation_requests` trigger closes
+  an open request in the same transaction (APPROVED for a customer cancel, CLOSED for an agency or
+  Leal cancel). Nothing on the booking changes until an admin cancels (rules 5 and 8 untouched).
+  After a new request the team gets an ops alert email (`cancellation_requested`, the reference and
+  the admin link only) and PostHog gets `cancellation_request_sent` with `via`; both failures are
+  logged and never undo the request. Pages: the booking page's "Cancel this booking" card (refund
+  that applies now, the form, the pending or declined state, support), `/admin/bookings` "Open
+  cancellation requests", and the booking's "Cancellation requests" section with the decline form and
+  the cancel panel prefilled with the reason. The G3 wipe and the showcase erase include the new
+  table; `tourist_details` goes with the auth users.
+- **Seat counts** stay in `/api/trips/<id>/departures` (the picker's "Sold out" and travellers
+  limit, and e2e's `expectSeats`); no customer page prints them since spec 0019.
+
 ## Support links and analytics (position 12, spec 0010)
 
 - **Support (brief §22)**: one helper, `whatsAppSupportUrl` (`src/lib/bookings/support.ts`), our

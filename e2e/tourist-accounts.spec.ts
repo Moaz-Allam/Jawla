@@ -101,10 +101,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
 
   // AC-1: booking needs no account. A pays for one booking and leaves a second one open at payment.
   const visitor = await visitorPage(browser);
-  const confirmed = await reserve(visitor, trip.slug, {
-    adults: 1,
-    seatsLabel: /10 seats available/,
-  });
+  const confirmed = await reserve(visitor, trip.slug, { adults: 1, seats: 10 });
   await fillDetails(visitor, ["Mona Adel"]);
   await visitor.locator('#checkout-form [name="email"]').fill(typed);
   await payAndOpenProvider(visitor);
@@ -120,7 +117,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
     /See all your bookings any time: sign in with this email at https?:\/\/\S+\/bookings(?:\s|$)/,
   );
 
-  const open = await reserve(visitor, trip.slug, { adults: 1, seatsLabel: /9 seats available/ });
+  const open = await reserve(visitor, trip.slug, { adults: 1, seats: 9 });
   await fillDetails(visitor, ["Mona Adel"]);
   await visitor.locator('#checkout-form [name="email"]').fill(typed);
   await payAndOpenProvider(visitor);

@@ -39,7 +39,6 @@ function Cell({ cell }: { cell: CompareCell }) {
               <time dateTime={item.iso} className="font-semibold">
                 {item.day} {item.time}
               </time>
-              <span className="text-small text-ink-muted">{item.seats}</span>
             </li>
           ))}
         </ul>

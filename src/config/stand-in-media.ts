@@ -13,8 +13,6 @@ export const standIn = {
   step: `${DIR}/step.jpg`,
   spotlight: `${DIR}/spotlight.jpg`,
   worldMap: `${DIR}/world-map.png`,
-  stampLeft: `${DIR}/stamp-left.png`,
-  stampRight: `${DIR}/stamp-right.png`,
   clouds: [`${DIR}/cloud-1.png`, `${DIR}/cloud-2.png`],
   categories: [1, 2, 3, 4, 5].map((n) => `${DIR}/category-${n}.jpg`),
   tours: [1, 2, 3].map((n) => `${DIR}/tour-${n}.jpg`),

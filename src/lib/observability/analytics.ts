@@ -20,6 +20,8 @@ export type AnalyticsEvent =
   | "payment_succeeded"
   | "booking_confirmed"
   | "cancellation_requested"
+  // Spec 0019 AC-15: a tourist asked to cancel (the brief's "Cancellation requested" moment).
+  | "cancellation_request_sent"
   // Spec 0012 AC-15: tourist accounts, with no email, user id, or booking reference.
   | "tourist_code_requested"
   | "tourist_signed_in"

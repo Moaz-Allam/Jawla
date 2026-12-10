@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   fillDetails,
-  openTripDates,
+  expectSeats,
   payAndOpenProvider,
   PHONE,
   providerAction,
@@ -42,22 +42,14 @@ async function tripWithBookings(
   await addDeparture(page, cairoDate(5), 10);
 
   const tourist = await visitorPage(browser);
-  const reference = await reserve(tourist, trip.slug, {
-    adults: 2,
-    locale,
-    seatsLabel: ar ? /10 مقاعد متاحة/ : /10 seats available/,
-  });
+  const reference = await reserve(tourist, trip.slug, { adults: 2, locale, seats: 10 });
   await fillDetails(tourist, ["Mona Adel", "Karim Adel"]);
   await payAndOpenProvider(tourist);
   await providerAction(tourist, "Pay");
   await expectPath(tourist, ar ? `/ar/bookings/${reference}` : `/bookings/${reference}`);
 
   const holder = await visitorPage(browser);
-  await reserve(holder, trip.slug, {
-    adults: 1,
-    locale,
-    seatsLabel: ar ? /8 مقاعد متاحة/ : /8 seats available/,
-  });
+  await reserve(holder, trip.slug, { adults: 1, locale, seats: 8 });
 
   return { agency, trip, reference };
 }
@@ -137,9 +129,7 @@ test("an agency sees live seats, is refused below the floor, adds 5 seats, and s
   await expect(cell(row, "Allocated")).toHaveText("15");
   await expect(cell(row, "Available")).toHaveText("12");
   const visitor = await visitorPage(browser);
-  await expect(
-    (await openTripDates(visitor, trip.slug)).getByRole("button", { name: /12 seats available/ }),
-  ).toBeVisible();
+  await expectSeats(visitor, trip.slug, [12]);
 
   // AC-8, AC-9: the departure's bookings, with the lead traveler's name and phone, masked.
   await row.getByRole("link", { name: "1 booking" }).click();

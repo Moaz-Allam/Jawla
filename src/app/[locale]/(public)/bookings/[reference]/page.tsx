@@ -5,6 +5,7 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { BookingActions } from "@/components/bookings/booking-actions";
+import { CancellationRequestForm } from "@/components/bookings/cancellation-request-form";
 import { CheckoutPolicy } from "@/components/checkout/checkout-policy";
 import { PaymentReturn } from "@/components/checkout/payment-return";
 import { SupportLine, SupportLink } from "@/components/checkout/support-line";
@@ -22,7 +23,11 @@ import {
   loadBookingPageForTourist,
   openBookingPage,
 } from "@/lib/bookings/booking-page";
-import { freeCancellationDeadline, isFreeCancellationOpen } from "@/lib/bookings/cancellation";
+import {
+  canRequestCancellation,
+  freeCancellationDeadline,
+  isFreeCancellationOpen,
+} from "@/lib/bookings/cancellation";
 import { rawClientAddress } from "@/lib/bookings/client-address";
 import { bookingLinkUrl } from "@/lib/bookings/links";
 import { REFERENCE_PATTERN } from "@/lib/bookings/schemas";
@@ -391,9 +396,81 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
             showAcceptance={false}
           />
         </Card>
-        {/* Support: once, inside What happens next (AC-19). */}
+        {canRequestCancellation(booking.status, booking.departsAt) && (
+          <CancellationCard booking={booking} locale={locale} />
+        )}
+        {/* Support: inside What happens next (AC-19), and beside a cancellation request (spec 0019). */}
       </div>
     </div>
+  );
+}
+
+/**
+ * Spec 0019 AC-13 (owner 2026-12-10): ask to cancel a confirmed booking before it departs, from any
+ * way the page opens. The refund that applies now, then the open request, the last decline's note,
+ * or the form (at most 3 requests), and our WhatsApp support (only with a number). Nothing changes on
+ * the booking until an admin confirms. The reason is never shown back; the admin's note renders
+ * escaped (rule 11).
+ */
+async function CancellationCard({
+  booking,
+  locale,
+}: {
+  booking: BookingPageData;
+  locale: AppLocale;
+}) {
+  const t = await getTranslations({ locale, namespace: "booking.cancelRequest" });
+  const support = await getTranslations({ locale, namespace: "checkout.support" });
+  const supportUrl = whatsAppSupportUrl(
+    process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP,
+    support("message", { reference: booking.reference }),
+  );
+  const deadline = freeCancellationDeadline(booking.departsAt, booking.freeCancellationHours);
+  const request = booking.cancellationRequest;
+  const ltr = (chunks: ReactNode) => <span dir="ltr">{chunks}</span>;
+
+  return (
+    <section aria-labelledby="cancel-request-title" className="print:hidden">
+      <Card>
+        <h2 id="cancel-request-title" className="text-body font-bold text-ink">
+          {t("title")}
+        </h2>
+        <p className="text-small text-ink">
+          {isFreeCancellationOpen(deadline)
+            ? t.rich("refundFull", {
+                deadline: formatDepartureDateTime(deadline.toISOString(), locale),
+                amount: formatEgp(booking.totalPiasters, locale),
+                ltr,
+              })
+            : t("refundNone")}
+        </p>
+        {request?.status === "PENDING" ? (
+          <p role="status" className="rounded-control bg-sky px-4 py-3 text-body text-ink">
+            {t("pending", { date: formatDepartureDay(request.createdAt, locale) })}
+          </p>
+        ) : (
+          <>
+            {request?.status === "DECLINED" && request.declineNote && (
+              <div className="flex flex-col gap-1 rounded-control bg-muted px-4 py-3">
+                <p className="text-small font-semibold text-ink">{t("declined")}</p>
+                <p className="text-body whitespace-pre-line text-ink" dir="auto">
+                  {request.declineNote}
+                </p>
+              </div>
+            )}
+            {booking.cancellationRequestCount >= platform.cancellationRequestsPerBooking ? (
+              <p className="text-small text-ink">{t("limit")}</p>
+            ) : (
+              <>
+                <p className="text-small text-ink-muted">{t("review")}</p>
+                <CancellationRequestForm reference={booking.reference} />
+              </>
+            )}
+          </>
+        )}
+        {supportUrl && <SupportLink href={supportUrl} label={support("contact")} />}
+      </Card>
+    </section>
   );
 }
 

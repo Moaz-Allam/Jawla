@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { expireHold } from "./support/db";
 import {
+  dateButtons,
+  expectSeats,
   fillDetails,
   openTripDates,
   outboxEmail,
@@ -44,7 +46,7 @@ test("a tourist pays and gets the booking page and email; replays and the link t
   const visitor = await visitorPage(browser);
   const reference = await reserve(visitor, trip.slug, {
     adults: 2,
-    seatsLabel: /10 seats available/,
+    seats: 10,
   });
   expect(reference).toMatch(REFERENCE);
 
@@ -82,7 +84,8 @@ test("a tourist pays and gets the booking page and email; replays and the link t
   await expect(main.getByText(reference, { exact: true })).toBeVisible();
   await expect(main.getByText(trip.title)).toBeVisible();
   await expect(main.getByText("2 adults")).toBeVisible();
-  await expect(main.getByText(/EGP\s3,000/)).toBeVisible();
+  // The total paid (the cancellation card below repeats the amount as its refund, spec 0019).
+  await expect(main.getByRole("definition").filter({ hasText: /^EGP\s3,000$/ })).toBeVisible();
   await expect(main.getByRole("definition").filter({ hasText: "Dahab Lighthouse" })).toBeVisible();
   // Spec 0013 round 4, AC-19: what happens next, with the pickup and the cancellation deadline, and
   // the email line (email delivery is on in e2e) without the address.
@@ -97,9 +100,8 @@ test("a tourist pays and gets the booking page and email; replays and the link t
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
   await expect(pageAlert(visitor)).toHaveCount(0);
 
-  // Seats moved from held to confirmed: 8 of 10 left.
-  const dates = await openTripDates(visitor, trip.slug);
-  await expect(dates.getByRole("button", { name: /8 seats available/ })).toBeVisible();
+  // Seats moved from held to confirmed: 8 of 10 left (the public count, spec 0019).
+  await expectSeats(visitor, trip.slug, [8]);
 
   // AC-29: one confirmation email with the booking link, one ops email without personal data.
   const confirmation = await outboxEmail(reference, "confirmation");
@@ -125,8 +127,7 @@ test("a tourist pays and gets the booking page and email; replays and the link t
   await providerAction(visitor, "Deliver the last event again");
   await expectPath(visitor, `/bookings/${reference}`);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Booking confirmed");
-  await openTripDates(visitor, trip.slug);
-  await expect(dates.getByRole("button", { name: /8 seats available/ })).toBeVisible();
+  await expectSeats(visitor, trip.slug, [8]);
   expect(outboxFor(reference).filter((email) => email.kind === "confirmation")).toHaveLength(1);
 
   // AC-28: the link token opens the booking page anywhere, and can do nothing else. The token never
@@ -187,11 +188,7 @@ test("in Arabic: a payment not completed can be retried, the seats return after 
 
   // Brief test 4: the tourist cancels on the payment page; the card was not charged; retry offered.
   const first = await visitorPage(browser);
-  const reference = await reserve(first, trip.slug, {
-    adults: 2,
-    locale: "ar",
-    seatsLabel: /تبقّى مقعدان فقط/,
-  });
+  const reference = await reserve(first, trip.slug, { adults: 2, locale: "ar", seats: 2 });
   await expect(first.locator("html")).toHaveAttribute("dir", "rtl");
   await fillDetails(first, ["منى عادل", "كريم عادل"]);
   await payAndOpenProvider(first);
@@ -216,11 +213,7 @@ test("in Arabic: a payment not completed can be retried, the seats return after 
     first.getByText("انتهت مدة حجز مقاعدك. يُرجى التحقق من التوفر مرة أخرى."),
   ).toHaveCount(0);
   const second = await visitorPage(browser);
-  const other = await reserve(second, trip.slug, {
-    adults: 2,
-    locale: "ar",
-    seatsLabel: /تبقّى مقعدان فقط/,
-  });
+  const other = await reserve(second, trip.slug, { adults: 2, locale: "ar", seats: 2 });
   expect(other).not.toBe(reference);
 
   // Q13 and AC-24: paid after the hold ended, with the seats now held by someone else: refunded.
@@ -240,10 +233,12 @@ test("in Arabic: a payment not completed can be retried, the seats return after 
   expect(alert.subject).toBe(`Action needed: ${reference} automatic refund (seats_unavailable)`);
   expect(outboxFor(reference).some((email) => email.kind === "confirmation")).toBe(false);
 
-  // The other tourist's hold is untouched: still 0 seats left for anyone else.
-  await expect(
-    (await openTripDates(second, trip.slug, "ar")).getByRole("button", { name: /نفدت المقاعد/ }),
-  ).toBeDisabled();
+  // The other tourist's hold is untouched: still 0 seats left for anyone else, and the date says
+  // "Sold out" and stays off.
+  await expectSeats(second, trip.slug, [0]);
+  const soldOut = dateButtons(await openTripDates(second, trip.slug, "ar")).first();
+  await expect(soldOut).toContainText("نفدت المقاعد");
+  await expect(soldOut).toBeDisabled();
 
   await first.context().close();
   await second.context().close();

@@ -66,6 +66,9 @@ select kind, name, rows from (
   union all select 'wiped', 'bookings', (select count(*) from public.bookings)
   union all select 'wiped', 'booking_travelers', (select count(*) from public.booking_travelers)
   union all select 'wiped', 'booking_notes', (select count(*) from public.booking_notes)
+  union all select 'wiped', 'cancellation_requests', (select count(*) from public.cancellation_requests)
+  union all select 'wiped', 'tourist_details (go with the tourist accounts)',
+    (select count(*) from public.tourist_details)
   union all select 'wiped', 'payments', (select count(*) from public.payments)
   union all select 'wiped', 'payment_events', (select count(*) from public.payment_events)
   union all select 'wiped', 'refunds', (select count(*) from public.refunds)

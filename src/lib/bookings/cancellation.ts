@@ -80,3 +80,15 @@ export function confirmingPayment<T extends PaymentForCancel>(payments: readonly
 export function isCancellable(status: string, departsAt: string, now: Date = new Date()): boolean {
   return status === "CONFIRMED" && now.getTime() < Date.parse(departsAt) + 24 * 60 * 60 * 1000;
 }
+
+/**
+ * Spec 0019 AC-12, AC-13: a tourist may ask to cancel a confirmed booking until it departs. The same
+ * rule as `private.create_cancellation_request` (`booking_not_cancellable`), which decides.
+ */
+export function canRequestCancellation(
+  status: string,
+  departsAt: string,
+  now: Date = new Date(),
+): boolean {
+  return status === "CONFIRMED" && now.getTime() < Date.parse(departsAt);
+}

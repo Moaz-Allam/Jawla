@@ -21,6 +21,8 @@ import { platform } from "@/config/platform";
 // Spec 0004 AC-7, AC-9, AC-11 to AC-13: the trip page's Dates section. Seat numbers come from the
 // database (`api.trip_departures`) on page load and again when the tourist picks a date, changes
 // travelers, or comes back to the tab; nothing here is trusted later (the hold checks again, rule 1).
+// Spec 0019 AC-5: the numbers decide what can be picked (sold out, the traveler limit) but are never
+// shown.
 // The total is display only (rule 2). Times are always Egypt (Cairo) time. Reserve Now runs the
 // Turnstile check, the server makes the hold, and the browser opens the checkout page.
 
@@ -211,13 +213,6 @@ export function DeparturePicker({
           {shown.map((departure) => {
             const state = seatState(departure.available);
             const isSelected = departure.id === selectedId && !selectionGone;
-            const seats = formatNumber(departure.available, locale);
-            const seatText =
-              state.kind === "sold_out"
-                ? t("soldOut")
-                : state.kind === "low"
-                  ? t("seatsLow", { count: departure.available, seats })
-                  : t("seatsAvailable", { count: departure.available, seats });
             return (
               <li key={departure.id} className="flex">
                 <button
@@ -241,18 +236,10 @@ export function DeparturePicker({
                       {formatDepartureTime(departure.departsAt, locale)}
                     </span>
                   </time>
-                  {/* Round 4 AC-16: low seats in ink, never a red alarm; red stays for sold out. */}
-                  <span
-                    className={`text-small ${
-                      isSelected
-                        ? "text-surface"
-                        : state.kind === "low"
-                          ? "font-semibold text-ink"
-                          : "text-ink-muted"
-                    }`}
-                  >
-                    {seatText}
-                  </span>
+                  {/* Spec 0019 AC-5 (owner 2026-12-10): never a seat count; a full date says so. */}
+                  {state.kind === "sold_out" && (
+                    <span className="text-small text-ink-muted">{t("soldOut")}</span>
+                  )}
                 </button>
               </li>
             );
@@ -306,18 +293,33 @@ export function DeparturePicker({
             className={`text-small ${overLimit ? "font-semibold text-danger" : "text-ink-muted"}`}
           >
             {limit < platform.maxTravelersPerBooking
-              ? t("maxSeats", { count: limit, seats: formatNumber(limit, locale) })
+              ? t("noMoreSeats")
               : t("maxTravelers", { max: formatNumber(limit, locale) })}
           </p>
         )}
       </fieldset>
 
-      <div className={`flex flex-col gap-4 bg-muted ${footClassName}`}>
-        {totalPiasters !== null && (
-          <div className="flex flex-col gap-1 border-t border-ink-muted/20 pt-4">
-            <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="text-body font-semibold text-ink">{t("total")}</span>
-              <span className="flex flex-wrap items-baseline gap-x-2">
+      {bookingOpen && checkout && active && (
+        <TurnstileWidget
+          siteKey={checkout.siteKey}
+          action="reserve"
+          locale={locale}
+          onToken={setToken}
+          resetKey={resetKey}
+        />
+      )}
+
+      {/* Spec 0019 AC-8 (owner 2026-12-10): the Reserve box, one light blue box with the total on
+          the start side and Reserve Now in the primary colour on the end side, the fees, error, and
+          hint under it. At the top of the booking card from lg (visual order only: the tab order
+          stays dates, travelers, Reserve); the sticky foot of the phone sheet. The bot check sits
+          above it, outside the box, so the box never jumps. */}
+      <div className={`flex flex-col gap-3 bg-muted lg:order-first ${footClassName}`}>
+        <div className="flex items-center justify-between gap-4 rounded-card bg-sky p-4">
+          <div className="flex min-w-0 flex-col" aria-live="polite">
+            {totalPiasters !== null && (
+              <>
+                <span className="text-small text-ink-muted">{t("total")}</span>
                 <span
                   className="font-display text-h3 font-semibold tracking-display text-ink"
                   dir="ltr"
@@ -327,47 +329,36 @@ export function DeparturePicker({
                 <span className="text-small text-ink-muted">
                   {t("totalFor", { count: travelers, travelers: formatNumber(travelers, locale) })}
                 </span>
-              </span>
-            </p>
-            {fees.map((fee) => (
-              <p key={fee.label} className="text-small text-ink-muted">
-                {t.rich("feesOnSite", {
-                  amount: fee.amount,
-                  label: fee.label,
-                  name: (chunks) => (
-                    <span lang="en" dir="auto">
-                      {chunks}
-                    </span>
-                  ),
-                })}
-              </p>
-            ))}
+              </>
+            )}
           </div>
-        )}
-
-        {bookingOpen && checkout && active && (
-          <TurnstileWidget
-            siteKey={checkout.siteKey}
-            action="reserve"
-            locale={locale}
-            onToken={setToken}
-            resetKey={resetKey}
-          />
-        )}
-
+          <Button
+            variant="primary"
+            // Owner 2026-12-05: a tall Reserve button.
+            className="min-h-14 shrink-0 px-6 py-4 text-lead"
+            disabled={!canReserve}
+            pending={pending}
+            pendingLabel={t("reserving")}
+            onClick={reserve}
+          >
+            {t("reserve")}
+          </Button>
+        </div>
+        {totalPiasters !== null &&
+          fees.map((fee) => (
+            <p key={fee.label} className="text-small text-ink-muted">
+              {t.rich("feesOnSite", {
+                amount: fee.amount,
+                label: fee.label,
+                name: (chunks) => (
+                  <span lang="en" dir="auto">
+                    {chunks}
+                  </span>
+                ),
+              })}
+            </p>
+          ))}
         {error && <Notice tone="error">{reserveErrorMessage(tc, error, locale)}</Notice>}
-
-        <Button
-          variant="primary"
-          // Owner 2026-12-05: a taller Reserve button.
-          className="min-h-14 w-full py-4 text-lead"
-          disabled={!canReserve}
-          pending={pending}
-          pendingLabel={t("reserving")}
-          onClick={reserve}
-        >
-          {t("reserve")}
-        </Button>
         <p className="text-small text-ink-muted">
           {!bookingOpen
             ? t("hint")

@@ -63,6 +63,38 @@ describe("loadBookingPage", () => {
     });
   });
 
+  it("shows the newest cancellation request and counts them, never the reason (spec 0019 AC-13)", async () => {
+    db.queue(
+      "bookings",
+      row({
+        cancellation_requests: [
+          { status: "DECLINED", created_at: "2026-10-12T10:00:00Z", decline_note: "Too late" },
+          { status: "PENDING", created_at: "2026-10-13T10:00:00Z", decline_note: null },
+        ],
+      }),
+    );
+    const loaded = await loadBookingPage(REFERENCE, { linkToken: linkToken(subject) });
+    expect(loaded?.booking.cancellationRequest).toEqual({
+      status: "PENDING",
+      createdAt: "2026-10-13T10:00:00Z",
+      declineNote: null,
+    });
+    expect(loaded?.booking.cancellationRequestCount).toBe(2);
+    const columns = db.selects
+      .filter((read) => read.table === "bookings")
+      .map((read) => read.columns)
+      .join(" ");
+    // The tourist's reason is never read back for the page (only status, time, and the note).
+    expect(columns).toContain("cancellation_requests(status, created_at, decline_note)");
+  });
+
+  it("has no cancellation request when none was sent", async () => {
+    db.queue("bookings", row());
+    const loaded = await loadBookingPage(REFERENCE, { linkToken: linkToken(subject) });
+    expect(loaded?.booking.cancellationRequest).toBeNull();
+    expect(loaded?.booking.cancellationRequestCount).toBe(0);
+  });
+
   it("opens with the checkout cookie, and prefers it when both are present", async () => {
     db.queue("bookings", row());
     const loaded = await loadBookingPage(REFERENCE, {

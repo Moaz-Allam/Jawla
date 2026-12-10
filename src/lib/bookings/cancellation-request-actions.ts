@@ -1,0 +1,123 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { dbError } from "@/lib/db/errors";
+import { logger } from "@/lib/observability/logger";
+import { captureServerEvent } from "@/lib/observability/server-analytics";
+import { appOrigin } from "@/lib/site";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { touristBookingAccess } from "@/lib/tourists/queries";
+import { openBookingPage } from "./booking-page";
+import { rawClientAddress } from "./client-address";
+import { sendOpsAlert } from "./notifications";
+import { cancellationRequestSchema } from "./schemas";
+import { checkoutCookieName, viewCookieName } from "./tokens";
+
+// A tourist asks to cancel a confirmed booking (spec 0019 AC-12, AC-13, AC-15; owner decision
+// 2026-12-10: anyone who can open the booking page may ask). Access is checked exactly as the page
+// checks it, failed token checks counted (rule 9): the link or checkout token goes to the service
+// role writer with the booking it opened; a signed in tourist's own session goes to the account
+// writer, which decides in Postgres. Nothing changes on the booking until an admin confirms. The
+// team's alert and the event run after the commit; a failure is logged and never undoes the request.
+// The reason is never logged.
+
+export type CancellationRequestState = { ok: true } | { ok: false; code: string } | null;
+
+function text(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+type Written = { request_id: string; booking_id: string; created_at: string };
+
+export async function requestCancellation(
+  _previous: CancellationRequestState,
+  formData: FormData,
+): Promise<CancellationRequestState> {
+  const parsed = cancellationRequestSchema.safeParse({
+    reference: text(formData, "reference"),
+    reason: text(formData, "reason"),
+  });
+  if (!parsed.success) {
+    return { ok: false, code: parsed.error.issues[0]?.message ?? "invalid_reason" };
+  }
+  const { reference, reason } = parsed.data;
+
+  const jar = await cookies();
+  const opened = await openBookingPage(
+    reference,
+    {
+      linkToken: jar.get(viewCookieName(reference))?.value ?? null,
+      cookieToken: jar.get(checkoutCookieName(reference))?.value,
+    },
+    rawClientAddress(await headers()),
+  );
+
+  let via: "link" | "account";
+  let result: { data: Written[] | null; error: { code?: string; message?: string } | null };
+  if (opened) {
+    via = "link";
+    result = await createAdminClient()
+      .schema("api")
+      .rpc("request_cancellation_by_link", { p_booking_id: opened.booking.id, p_reason: reason });
+  } else if (await touristBookingAccess(reference)) {
+    via = "account";
+    const supabase = await createClient();
+    result = await supabase
+      .schema("api")
+      .rpc("request_my_cancellation", { p_reference: reference, p_reason: reason });
+  } else {
+    return { ok: false, code: "not_found" };
+  }
+
+  if (result.error) {
+    const known = dbError(result.error);
+    if (known) return { ok: false, code: known.code };
+    throw new Error(`requestCancellation failed (${result.error.code ?? "unknown"}).`);
+  }
+  const written = result.data?.[0];
+  if (!written) throw new Error("requestCancellation: the writer returned no row.");
+
+  await afterRequest(reference, written, via);
+  return { ok: true };
+}
+
+/** AC-15: the team's alert email and the product event; neither carries personal data. */
+async function afterRequest(reference: string, written: Written, via: "link" | "account") {
+  logger.info("booking.cancellation_requested", { reference, via });
+  try {
+    await sendOpsAlert(
+      {
+        reason: "cancellation_requested",
+        reference,
+        detail: null,
+        amount: null,
+        adminUrl: `${appOrigin()}/admin/bookings/${reference}`,
+      },
+      `${written.booking_id}:cancellation_request:${written.request_id}`,
+    );
+  } catch (error) {
+    logger.error("booking.cancellation_request_alert_failed", {
+      reference,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+  try {
+    const { data } = await createAdminClient()
+      .from("bookings")
+      .select("analytics_id")
+      .eq("id", written.booking_id)
+      .maybeSingle();
+    await captureServerEvent(
+      "cancellation_request_sent",
+      { analyticsId: data?.analytics_id ?? null, bookingId: written.booking_id },
+      { via },
+    );
+  } catch (error) {
+    logger.warn("booking.cancellation_request_event_failed", {
+      reference,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}

@@ -16,6 +16,9 @@ export type Database = {
               "already_refunded": boolean,"outcome": string,"refund_id": string,"refund_percent": number,"refunded_after_payout": boolean
             }[]
                            },
+"admin_decline_cancellation_request":
+{ Args: { "p_note": string,"p_request_id": string }; Returns: undefined
+                           },
 "admin_trip_departures":
 { Args: { "p_trip_id": string }; Returns: {
               "allocated_seats": number,"available_seats": number,"cancelled_at": string,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
@@ -107,6 +110,11 @@ export type Database = {
               "adults": number,"agency_name": string,"agency_name_ar": string,"children": number,"departs_at": string,"latest_refund_status": string,"reference": string,"status": string,"total_piasters": number,"trip_title": string
             }[]
                            },
+"my_details":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "full_name": string,"nationality": string,"phone": string
+            }[]
+                           },
 "my_tourist_email":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -124,6 +132,19 @@ export type Database = {
                            },
 "refund_requested":
 { Args: { "p_provider_refund_id": string,"p_refund_id": string }; Returns: undefined
+                           },
+"request_cancellation_by_link":
+{ Args: { "p_booking_id": string,"p_reason": string }; Returns: {
+              "booking_id": string,"created_at": string,"request_id": string
+            }[]
+                           },
+"request_my_cancellation":
+{ Args: { "p_reason": string,"p_reference": string }; Returns: {
+              "booking_id": string,"created_at": string,"request_id": string
+            }[]
+                           },
+"save_my_details":
+{ Args: { "p_full_name": string,"p_nationality": string,"p_phone": string }; Returns: undefined
                            },
 "trip_departures":
 { Args: { "p_cutoff_hours": number,"p_trip_id": string }; Returns: {
@@ -315,6 +336,25 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"cancellation_requests": {
+                  Row: {
+                    "booking_id": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decline_note": string | null,"id": string,"reason": string,"requester_user_id": string | null,"status": string,"via": string
+                  }
+                  Insert: {
+                    "booking_id": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_note"?: string | null,"id"?: string,"reason": string,"requester_user_id"?: string | null,"status"?: string,"via": string
+                  }
+                  Update: {
+                    "booking_id"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_note"?: string | null,"id"?: string,"reason"?: string,"requester_user_id"?: string | null,"status"?: string,"via"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cancellation_requests_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"departures": {
                   Row: {
                     "allocated_seats": number,"cancelled_at": string | null,"created_at": string,"created_by": string | null,"departs_at": string,"id": string,"status": string,"trip_id": string,"updated_at": string
@@ -492,6 +532,19 @@ isOneToOne: true
       referencedRelation: "agencies"
       referencedColumns: ["id"]
     }
+                  ]
+                },"tourist_details": {
+                  Row: {
+                    "full_name": string,"nationality": string,"phone": string,"updated_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "full_name": string,"nationality": string,"phone": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "full_name"?: string,"nationality"?: string,"phone"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"trip_media": {
                   Row: {

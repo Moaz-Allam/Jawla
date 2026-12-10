@@ -116,7 +116,7 @@ beforeEach(() => {
 });
 
 describe("every staff server action checks the database first (AC-18)", () => {
-  it("covers every staff action (positions 01 to 03, 06a, 07, 08a, 08b, 11, and G2)", () => {
+  it("covers every staff action (positions 01 to 03, 06a, 07, 08a, 08b, 11, G2, and spec 0019)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addAgencyMedia",
       "addBookingNote",
@@ -129,6 +129,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "createDestination",
       "createStaffUser",
       "createTrip",
+      "declineCancellationRequest",
       "deleteAgencyMedia",
       "deleteTrip",
       "deleteTripMedia",

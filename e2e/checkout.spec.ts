@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expireHold } from "./support/db";
-import { openTripDates } from "./support/payments";
+import { dateButtons, expectSeats, openTripDates } from "./support/payments";
 import { expectPath, freshAgencyLogin, pageAlert, seeded, signIn } from "./support/staff";
 import {
   addDeparture,
@@ -37,11 +37,18 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   });
   const visitor = await visitorContext.newPage();
 
-  // Brief test 1: 10 seats, a hold of 2 adults leaves 8.
+  // Brief test 1: 10 seats, a hold of 2 adults leaves 8. Spec 0019 AC-5: the page shows no seat
+  // count, so the numbers come from the public departures API the page itself reads.
+  await expectSeats(visitor, trip.slug, [10]);
   const dates = await openTripDates(visitor, trip.slug);
-  await dates.getByRole("button", { name: /10 seats available/ }).click();
+  await expect(visitor.locator("article")).not.toContainText(/seats? (available|left)/i);
+  await dateButtons(dates).first().click();
   await visitor.getByRole("button", { name: "More Adults" }).click();
+  // Spec 0019 AC-8: the Reserve box holds the total for the travelers and Reserve Now.
   const reserve = visitor.locator("#dates").getByRole("button", { name: "Reserve Now" });
+  const box = visitor.locator("#dates div").filter({ has: reserve }).last();
+  await expect(box).toContainText(/EGP\s3,000/);
+  await expect(box).toContainText("for 2 travelers");
   // AC-11: enabled once the Turnstile widget produced a token.
   await expect(reserve).toBeEnabled({ timeout: 20_000 });
   await reserve.click();
@@ -72,8 +79,7 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   await expect(form.getByText("Choose a nationality.")).toBeVisible();
   await expect(form.getByLabel("Traveler 2, adult")).toBeVisible();
 
-  await openTripDates(visitor, trip.slug);
-  await expect(dates.getByRole("button", { name: /8 seats available/ })).toBeVisible();
+  await expectSeats(visitor, trip.slug, [8]);
 
   // AC-14: the checkout page opens only in the browser that made the hold.
   const stranger = await browser.newContext({ viewport: PHONE });
@@ -83,7 +89,7 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   // Brief test 3 in Arabic: hold 3 more, let the 10 minutes pass, and the 3 seats come back.
   const datesAr = await openTripDates(visitor, trip.slug, "ar");
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
-  await datesAr.getByRole("button", { name: /8 مقاعد متاحة/ }).click();
+  await dateButtons(datesAr).first().click();
   await visitor.getByRole("button", { name: "زيادة البالغون" }).click();
   await visitor.getByRole("button", { name: "زيادة البالغون" }).click();
   const reserveAr = visitor.locator("#dates").getByRole("button", { name: "احجز الآن" });
@@ -94,16 +100,15 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("أدخل بياناتك");
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
-  await openTripDates(visitor, trip.slug, "ar");
-  await expect(datesAr.getByRole("button", { name: /5 مقاعد متاحة/ })).toBeVisible();
+  await expectSeats(visitor, trip.slug, [5]);
 
   expireHold(second);
   await visitor.goto(`/ar/checkout/${second}`);
   await expect(
     visitor.getByText("انتهت مدة حجز مقاعدك. يُرجى التحقق من التوفر مرة أخرى."),
   ).toBeVisible();
+  await expectSeats(visitor, trip.slug, [8]);
   await openTripDates(visitor, trip.slug, "ar");
-  await expect(datesAr.getByRole("button", { name: /8 مقاعد متاحة/ })).toBeVisible();
   await expect(pageAlert(visitor)).toHaveCount(0);
 
   await visitorContext.close();

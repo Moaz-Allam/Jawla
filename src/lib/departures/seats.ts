@@ -1,19 +1,12 @@
 import { platform } from "@/config/platform";
 
-// What a departure chip says (spec 0004 AC-7). Numbers come from the database only (rule 1); the
-// wording never invents urgency (rule 2): "Only N seats left" appears only when N really is small.
+// What a departure chip can do (spec 0004 AC-7). Numbers come from the database only (rule 1). Since
+// spec 0019 AC-5 (owner 2026-12-10) no page shows a seat count: a date is open or sold out.
 
-export type SeatState =
-  | { kind: "sold_out" }
-  | { kind: "low"; available: number }
-  | { kind: "available"; available: number };
+export type SeatState = { kind: "sold_out" } | { kind: "available"; available: number };
 
-export function seatState(
-  available: number,
-  lowThreshold: number = platform.lowSeatsThreshold,
-): SeatState {
+export function seatState(available: number): SeatState {
   if (available <= 0) return { kind: "sold_out" };
-  if (available <= lowThreshold) return { kind: "low", available };
   return { kind: "available", available };
 }
 

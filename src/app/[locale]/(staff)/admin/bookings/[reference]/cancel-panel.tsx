@@ -29,6 +29,7 @@ export function CancelPanel({
   refundAmount,
   alreadyRefunded,
   renderedAt,
+  defaultReason,
 }: {
   /** False once cancelled (or not yet paid); the outcome of a cancel made here still shows. */
   cancellable: boolean;
@@ -41,6 +42,8 @@ export function CancelPanel({
   alreadyRefunded: boolean;
   /** The server's clock when the page rendered: the same outcome on the server and in the browser. */
   renderedAt: string;
+  /** Spec 0019 AC-14: an open request's reason, filled in (the initiator is already "The tourist"). */
+  defaultReason?: string;
 }) {
   const t = useTranslations("admin.ops.cancel");
   const tStaff = useTranslations("staff");
@@ -110,7 +113,8 @@ export function CancelPanel({
         id={`cancel-reason-${bookingId}`}
         maxLength={CANCEL_REASON_MAX}
         required
-        lang="en"
+        defaultValue={defaultReason}
+        {...(defaultReason ? { dir: "auto" } : { lang: "en" })}
       />
       {lateCustomer && !alreadyRefunded && (
         <label className="flex min-h-11 items-center gap-3 text-body text-ink">

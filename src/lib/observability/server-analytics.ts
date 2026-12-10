@@ -25,7 +25,10 @@ function posthog(): PostHog | null {
 export async function captureServerEvent(
   event: Extract<
     AnalyticsEvent,
-    "payment_succeeded" | "booking_confirmed" | "cancellation_requested"
+    | "payment_succeeded"
+    | "booking_confirmed"
+    | "cancellation_requested"
+    | "cancellation_request_sent"
   >,
   who: { analyticsId: string | null; bookingId: string },
   properties: Properties = {},

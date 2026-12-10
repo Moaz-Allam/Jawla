@@ -61,12 +61,12 @@ const emailSchema = z
   .pipe(z.email("invalid_email"));
 
 /** `+` and the country code; spaces are ignored ("+20 100 123 4567" is fine). */
-const phoneSchema = z
+export const phoneSchema = z
   .string("invalid_phone")
   .transform((value) => value.replace(/\s+/g, ""))
   .pipe(z.string().regex(PHONE_PATTERN, "invalid_phone"));
 
-const nationalitySchema = z
+export const nationalitySchema = z
   .string("invalid_nationality")
   .trim()
   .toUpperCase()
@@ -104,3 +104,33 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return fields;
 }
+
+/** Spec 0019 AC-11: a signed in tourist's saved details (Settings), the checkout rules. */
+export const touristDetailsSchema = z.object({
+  fullName: fullNameSchema,
+  phone: phoneSchema,
+  nationality: nationalitySchema,
+});
+
+export type TouristDetails = z.output<typeof touristDetailsSchema>;
+
+export const CANCELLATION_REASON_MAX = 500;
+// The admin's cancel copies the reason; a system code would be read as one (spec 0009).
+const SYSTEM_REASONS = new Set([
+  "seats_unavailable",
+  "departure_unavailable",
+  "amount_mismatch",
+  "duplicate_payment",
+  "booking_cancelled",
+]);
+
+/** Spec 0019 AC-12, AC-13: a tourist's cancellation request from the booking page. */
+export const cancellationRequestSchema = z.object({
+  reference: referenceSchema,
+  reason: z
+    .string("invalid_reason")
+    .trim()
+    .min(1, "invalid_reason")
+    .max(CANCELLATION_REASON_MAX, "invalid_reason")
+    .refine((value) => !SYSTEM_REASONS.has(value.toLowerCase()), "invalid_reason"),
+});

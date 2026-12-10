@@ -77,7 +77,9 @@ test("admin adds a destination with an image and features a trip; tourists find 
   const card = visitor.getByRole("article").filter({ hasText: trip.title });
   await expect(card).toContainText("Featured");
   await expect(card).toContainText(/EGP\s1,500/);
-  await expect(card).toContainText("Only 3 seats left");
+  // Spec 0019 AC-4: the next date, never a seat count or the summary.
+  await expect(card).toContainText("Next date:");
+  await expect(card).not.toContainText(/seats? (available|left)/i);
   await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute(
     "content",
     "noindex, follow",

@@ -315,13 +315,11 @@ describe("card date line (AC-3)", () => {
     expect(dateLine(next({ departureId: null, departsAt: null, availableSeats: null }))).toEqual({
       kind: "soldOut",
     });
-    expect(dateLine(next({ availableSeats: 2 }), 3)).toMatchObject({
+    // Spec 0019 AC-4: the next date only, never a seat count.
+    expect(dateLine(next({ availableSeats: 2 }))).toEqual({
       kind: "next",
-      seats: 2,
-      low: true,
+      departsAt: next({}).departsAt,
     });
-    expect(dateLine(next({ availableSeats: 3 }), 3)).toMatchObject({ low: true });
-    expect(dateLine(next({ availableSeats: 4 }), 3)).toMatchObject({ low: false });
   });
 
   it("formats the day in Egypt time, with the year only when it differs", () => {

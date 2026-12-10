@@ -64,9 +64,15 @@ const GUARD_CODES = new Set([
   "outcome_changed",
   // spec 0012 (tourist accounts): a tourist's auth user can never get a staff row
   "tourist_account",
+  // spec 0019 (saved details and cancellation requests)
+  "not_allowed",
+  "forbidden",
+  "request_pending",
+  "too_many_requests",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {
+  cancellation_requests_one_pending: "request_pending",
   agencies_slug_key: "slug_taken",
   staff_members_agency_id_key: "agency_has_login",
   staff_members_email_key: "email_in_use",

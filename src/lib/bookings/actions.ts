@@ -9,15 +9,18 @@ import { logger } from "@/lib/observability/logger";
 import { type CheckoutLineItem, getPaymentProvider } from "@/lib/payments";
 import { isDeployment } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { type CheckoutAccount, loadCheckoutAccount, saveMyDetails } from "@/lib/tourists/details";
 import { localeTag } from "@/lib/trips/format";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
+import { applyCheckoutAccount } from "./account-details";
 import { addressKey, clientHash, rawClientAddress } from "./client-address";
 import { bookingPagePath, checkoutCancelUrl, checkoutPagePath, checkoutReturnUrl } from "./links";
 import { settleOpenPayment } from "./payment-flow";
 import { type CheckoutBooking, loadCheckoutBooking } from "./queries";
 import { consumeRateLimit, retryMinutes } from "./rate-limit";
 import {
+  type CheckoutDetails,
   type CheckoutDetailsInput,
   checkoutDetailsSchema,
   fieldErrors,
@@ -166,6 +169,39 @@ async function paymentOpenedMeanwhile(
   return Boolean(now && now.status === "PAYMENT_PENDING" && hasOpenPayment(now));
 }
 
+/**
+ * Spec 0019 AC-10: the signed in tourist, if any. Reading it never blocks a payment: when it fails,
+ * the checkout goes on as a guest's, with what the form sent.
+ */
+async function signedInAccount(): Promise<CheckoutAccount | null> {
+  try {
+    return await loadCheckoutAccount();
+  } catch (error) {
+    logger.warn("checkout.account_unavailable", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
+}
+
+/** AC-10: keeps the name, phone, and nationality for the next booking; a failure never stops Pay. */
+async function rememberDetails(details: CheckoutDetails) {
+  const lead = details.travelers[0];
+  if (!lead) return;
+  try {
+    const result = await saveMyDetails({
+      fullName: lead.fullName,
+      phone: details.phone,
+      nationality: details.nationality,
+    });
+    if (!result.ok) logger.warn("checkout.details_not_saved", { code: result.code });
+  } catch (error) {
+    logger.warn("checkout.details_not_saved", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
 function hasOpenPayment(booking: CheckoutBooking): boolean {
   return booking.payments.some((p) => p.status === "CREATED" || p.status === "PENDING");
 }
@@ -221,6 +257,10 @@ export async function payBooking(
     const fields = fieldErrors(parsed.error);
     return { ok: false, code: Object.values(fields)[0] ?? "invalid_input", fields };
   }
+  // Spec 0019 AC-10: a signed in tourist books with the account email, and with the saved name and
+  // nationality once there are any, whatever the form sent. A guest's checkout is unchanged.
+  const account = await signedInAccount();
+  const details = account ? applyCheckoutAccount(parsed.data, account) : parsed.data;
   // A second Pay in another tab while the first opened a payment: show the open payment.
   const toCheckoutPage = (b: CheckoutBooking) => ({
     ok: true as const,
@@ -248,10 +288,10 @@ export async function payBooking(
   const supabase = createAdminClient();
   const saved = await supabase.schema("api").rpc("checkout_save_details", {
     p_booking_id: booking.id,
-    p_email: parsed.data.email,
-    p_phone: parsed.data.phone,
-    p_nationality: parsed.data.nationality,
-    p_travelers: parsed.data.travelers.map((traveler) => ({
+    p_email: details.email,
+    p_phone: details.phone,
+    p_nationality: details.nationality,
+    p_travelers: details.travelers.map((traveler) => ({
       full_name: traveler.fullName,
       type: traveler.type,
     })),
@@ -262,6 +302,7 @@ export async function payBooking(
     }
     return refusal(saved.error, "payBooking (details)");
   }
+  if (account) await rememberDetails(details);
 
   // At most a few payment starts per address (card testing across bookings, G1 review 2026-10-11).
   const payLimit = await consumeRateLimit(
@@ -301,7 +342,7 @@ export async function payBooking(
       paymentId: payment.payment_id,
       lineItems: lineItems(booking),
       amount: { amountPiasters: payment.amount_piasters, currency: "EGP" },
-      customerEmail: parsed.data.email,
+      customerEmail: details.email,
       locale: booking.locale,
       returnUrl: checkoutReturnUrl(booking.reference, booking.locale),
       cancelUrl: checkoutCancelUrl(

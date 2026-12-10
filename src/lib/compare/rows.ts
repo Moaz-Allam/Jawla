@@ -1,7 +1,6 @@
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import type { PublicDeparture } from "@/lib/departures/queries";
-import { seatState } from "@/lib/departures/seats";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { type ContentLang, destinationName, tripText } from "@/lib/discovery/localized";
@@ -69,7 +68,7 @@ export type CompareCell =
     }
   | { type: "link"; text: string; href: string; content?: boolean }
   | { type: "lines"; lines: CompareLine[]; more?: { text: string; href: string } }
-  | { type: "dates"; items: { iso: string; day: string; time: string; seats: string }[] };
+  | { type: "dates"; items: { iso: string; day: string; time: string }[] };
 
 export type CompareRow = { id: string; label: string; cells: CompareCell[]; note?: string };
 
@@ -77,15 +76,6 @@ const text = (value: string, content = false): CompareCell => ({
   type: "lines",
   lines: [{ text: value, content }],
 });
-
-function seatsText(available: number, locale: AppLocale, t: Translate): string {
-  const state = seatState(available);
-  if (state.kind === "sold_out") return t("trip.dates.soldOut");
-  const values = { count: state.available, seats: formatNumber(state.available, locale) };
-  return state.kind === "low"
-    ? t("trip.dates.seatsLow", values)
-    : t("trip.dates.seatsAvailable", values);
-}
 
 function inclusionText(value: Inclusion, t: Translate): CompareCell {
   if (value === "included") return text(t("compare.included"));
@@ -108,34 +98,23 @@ export function buildCompareRows(
   const hours = platform.freeCancellationHoursBeforeDeparture;
   const notStated = () => text(t("compare.notStated"));
 
-  const dateCells = trips.map((_trip, index): { dates: CompareCell; now: CompareCell } => {
+  // Spec 0019 AC-6 (owner 2026-12-10): the next dates with a free seat, never a seat count, and no
+  // "Current availability" row; a trip with every date full reads "Sold out".
+  const dateCells = trips.map((_trip, index): CompareCell => {
     const result = dates[index];
-    if (!result || result.failed) {
-      const unavailable = text(t("compare.datesUnavailable"));
-      return { dates: unavailable, now: unavailable };
-    }
-    if (result.rows.length === 0) {
-      const none = text(t("discovery.card.noDates"));
-      return { dates: none, now: none };
-    }
+    if (!result || result.failed) return text(t("compare.datesUnavailable"));
+    if (result.rows.length === 0) return text(t("discovery.card.noDates"));
     const open = result.rows
       .filter((row) => row.available > 0)
       .slice(0, platform.compareDatesShown);
-    if (open.length === 0) {
-      const soldOut = text(t("discovery.card.soldOut"));
-      return { dates: soldOut, now: soldOut };
-    }
+    if (open.length === 0) return text(t("discovery.card.soldOut"));
     return {
-      dates: {
-        type: "dates",
-        items: open.map((row) => ({
-          iso: row.departsAt,
-          day: formatDepartureDay(row.departsAt, locale),
-          time: formatDepartureTime(row.departsAt, locale),
-          seats: seatsText(row.available, locale, t),
-        })),
-      },
-      now: text(seatsText(open[0]!.available, locale, t)),
+      type: "dates",
+      items: open.map((row) => ({
+        iso: row.departsAt,
+        day: formatDepartureDay(row.departsAt, locale),
+        time: formatDepartureTime(row.departsAt, locale),
+      })),
     };
   });
 
@@ -295,13 +274,8 @@ export function buildCompareRows(
     {
       id: "dates",
       label: t("compare.rows.dates"),
-      cells: dateCells.map((cell) => cell.dates),
+      cells: dateCells,
       note: t("trip.dates.egyptTime"),
-    },
-    {
-      id: "availability",
-      label: t("compare.rows.availability"),
-      cells: dateCells.map((cell) => cell.now),
     },
   ];
 }

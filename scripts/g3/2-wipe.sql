@@ -12,7 +12,8 @@
 -- own audit and auth log entries, destinations, site settings, exchange rates, database jobs, Vault
 -- secrets, and the schema. Goes: every other auth user (agency logins and tourist accounts, with their
 -- sessions and identities), agencies and everything under them, trips, departures, bookings,
--- payments, refunds, settlements, notes, rate limits, and every other audit and auth log entry. One
+-- payments, refunds, settlements, notes, cancellation requests, saved tourist details (with their
+-- accounts), rate limits, and every other audit and auth log entry. One
 -- audit entry records the wipe with its counts.
 --
 -- Files are not removed here (Supabase refuses SQL deletes on storage): see
@@ -51,6 +52,8 @@ union all select 'agencies', (select count(*) from public.agencies)
 union all select 'trips', (select count(*) from public.trips)
 union all select 'departures', (select count(*) from public.departures)
 union all select 'bookings', (select count(*) from public.bookings)
+union all select 'cancellation_requests', (select count(*) from public.cancellation_requests)
+union all select 'tourist_details', (select count(*) from public.tourist_details)
 union all select 'payments', (select count(*) from public.payments)
 union all select 'refunds', (select count(*) from public.refunds)
 union all select 'settlements', (select count(*) from public.settlements)
@@ -73,6 +76,7 @@ truncate table
   public.payment_events,
   public.refunds,
   public.settlements,
+  public.cancellation_requests,
   public.booking_notes,
   public.booking_travelers,
   public.payments,

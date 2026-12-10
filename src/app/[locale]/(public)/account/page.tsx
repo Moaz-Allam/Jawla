@@ -7,23 +7,28 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CurrencyPicker } from "@/components/fx/currency-picker";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
+import { DetailsForm } from "@/components/tourists/details-form";
 import { EmailLanguageForm } from "@/components/tourists/email-language-form";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { brand } from "@/config/brand";
+import { platform } from "@/config/platform";
 import { redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { commonCountryOptions, countryOptions } from "@/lib/bookings/countries";
 import { displayContext } from "@/lib/fx/display";
 import { localePath } from "@/lib/site";
 import { loadAccountLocale } from "@/lib/tourists/account";
 import { deleteMyAccount, signOutEverywhere } from "@/lib/tourists/account-actions";
+import { loadMyDetails } from "@/lib/tourists/details";
 import { signInPath } from "@/lib/tourists/paths";
 import { getTouristSession } from "@/lib/tourists/queries";
 import { localeTag } from "@/lib/trips/format";
 
 type Props = { params: Promise<{ locale: string }> };
 
-// Settings (spec 0016 AC-5 to AC-9): the account email (read only), the email language, the display
-// currency (kept on the account), sign out everywhere, and delete account. Signed out, or a tourist
+// Settings (spec 0016 AC-5 to AC-9): the account email (read only), the saved checkout details (spec
+// 0019 AC-11), the email language, the display currency (kept on the account), sign out everywhere,
+// and delete account. Signed out, or a tourist
 // the database no longer counts: to `/sign-in`, which comes back here. Any other session goes to
 // /staff. Every action runs with the tourist's own session. Never indexed.
 
@@ -71,7 +76,13 @@ export default async function AccountPage({ params }: Props) {
   }
 
   const t = await getTranslations({ locale, namespace: "touristAccount.settings" });
-  const [savedLocale, { chosen }] = await Promise.all([loadAccountLocale(), displayContext()]);
+  const tc = await getTranslations({ locale, namespace: "checkout" });
+  const [savedLocale, { chosen }, details] = await Promise.all([
+    loadAccountLocale(),
+    displayContext(),
+    loadMyDetails(),
+  ]);
+  const countries = countryOptions(locale);
   const currencyName =
     new Intl.DisplayNames(localeTag(locale), { type: "currency" }).of(chosen) ?? chosen;
 
@@ -91,6 +102,32 @@ export default async function AccountPage({ params }: Props) {
           >
             {session.email}
           </p>
+        </Section>
+
+        <Section heading={t("detailsHeading")} intro={t("detailsIntro")}>
+          {!details && <p className="text-small text-ink">{t("detailsNone")}</p>}
+          <DetailsForm
+            saved={details}
+            countries={countries}
+            commonCountries={commonCountryOptions(countries, platform.commonNationalities)}
+            labels={{
+              fullName: tc("form.fullName"),
+              phone: tc("form.phone"),
+              phoneHint: tc("form.phoneHint"),
+              nationality: tc("form.nationality"),
+              nationalityPlaceholder: tc("form.nationalityPlaceholder"),
+              nationalityCommon: tc("form.nationalityCommon"),
+              nationalityAll: tc("form.nationalityAll"),
+              save: tc("form.save"),
+              saved: t("detailsSaved"),
+              errors: {
+                invalid_name: tc("errors.invalid_name"),
+                invalid_phone: tc("errors.invalid_phone"),
+                invalid_nationality: tc("errors.invalid_nationality"),
+                unavailable: t("errors.unavailable"),
+              },
+            }}
+          />
         </Section>
 
         <Section heading={t("languageHeading")} intro={t("languageIntro")}>
