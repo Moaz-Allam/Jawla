@@ -983,7 +983,9 @@ in `project-overview.md` §6).*
   2026-12-10 (CI green, e2e 58 passed) and checked live. Third round (owner, same day): the
   destinations row without a scrollbar, with previous and next arrow buttons (`ScrollRow`); no price
   block at the top of the booking card, so each travelers row carries its price per person (rule 2:
-  the child price stays visible).
+  the child price stays visible); the header Menu back below 1280px (`SiteMenu`, in the place of the
+  phone search icon, measured on the live site at 390px first: 9px were free beside the search
+  icon on trip pages).
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

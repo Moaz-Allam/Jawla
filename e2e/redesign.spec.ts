@@ -79,14 +79,13 @@ test("destinations, about, and contact pages render in both languages without si
   }
 });
 
-// Owner 2026-12-05: the header Menu is gone; from 1280 pixels the header lists the pages itself
-// (the logo goes home; spec 0016 AC-1: "Sign in" replaced "Find a trip"), and phones reach them
-// through the footer.
+// Owner 2026-12-05: from 1280 pixels the header lists the pages itself (the logo goes home; spec
+// 0016 AC-1: "Sign in" replaced "Find a trip"); no Menu there.
 test("the header links reach every customer page on wide screens", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const banner = page.getByRole("banner");
-  await expect(banner.locator("summary", { hasText: "Menu" })).toHaveCount(0);
+  await expect(banner.getByRole("button", { name: "Menu" })).toBeHidden();
   const nav = banner.getByRole("navigation", { name: "Site pages" });
   for (const name of ["Destinations", "Agencies", "Compare", "About", "Contact"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
@@ -98,4 +97,40 @@ test("the header links reach every customer page on wide screens", async ({ page
   );
   await nav.getByRole("link", { name: "Contact", exact: true }).click();
   await expect(page).toHaveURL(/\/contact$/);
+});
+
+// Owner 2026-12-10: below 1280 pixels the Menu is back, in the place of the phone search icon: it
+// opens search trips and every page the wide header lists, and the header still fits 390 pixels.
+test("the phone Menu reaches search and every customer page", async ({ page }) => {
+  for (const [path, names, menu] of [
+    ["/contact", ["Destinations", "Agencies", "Compare", "About", "Contact"], "Menu"],
+    ["/ar/about", ["الوجهات", "الوكالات", "المقارنة", "من نحن", "تواصل معنا"], "القائمة"],
+  ] as const) {
+    await page.goto(path);
+    const banner = page.getByRole("banner");
+    const button = banner.getByRole("button", { name: menu });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    const list = banner.getByRole("navigation", { name: /Site pages|صفحات الموقع/ });
+    await expect(list.getByRole("link")).toHaveCount(names.length + 1);
+    for (const name of names) {
+      await expect(list.getByRole("link", { name, exact: true })).toBeVisible();
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+  }
+  await page.getByRole("banner").getByRole("button", { name: "القائمة" }).click();
+  await page
+    .getByRole("banner")
+    .getByRole("navigation", { name: "صفحات الموقع" })
+    .getByRole("link", { name: "الوجهات", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/ar\/destinations$/);
+  await page.getByRole("banner").getByRole("button", { name: "القائمة" }).click();
+  await page.getByRole("link", { name: "ابحث عن رحلات" }).click();
+  await expect(page).toHaveURL(/\/ar\/trips$/);
 });

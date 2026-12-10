@@ -129,10 +129,11 @@ values are used, never its photos, illustrations, copy, reviews, or figures (rul
     page and agency profile. Legal pages use the solid header with a `section` h1.
   - *Checkout*: `PublicHeader variant="checkout"` (logo and language only), `CheckoutSteps`, no
     footer navigation. Checkout, payment return, booking.
-- **One header:** `PublicHeader` everywhere, same items in the same order, full width, no Menu
-  (owner 2026-12-05); overlay only over a full photo hero, where it sticks (solid) once the hero has
-  scrolled away and only then shows its search. Elsewhere it is sticky from the start. Page links show
-  from 1280px; the currency picker shows at every width, so nothing scrolls sideways.
+- **One header:** `PublicHeader` everywhere, same items in the same order, full width; overlay only
+  over a full photo hero, where it sticks (solid) once the hero has scrolled away and only then shows
+  its search. Elsewhere it is sticky from the start. Page links show from 1280px; below that the Menu
+  (`SiteMenu`, back by the owner 2026-12-10) holds search and the same pages. The currency picker
+  shows at every width, so nothing scrolls sideways; measure the header at 390px before adding to it.
 - **Type scale:** only the tokens (`text-display*`, `text-section*`, `text-h3*`, `text-lead`,
   `text-body`, `text-small`, `text-mega*`) and `tracking-display` on customer pages; no raw
   `text-sm`/`text-xl`, pixel sizes, or custom tracking.

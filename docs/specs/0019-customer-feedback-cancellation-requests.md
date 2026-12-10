@@ -114,7 +114,10 @@ only rule for the booking page (item 9).
     carries its price per person after its age range ("Age 12 and over · EGP 9,800 each"), so the
     child price stays visible (rule 2), and the mandatory fees stay under the total. The currency
     estimate shows on phones, cards, the listing, and compare, no longer on the desktop trip page;
-  - "More trips in <destination>" uses the trip page's width and side padding.
+  - "More trips in <destination>" uses the trip page's width and side padding;
+  - third round: the header Menu is back below 1280px (spec 0013 AC-24 amended), a three line
+    button in the place of the phone search icon (search trips is its first item), so the header
+    keeps its width at 390px.
 
 ## Acceptance criteria
 
