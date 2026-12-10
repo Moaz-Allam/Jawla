@@ -17,8 +17,11 @@ export const platform = {
   refundDaysEstimate: 14,
   /** Online sales for a departure close this long before it leaves (spec 0004 AC-7). */
   bookingCutoffHours: 24,
-  /** "Only N seats left" from this many seats down (AC-7); above it, "N seats available". */
-  lowSeatsThreshold: 3,
+  /**
+   * Cancellation requests a tourist may send per booking (spec 0019 AC-12, AC-13). The database
+   * enforces the same number in `private.create_cancellation_request` (`too_many_requests`).
+   */
+  cancellationRequestsPerBooking: 3,
   /**
    * The checkout nationality select's "Most chosen" group, in this order (spec 0013 round 4, AC-18):
    * Egypt and its main tourist source markets. The owner may edit the list.

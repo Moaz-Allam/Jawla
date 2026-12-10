@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { platform } from "@/config/platform";
 import { commonCountryOptions, countryOptions, isCountryCode } from "./countries";
-import { checkoutDetailsSchema, fieldErrors, startCheckoutSchema } from "./schemas";
+import {
+  cancellationRequestSchema,
+  checkoutDetailsSchema,
+  fieldErrors,
+  startCheckoutSchema,
+  touristDetailsSchema,
+} from "./schemas";
 import { displayStatus, isHoldActive } from "./status";
 
 // Spec 0004 AC-13, AC-15, AC-16: tourist input rules (the database checks again) and the derived
@@ -149,5 +155,88 @@ describe("displayStatus", () => {
   it("never labels a confirmed booking Expired", () => {
     expect(displayStatus("CONFIRMED", "2026-10-01T00:00:00Z", now)).toBe("CONFIRMED");
     expect(isHoldActive("CONFIRMED", "2026-10-11T00:00:00Z", now)).toBe(false);
+  });
+});
+
+describe("touristDetailsSchema (spec 0019 AC-11)", () => {
+  it("keeps the checkout rules and normalizes the same way", () => {
+    expect(
+      touristDetailsSchema.parse({
+        fullName: "  Mona Adel ",
+        phone: "+20 100 123 4567",
+        nationality: "eg",
+      }),
+    ).toEqual({ fullName: "Mona Adel", phone: "+201001234567", nationality: "EG" });
+  });
+
+  it("returns each wrong field with the checkout's code", () => {
+    const result = touristDetailsSchema.safeParse({ fullName: "", phone: "0100", nationality: "" });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(fieldErrors(result.error)).toEqual({
+      fullName: "invalid_name",
+      phone: "invalid_phone",
+      nationality: "invalid_nationality",
+    });
+  });
+});
+
+describe("cancellationRequestSchema (spec 0019 AC-12)", () => {
+  const reference = "BK-7KQ2MX";
+
+  it("trims the reason and normalizes line endings", () => {
+    expect(
+      cancellationRequestSchema.parse({ reference, reason: "  My plans changed\r\n " }),
+    ).toEqual({
+      reference,
+      reason: "My plans changed",
+    });
+  });
+
+  it("refuses an empty, too long, or system code reason as invalid_reason", () => {
+    for (const reason of ["", "   ", "x".repeat(501), "seats_unavailable", "booking_cancelled"]) {
+      const result = cancellationRequestSchema.safeParse({ reference, reason });
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.error.issues[0]?.message).toBe("invalid_reason");
+    }
+    expect(
+      cancellationRequestSchema.safeParse({ reference, reason: "x".repeat(500) }).success,
+    ).toBe(true);
+  });
+
+  it("refuses a malformed reference", () => {
+    expect(cancellationRequestSchema.safeParse({ reference: "nope", reason: "ok" }).success).toBe(
+      false,
+    );
+  });
+
+  it("counts a line break as one character, as the text box does, and turns tabs into spaces", () => {
+    const crlf = String.fromCharCode(13, 10);
+    const lines = `${"x".repeat(249)}${crlf}${"y".repeat(250)}`;
+    const parsed = cancellationRequestSchema.safeParse({ reference, reason: lines });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.reason).toHaveLength(500);
+    expect(
+      cancellationRequestSchema.parse({
+        reference,
+        reason: `Plans${String.fromCharCode(9)}changed`,
+      }).reason,
+    ).toBe("Plans changed");
+  });
+
+  it("refuses hidden characters: controls and bidi overrides or isolates (security review)", () => {
+    for (const code of [0x07, 0x1b, 0x85, 0x202a, 0x202e, 0x2066, 0x2069]) {
+      const reason = `Plans${String.fromCodePoint(code)}changed`;
+      const result = cancellationRequestSchema.safeParse({ reference, reason });
+      expect(result.success, `U+${code.toString(16)}`).toBe(false);
+      if (!result.success) expect(result.error.issues[0]?.message).toBe("invalid_reason");
+    }
+    // Arabic text and the right-to-left mark stay allowed.
+    expect(
+      cancellationRequestSchema.safeParse({
+        reference,
+        reason: `تغيّرت خططي${String.fromCodePoint(0x200f)}`,
+      }).success,
+    ).toBe(true);
   });
 });

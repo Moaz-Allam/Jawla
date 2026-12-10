@@ -81,10 +81,7 @@ test("support links carry the trip or booking, and every brief §38 browser even
 
   // Checkout started, then abandoned by Cancel (AC-5); the checkout page links support with the
   // reference (AC-2).
-  const abandoned = await reserve(visitor, trip.slug, {
-    adults: 1,
-    seatsLabel: /10 seats available/,
-  });
+  const abandoned = await reserve(visitor, trip.slug, { adults: 1, seats: 10 });
   await expectOneEvent("checkout_started", { booking_reference: abandoned, trip_id: tripId });
   expect(await supportMessage(visitor.getByRole("link", { name: "Contact support" }))).toContain(
     abandoned,
@@ -96,16 +93,19 @@ test("support links carry the trip or booking, and every brief §38 browser even
 
   // Payment attempted, sent by beacon right before the provider page (AC-5); the booking page links
   // support with the reference once confirmed (AC-2).
-  const paid = await reserve(visitor, trip.slug, { adults: 1, seatsLabel: /10 seats available/ });
+  const paid = await reserve(visitor, trip.slug, { adults: 1, seats: 10 });
   await fillDetails(visitor, ["Mona Adel"]);
   await payAndOpenProvider(visitor);
   await expectOneEvent("payment_attempted", { booking_reference: paid, distinct_id: visitorId });
   await providerAction(visitor, "Pay");
   await expectPath(visitor, `/bookings/${paid}`);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Booking confirmed");
-  expect(await supportMessage(visitor.getByRole("link", { name: "Contact support" }))).toContain(
-    paid,
-  );
+  // What happens next, and beside the cancellation request (spec 0019 AC-13): both carry it.
+  const bookingSupport = visitor.getByRole("link", { name: "Contact support" });
+  await expect(bookingSupport).toHaveCount(2);
+  for (const link of await bookingSupport.all()) {
+    expect(await supportMessage(link)).toContain(paid);
+  }
 
   // A cancelled booking (the cancellation page until position 10) still links support (AC-2).
   markBookingCancelled(paid);

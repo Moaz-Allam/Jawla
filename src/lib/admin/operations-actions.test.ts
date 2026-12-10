@@ -64,7 +64,8 @@ vi.mock("@/lib/observability/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-const { addBookingNote, cancelBooking, updateSettlements } = await import("./operations-actions");
+const { addBookingNote, cancelBooking, declineCancellationRequest, updateSettlements } =
+  await import("./operations-actions");
 
 function form(values: Record<string, string | string[]>): FormData {
   const data = new FormData();
@@ -252,5 +253,52 @@ describe("cancelBooking (AC-11 to AC-13)", () => {
     });
     expect(requestRefund).not.toHaveBeenCalled();
     expect(sendBookingEmails).not.toHaveBeenCalled();
+  });
+});
+
+describe("declineCancellationRequest (spec 0019 AC-14)", () => {
+  const REQUEST = "c0000000-0000-4000-8000-000000000001";
+
+  it("declines through the database function with the trimmed note", async () => {
+    state.rpcResult = null;
+    const result = await declineCancellationRequest(
+      null,
+      form({ requestId: REQUEST, note: "  The departure is tomorrow; we can't refund now.\r\n " }),
+    );
+    expect(rpc).toHaveBeenCalledWith("admin_decline_cancellation_request", {
+      p_request_id: REQUEST,
+      p_note: "The departure is tomorrow; we can't refund now.",
+    });
+    expect(result).toEqual({ ok: true, data: undefined });
+  });
+
+  it("refuses an empty or too long note, or a bad id, before the database", async () => {
+    expect(await declineCancellationRequest(null, form({ requestId: REQUEST, note: " " }))).toEqual(
+      {
+        ok: false,
+        code: "invalid_reason",
+      },
+    );
+    expect(
+      await declineCancellationRequest(null, form({ requestId: REQUEST, note: "x".repeat(501) })),
+    ).toEqual({ ok: false, code: "invalid_reason" });
+    expect(await declineCancellationRequest(null, form({ requestId: "nope", note: "No" }))).toEqual(
+      { ok: false, code: "not_found" },
+    );
+    // A bidi override in the note (security review 2026-12-10).
+    expect(
+      await declineCancellationRequest(
+        null,
+        form({ requestId: REQUEST, note: `No${String.fromCodePoint(0x202e)}te` }),
+      ),
+    ).toEqual({ ok: false, code: "invalid_reason" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes on the database's refusal for a request no longer open", async () => {
+    state.rpcError = { code: "P0001", message: "invalid_state" };
+    expect(
+      await declineCancellationRequest(null, form({ requestId: REQUEST, note: "No" })),
+    ).toMatchObject({ ok: false, code: "invalid_state" });
   });
 });

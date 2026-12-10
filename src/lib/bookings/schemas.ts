@@ -61,12 +61,12 @@ const emailSchema = z
   .pipe(z.email("invalid_email"));
 
 /** `+` and the country code; spaces are ignored ("+20 100 123 4567" is fine). */
-const phoneSchema = z
+export const phoneSchema = z
   .string("invalid_phone")
   .transform((value) => value.replace(/\s+/g, ""))
   .pipe(z.string().regex(PHONE_PATTERN, "invalid_phone"));
 
-const nationalitySchema = z
+export const nationalitySchema = z
   .string("invalid_nationality")
   .trim()
   .toUpperCase()
@@ -104,3 +104,56 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return fields;
 }
+
+/** Spec 0019 AC-11: a signed in tourist's saved details (Settings), the checkout rules. */
+export const touristDetailsSchema = z.object({
+  fullName: fullNameSchema,
+  phone: phoneSchema,
+  nationality: nationalitySchema,
+});
+
+export type TouristDetails = z.output<typeof touristDetailsSchema>;
+
+export const CANCELLATION_REASON_MAX = 500;
+// A system code is never a reason (refund reasons use them; spec 0009).
+const SYSTEM_REASONS = new Set([
+  "seats_unavailable",
+  "departure_unavailable",
+  "amount_mismatch",
+  "duplicate_payment",
+  "booking_cancelled",
+]);
+
+const range = (from: number, to: number) =>
+  `${String.fromCodePoint(from)}-${String.fromCodePoint(to)}`;
+/**
+ * Spec 0019 (security review 2026-12-10): what a request reason or decline note may not hold. Control
+ * characters but the line break, and the bidi overrides and isolates (U+202A to U+202E, U+2066 to
+ * U+2069) that could make the admin view read differently from what was sent. The same set as
+ * `private.has_hidden_characters`; built from code points so no invisible character is in this file.
+ */
+export const HIDDEN_TEXT = new RegExp(
+  `[${range(0x01, 0x09)}${range(0x0b, 0x1f)}${range(0x7f, 0x9f)}${range(0x202a, 0x202e)}${range(0x2066, 0x2069)}]`,
+  "u",
+);
+
+/** Line breaks as a browser sends them (CRLF) become LF and tabs spaces, then the text is trimmed. */
+export function plainText(value: string): string {
+  return value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").trim();
+}
+
+/** Spec 0019 AC-12, AC-13: a tourist's cancellation request from the booking page. */
+export const cancellationRequestSchema = z.object({
+  reference: referenceSchema,
+  reason: z
+    .string("invalid_reason")
+    .transform(plainText)
+    .pipe(
+      z
+        .string()
+        .min(1, "invalid_reason")
+        .max(CANCELLATION_REASON_MAX, "invalid_reason")
+        .refine((value) => !HIDDEN_TEXT.test(value), "invalid_reason")
+        .refine((value) => !SYSTEM_REASONS.has(value.toLowerCase()), "invalid_reason"),
+    ),
+});

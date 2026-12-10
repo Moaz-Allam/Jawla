@@ -10,12 +10,12 @@ import { dateLine, formatCardDate, type NextDeparture } from "@/lib/discovery/ca
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { destinationName, tripText } from "@/lib/discovery/localized";
 import { type ListingTrip, priceUnit } from "@/lib/discovery/listing";
-import { durationMessage, formatEgp, formatNumber } from "@/lib/trips/format";
+import { durationMessage, formatEgp } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 
 // One trip in a list (spec 0005 AC-2, AC-3): cover, Featured mark, destination and agency, title,
-// duration, the EGP price with its unit and the on site fees line, and the next open date with real
-// seats. The whole card is one link (the title's link stretches over it). Facts only: no rating,
+// duration, the EGP price with its unit and the on site fees line, and the next open date (spec 0019
+// AC-4, owner 2026-12-10: no summary and no seat count on cards). The whole card is one link (the title's link stretches over it). Facts only: no rating,
 // booked count, or wishlist (rule 2). The plain Verified Provider mark sits in the agency line, never
 // on the image corner (spec 0006 slice 08b, AC-18). Look (spec 0013): a `muted` card with the photo
 // inset in `rounded-media`, a butter Featured pill, the price in the display face; the card lifts 2px
@@ -70,7 +70,7 @@ export async function TripCard({
   return (
     // Spec 0013: the reference's tour card (its export): muted ground, 30px corners, the photo full width on
     // top with a white category pill 30px from its corner, a 30px body with 24px gaps, a dashed line,
-    // and the price row with a dark duration pill. Leal's facts (agency, fees, next date and seats)
+    // and the price row with a dark duration pill. Leal's facts (agency, fees, next date)
     // sit in the body; the title's link covers the card.
     <article
       className={`group relative flex min-h-132.5 flex-col justify-between overflow-hidden rounded-card bg-muted transition-transform duration-300 motion-safe:hover:-translate-y-0.5 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-primary ${className}`}
@@ -124,15 +124,6 @@ export async function TripCard({
               {text.title.text}
             </Link>
           </Heading>
-          {text.summary && (
-            <p
-              lang={text.summary.lang}
-              dir="auto"
-              className="line-clamp-2 text-body text-ink-muted"
-            >
-              {text.summary.text}
-            </p>
-          )}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-muted">
             <span lang={locale === "ar" && trip.agency.nameAr ? "ar" : "en"} dir="auto">
               {agencyDisplayName(trip.agency, locale)}
@@ -142,21 +133,10 @@ export async function TripCard({
           {!datesUnavailable && (
             <p className="flex items-center gap-1.5 text-small">
               <CalendarIcon className="size-4 text-ink-muted" />
+              {/* Spec 0019 AC-4 (owner 2026-12-10): the date only, never a seat count. */}
               {line.kind === "next" ? (
                 <span className="text-ink">
                   {t("nextDate", { date: formatCardDate(line.departsAt, locale) })}
-                  <span aria-hidden="true"> · </span>
-                  <span className={line.low ? "font-semibold text-danger" : "text-ink-muted"}>
-                    {line.low
-                      ? t("seatsLow", {
-                          count: line.seats,
-                          seats: formatNumber(line.seats, locale),
-                        })
-                      : t("seatsAvailable", {
-                          count: line.seats,
-                          seats: formatNumber(line.seats, locale),
-                        })}
-                  </span>
                 </span>
               ) : (
                 <span className="text-ink-muted">

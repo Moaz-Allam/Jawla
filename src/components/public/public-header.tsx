@@ -19,7 +19,7 @@ const STUCK_TONE =
 
 /**
  * Public page header (spec 0003; search from spec 0005 AC-19; look from spec 0013). Owner 2026-12-05
- * (replacing round 4's Menu button): the logo, page links (from 1280px), search, currency, the
+ * (replacing round 4's Menu button): the logo with the tagline under it (spec 0019 AC-2), page links (from 1280px), search, currency, the
  * language switch, and the account control (spec 0016 AC-1: "Sign in", or the profile menu with My
  * bookings, which replaced the "Find a trip" pill and the My bookings link), across the full
  * width. `overlay` sits in
@@ -41,6 +41,7 @@ export async function PublicHeader({
   const site = variant === "site";
   const ts = await getTranslations({ locale, namespace: "discovery.header" });
   const t = await getTranslations({ locale, namespace: "trip.header" });
+  const th = await getTranslations({ locale, namespace: "home" });
   const tone = overlay
     ? `text-surface hover:bg-surface/15 ${FOCUS} focus-visible:outline-surface ${STUCK_TONE}`
     : `text-ink hover:bg-muted ${FOCUS} focus-visible:outline-primary`;
@@ -49,14 +50,23 @@ export async function PublicHeader({
   return (
     <HeaderShell overlay={overlay} sticky={site}>
       <div className="flex w-full items-center justify-between gap-4 px-5 py-3 md:px-7.5 xl:px-10">
-        <div className="flex items-center gap-6">
-          <Link
-            href="/"
-            aria-label={t("homeLabel", { brand: brand.name[locale] })}
-            className={`inline-flex min-h-11 items-center rounded-control ${FOCUS} ${overlay ? "text-surface focus-visible:outline-surface group-data-[stuck]/header:text-primary group-data-[stuck]/header:focus-visible:outline-primary" : "text-primary focus-visible:outline-primary"}`}
-          >
-            <Logo className="h-7" />
-          </Link>
+        <div className="flex min-w-0 items-center gap-6">
+          {/* Spec 0019 AC-2 (owner 2026-12-10): the tagline under the logo, outside the home link so
+              the link's name stays "Leal home"; it wraps on phones instead of widening the page. */}
+          <div className="flex min-w-0 flex-col items-start">
+            <Link
+              href="/"
+              aria-label={t("homeLabel", { brand: brand.name[locale] })}
+              className={`inline-flex min-h-11 items-center rounded-control ${FOCUS} ${overlay ? "text-surface focus-visible:outline-surface group-data-[stuck]/header:text-primary group-data-[stuck]/header:focus-visible:outline-primary" : "text-primary focus-visible:outline-primary"}`}
+            >
+              <Logo className="h-7" />
+            </Link>
+            <p
+              className={`-mt-1.5 max-w-48 text-small leading-snug text-balance sm:max-w-64 xl:max-w-none ${overlay ? "text-surface/85 group-data-[stuck]/header:text-ink-muted" : "text-ink-muted"}`}
+            >
+              {th("tagline")}
+            </p>
+          </div>
           {site && (
             <nav aria-label={ts("menuLabel")} className="hidden items-center gap-1 xl:flex">
               {(

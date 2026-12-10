@@ -3,9 +3,15 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { CAIRO_TIME_ZONE, formatCairo } from "@/lib/admin/audit-format";
+import { bookingRequests } from "@/lib/admin/cancellation-requests";
 import { bookingDetail, type SettlementView } from "@/lib/admin/operations-queries";
 import { requireStaffPage } from "@/lib/auth/session";
-import { confirmingPayment, isCancellable } from "@/lib/bookings/cancellation";
+import {
+  confirmingPayment,
+  freeCancellationDeadline,
+  isCancellable,
+  isFreeCancellationOpen,
+} from "@/lib/bookings/cancellation";
 import { REFERENCE_PATTERN } from "@/lib/bookings/schemas";
 import { holdEndedWithoutPayment } from "@/lib/bookings/status";
 import { formatDepartureDateTime } from "@/lib/departures/time";
@@ -20,9 +26,17 @@ import {
 } from "../../booking-money";
 import { SettlementActionForm } from "../../settlement-action-form";
 import { CancelPanel } from "./cancel-panel";
+import { DeclineRequestForm } from "./decline-request-form";
 import { NoteForm } from "./note-form";
 
 type Props = { params: Promise<{ reference: string }> };
+
+const REQUEST_TONES = {
+  PENDING: "warning",
+  APPROVED: "success",
+  DECLINED: "neutral",
+  CLOSED: "neutral",
+} as const;
 
 const PII = { "data-ph-mask": true, className: "ph-no-capture" } as const;
 const countryNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "code" });
@@ -53,19 +67,26 @@ function settlementActions(settlement: SettlementView) {
 }
 
 // Spec 0009 AC-3, AC-8 to AC-11: one booking with its snapshot, contacts (masked from recording),
-// payments and refunds, settlement, notes, and the cancel panel. Admin text renders escaped (rule 11).
+// payments and refunds, settlement, notes, the tourist's cancellation requests (spec 0019 AC-14), and
+// the cancel panel. Admin and tourist text renders escaped (rule 11).
 export default async function AdminBookingPage({ params }: Props) {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const reference = (await params).reference.toUpperCase();
   if (!REFERENCE_PATTERN.test(reference)) notFound();
-  const booking = await bookingDetail(await createClient(), reference);
+  const supabase = await createClient();
+  const booking = await bookingDetail(supabase, reference);
   if (!booking) notFound();
+  // Spec 0019 AC-14: the tourist's cancellation requests, newest first.
+  const requests = await bookingRequests(supabase, booking.id);
+  const openRequest = requests.find((request) => request.status === "PENDING") ?? null;
+  const deadline = freeCancellationDeadline(booking.departsAt, booking.freeCancellationHours);
 
   const t = await getTranslations({ locale: "en", namespace: "admin.ops.detail" });
   const tSettlement = await getTranslations({ locale: "en", namespace: "admin.ops.settlement" });
   const tNotes = await getTranslations({ locale: "en", namespace: "admin.ops.notes" });
   const tCancel = await getTranslations({ locale: "en", namespace: "admin.ops.cancel" });
+  const tRequests = await getTranslations({ locale: "en", namespace: "admin.ops.requests" });
   const tDeparture = await getTranslations({ locale: "en", namespace: "admin.departure" });
 
   // AC-2: "Expired" exactly as the list and the database say it (a hold past its time with no open
@@ -397,6 +418,72 @@ export default async function AdminBookingPage({ params }: Props) {
         )}
       </section>
 
+      {requests.length > 0 && (
+        <section aria-labelledby="booking-requests" className={card}>
+          <h2 id="booking-requests" className={cardTitle}>
+            {tRequests("title")}
+          </h2>
+          <ol className="flex flex-col gap-4">
+            {requests.map((request) => {
+              const askedInTime = Date.parse(request.createdAt) < deadline.getTime();
+              return (
+                <li
+                  key={request.id}
+                  className="flex flex-col gap-3 rounded-control bg-bg px-4 py-3"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <StatusBadge tone={REQUEST_TONES[request.status]}>
+                      {tRequests(`statuses.${request.status}`)}
+                    </StatusBadge>
+                    <span className="text-small text-ink-muted">
+                      {tRequests("requestedAt", { date: formatCairo(request.createdAt) })} ·{" "}
+                      {tRequests(`via.${request.via}`)}
+                      {request.decidedAt && (
+                        <> · {tRequests("decidedAt", { date: formatCairo(request.decidedAt) })}</>
+                      )}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-small font-semibold text-ink">{tRequests("reason")}</p>
+                    <p className="text-body whitespace-pre-line text-ink" dir="auto">
+                      {request.reason}
+                    </p>
+                  </div>
+                  {request.declineNote && (
+                    <div>
+                      <p className="text-small font-semibold text-ink">
+                        {tRequests("declineNote")}
+                      </p>
+                      <p className="text-body whitespace-pre-line text-ink" dir="auto">
+                        {request.declineNote}
+                      </p>
+                    </div>
+                  )}
+                  {request.status === "PENDING" && (
+                    <>
+                      <p className="text-small text-ink-muted">{tRequests("confirmHint")}</p>
+                      {request.via === "link" && (
+                        <p className="rounded-control bg-surface px-3 py-2 text-small font-semibold text-ink">
+                          {tRequests("linkCaution")}
+                        </p>
+                      )}
+                      {askedInTime && !isFreeCancellationOpen(deadline) && (
+                        <p className="rounded-control bg-surface px-3 py-2 text-small font-semibold text-ink">
+                          {tRequests("inTimeNote", {
+                            deadline: formatCairo(deadline.toISOString()),
+                          })}
+                        </p>
+                      )}
+                      <DeclineRequestForm requestId={request.id} />
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
       <section aria-labelledby="booking-cancel" className={card}>
         <h2 id="booking-cancel" className={cardTitle}>
           {tCancel("title")}
@@ -414,6 +501,7 @@ export default async function AdminBookingPage({ params }: Props) {
           )}
           alreadyRefunded={refundedOutside}
           renderedAt={new Date().toISOString()}
+          requestAskedAt={openRequest?.createdAt}
         />
       </section>
     </div>

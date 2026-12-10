@@ -1,10 +1,10 @@
-import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { CAIRO_TIME_ZONE, cairoParts, cairoToday } from "@/lib/departures/time";
 import { localeTag } from "@/lib/trips/format";
 
 // The date line on a trip card (spec 0005 AC-3). Every fact comes from `api.trips_next_departures`,
-// which counts seats exactly as checkout does; the browser computes nothing (rules 1 and 2).
+// which counts seats exactly as checkout does; the browser computes nothing (rules 1 and 2). Since
+// spec 0019 AC-4 the line is the next date only, never a seat count.
 
 export type NextDeparture = {
   tripId: string;
@@ -14,26 +14,15 @@ export type NextDeparture = {
   availableSeats: number | null;
 };
 
-export type DateLine =
-  | { kind: "next"; departsAt: string; seats: number; low: boolean }
-  | { kind: "soldOut" }
-  | { kind: "none" };
+export type DateLine = { kind: "next"; departsAt: string } | { kind: "soldOut" } | { kind: "none" };
 
 /** No row (the trip vanished between reads) or no open date: "No dates available yet". */
-export function dateLine(
-  next: NextDeparture | undefined,
-  lowSeatsThreshold: number = platform.lowSeatsThreshold,
-): DateLine {
+export function dateLine(next: NextDeparture | undefined): DateLine {
   if (!next || !next.hasOpenDates) return { kind: "none" };
   if (next.departsAt === null || next.availableSeats === null || next.availableSeats <= 0) {
     return { kind: "soldOut" };
   }
-  return {
-    kind: "next",
-    departsAt: next.departsAt,
-    seats: next.availableSeats,
-    low: next.availableSeats <= lowSeatsThreshold,
-  };
+  return { kind: "next", departsAt: next.departsAt };
 }
 
 /** "Sat 18 Oct" in Egypt time, with the year when it is not the current Egypt year. */

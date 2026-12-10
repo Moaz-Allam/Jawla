@@ -132,7 +132,7 @@ export function BookingWidget({
       footClassName={
         preview
           ? ""
-          : "max-lg:sticky max-lg:bottom-0 max-lg:-mx-5 max-lg:-mb-5 max-lg:px-5 max-lg:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          : "max-lg:sticky max-lg:bottom-0 max-lg:-mx-5 max-lg:-mb-5 max-lg:px-5 max-lg:pt-3 max-lg:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
       }
     />
   );
@@ -172,9 +172,10 @@ export function BookingWidget({
         </dialog>
       )}
 
-      {/* Phones: the sticky bar. One button, never a Reserve (AC-14). */}
+      {/* Phones: the sticky bar. One button, never a Reserve (AC-14). Spec 0019 AC-8: the Reserve
+          box's look, light blue with the price on the start side and a primary button on the end. */}
       <div
-        className={`${preview ? "sticky" : "fixed inset-x-0"} bottom-0 z-20 border-t border-ink-muted/20 bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-bar lg:hidden`}
+        className={`${preview ? "sticky" : "fixed inset-x-0"} bottom-0 z-20 border-t border-ink-muted/20 bg-sky px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-bar lg:hidden`}
       >
         {!preview && <CompareReserveRow />}
         <div className="mx-auto flex max-w-page items-center justify-between gap-4">
@@ -201,7 +202,7 @@ export function BookingWidget({
             type="button"
             disabled={state === "none"}
             onClick={openSheet}
-            className={buttonClasses("dark", "shrink-0")}
+            className={buttonClasses("primary", "shrink-0")}
           >
             {t(BOOKING_BAR_LABEL[state])}
           </button>

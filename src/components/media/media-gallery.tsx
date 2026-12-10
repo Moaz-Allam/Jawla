@@ -80,6 +80,7 @@ export function MediaGallery({
   emptyNote,
   label,
   overlay = "sheet",
+  preloadFirst = false,
 }: {
   items: GalleryItemView[];
   title: string;
@@ -92,6 +93,11 @@ export function MediaGallery({
    * the gallery's bottom edge; `flush` sits them near the edge (the agency page).
    */
   overlay?: "sheet" | "flush";
+  /**
+   * The first tile is the page's largest image above the fold (the trip page, where the gallery
+   * leads since spec 0019 AC-7): preload it with high priority; every other tile loads lazily.
+   */
+  preloadFirst?: boolean;
 }) {
   const t = useTranslations("trip.gallery");
   const trackRef = useRef<HTMLUListElement>(null);
@@ -153,8 +159,10 @@ export function MediaGallery({
                   alt=""
                   fill
                   sizes={mosaicSizes(index, total)}
-                  // Below the fold on the trip page: the cover above is the page's only preload
-                  // (spec 0018 AC-18), so the tiles load lazily.
+                  // Spec 0018 AC-18 and spec 0019 AC-7: one preload per page, the first tile when the
+                  // gallery leads the page; the rest load lazily.
+                  preload={preloadFirst && index === 0}
+                  fetchPriority={preloadFirst && index === 0 ? "high" : undefined}
                   className="object-cover transition-transform duration-300 motion-safe:lg:group-hover:scale-[1.02]"
                 />
                 {item.kind === "video" && (

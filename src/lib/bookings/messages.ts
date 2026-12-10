@@ -44,13 +44,9 @@ export function reserveErrorMessage(t: CheckoutT, error: ReserveError, locale: A
       return t("errors.too_many_holds", { time });
     }
     case "seats_unavailable": {
+      // Spec 0019: no seat count where a customer looks; only whether any seat is left.
       const available = Number(detail.available ?? 0);
-      return available > 0
-        ? t("errors.seats_unavailable", {
-            count: available,
-            available: formatNumber(available, locale),
-          })
-        : t("errors.sold_out");
+      return available > 0 ? t("errors.seats_unavailable") : t("errors.sold_out");
     }
     case "payment_attempts_exhausted": {
       const max = Number(detail.max ?? 3);

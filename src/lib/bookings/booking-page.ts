@@ -45,14 +45,28 @@ export type BookingPageData = {
    * line applies (the same as the cancellation email); null otherwise.
    */
   cancelRefund: "full" | "none" | "already" | null;
+  /**
+   * Spec 0019 AC-13: the newest cancellation request (its state, time, and an admin's decline note;
+   * never the tourist's reason, since the link can be shared) and how many were sent.
+   */
+  cancellationRequest: {
+    status: CancellationRequestStatus;
+    createdAt: string;
+    declineNote: string | null;
+  } | null;
+  cancellationRequestCount: number;
 };
+
+export const CANCELLATION_REQUEST_STATUSES = ["PENDING", "APPROVED", "DECLINED", "CLOSED"] as const;
+export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[number];
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
   total_piasters, departs_at, mandatory_fees, free_cancellation_hours, cancelled_by,
   trip:trips(title, slug, pickup_area, pickup_instructions, itinerary),
   agency:agencies(name),
   payments(status, created_at),
-  refunds(amount_piasters, currency, created_at, reason)`;
+  refunds(amount_piasters, currency, created_at, reason),
+  cancellation_requests(status, created_at, decline_note)`;
 
 /**
  * How the page was opened: the checkout cookie (can act), the link token's view cookie (view only),
@@ -114,6 +128,8 @@ function toBookingPageData(data: BookingRow): BookingPageData {
     [...(rows ?? [])].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const refund = newestFirst(data.refunds)[0];
   const latest = newestFirst(data.payments)[0];
+  const requests = newestFirst(data.cancellation_requests);
+  const request = requests[0];
 
   return {
     id: data.id,
@@ -153,6 +169,16 @@ function toBookingPageData(data: BookingRow): BookingPageData {
             ? "already"
             : "none"
         : null,
+    cancellationRequest: request
+      ? {
+          status: (CANCELLATION_REQUEST_STATUSES as readonly string[]).includes(request.status)
+            ? (request.status as CancellationRequestStatus)
+            : "CLOSED",
+          createdAt: request.created_at,
+          declineNote: request.decline_note,
+        }
+      : null,
+    cancellationRequestCount: requests.length,
   };
 }
 

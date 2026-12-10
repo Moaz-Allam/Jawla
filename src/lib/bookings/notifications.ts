@@ -2,6 +2,7 @@ import "server-only";
 import { createTranslator } from "next-intl";
 import {
   cancellationEmail,
+  cancellationRequestEmail,
   confirmationEmail,
   type OpsAlertEmailData,
   opsAlertEmail,
@@ -330,6 +331,52 @@ export async function sendDuplicateRefundNotice(
   } catch (error) {
     raiseAlert("Duplicate payment refund notice failed", {
       refundId,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
+/**
+ * Spec 0019 (owner 2026-12-10): tells the booking's own address that a cancellation request came in
+ * with the booking link, which anyone it was forwarded to can use. The request id keys the email, so
+ * a repeat never sends it twice. Carries no reason text. Never throws: a failure is logged and never
+ * undoes the request.
+ */
+export async function sendCancellationRequestNotice(
+  bookingId: string,
+  requestId: string,
+): Promise<void> {
+  try {
+    const { data: booking, error } = await createAdminClient()
+      .from("bookings")
+      .select("id, reference, locale, departs_at, token_version, lead_email, trip:trips(title)")
+      .eq("id", bookingId)
+      .maybeSingle();
+    if (error) throw new Error(`booking read failed (${error.code ?? "unknown"}).`);
+    if (!booking?.lead_email || !booking.trip) return;
+    const locale = booking.locale === "ar" ? "ar" : "en";
+    const email = cancellationRequestEmail({
+      locale,
+      reference: booking.reference,
+      tripTitle: booking.trip.title,
+      departsAt: booking.departs_at,
+      bookingUrl: bookingLinkUrl({
+        id: booking.id,
+        tokenVersion: booking.token_version,
+        reference: booking.reference,
+        locale,
+      }),
+      supportUrl: supportUrl(booking.reference, locale),
+    });
+    await sendEmail({
+      to: booking.lead_email,
+      email,
+      idempotencyKey: `${requestId}:cancellation_request_notice`,
+      kind: "cancellation_request",
+    });
+  } catch (error) {
+    logger.error("booking.cancellation_request_notice_failed", {
+      bookingId,
       error: error instanceof Error ? error.message : "unknown",
     });
   }

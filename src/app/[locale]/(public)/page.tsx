@@ -28,8 +28,8 @@ import { mediaUrl } from "@/lib/trips/media-url";
 type Props = { params: Promise<{ locale: string }> };
 
 // The home page (spec 0005 AC-9 to AC-12, order from spec 0013 round 4, AC-21, trimmed by the owner on
-// 2026-12-05): hero with search, featured trips, destinations, the agencies, and support (only with a
-// number). A section with nothing to show is left out. Rendered on every request, so a featured change or an unpublish shows at once.
+// 2026-12-05, destinations first from spec 0019 AC-3): hero with search, destinations, featured
+// trips, the agencies, and support (only with a number). A section with nothing to show is left out. Rendered on every request, so a featured change or an unpublish shows at once.
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await connection();
@@ -82,8 +82,9 @@ export default async function HomePage({ params }: Props) {
         {/* Spec 0013 round 4, AC-21: a marketplace order. Search, then trips to book, then where to
             go, then who runs the trips. */}
         <HomeHero locale={locale} heroImageSrc={heroSrc} />
-        <FeaturedTrips locale={locale} trips={featured} nextByTrip={next} />
+        {/* Spec 0019 AC-3 (owner 2026-12-10): destinations right after the hero. */}
         <DestinationTiles locale={locale} destinations={destinations} />
+        <FeaturedTrips locale={locale} trips={featured} nextByTrip={next} />
         <AgencySpotlightSection locale={locale} agencies={spotlightAgencies} />
         <SupportBand
           locale={locale}

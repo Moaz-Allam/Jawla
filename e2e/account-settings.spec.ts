@@ -67,7 +67,7 @@ test("sign in comes back to the page; the menu, Settings, saved currency and ema
 
   // AC-5, AC-6: Arabic as the email language.
   await main.getByLabel("العربية").check();
-  await main.getByRole("button", { name: "Save" }).click();
+  await main.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 
   // AC-6, AC-7: a fresh browser signs in from an English page: the code email is in Arabic, and the

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openTripDates } from "./support/payments";
+import { dateButtons, expectSeats, openTripDates } from "./support/payments";
 import { expectPath, freshAgencyLogin, seeded, signIn } from "./support/staff";
 import { completeAndPublish, createDraft, overflowX } from "./support/trips";
 
@@ -74,22 +74,20 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
   await expect(rows).toHaveCount(2);
   await expect(panel.getByRole("button", { name: "Show past and cancelled (1)" })).toBeVisible();
 
-  // AC-7, AC-8: the tourist sees two dates with real seats, and the child price.
+  // AC-7, AC-8: the tourist sees two dates and the child price; the real seats (3, then 10) are in
+  // the public API the page reads, never on the page (spec 0019 AC-5, owner 2026-12-10).
   const visitor = await (await browser.newContext({ viewport: PHONE })).newPage();
+  await expectSeats(visitor, trip.slug, [3, 10]);
   const dates = await openTripDates(visitor, trip.slug);
   await expect(dates.getByRole("button")).toHaveCount(2);
-  await expect(dates.getByRole("button", { name: /Only 3 seats left/ })).toBeVisible();
-  await expect(dates.getByRole("button", { name: /10 seats available/ })).toBeVisible();
+  await expect(visitor.locator("article").first()).not.toContainText(/seats? (available|left)/i);
   // Exact: the footer line also mentions Egypt time (spec 0013 added the footer to trip pages).
   await expect(visitor.getByText("Egypt time", { exact: true })).toBeVisible();
   await expect(visitor.getByText(/EGP\s900 per child \(up to age 11\)/).first()).toBeVisible();
 
   // AC-9: pick the date with 10 seats; 2 adults and 1 child cost EGP 3,900 (1,500 × 2 + 900).
-  await dates.getByRole("button", { name: /10 seats available/ }).click();
-  await expect(dates.getByRole("button", { name: /10 seats available/ })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await dateButtons(dates).nth(1).click();
+  await expect(dateButtons(dates).nth(1)).toHaveAttribute("aria-pressed", "true");
   await visitor.getByRole("button", { name: "More Adults" }).click();
   await visitor.getByRole("button", { name: "More Children" }).click();
   // `.first()`: the phone bar repeats the total once a date is chosen (spec 0013 AC-14).
@@ -103,11 +101,13 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
   });
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
-  // Arabic: right to left, Western digits, Arabic plural forms.
+  // Arabic: right to left, both dates, and no seat count (spec 0019 AC-5).
   const datesAr = await openTripDates(visitor, trip.slug, "ar");
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(datesAr.getByRole("button", { name: /تبقّت 3 مقاعد فقط/ })).toBeVisible();
-  await expect(datesAr.getByRole("button", { name: /10 مقاعد متاحة/ })).toBeVisible();
+  await expect(dateButtons(datesAr)).toHaveCount(2);
+  for (const button of await dateButtons(datesAr).all()) {
+    await expect(button).not.toContainText(/مقعد|مقاعد/);
+  }
   // Exact: the footer line also mentions Egypt time (spec 0013).
   await expect(visitor.getByText("بتوقيت مصر", { exact: true })).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);

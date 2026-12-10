@@ -77,7 +77,9 @@ test("admin adds a destination with an image and features a trip; tourists find 
   const card = visitor.getByRole("article").filter({ hasText: trip.title });
   await expect(card).toContainText("Featured");
   await expect(card).toContainText(/EGP\s1,500/);
-  await expect(card).toContainText("Only 3 seats left");
+  // Spec 0019 AC-4: the next date, never a seat count or the summary.
+  await expect(card).toContainText("Next date:");
+  await expect(card).not.toContainText(/seats? (available|left)/i);
   await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute(
     "content",
     "noindex, follow",
@@ -102,7 +104,10 @@ test("admin adds a destination with an image and features a trip; tourists find 
   // Arabic: right to left, Arabic plurals, Western digits, no sideways scroll (AC-18).
   await visitor.goto(`/ar/destinations/${destinationSlug}`);
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(visitor.getByText("تبقّت 3 مقاعد فقط")).toBeVisible();
+  // Spec 0019: the card shows the next date, never a seat count.
+  const cardAr = visitor.getByRole("article").filter({ hasText: trip.title });
+  await expect(cardAr).toContainText("أقرب موعد:");
+  await expect(cardAr).not.toContainText(/مقعد|مقاعد/);
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // The sitemap lists the destination and the trip in both languages (AC-15).

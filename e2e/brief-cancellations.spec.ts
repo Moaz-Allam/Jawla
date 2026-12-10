@@ -34,10 +34,7 @@ async function paidBookingDepartingSoon(
   await addDeparture(page, cairoDate(5), 10);
 
   const visitor = await visitorPage(browser);
-  const reference = await reserve(visitor, trip.slug, {
-    adults: 1,
-    seatsLabel: /10 seats available/,
-  });
+  const reference = await reserve(visitor, trip.slug, { adults: 1, seats: 10 });
   await fillDetails(visitor, ["Mona Adel"]);
   await payAndOpenProvider(visitor);
   await providerAction(visitor, "Pay");

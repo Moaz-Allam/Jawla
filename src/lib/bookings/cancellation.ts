@@ -33,7 +33,8 @@ export function isFreeCancellationOpen(deadline: Date, now: Date = new Date()): 
  * Brief §19: a customer cancel strictly earlier than `departsAt` minus the booking's free
  * cancellation hours refunds in full ("more than 24 hours", so exactly at the line is no refund),
  * later refunds nothing unless the admin ticks "Refund in full anyway"; an agency or Leal cancel
- * always refunds in full.
+ * always refunds in full. Spec 0019 and Terms 16.5: a customer cancel that confirms an open request
+ * counts from `askedAt`, when the request arrived (the database does the same).
  */
 export function refundPercent(input: {
   initiator: CancelInitiator;
@@ -41,10 +42,13 @@ export function refundPercent(input: {
   freeCancellationHours: number;
   fullRefund: boolean;
   now?: Date;
+  askedAt?: string | null;
 }): 0 | 100 {
   if (input.initiator !== "customer") return 100;
   const line = freeCancellationDeadline(input.departsAt, input.freeCancellationHours).getTime();
-  if ((input.now ?? new Date()).getTime() < line) return 100;
+  const now = (input.now ?? new Date()).getTime();
+  const at = input.askedAt ? Math.min(now, Date.parse(input.askedAt)) : now;
+  if (at < line) return 100;
   return input.fullRefund ? 100 : 0;
 }
 
@@ -79,4 +83,16 @@ export function confirmingPayment<T extends PaymentForCancel>(payments: readonly
 /** A confirmed booking is cancellable until departure + 24 hours (AC-11). */
 export function isCancellable(status: string, departsAt: string, now: Date = new Date()): boolean {
   return status === "CONFIRMED" && now.getTime() < Date.parse(departsAt) + 24 * 60 * 60 * 1000;
+}
+
+/**
+ * Spec 0019 AC-12, AC-13: a tourist may ask to cancel a confirmed booking until it departs. The same
+ * rule as `private.create_cancellation_request` (`booking_not_cancellable`), which decides.
+ */
+export function canRequestCancellation(
+  status: string,
+  departsAt: string,
+  now: Date = new Date(),
+): boolean {
+  return status === "CONFIRMED" && now.getTime() < Date.parse(departsAt);
 }

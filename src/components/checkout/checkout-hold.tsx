@@ -47,6 +47,12 @@ type Props = {
   total: string;
   slots: Slot[];
   saved: { email: string; phone: string; nationality: string };
+  /**
+   * Spec 0019 AC-10: a signed in tourist's fields that come from the account and are read only (the
+   * email always; the name and nationality once saved). Null for a guest. The server applies the
+   * same whatever the form sends; this only shows it.
+   */
+  locked: { email: boolean; name: boolean; nationality: boolean } | null;
   countries: { code: string; name: string }[];
   /** The "Most chosen" nationalities shown first (spec 0013 AC-18). */
   commonCountries: { code: string; name: string }[];
@@ -282,6 +288,7 @@ function DetailsForm({
   reference,
   slots,
   saved,
+  locked,
   countries,
   commonCountries,
   total,
@@ -289,6 +296,21 @@ function DetailsForm({
   onExpired,
 }: Props & { analytics: Record<string, string | number>; onExpired: () => void }) {
   const t = useTranslations("checkout");
+  const fromAccount = t.rich("form.lockedSaved", {
+    link: (chunks) => (
+      <Link
+        href="/account"
+        className="font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        {chunks}
+      </Link>
+    ),
+  });
+  const lockedClass = "read-only:border-ink-muted/40 read-only:bg-muted";
+  const nationalityName =
+    locked?.nationality === true
+      ? (countries.find((country) => country.code === saved.nationality)?.name ?? saved.nationality)
+      : null;
   const { state, pending, onSubmit, ready } = useFormAction<PayState>(
     async (_previous, formData) => {
       const result = await payBooking({
@@ -361,7 +383,10 @@ function DetailsForm({
           maxLength={120}
           required
           defaultValue={slots[0]?.savedName}
+          readOnly={locked?.name === true}
+          hint={locked?.name ? fromAccount : undefined}
           error={fieldError("travelers.0.fullName")}
+          className={lockedClass}
           dir="auto"
         />
         <Field
@@ -373,7 +398,10 @@ function DetailsForm({
           maxLength={254}
           required
           defaultValue={saved.email}
+          readOnly={locked?.email === true}
+          hint={locked?.email ? t("form.lockedEmail") : undefined}
           error={fieldError("email")}
+          className={lockedClass}
           dir="ltr"
         />
         <Field
@@ -389,31 +417,48 @@ function DetailsForm({
           error={fieldError("phone")}
           dir="ltr"
         />
-        <SelectField
-          name="nationality"
-          label={t("form.nationality")}
-          required
-          defaultValue={saved.nationality}
-          error={fieldError("nationality")}
-        >
-          <option value="">{t("form.nationalityPlaceholder")}</option>
-          {commonCountries.length > 0 && (
-            <optgroup label={t("form.nationalityCommon")}>
-              {commonCountries.map((country) => (
+        {nationalityName !== null ? (
+          <>
+            {/* A read only select can't exist (a disabled one is not sent): the name shows in a
+                read only box and the code goes in a hidden field. */}
+            <Field
+              name="nationality-name"
+              id="field-nationality"
+              label={t("form.nationality")}
+              value={nationalityName}
+              readOnly
+              hint={fromAccount}
+              className={lockedClass}
+            />
+            <input type="hidden" name="nationality" value={saved.nationality} />
+          </>
+        ) : (
+          <SelectField
+            name="nationality"
+            label={t("form.nationality")}
+            required
+            defaultValue={saved.nationality}
+            error={fieldError("nationality")}
+          >
+            <option value="">{t("form.nationalityPlaceholder")}</option>
+            {commonCountries.length > 0 && (
+              <optgroup label={t("form.nationalityCommon")}>
+                {commonCountries.map((country) => (
+                  <option key={country.code} value={country.code}>
+                    {country.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label={t("form.nationalityAll")}>
+              {countries.map((country) => (
                 <option key={country.code} value={country.code}>
                   {country.name}
                 </option>
               ))}
             </optgroup>
-          )}
-          <optgroup label={t("form.nationalityAll")}>
-            {countries.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.name}
-              </option>
-            ))}
-          </optgroup>
-        </SelectField>
+          </SelectField>
+        )}
       </fieldset>
 
       {slots.length > 1 && (

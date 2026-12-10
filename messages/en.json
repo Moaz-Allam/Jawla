@@ -25,17 +25,15 @@
       "perAdult": "per adult",
       "fees": "+ mandatory fees paid on site",
       "nextDate": "Next date: {date}",
-      "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",
-      "seatsLow": "{count, plural, one {Only {seats} seat left} other {Only {seats} seats left}}",
       "soldOut": "Sold out",
       "noDates": "No dates available yet",
       "viewTrip": "View trip"
     },
     "listing": {
       "title": "Trips across Egypt",
-      "intro": "Live seats and prices in EGP from local agencies. Open a trip to see its dates.",
+      "intro": "Live availability and prices in EGP from local agencies. Open a trip to see its dates.",
       "metaTitle": "Trips and tours in Egypt | {brand}",
-      "metaDescription": "Browse trips and tours across Egypt from local agencies. Compare them side by side, see live seats and prices in EGP, and book online.",
+      "metaDescription": "Browse trips and tours across Egypt from local agencies. Compare them side by side, see live availability and prices in EGP, and book online.",
       "searchLabel": "Search trips",
       "searchPlaceholder": "Destination or trip name",
       "searchButton": "Search",
@@ -101,7 +99,7 @@
     },
     "destination": {
       "metaTitle": "{name} trips | {brand}",
-      "metaDescription": "Trips in {name} from local agencies, with live seats and prices in EGP.",
+      "metaDescription": "Trips in {name} from local agencies, with live availability and prices in EGP.",
       "breadcrumb": "Breadcrumb",
       "home": "Home",
       "count": "{count, plural, =0 {No trips yet} one {{number} trip} other {{number} trips}}",
@@ -143,7 +141,7 @@
         "chooseTitle": "Choose a trip",
         "chooseBody": "Each trip page shows the price, what is included, extra costs, and pickup.",
         "dateTitle": "Pick a date",
-        "dateBody": "See the real seats left on each date and choose how many travelers.",
+        "dateBody": "See which dates are open and choose how many travelers.",
         "holdTitle": "Hold your seats",
         "holdBody": "Your seats are held for {count, plural, one {{minutes} minute} other {{minutes} minutes}} while you pay in EGP.",
         "confirmTitle": "Get confirmed",
@@ -185,7 +183,7 @@
           "before": "Featured",
           "accent": "trips"
         },
-        "tripsIntro": "Every trip is run by a local agency, priced in EGP, with live seats.",
+        "tripsIntro": "Every trip is run by a local agency, priced in EGP, with live availability.",
         "howEyebrow": "Four steps",
         "how": {
           "before": "How booking",
@@ -283,13 +281,13 @@
         "accent": "booked",
         "after": "with care"
       },
-      "ctaBody": "Live seats, every fee shown, prices in EGP."
+      "ctaBody": "Live availability, every fee shown, prices in EGP."
     },
     "agencies": {
       "title": "Agencies in Egypt",
       "intro": "The local agencies that run the trips on {brand}. Open one to see who they are and what they run.",
       "metaTitle": "Tourism agencies in Egypt | {brand}",
-      "metaDescription": "Local tourism agencies on {brand}, each with its own page, trips, and dates. See live seats and prices in EGP, and look for the Verified Provider mark.",
+      "metaDescription": "Local tourism agencies on {brand}, each with its own page, trips, and dates. See live availability and prices in EGP, and look for the Verified Provider mark.",
       "count": "{count, plural, =0 {No agencies} one {{number} agency} other {{number} agencies}}",
       "searchLabel": "Search agencies",
       "searchPlaceholder": "Name, title, or area",
@@ -312,7 +310,7 @@
     },
     "agency": {
       "metaTitle": "{name} | {brand}",
-      "metaDescription": "Trips by {name} on {brand}, with live seats and prices in EGP.",
+      "metaDescription": "Trips by {name} on {brand}, with live availability and prices in EGP.",
       "breadcrumb": "Breadcrumb",
       "home": "Home",
       "agencies": "Agencies",
@@ -1029,7 +1027,8 @@
       "invalid_summary_ar": "Keep the Arabic summary to 160 characters.",
       "invalid_description_ar": "Keep the Arabic text to 5,000 characters.",
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
-      "name_ar_taken": "Another destination already has that Arabic name."
+      "name_ar_taken": "Another destination already has that Arabic name.",
+      "invalid_state": "That has already changed. Reload the page."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1367,14 +1366,16 @@
         "refund_failed": "refund request failed",
         "refund_stuck": "refund needs a manual refund",
         "paid_without_amount": "paid without an amount",
-        "refunded_after_payout": "refunded after payout"
+        "refunded_after_payout": "refunded after payout",
+        "cancellation_requested": "cancellation requested"
       },
       "alertBody": {
         "refund_started": "A payment for {reference} could not be confirmed ({detail}). An automatic full refund of {amount} was requested from XPay. The tourist was told by email.",
         "refund_failed": "The automatic refund of {amount} for {reference} failed at XPay ({detail}). The recheck tries again for 24 hours; if this keeps failing, refund it by hand in the XPay dashboard.",
         "refund_stuck": "The refund of {amount} for {reference} could not be requested for 24 hours. Refund it by hand in the XPay dashboard; the payment is recognized when XPay reports it.",
         "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
-        "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand."
+        "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand.",
+        "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",
@@ -1540,7 +1541,8 @@
         "reasonLabel": "Hold reason",
         "apply": "Apply",
         "done": "{count, plural, one {Settlement updated.} other {# settlements updated.}}",
-        "noMoney": "These buttons only record what you did by hand. No money moves."
+        "noMoney": "These buttons only record what you did by hand. No money moves.",
+        "cancellationRequested": "Open cancellation request: answer it before paying out."
       },
       "notes": {
         "title": "Internal notes",
@@ -1576,7 +1578,8 @@
         "doneFailed": "Booking cancelled. Refund requested, not confirmed yet: the recheck keeps trying.",
         "doneNone": "Booking cancelled. No refund.",
         "doneAlready": "Booking cancelled. It was already refunded.",
-        "doneAfterPayout": "This booking was refunded after its agency was paid. The team was alerted: recover the money by hand."
+        "doneAfterPayout": "This booking was refunded after its agency was paid. The team was alerted: recover the money by hand.",
+        "fromRequest": "The tourist's cancellation request (see Cancellation requests above)."
       },
       "payments": {
         "title": "Payments",
@@ -1628,6 +1631,37 @@
           "eligible": "Eligible from",
           "payout": "Payout"
         }
+      },
+      "requests": {
+        "listTitle": "Open cancellation requests",
+        "listIntro": "Tourists asked to cancel these bookings, oldest first. Open one to confirm it (cancel with \"The tourist\") or decline it.",
+        "reference": "Reference",
+        "trip": "Trip",
+        "departure": "Departure",
+        "requested": "Requested",
+        "title": "Cancellation requests",
+        "statuses": {
+          "PENDING": "Open",
+          "APPROVED": "Confirmed",
+          "DECLINED": "Declined",
+          "CLOSED": "Closed"
+        },
+        "via": {
+          "link": "From the booking link",
+          "account": "From their account",
+          "browser": "From the browser that booked"
+        },
+        "requestedAt": "Requested {date}",
+        "decidedAt": "Decided {date}",
+        "reason": "Tourist's reason",
+        "declineNote": "Note to the tourist",
+        "note": "Note to the tourist",
+        "noteHint": "Up to 500 characters. Anyone with the booking link sees it on the booking page: leave out names and contact details.",
+        "decline": "Decline request",
+        "declined": "Request declined.",
+        "confirmHint": "To confirm, cancel the booking below with \"The tourist\" as who cancels; the refund counts from when the request arrived, and the request closes with it.",
+        "linkCaution": "Asked with the booking link, which works for anyone the booking email was forwarded to. If anything looks off, contact the lead traveler before confirming.",
+        "inTimeNote": "Asked before the free cancellation line ({deadline}, Egypt time): confirming it refunds in full, because the Terms count the time the request arrived."
       }
     }
   },
@@ -1686,8 +1720,6 @@
       "reserve": "Reserve Now",
       "egyptTime": "Egypt time",
       "chooseDate": "Choose a date",
-      "seatsAvailable": "{count, plural, one {{seats} seat available} other {{seats} seats available}}",
-      "seatsLow": "{count, plural, one {Only {seats} seat left} other {Only {seats} seats left}}",
       "soldOut": "Sold out",
       "none": "No upcoming dates",
       "noneBody": "New dates appear here as soon as the agency confirms them.",
@@ -1700,7 +1732,7 @@
       "more": "More {type}",
       "count": "{type}: {count}",
       "maxTravelers": "Up to {max} travelers per booking.",
-      "maxSeats": "{count, plural, one {Only {seats} seat is left on this date.} other {Only {seats} seats are left on this date.}}",
+      "noMoreSeats": "No more seats on this date.",
       "total": "Total",
       "totalFor": "{count, plural, one {for {travelers} traveler} other {for {travelers} travelers}}",
       "feesOnSite": "+ <name>{label}</name>: {amount}, paid on site",
@@ -1839,6 +1871,8 @@
       "leadIntro": "We send your booking confirmation here and contact you only about this booking.",
       "fullName": "Full name",
       "email": "Email",
+      "lockedEmail": "Your account email. This booking will show in My bookings.",
+      "lockedSaved": "From your account. Change it in <link>Settings</link>.",
       "phone": "Phone or WhatsApp",
       "phoneHint": "With + and the country code, for example +20 100 123 4567",
       "nationality": "Nationality",
@@ -1879,7 +1913,7 @@
       "too_many_holds_later": "You already have 2 reservations in progress. Finish or cancel one, or try again later.",
       "departure_closed": "This date is no longer available. Please pick another one.",
       "invalid_travelers": "Choose 1 to 10 travelers, with at least one adult.",
-      "seats_unavailable": "{count, plural, one {Only {available} seat is still available for this departure.} other {Only {available} seats are still available for this departure.}}",
+      "seats_unavailable": "There aren't enough seats left on this date for that many travelers. Choose fewer travelers or another date.",
       "sold_out": "This date just sold out.",
       "hold_expired": "Your seat reservation expired. Please check availability again.",
       "invalid_state": "This reservation can't be changed anymore.",
@@ -1947,7 +1981,7 @@
       "cancellationFree": "Free cancellation until {hours} hours before departure.",
       "cancellationLate": "No refund within {hours} hours of departure.",
       "cancellationAgency": "Full refund if the agency cancels the trip.",
-      "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link.",
+      "linkNote": "Anyone with this link can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it.",
       "myBookings": "See all your bookings any time: sign in with this email at {url}"
     },
     "refund": {
@@ -1972,6 +2006,14 @@
       "refundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
       "refundNone": "No refund applies because it was cancelled within {hours} hours of departure.",
       "refundAlready": "Your payment was already refunded."
+    },
+    "cancellationRequest": {
+      "subject": "Cancellation requested for booking {reference}",
+      "title": "We received a cancellation request",
+      "body": "We received a request to cancel your booking, sent with the link from your booking email. Nothing changes until our team reviews it, and we'll email you if the booking is cancelled.",
+      "ifYou": "If you sent it, there's nothing else to do.",
+      "ifNot": "If you didn't, message us on WhatsApp so we can keep your booking: {url}",
+      "ifNotNoSupport": "If you didn't, contact our support team as soon as you can so we can keep your booking."
     }
   },
   "booking": {
@@ -2000,7 +2042,7 @@
     "copied": "Link copied",
     "shareTitle": "My booking {reference}",
     "print": "Save as PDF",
-    "linkNote": "Anyone with this link can see your booking, but no one can change or cancel it with the link.",
+    "linkNote": "Anyone with this link can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it.",
     "confirmingTitle": "Confirming your payment",
     "confirmingBody": "We're confirming your payment. Check your email for your booking confirmation.",
     "refundTitle": "We couldn't confirm your booking",
@@ -2025,12 +2067,34 @@
       "cancelUntil": "Free cancellation until <ltr>{deadline}</ltr>, Egypt time.",
       "cancelEnded": "The free cancellation period has ended."
     },
+    "cancelRequest": {
+      "title": "Cancel this booking",
+      "refundFull": "Asked before <ltr>{deadline}</ltr>, Egypt time: a full refund of {amount}.",
+      "refundNone": "The free cancellation period has ended: a cancellation now gets no refund.",
+      "reason": "Why do you want to cancel?",
+      "reasonHint": "Up to 500 characters. Only our team sees it.",
+      "submit": "Request cancellation",
+      "sending": "Sending…",
+      "review": "Our team reviews your request. Nothing changes until then; if we cancel the booking, we email you.",
+      "pending": "Cancellation requested on {date}. We're reviewing it.",
+      "declined": "We couldn't cancel this booking:",
+      "limit": "You've sent the most requests for this booking. For anything else, please contact support.",
+      "sent": "Request sent. We're reviewing it.",
+      "errors": {
+        "invalid_reason": "Write a reason of 1 to 500 characters in your own words.",
+        "booking_not_cancellable": "This booking can no longer be cancelled online. Please contact support.",
+        "request_pending": "You already have a request open. We're reviewing it.",
+        "too_many_requests": "You've sent the most requests for this booking. Please contact support.",
+        "not_found": "We couldn't open this booking. Open it again from the link in your email.",
+        "unavailable": "Something went wrong. Please try again."
+      }
+    },
     "allBookings": "See all your bookings"
   },
   "compare": {
     "metaTitle": "Compare trips",
     "title": "Compare trips",
-    "metaDescription": "Compare up to 3 trips side by side: prices, fees, inclusions, and live dates and seats.",
+    "metaDescription": "Compare up to 3 trips side by side: prices, fees, inclusions, and the dates you can book.",
     "intro": "Facts side by side, straight from each trip. Nothing is ranked.",
     "caption": "Comparison of the selected trips",
     "regionLabel": "Comparison table",
@@ -2049,8 +2113,7 @@
       "pickup": "Pickup",
       "inclusions": "Key inclusions",
       "cancellation": "Cancellation policy",
-      "dates": "Available dates",
-      "availability": "Current availability"
+      "dates": "Available dates"
     },
     "included": "Included",
     "notIncluded": "Not included",
@@ -2085,7 +2148,7 @@
   },
   "destinations": {
     "metaTitle": "Destinations in Egypt | {brand}",
-    "metaDescription": "Every place in Egypt you can book a trip to on {brand}. Pick a destination to see its trips from local agencies, with live seats and prices in EGP.",
+    "metaDescription": "Every place in Egypt you can book a trip to on {brand}. Pick a destination to see its trips from local agencies, with live availability and prices in EGP.",
     "eyebrow": "Destinations",
     "title": {
       "before": "Where will you",
@@ -2104,19 +2167,19 @@
   },
   "about": {
     "metaTitle": "About {brand}: book trips with local agencies in Egypt",
-    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live seats, clear fees, prices in EGP, and bookings confirmed once payment is verified.",
+    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live availability, clear fees, prices in EGP, and bookings confirmed once payment is verified.",
     "eyebrow": "Our story",
     "title": {
       "before": "We don't sell trips we can't",
       "accent": "confirm"
     },
-    "intro": "{brand} is a new way to book trips run by local agencies across Egypt: compare them side by side, see live seats, and pay in Egyptian pounds.",
+    "intro": "{brand} is a new way to book trips run by local agencies across Egypt: compare them side by side, see live availability, and pay in Egyptian pounds.",
     "whoEyebrow": "Who we are",
     "who": {
       "before": "One place to book trips",
       "accent": "with care"
     },
-    "whoBody": "{brand} is a pilot marketplace that connects travellers with tourism agencies across Egypt. Each trip page shows what's included, every fee you pay on site, and the seats that are really left, and you pay online in Egyptian pounds.",
+    "whoBody": "{brand} is a pilot marketplace that connects travellers with tourism agencies across Egypt. Each trip page shows what's included, every fee you pay on site, and which dates can still be booked, and you pay online in Egyptian pounds.",
     "valuesEyebrow": "What we stand for",
     "values": {
       "before": "What we",
@@ -2171,7 +2234,7 @@
     "q5": "Who runs the trips?",
     "a5": "Local tourism agencies. {brand} lists their trips and handles booking and payment; the agency runs the trip.",
     "q6": "How do I see my booking again?",
-    "a6": "Open it from the link in your confirmation email. Keep that link to yourself: anyone with it can see your booking, but no one can change or cancel it with the link."
+    "a6": "Open it from the link in your confirmation email. Keep that link to yourself: anyone with it can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it."
   },
   "touristSignInEmail": {
     "subject": "Your {brand} sign in code",
@@ -2256,6 +2319,10 @@
       "title": "Settings",
       "emailHeading": "Email",
       "emailNote": "Your bookings are matched to this email, so it can't be changed.",
+      "detailsHeading": "Your details",
+      "detailsIntro": "Your next booking fills these in. Your name and nationality can only be changed here; your phone can also be changed at checkout.",
+      "detailsNone": "Nothing saved yet: your details are saved with your first booking, or you can add them now.",
+      "detailsSaved": "Your details are saved.",
       "languageHeading": "Email language",
       "languageIntro": "The language of your sign in emails. Booking emails stay in the language you booked in.",
       "english": "English",
@@ -2275,7 +2342,7 @@
       "deleteButton": "Delete account",
       "deleteConfirmTitle": "Delete your account?",
       "deletePoints": {
-        "gone": "Your account is removed for good.",
+        "gone": "Your account and its saved details are removed for good.",
         "bookings": "Your bookings are not deleted. The link in each booking email still opens its booking.",
         "again": "If you sign in again later with the same email, a new account is created and shows those bookings."
       },

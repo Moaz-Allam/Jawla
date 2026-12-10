@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { makeSettlementEligible } from "./support/db";
 import {
+  expectSeats,
   fillDetails,
-  openTripDates,
   outboxEmail,
   payAndOpenProvider,
   providerAction,
@@ -18,8 +18,8 @@ import { addDeparture, cairoDate, completeAndPublish, createDraft } from "./supp
 // the settlement is held, and the tourist gets the cancellation email. The other booking's settlement
 // is made due (db helper, never the 15 minute schedule) and marked settled with a reference.
 
-async function confirmedBooking(page: Page, slug: string, seatsLabel: RegExp): Promise<string> {
-  const reference = await reserve(page, slug, { adults: 1, seatsLabel });
+async function confirmedBooking(page: Page, slug: string, seats: number): Promise<string> {
+  const reference = await reserve(page, slug, { adults: 1, seats });
   await fillDetails(page, ["Mona Adel"]);
   await payAndOpenProvider(page);
   await providerAction(page, "Pay");
@@ -42,8 +42,8 @@ test("an admin finds, notes, and cancels a booking with a refund, and marks anot
   await addDeparture(page, cairoDate(5), 10);
 
   const visitor = await visitorPage(browser);
-  const cancelled = await confirmedBooking(visitor, trip.slug, /10 seats available/);
-  const settled = await confirmedBooking(visitor, trip.slug, /9 seats available/);
+  const cancelled = await confirmedBooking(visitor, trip.slug, 10);
+  const settled = await confirmedBooking(visitor, trip.slug, 9);
 
   // Search (AC-1): by reference without BK- in lower case, and by the lead email.
   await page.goto(`/admin/bookings?reference=${cancelled.slice(3).toLowerCase()}`);
@@ -96,10 +96,9 @@ test("an admin finds, notes, and cancels a booking with a refund, and marks anot
   await expect(page.getByRole("region", { name: "Settlement" })).toContainText("Held");
   await expect(page.getByRole("region", { name: "Settlement" })).toContainText("Booking refunded");
 
-  // Seats are back on the public trip page (rule 1), and the tourist got the email.
-  await expect(
-    (await openTripDates(visitor, trip.slug)).getByRole("button", { name: /9 seats available/ }),
-  ).toBeVisible();
+  // Seats are back for sale (rule 1; counts read from the public API, spec 0019), and the tourist
+  // got the email.
+  await expectSeats(visitor, trip.slug, [9]);
   const email = await outboxEmail(cancelled, "cancellation");
   expect(email.to).toBe("mona@example.com");
   expect(email.text).toContain("Your booking was cancelled at your request.");

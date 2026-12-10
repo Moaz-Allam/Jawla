@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { localSql } from "./db";
 import { expectPath } from "./staff";
 import { visitorAddress } from "./trips";
 
@@ -68,15 +69,59 @@ export async function openTripDates(
   return page.getByRole("group", { name: ar ? "اختر موعدًا" : "Choose a date" });
 }
 
-/** Reserve Now on a trip page for `adults` adults on the first date; returns the reference. */
+const tripIds = new Map<string, string>();
+
+/** A published trip's id by its slug (local database; the slug is checked before it goes in SQL). */
+export function tripIdOf(slug: string): string {
+  const known = tripIds.get(slug);
+  if (known) return known;
+  if (!/^[a-z0-9-]+$/.test(slug)) throw new Error("Unexpected slug.");
+  const out = localSql(`select id as row from public.trips where slug = '${slug}';`);
+  const match = /"row":\s*"([0-9a-f-]{36})"/.exec(out);
+  if (!match) throw new Error(`No trip for ${slug}.`);
+  tripIds.set(slug, match[1]!);
+  return match[1]!;
+}
+
+/**
+ * The seats left on each bookable date, soonest first, from the public departures API the trip page
+ * itself calls (anonymous; the same count the hold uses, rule 1). Pages show no seat counts since
+ * spec 0019 AC-5 (owner 2026-12-10), so journeys check the numbers here.
+ */
+export async function publicSeats(page: Page, slug: string): Promise<number[]> {
+  const response = await page.request.get(`/api/trips/${tripIdOf(slug)}/departures`);
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as { departures: { available: number }[] };
+  return body.departures.map((departure) => departure.available);
+}
+
+/** Waits until the public seat counts are exactly these (soonest date first). */
+export async function expectSeats(page: Page, slug: string, seats: number[]) {
+  await expect.poll(() => publicSeats(page, slug), { timeout: 20_000 }).toEqual(seats);
+}
+
+/** The date buttons in an open Dates group (never "Show more dates"). */
+export function dateButtons(dates: Locator): Locator {
+  return dates.locator("button[aria-pressed]");
+}
+
+/**
+ * Reserve Now on a trip page for `adults` adults on the first open date; returns the reference.
+ * With `seats`, first checks the public count of that date (spec 0019: never shown on the page).
+ */
 export async function reserve(
   page: Page,
   slug: string,
-  options: { adults: number; locale?: "en" | "ar"; seatsLabel: RegExp },
+  options: { adults: number; locale?: "en" | "ar"; seats?: number },
 ): Promise<string> {
   const ar = options.locale === "ar";
+  if (options.seats !== undefined) {
+    await expect
+      .poll(async () => (await publicSeats(page, slug)).find((n) => n > 0))
+      .toBe(options.seats);
+  }
   const dates = await openTripDates(page, slug, options.locale);
-  await dates.getByRole("button", { name: options.seatsLabel }).click();
+  await dates.locator("button[aria-pressed]:not([disabled])").first().click();
   for (let i = 1; i < options.adults; i++) {
     await page.getByRole("button", { name: ar ? "زيادة البالغون" : "More Adults" }).click();
   }

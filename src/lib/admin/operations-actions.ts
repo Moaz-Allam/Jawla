@@ -12,6 +12,7 @@ import { captureServerEvent } from "@/lib/observability/server-analytics";
 import {
   bookingNoteSchema,
   cancelBookingSchema,
+  declineRequestSchema,
   settlementBatchSchema,
 } from "./operations-schemas";
 
@@ -201,4 +202,33 @@ export async function cancelBooking(
       refundedAfterPayout: result.refunded_after_payout,
     },
   };
+}
+
+// ------------------------------------------------------------------------------- requests (spec 0019 AC-14)
+
+/**
+ * Declines a tourist's open cancellation request with a note the tourist sees on the booking page.
+ * Confirming a request is the cancel above with the customer as initiator; the database then marks
+ * the request approved in the same transaction.
+ */
+export async function declineCancellationRequest(
+  _previous: unknown,
+  formData: FormData,
+): Promise<OpsResult> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = declineRequestSchema.safeParse({
+    requestId: field(formData, "requestId"),
+    note: field(formData, "note"),
+  });
+  if (!parsed.success) return { ok: false, code: firstIssueCode(parsed.error) };
+
+  const { error } = await guard.supabase.schema("api").rpc("admin_decline_cancellation_request", {
+    p_request_id: parsed.data.requestId,
+    p_note: parsed.data.note,
+  });
+  if (error) return refusal(error, "declineCancellationRequest");
+  revalidateOps();
+  return { ok: true, data: undefined };
 }

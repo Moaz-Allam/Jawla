@@ -278,7 +278,15 @@
         "type": "p",
         "runs": [
           {
-            "text": "An account for My bookings is optional. It holds your email address, your email language, the display currency you choose, and technical records of each sign in (time, browser, and network address). You can delete it yourself in Settings, or ask our support team on WhatsApp; your bookings and their records stay, as described above. Unfinished sign ins are deleted automatically after 24 hours."
+            "text": "An account for My bookings is optional. It holds your email address, your email language, the display currency you choose, the name, phone number, and nationality you used for your last booking (filled in for your next booking; you can change them in Settings), and technical records of each sign in (time, browser, and network address). You can delete it yourself in Settings, or ask our support team on WhatsApp; your bookings and their records stay, as described above, and your saved details are deleted with the account. Unfinished sign ins are deleted automatically after 24 hours."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "If you ask to cancel a booking online, we keep your request and the reason you write with the booking's records. Only Leal's team sees the reason."
           }
         ]
       },
@@ -699,7 +707,15 @@
         "type": "p",
         "runs": [
           {
-            "text": "حساب «حجوزاتي» اختياري، ويحتفظ ببريدك الإلكتروني ولغة رسائلك والعملة التي تختارها لعرض الأسعار وسجلات تقنية لكل تسجيل دخول (الوقت والمتصفح وعنوان الشبكة). يمكنك حذفه بنفسك من «الإعدادات»، أو طلب ذلك من فريق الدعم عبر واتساب؛ وتبقى حجوزاتك وسجلاتها كما هو موضح أعلاه. وتُحذف محاولات تسجيل الدخول غير المكتملة تلقائيًا بعد 24 ساعة."
+            "text": "حساب «حجوزاتي» اختياري، ويحتفظ ببريدك الإلكتروني ولغة رسائلك والعملة التي تختارها لعرض الأسعار، والاسم ورقم الهاتف والجنسية التي استخدمتها في آخر حجز (تُملأ في حجزك التالي، ويمكنك تغييرها من «الإعدادات»)، وسجلات تقنية لكل تسجيل دخول (الوقت والمتصفح وعنوان الشبكة). يمكنك حذفه بنفسك من «الإعدادات»، أو طلب ذلك من فريق الدعم عبر واتساب؛ وتبقى حجوزاتك وسجلاتها كما هو موضح أعلاه، وتُحذف بياناتك المحفوظة مع الحساب. وتُحذف محاولات تسجيل الدخول غير المكتملة تلقائيًا بعد 24 ساعة."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "إذا طلبت إلغاء حجز عبر الموقع، نحتفظ بطلبك وبالسبب الذي تكتبه مع سجلات الحجز، ولا يطّلع على السبب إلا فريق Leal."
           }
         ]
       },

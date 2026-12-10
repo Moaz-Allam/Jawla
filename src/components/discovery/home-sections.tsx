@@ -2,9 +2,7 @@ import { RatesNote } from "@/components/fx/price-estimate";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { DisplayHeading, Eyebrow } from "@/components/public/display-heading";
-import { OvalSlider } from "@/components/public/oval-slider";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
-import { ArrowEndIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
 import { standIn } from "@/config/stand-in-media";
 import { platform } from "@/config/platform";
@@ -20,11 +18,11 @@ import { formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { TripGrid } from "./trip-grid";
 
-// The home page sections (spec 0005 AC-9 to AC-12; order from spec 0013 round 4, AC-21): hero with
-// search, featured trips, destinations, how booking works with the trust facts, support. Every number
+// The home page sections (spec 0005 AC-9 to AC-12; order from spec 0013 round 4, AC-21, and spec 0019
+// AC-3): hero with search, destinations, featured trips, the agencies, support. Every number
 // comes from platform settings; no claim about comparison, and verification only as the per agency
 // mark that the database keeps (spec 0006 slice 08b, rule 2). Look (spec 0013 AC-6): display headings
-// with one accent word, oval destination tiles, a dark steps band, a support band. Sections fade up as
+// with one accent word, box destination cards (spec 0019 AC-3), a support band. Sections fade up as
 // they enter (`data-fade`, CSS only, off under reduced motion).
 
 /**
@@ -102,7 +100,10 @@ export async function HomeHero({
       {/* Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
       <div className="relative z-3 flex w-full max-w-360 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
         {/* Owner 2026-12-07: transparent over the photo (no blur: ui-rules bans glassmorphism). */}
-        <Eyebrow tone="dark">{t("design.heroEyebrow")}</Eyebrow>
+        {/* Owner 2026-12-10 (spec 0019 AC-1): no flowers beside the hero label. */}
+        <Eyebrow tone="dark" icons={false}>
+          {t("design.heroEyebrow")}
+        </Eyebrow>
         <DisplayHeading
           as="h1"
           id="home-title"
@@ -153,10 +154,12 @@ export async function HomeHero({
 }
 
 /**
- * AC-11: destinations with trips, as the reference's categories slideshow (spec 0013, values from its
- * export): 180 / 120 / 80px top padding, two stamps, a 570px title block, a 1071px slider of 350 x 510
- * ovals (280 / 250 on smaller screens) with white edge fades and dots, and "View all destinations".
- * The image is decorative (the name is text under it); a destination without a photo gets a stand-in.
+ * AC-11: destinations with trips. Spec 0019 AC-3 (owner 2026-12-10): right after the hero, the label
+ * and heading at the start with "View all destinations" at the end (as featured trips), no stamps or
+ * flowers, and box cards: the photo fills a `rounded-card` box with the name and trip count over a
+ * dark fade at its foot, 2 columns on phones, 3 from 768px, 4 from 1280px. The image is decorative
+ * (the name is
+ * text); a destination without a photo gets a stand-in.
  */
 export async function DestinationTiles({
   locale,
@@ -168,89 +171,78 @@ export async function DestinationTiles({
   if (destinations.length === 0) return null;
   const t = await getTranslations({ locale, namespace: "discovery.home" });
 
-  const items = destinations.map((destination, index) => (
-    <Link
-      key={destination.id}
-      href={`/destinations/${destination.slug}`}
-      className="group flex w-62.5 flex-col items-center gap-2.5 rounded-card text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:w-70 xl:w-87.5 xl:gap-5"
-    >
-      <span className="relative block h-75 w-full overflow-hidden rounded-oval bg-muted md:h-90 xl:h-112.5">
-        <Image
-          src={
-            destination.imagePath
-              ? mediaUrl(destination.imagePath)
-              : standIn.categories[index % standIn.categories.length]!
-          }
-          alt=""
-          fill
-          sizes="(min-width: 1280px) 350px, (min-width: 768px) 280px, 250px"
-          className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-10 mx-auto grid size-12.5 scale-80 place-items-center rounded-full bg-surface text-ink opacity-0 transition duration-300 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
-        >
-          <ArrowEndIcon className="size-4.5" />
-        </span>
-      </span>
-      <span className="flex flex-col items-center gap-0.5">
-        <span
-          lang={destinationName(destination, locale).lang}
-          dir="auto"
-          className="font-display text-h3 font-semibold text-ink md:text-h3-md"
-        >
-          {destinationName(destination, locale).text}
-        </span>
-        <span className="text-small text-ink-muted">
-          {t("tripCount", {
-            count: destination.tripCount,
-            number: formatNumber(destination.tripCount, locale),
-          })}
-        </span>
-      </span>
-    </Link>
-  ));
-
   return (
     <section
       aria-labelledby="home-destinations"
-      className="relative flex w-full flex-col items-center pt-20 pb-20 md:pt-30 md:pb-30 xl:pt-45 xl:pb-40"
+      className="relative flex w-full flex-col items-center pt-20 pb-10 md:pt-28 md:pb-12 xl:pt-24 xl:pb-16"
     >
-      {/* The reference's two stamps (stand-ins, decorative). */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute start-0 top-55 z-1 hidden aspect-[179/169] w-45 md:block xl:start-12.5 xl:top-27.5"
-      >
-        <Image src={standIn.stampLeft} alt="" fill sizes="180px" className="object-contain" />
-      </span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute end-5 top-12.5 z-1 hidden aspect-[153/185] w-30 md:block xl:end-25 xl:top-35"
-      >
-        <Image src={standIn.stampRight} alt="" fill sizes="120px" className="object-contain" />
-      </span>
-      <div className="relative z-3 flex w-full max-w-[91.25rem] flex-col items-center gap-7.5 px-5 md:gap-10 md:px-7.5">
-        <div className="flex w-full max-w-[35.625rem] flex-col items-center gap-2.5 text-center md:gap-5">
-          <Eyebrow>{t("design.destinationsEyebrow")}</Eyebrow>
-          <DisplayHeading
-            id="home-destinations"
-            parts={{
-              before: t("design.destinations.before"),
-              accent: t("design.destinations.accent"),
-            }}
-          />
+      <div className="relative z-3 flex w-full max-w-[91.25rem] flex-col items-center gap-10 px-5 md:px-7.5">
+        <div className="flex w-full flex-col items-start gap-2.5 md:flex-row md:items-end">
+          <div className="flex w-full flex-col items-start gap-2.5 md:flex-1 md:gap-5">
+            <Eyebrow icons={false}>{t("design.destinationsEyebrow")}</Eyebrow>
+            <DisplayHeading
+              id="home-destinations"
+              className="max-w-137.5"
+              parts={{
+                before: t("design.destinations.before"),
+                accent: t("design.destinations.accent"),
+              }}
+            />
+          </div>
+          <div className="flex w-full flex-col items-start md:flex-1 md:items-end">
+            <Link href="/destinations" className={buttonClasses("dark", "", { arrow: true })}>
+              {t("design.destinationsCta")}
+              <ButtonArrow />
+            </Link>
+          </div>
         </div>
-        <OvalSlider
-          items={items}
-          label={t("design.destinationsList")}
-          dotLabels={destinations.map((d) =>
-            t("design.destinationsShow", { name: destinationName(d, locale).text }),
-          )}
-        />
-        <Link href="/destinations" className={buttonClasses("dark", "", { arrow: true })}>
-          {t("design.destinationsCta")}
-          <ButtonArrow />
-        </Link>
+        <ul
+          aria-label={t("design.destinationsList")}
+          className="grid w-full grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 xl:grid-cols-4 xl:gap-7.5"
+        >
+          {destinations.map((destination, index) => {
+            const name = destinationName(destination, locale);
+            return (
+              <li key={destination.id}>
+                <Link
+                  href={`/destinations/${destination.slug}`}
+                  className="group relative block aspect-[4/5] overflow-hidden rounded-card bg-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:aspect-[5/4]"
+                >
+                  <Image
+                    src={
+                      destination.imagePath
+                        ? mediaUrl(destination.imagePath)
+                        : standIn.categories[index % standIn.categories.length]!
+                    }
+                    alt=""
+                    fill
+                    sizes="(min-width: 1460px) 350px, (min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
+                    className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-linear-to-t from-ink/80 via-ink/20 via-45% to-transparent"
+                  />
+                  <span className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-4 md:p-6">
+                    <span
+                      lang={name.lang}
+                      dir="auto"
+                      className="font-display text-h3 font-semibold tracking-display text-surface md:text-h3-md"
+                    >
+                      {name.text}
+                    </span>
+                    <span className="text-small text-surface/85">
+                      {t("tripCount", {
+                        count: destination.tripCount,
+                        number: formatNumber(destination.tripCount, locale),
+                      })}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

@@ -57,6 +57,10 @@ const provider = {
   expireCheckout: vi.fn(async () => ({ expired: true })),
 };
 vi.mock("@/lib/payments", () => ({ getPaymentProvider: () => provider }));
+// Spec 0019 AC-10: a guest unless a test signs a tourist in.
+const loadCheckoutAccount = vi.fn(async (): Promise<unknown> => null);
+const saveMyDetails = vi.fn(async (): Promise<unknown> => ({ ok: true }));
+vi.mock("@/lib/tourists/details", () => ({ loadCheckoutAccount, saveMyDetails }));
 
 const { startCheckout, cancelReservation, payBooking } = await import("./actions");
 
@@ -125,6 +129,8 @@ beforeEach(() => {
   cookieJar.clear();
   for (const key of Object.keys(rpcAnswers)) delete rpcAnswers[key];
   verifyTurnstile.mockResolvedValue(true);
+  loadCheckoutAccount.mockResolvedValue(null);
+  saveMyDetails.mockResolvedValue({ ok: true });
   bookingRow = booking();
 });
 
@@ -300,6 +306,66 @@ describe("payBooking (AC-21)", () => {
         { full_name: "Yusuf", type: "child" },
       ],
     });
+  });
+
+  it("never saves details to an account for a guest (spec 0019 AC-10)", async () => {
+    withCookie();
+    startAnswers();
+    await payBooking(details);
+    expect(saveMyDetails).not.toHaveBeenCalled();
+  });
+
+  it("books a signed in tourist with the account email and the saved name and nationality (spec 0019 AC-10)", async () => {
+    withCookie();
+    startAnswers();
+    loadCheckoutAccount.mockResolvedValue({
+      email: "mona.account@example.com",
+      details: { fullName: "Mona Saved", phone: "+201000000000", nationality: "GB" },
+    });
+    await payBooking({ ...details, email: "someone.else@example.com", nationality: "FR" });
+    expect(rpc).toHaveBeenCalledWith("checkout_save_details", {
+      p_booking_id: BOOKING_ID,
+      p_email: "mona.account@example.com",
+      p_phone: "+201001234567",
+      p_nationality: "GB",
+      p_travelers: [
+        { full_name: "Mona Saved", type: "adult" },
+        { full_name: "Yusuf", type: "child" },
+      ],
+    });
+    // The phone is the tourist's to change; the result is kept for next time.
+    expect(saveMyDetails).toHaveBeenCalledWith({
+      fullName: "Mona Saved",
+      phone: "+201001234567",
+      nationality: "GB",
+    });
+    expect(provider.createCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ customerEmail: "mona.account@example.com" }),
+    );
+  });
+
+  it("saves a first booking's details as typed for a signed in tourist (spec 0019 AC-10)", async () => {
+    withCookie();
+    startAnswers();
+    loadCheckoutAccount.mockResolvedValue({ email: "mona.account@example.com", details: null });
+    await payBooking(details);
+    expect(saveMyDetails).toHaveBeenCalledWith({
+      fullName: "Mona Adel",
+      phone: "+201001234567",
+      nationality: "EG",
+    });
+  });
+
+  it("pays on when the account cannot be read or the details cannot be saved (spec 0019 AC-10)", async () => {
+    withCookie();
+    startAnswers();
+    loadCheckoutAccount.mockRejectedValueOnce(new Error("auth down"));
+    expect(await payBooking(details)).toMatchObject({ ok: true });
+    expect(saveMyDetails).not.toHaveBeenCalled();
+
+    loadCheckoutAccount.mockResolvedValue({ email: "mona.account@example.com", details: null });
+    saveMyDetails.mockRejectedValueOnce(new Error("db down"));
+    expect(await payBooking(details)).toMatchObject({ ok: true });
   });
 
   it("passes on the database's hold_expired refusal (AC-15)", async () => {

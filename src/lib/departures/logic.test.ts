@@ -100,8 +100,7 @@ describe("seat wording (AC-7, rule 2)", () => {
   it("says sold out, only N left at 3 or fewer, else N available", () => {
     expect(seatState(0)).toEqual({ kind: "sold_out" });
     expect(seatState(-1)).toEqual({ kind: "sold_out" });
-    expect(seatState(1)).toEqual({ kind: "low", available: 1 });
-    expect(seatState(3)).toEqual({ kind: "low", available: 3 });
+    expect(seatState(1)).toEqual({ kind: "available", available: 1 });
     expect(seatState(4)).toEqual({ kind: "available", available: 4 });
   });
 

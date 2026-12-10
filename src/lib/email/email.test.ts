@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  cancellationRequestEmail,
   confirmationEmail,
   opsAlertEmail,
   opsBookingEmail,
@@ -336,6 +337,41 @@ describe("refund email (AC-24)", () => {
     });
     expect(email.text).toMatch(/10\.00/);
     expect(email.html).toContain('dir="rtl"');
+  });
+});
+
+describe("cancellation request email (spec 0019, owner 2026-12-10)", () => {
+  const request = {
+    locale: "en" as const,
+    reference: "BK-7KQ2MX",
+    tripTitle: confirmation.tripTitle,
+    departsAt: confirmation.departsAt,
+    bookingUrl: confirmation.bookingUrl,
+    supportUrl: confirmation.supportUrl,
+  };
+
+  it("says a request came with the booking link, that nothing changes yet, and how to object", () => {
+    const email = cancellationRequestEmail(request);
+    expect(email.subject).toBe("Cancellation requested for booking BK-7KQ2MX");
+    expect(email.text).toContain("sent with the link from your booking email");
+    expect(email.text).toContain("Nothing changes until our team reviews it");
+    expect(email.text).toContain("If you sent it, there's nothing else to do.");
+    expect(email.text).toContain(
+      "If you didn't, message us on WhatsApp so we can keep your booking: https://wa.me/201001234567?text=Hi",
+    );
+    expect(email.html).toContain('<a href="https://wa.me/201001234567?text=Hi"');
+    expect(email.html).toContain("https://leal.world/bookings/BK-7KQ2MX?token=abc&amp;x=1");
+    // Trip text is escaped (rule 11).
+    expect(email.html).not.toContain("<script>");
+    expect(email.html).toContain("&lt;script&gt;");
+  });
+
+  it("points to support without a WhatsApp number, and reads right to left in Arabic", () => {
+    const email = cancellationRequestEmail({ ...request, locale: "ar", supportUrl: null });
+    expect(email.subject).toBe("طلب إلغاء للحجز BK-7KQ2MX");
+    expect(email.html).toContain('dir="rtl"');
+    expect(email.text).toContain("تواصل مع فريق الدعم في أقرب وقت");
+    expect(email.html).not.toContain("wa.me");
   });
 });
 

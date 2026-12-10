@@ -13,11 +13,12 @@ import { PublicHeader } from "@/components/public/public-header";
 import { platform } from "@/config/platform";
 import { redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { commonCountryOptions, countryOptions } from "@/lib/bookings/countries";
+import { commonCountryOptions, countryOptions, isCountryCode } from "@/lib/bookings/countries";
 import { settleOpenPayment } from "@/lib/bookings/payment-flow";
 import { type CheckoutBooking, loadCheckoutBooking } from "@/lib/bookings/queries";
 import { holdEndedWithoutPayment, isCancelledStatus, isOpenPayment } from "@/lib/bookings/status";
 import { checkoutCookieName, paymentCancelToken, tokenMatches } from "@/lib/bookings/tokens";
+import { loadCheckoutAccount } from "@/lib/tourists/details";
 import { formatEgp } from "@/lib/trips/format";
 
 type Props = {
@@ -117,6 +118,14 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
 
   const countries = countryOptions(locale);
 
+  // Spec 0019 AC-10: a signed in tourist books with the account email, and with the saved name and
+  // nationality once there are any (read only here; the server applies the same whatever is sent).
+  // Reading the account never blocks the checkout: on failure the form is a guest's.
+  const account = await loadCheckoutAccount().catch(() => null);
+  const savedDetails = account?.details ?? null;
+  const lockNationality = savedDetails !== null && isCountryCode(savedDetails.nationality);
+  if (savedDetails && slots[0]) slots[0].savedName = savedDetails.fullName;
+
   return (
     <>
       <PublicHeader locale={locale} variant="checkout" />
@@ -142,10 +151,17 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           total={formatEgp(booking.totalPiasters, locale)}
           slots={slots}
           saved={{
-            email: booking.lead.email ?? "",
-            phone: booking.lead.phone ?? "",
-            nationality: booking.lead.nationality ?? "",
+            email: account?.email ?? booking.lead.email ?? "",
+            phone: booking.lead.phone ?? savedDetails?.phone ?? "",
+            nationality: lockNationality
+              ? savedDetails!.nationality
+              : (booking.lead.nationality ?? ""),
           }}
+          locked={
+            account
+              ? { email: true, name: savedDetails !== null, nationality: lockNationality }
+              : null
+          }
           countries={countries}
           commonCountries={commonCountryOptions(countries, platform.commonNationalities)}
           payment={paymentState(booking, now)}

@@ -153,7 +153,6 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
       "inclusions",
       "cancellation",
       "dates",
-      "availability",
     ]);
     expect(row(rows, "trip").cells.map((c) => (c.type === "trip" ? c.title : ""))).toEqual([
       "Reef day",
@@ -311,7 +310,7 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
     });
   });
 
-  it("shows the first 3 dates with a free seat, the first one's seats, sold out, none, or failed", () => {
+  it("shows the first 3 dates with a free seat (never a seat count), sold out, none, or failed (spec 0019 AC-6)", () => {
     const rows = buildCompareRows(
       [trip(), trip({ slug: "b" }), trip({ slug: "c" }), trip({ slug: "d" })],
       [
@@ -341,16 +340,12 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
       "2026-12-03T05:00:00Z",
       "2026-12-04T05:00:00Z",
     ]);
-    expect(first.items[0]!.seats).toBe('trip.dates.seatsLow {"count":2,"seats":"2"}');
-    expect(first.items[1]!.seats).toBe('trip.dates.seatsAvailable {"count":30,"seats":"30"}');
-    expect(lines(row(rows, "availability").cells[0])).toEqual([
-      'trip.dates.seatsLow {"count":2,"seats":"2"}',
-    ]);
+    expect(Object.keys(first.items[0]!).sort()).toEqual(["day", "iso", "time"]);
+    expect(JSON.stringify(rows)).not.toMatch(/seats/i);
+    expect(rows.some((r) => r.id === "availability")).toBe(false);
     expect(lines(dates.cells[1])).toEqual(["discovery.card.soldOut"]);
-    expect(lines(row(rows, "availability").cells[1])).toEqual(["discovery.card.soldOut"]);
     expect(lines(dates.cells[2])).toEqual(["discovery.card.noDates"]);
     expect(lines(dates.cells[3])).toEqual(["compare.datesUnavailable"]);
-    expect(lines(row(rows, "availability").cells[3])).toEqual(["compare.datesUnavailable"]);
   });
 
   it("never reorders trips: the cheaper trip stays where the address put it (rule 2)", () => {
