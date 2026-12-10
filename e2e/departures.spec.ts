@@ -94,6 +94,9 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
   await expect(visitor.getByText(/EGP\s3,900/).first()).toBeVisible();
   await expect(visitor.getByText("for 3 travelers")).toBeVisible();
   await expect(visitor.getByText("Age 12 and over")).toBeVisible();
+  // Owner (2026-12-10): each travelers row carries its price per person (no price block in the card).
+  await expect(visitor.getByText(/^Age 12 and over · EGP\s1,500 each$/)).toBeVisible();
+  await expect(visitor.getByText(/^Up to age 11 · EGP\s900 each$/)).toBeVisible();
   await expect(visitor.getByRole("button", { name: "Fewer Adults" })).toBeEnabled();
   // Slice 04: Reserve Now opens once the Turnstile check (test keys locally) gives a token.
   await expect(visitor.locator("#dates").getByRole("button", { name: "Reserve Now" })).toBeEnabled({

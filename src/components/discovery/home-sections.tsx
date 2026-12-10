@@ -2,6 +2,7 @@ import { RatesNote } from "@/components/fx/price-estimate";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { DisplayHeading, Eyebrow } from "@/components/public/display-heading";
+import { ScrollRow } from "@/components/public/scroll-row";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 import { brand } from "@/config/brand";
 import { standIn } from "@/config/stand-in-media";
@@ -155,7 +156,8 @@ export async function HomeHero({
  * and heading at the start with "View all destinations" at the end (as featured trips), no stamps or
  * flowers, and box cards: the photo fills a `rounded-card` box with the name and trip count over a
  * dark fade at its foot. Owner's second round (2026-12-10): one row that scrolls sideways (snapping
- * to each box), each box a fixed share of the width so the next one peeks in. The image is decorative
+ * to each box), each box a fixed share of the width so the next one peeks in; no scrollbar, arrow
+ * buttons at its edges (`ScrollRow`, owner's third round). The image is decorative
  * (the name is text); a destination without a photo gets a stand-in.
  */
 export async function DestinationTiles({
@@ -193,9 +195,12 @@ export async function DestinationTiles({
             </Link>
           </div>
         </div>
-        <ul
-          aria-label={t("design.destinationsList")}
-          className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 self-stretch overflow-x-auto px-5 pt-2 pb-3 [scrollbar-width:thin] md:-mx-7.5 md:scroll-px-7.5 md:gap-5 md:px-7.5 xl:gap-7.5"
+        <ScrollRow
+          id="home-destinations-row"
+          label={t("design.destinationsList")}
+          previousLabel={t("design.destinationsPrevious")}
+          nextLabel={t("design.destinationsNext")}
+          className="-mx-5 scroll-px-5 gap-3 px-5 py-2 md:-mx-7.5 md:scroll-px-7.5 md:gap-5 md:px-7.5 xl:gap-7.5"
         >
           {destinations.map((destination, index) => {
             const name = destinationName(destination, locale);
@@ -242,7 +247,7 @@ export async function DestinationTiles({
               </li>
             );
           })}
-        </ul>
+        </ScrollRow>
       </div>
     </section>
   );

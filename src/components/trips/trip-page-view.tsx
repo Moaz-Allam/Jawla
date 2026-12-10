@@ -160,9 +160,10 @@ export async function TripPageView({
     return message.key === "extraCosts.varies" ? t(message.key) : t(message.key, message.values);
   };
 
-  // Owner (2026-12-10, second round): no price card. From lg these lines head the booking card
-  // beside the title (`h3`); on phones they sit under the title as plain text (`section`).
-  const priceBlock = (size: "section" | "h3") => (
+  // Owner (2026-12-10, second and third rounds): no price card and no price block in the booking
+  // card. On phones these lines sit under the title as plain text; from lg the booking card's
+  // travelers rows carry the price per person and the mandatory fees sit under its total.
+  const priceBlock = () => (
     <div className="flex flex-col gap-1">
       <p className="text-body text-ink-muted">
         {childPrice ? t("price.labelSplit") : t("price.label")}
@@ -170,7 +171,7 @@ export async function TripPageView({
       {price ? (
         <p className="flex flex-wrap items-end gap-x-1">
           <span
-            className={`font-display font-semibold tracking-display text-ink ${size === "h3" ? "text-h3" : "text-section"}`}
+            className="font-display text-section font-semibold tracking-display text-ink"
             dir="ltr"
           >
             {price}
@@ -310,9 +311,9 @@ export async function TripPageView({
               </div>
 
               {/* Phones: the prices under the title, plain (owner's second round: no price card);
-                  from lg they head the booking card. */}
+                  from lg the booking card's travelers rows carry them (third round). */}
               <div className="mt-6 flex flex-col gap-3 lg:hidden">
-                {priceBlock("section")}
+                {priceBlock()}
                 {estimate && <RatesNote locale={locale} />}
               </div>
 
@@ -618,12 +619,6 @@ export async function TripPageView({
             aria-label={t("sections.tripDetails")}
             className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:rounded-card lg:bg-muted"
           >
-            {/* Owner's second round: the prices head the booking card from lg (no price card in
-                the main column), above the Reserve box. */}
-            <div className="hidden flex-col gap-3 px-5 pt-5 lg:flex">
-              {priceBlock("h3")}
-              {estimate && <RatesNote locale={locale} />}
-            </div>
             <BookingWidget
               locale={locale}
               preview={preview}

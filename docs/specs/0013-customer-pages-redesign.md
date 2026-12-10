@@ -482,7 +482,9 @@ zod schemas: earlier feedback; con: two copies of every rule to keep in step. Ru
   language, "Find a trip" (from 768px). Over a photo hero it sits on the photo, then sticks to the top
   in its solid look once the hero has scrolled away, and only then shows its search (the hero has its
   own). Other site pages: sticky and solid from the start. Checkout pages: unchanged. Phones reach the
-  other pages through the footer.
+  other pages through the footer. **Amended 2026-12-10 (owner):** the Menu is back below 1280px, a
+  three line button in the place of the phone search icon, opening "Search trips" and the same five
+  pages (`SiteMenu`).
 - **AC-25 Fewer one off values**: no raw hex colour and no arbitrary font size (`text-[...]`) in the
   customer components and pages; headings use the type tokens (`text-display*`, `text-section*`,
   `text-h3`, `text-lead`, `text-body`, `text-small`), adding at most two new size tokens if a size is

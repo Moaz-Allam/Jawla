@@ -259,7 +259,9 @@
         },
         "destinationsShow": "عرض {name}",
         "destinationsCta": "عرض كل الوجهات",
-        "destinationsList": "الوجهات"
+        "destinationsList": "الوجهات",
+        "destinationsPrevious": "الوجهات السابقة",
+        "destinationsNext": "الوجهات التالية"
       }
     },
     "footer": {
@@ -687,7 +689,8 @@
       "pickDate": "اختر موعدًا للحجز.",
       "checkingBrowser": "جارٍ التحقق من المتصفح…",
       "holdHint": "نحجز مقاعدك لمدة {minutes} دقائق أثناء إدخال بياناتك.",
-      "showMore": "{count, plural, one {عرض موعد آخر} two {عرض موعدين آخرين} few {عرض {dates} مواعيد أخرى} many {عرض {dates} موعدًا آخر} other {عرض {dates} موعد آخر}}"
+      "showMore": "{count, plural, one {عرض موعد آخر} two {عرض موعدين آخرين} few {عرض {dates} مواعيد أخرى} many {عرض {dates} موعدًا آخر} other {عرض {dates} موعد آخر}}",
+      "priceEach": "{price} للفرد"
     },
     "booking": {
       "checkAvailability": "اعرض المواعيد المتاحة",

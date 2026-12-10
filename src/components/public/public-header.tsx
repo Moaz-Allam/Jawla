@@ -10,6 +10,16 @@ import type { AppLocale } from "@/i18n/routing";
 import { localePath } from "@/lib/site";
 import { AccountControl } from "./account-control";
 import { HeaderShell } from "./header-shell";
+import { SiteMenu } from "./site-menu";
+
+/** The site pages: listed in the header from 1280px, in the Menu below that (owner 2026-12-10). */
+const PAGES = [
+  ["/destinations", "destinations"],
+  ["/agencies", "agencies"],
+  ["/compare", "compare"],
+  ["/about", "about"],
+  ["/contact", "contact"],
+] as const;
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -19,7 +29,8 @@ const STUCK_TONE =
 
 /**
  * Public page header (spec 0003; search from spec 0005 AC-19; look from spec 0013). Owner 2026-12-05
- * (replacing round 4's Menu button): the logo with the tagline under it (spec 0019 AC-2), page links (from 1280px), search, currency, the
+ * (replacing round 4's Menu button, which the owner brought back below 1280px on 2026-12-10): the
+ * logo with the slogan under it (spec 0019 AC-2), page links (from 1280px, else the Menu), search, currency, the
  * language switch, and the account control (spec 0016 AC-1: "Sign in", or the profile menu with My
  * bookings, which replaced the "Find a trip" pill and the My bookings link), across the full
  * width. `overlay` sits in
@@ -70,15 +81,7 @@ export async function PublicHeader({
           </div>
           {site && (
             <nav aria-label={ts("menuLabel")} className="hidden items-center gap-1 xl:flex">
-              {(
-                [
-                  ["/destinations", "destinations"],
-                  ["/agencies", "agencies"],
-                  ["/compare", "compare"],
-                  ["/about", "about"],
-                  ["/contact", "contact"],
-                ] as const
-              ).map(([href, key]) => (
+              {PAGES.map(([href, key]) => (
                 <Link key={key} href={href} className={`inline-flex ${pill}`}>
                   {ts(key)}
                 </Link>
@@ -116,14 +119,16 @@ export async function PublicHeader({
         )}
 
         <div className="flex items-center gap-1">
+          {/* Owner 2026-12-10: the Menu is back below 1280px, in the place of the phone search icon
+              (search trips is its first item), so the header keeps its width at 390px. */}
           {site && (
-            <Link
-              href="/trips"
-              aria-label={ts("searchLink")}
-              className={`size-11 items-center justify-center rounded-full ${overlay ? "hidden max-lg:group-data-[stuck]/header:inline-flex" : "inline-flex lg:hidden"} ${tone}`}
-            >
-              <SearchIcon />
-            </Link>
+            <SiteMenu
+              label={ts("menu")}
+              navLabel={ts("menuLabel")}
+              searchLabel={ts("searchLink")}
+              links={PAGES.map(([href, key]) => ({ href, label: ts(key) }))}
+              buttonClassName={`inline-flex size-11 items-center justify-center rounded-full xl:hidden ${tone}`}
+            />
           )}
           {site && <CurrencyPicker locale={locale} tone={overlay ? "light" : "default"} />}
           <LocaleSwitch

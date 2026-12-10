@@ -10,7 +10,7 @@ import { useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { startCheckout } from "@/lib/bookings/actions";
 import { type ReserveError, reserveErrorMessage } from "@/lib/bookings/messages";
-import { bookingTotal } from "@/lib/bookings/pricing";
+import { bookingTotal, childUnitPiasters } from "@/lib/bookings/pricing";
 import { DATES_SHOWN_FIRST } from "@/lib/departures/booking-bar";
 import { maxTravelers, seatState } from "@/lib/departures/seats";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
@@ -197,6 +197,19 @@ export function DeparturePicker({
 
   const adultsLabel = t("adults");
   const childrenLabel = t("children");
+  // Owner (2026-12-10, third round): no price block in the booking card, so each travelers row
+  // carries its price per person (rule 2: the child price stays visible), after its age range.
+  const each = (piasters: number) => t("priceEach", { price: formatEgp(piasters, locale) });
+  const hintOf = (age: string | undefined, piasters: number | null) =>
+    [age, piasters === null ? undefined : each(piasters)].filter(Boolean).join(" · ") || undefined;
+  const adultHint = hintOf(
+    childMaxAge !== null ? t("adultsHint", { age: childMaxAge + 1 }) : undefined,
+    adultPiasters,
+  );
+  const childHint = hintOf(
+    childMaxAge !== null ? t("childrenHint", { age: childMaxAge }) : undefined,
+    adultPiasters === null ? null : childUnitPiasters({ adultPiasters, childPiasters }),
+  );
 
   const shown = showAll ? departures : departures.slice(0, DATES_SHOWN_FIRST);
   const hidden = departures.length - shown.length;
@@ -266,7 +279,7 @@ export function DeparturePicker({
         <Stepper
           id="adults"
           label={adultsLabel}
-          hint={childMaxAge !== null ? t("adultsHint", { age: childMaxAge + 1 }) : undefined}
+          hint={adultHint}
           value={adults}
           locale={locale}
           canDecrease={adults > 1}
@@ -278,7 +291,7 @@ export function DeparturePicker({
         <Stepper
           id="children"
           label={childrenLabel}
-          hint={childMaxAge !== null ? t("childrenHint", { age: childMaxAge }) : undefined}
+          hint={childHint}
           value={children}
           locale={locale}
           canDecrease={children > 0}

@@ -105,13 +105,19 @@ only rule for the booking page (item 9).
     الموثوقة"), in one line; the long tagline stays the home heading, the site description, and the
     share image text (AC-2);
   - the home destinations are one row that scrolls sideways and snaps, each box a fixed share of the
-    width so the next peeks in (AC-3);
+    width so the next peeks in (AC-3); third round: no scrollbar, round previous and next arrow
+    buttons at the row's edges (`ScrollRow`), each moving one box;
   - no flower icons anywhere: `Eyebrow` is text only and `sparkle.svg` is gone (AC-1);
   - from 1024px the title opens the main column, so the sticky booking card starts beside it, and
-    the price card is gone: the prices (per adult, per child, the estimate, the mandatory fees link)
-    head the booking card above the Reserve box; on phones they stay under the title as plain text
-    (AC-8);
-  - "More trips in <destination>" uses the trip page's width and side padding.
+    the price card is gone; on phones the prices stay under the title as plain text (AC-8). Third
+    round: no price block at the top of the booking card either; from 1024px each travelers row
+    carries its price per person after its age range ("Age 12 and over · EGP 9,800 each"), so the
+    child price stays visible (rule 2), and the mandatory fees stay under the total. The currency
+    estimate shows on phones, cards, the listing, and compare, no longer on the desktop trip page;
+  - "More trips in <destination>" uses the trip page's width and side padding;
+  - third round: the header Menu is back below 1280px (spec 0013 AC-24 amended), a three line
+    button in the place of the phone search icon (search trips is its first item), so the header
+    keeps its width at 390px.
 
 ## Acceptance criteria
 
