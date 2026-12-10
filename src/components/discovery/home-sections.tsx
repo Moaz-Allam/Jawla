@@ -100,10 +100,7 @@ export async function HomeHero({
       {/* Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
       <div className="relative z-3 flex w-full max-w-360 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
         {/* Owner 2026-12-07: transparent over the photo (no blur: ui-rules bans glassmorphism). */}
-        {/* Owner 2026-12-10 (spec 0019 AC-1): no flowers beside the hero label. */}
-        <Eyebrow tone="dark" icons={false}>
-          {t("design.heroEyebrow")}
-        </Eyebrow>
+        <Eyebrow tone="dark">{t("design.heroEyebrow")}</Eyebrow>
         <DisplayHeading
           as="h1"
           id="home-title"
@@ -157,9 +154,9 @@ export async function HomeHero({
  * AC-11: destinations with trips. Spec 0019 AC-3 (owner 2026-12-10): right after the hero, the label
  * and heading at the start with "View all destinations" at the end (as featured trips), no stamps or
  * flowers, and box cards: the photo fills a `rounded-card` box with the name and trip count over a
- * dark fade at its foot, 2 columns on phones, 3 from 768px, 4 from 1280px. The image is decorative
- * (the name is
- * text); a destination without a photo gets a stand-in.
+ * dark fade at its foot. Owner's second round (2026-12-10): one row that scrolls sideways (snapping
+ * to each box), each box a fixed share of the width so the next one peeks in. The image is decorative
+ * (the name is text); a destination without a photo gets a stand-in.
  */
 export async function DestinationTiles({
   locale,
@@ -179,7 +176,7 @@ export async function DestinationTiles({
       <div className="relative z-3 flex w-full max-w-[91.25rem] flex-col items-center gap-10 px-5 md:px-7.5">
         <div className="flex w-full flex-col items-start gap-2.5 md:flex-row md:items-end">
           <div className="flex w-full flex-col items-start gap-2.5 md:flex-1 md:gap-5">
-            <Eyebrow icons={false}>{t("design.destinationsEyebrow")}</Eyebrow>
+            <Eyebrow>{t("design.destinationsEyebrow")}</Eyebrow>
             <DisplayHeading
               id="home-destinations"
               className="max-w-137.5"
@@ -198,12 +195,15 @@ export async function DestinationTiles({
         </div>
         <ul
           aria-label={t("design.destinationsList")}
-          className="grid w-full grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 xl:grid-cols-4 xl:gap-7.5"
+          className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 self-stretch overflow-x-auto px-5 pt-2 pb-3 [scrollbar-width:thin] md:-mx-7.5 md:scroll-px-7.5 md:gap-5 md:px-7.5 xl:gap-7.5"
         >
           {destinations.map((destination, index) => {
             const name = destinationName(destination, locale);
             return (
-              <li key={destination.id}>
+              <li
+                key={destination.id}
+                className="w-[70%] shrink-0 snap-start md:w-[40%] xl:w-[22%]"
+              >
                 <Link
                   href={`/destinations/${destination.slug}`}
                   className="group relative block aspect-[4/5] overflow-hidden rounded-card bg-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:aspect-[5/4]"
@@ -216,7 +216,7 @@ export async function DestinationTiles({
                     }
                     alt=""
                     fill
-                    sizes="(min-width: 1460px) 350px, (min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
+                    sizes="(min-width: 1460px) 310px, (min-width: 1280px) 22vw, (min-width: 768px) 40vw, 70vw"
                     className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
                   />
                   <span

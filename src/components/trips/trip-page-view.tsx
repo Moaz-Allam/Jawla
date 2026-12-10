@@ -160,7 +160,9 @@ export async function TripPageView({
     return message.key === "extraCosts.varies" ? t(message.key) : t(message.key, message.values);
   };
 
-  const priceBlock = () => (
+  // Owner (2026-12-10, second round): no price card. From lg these lines head the booking card
+  // beside the title (`h3`); on phones they sit under the title as plain text (`section`).
+  const priceBlock = (size: "section" | "h3") => (
     <div className="flex flex-col gap-1">
       <p className="text-body text-ink-muted">
         {childPrice ? t("price.labelSplit") : t("price.label")}
@@ -168,7 +170,7 @@ export async function TripPageView({
       {price ? (
         <p className="flex flex-wrap items-end gap-x-1">
           <span
-            className="font-display text-section font-semibold tracking-display text-ink"
+            className={`font-display font-semibold tracking-display text-ink ${size === "h3" ? "text-h3" : "text-section"}`}
             dir="ltr"
           >
             {price}
@@ -220,8 +222,8 @@ export async function TripPageView({
 
       {/* Spec 0019 AC-7 (owner 2026-12-10, "like the old version"): every photo and video in the
           collage at the top (a swipe carousel on phones), its first tile the page's only preload;
-          then the place, breadcrumb, title, and agency on white, the sections beside the sticky
-          booking card. */}
+          then the place, breadcrumb, title, and agency on white. Owner's second round: the title
+          opens the main column, so the sticky booking card starts right beside it. */}
       <div className="mx-auto max-w-[91.25rem] px-2.5 pt-2.5 md:px-7.5 lg:pt-6">
         <section
           id={GALLERY_ID}
@@ -230,77 +232,6 @@ export async function TripPageView({
         >
           <TripGallery items={gallery} title={text.title.text} emptyNote={missing("photo")} />
         </section>
-        <div className="px-2.5 pt-6 md:px-0 lg:pt-10">
-          <div className="max-w-225">
-            <p className="mb-4 flex flex-wrap gap-2.5">
-              <span
-                {...placeProps}
-                className="rounded-pill bg-sky px-3 pt-1 pb-0.75 text-small leading-tight text-ink"
-              >
-                {place.text}
-              </span>
-            </p>
-            <nav aria-label={t("breadcrumb.label")} className="mb-3 hidden lg:block">
-              <ol className="flex flex-wrap items-center gap-1.5 text-small text-ink-muted">
-                <li>
-                  <Link
-                    href="/"
-                    className="rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    {t("breadcrumb.home")}
-                  </Link>
-                </li>
-                <li aria-hidden="true">
-                  <ChevronEndIcon className="size-4" />
-                </li>
-                <li {...placeProps}>
-                  <Link
-                    href={`/destinations/${trip.destination.slug}`}
-                    className="rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    {place.text}
-                  </Link>
-                </li>
-                <li aria-hidden="true">
-                  <ChevronEndIcon className="size-4" />
-                </li>
-                <li aria-current="page" className="max-w-md truncate" {...titleProps}>
-                  {text.title.text}
-                </li>
-              </ol>
-            </nav>
-            <h1
-              id="overview"
-              className="scroll-mt-20 font-display text-section font-semibold tracking-display text-balance text-ink md:text-section-md xl:text-section-xl"
-              {...titleProps}
-            >
-              {text.title.text}
-            </h1>
-            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted md:text-lead">
-              <span className="inline-flex items-center gap-1.5">
-                <PinIcon className="size-4" />
-                <span {...placeProps}>{place.text}</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {t.rich("metaBy", {
-                    name: agencyName,
-                    agency: (chunks) => (
-                      <span lang={agencyLang} dir="auto">
-                        {chunks}
-                      </span>
-                    ),
-                  })}
-                </span>
-              </span>
-            </p>
-            {preview && (!durationText || !trip.pickup_area) && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {!durationText && missing("duration")}
-                {!trip.pickup_area && missing("pickupArea")}
-              </div>
-            )}
-          </div>
-        </div>
       </div>
 
       <div className="mx-auto max-w-[91.25rem] px-5 pt-6 md:px-7.5 lg:pt-10">
@@ -308,16 +239,86 @@ export async function TripPageView({
           <div className="flex min-w-0 flex-col gap-12 lg:gap-17.5">
             {/* Round 4 AC-17: the first screen facts sit beside the sticky booking card on desktop. */}
             <div>
-              {/* Spec 0019 AC-8: the price block at every width (the dark desktop card is gone; the
-                  booking card leads with the Reserve box), with the estimates note beside it. */}
-              <div className="mb-4 flex flex-col gap-3 rounded-card bg-muted p-5">
-                {priceBlock()}
+              <div className="max-w-225">
+                <p className="mb-4 flex flex-wrap gap-2.5">
+                  <span
+                    {...placeProps}
+                    className="rounded-pill bg-sky px-3 pt-1 pb-0.75 text-small leading-tight text-ink"
+                  >
+                    {place.text}
+                  </span>
+                </p>
+                <nav aria-label={t("breadcrumb.label")} className="mb-3 hidden lg:block">
+                  <ol className="flex flex-wrap items-center gap-1.5 text-small text-ink-muted">
+                    <li>
+                      <Link
+                        href="/"
+                        className="rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        {t("breadcrumb.home")}
+                      </Link>
+                    </li>
+                    <li aria-hidden="true">
+                      <ChevronEndIcon className="size-4" />
+                    </li>
+                    <li {...placeProps}>
+                      <Link
+                        href={`/destinations/${trip.destination.slug}`}
+                        className="rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        {place.text}
+                      </Link>
+                    </li>
+                    <li aria-hidden="true">
+                      <ChevronEndIcon className="size-4" />
+                    </li>
+                    <li aria-current="page" className="max-w-md truncate" {...titleProps}>
+                      {text.title.text}
+                    </li>
+                  </ol>
+                </nav>
+                <h1
+                  id="overview"
+                  className="scroll-mt-20 font-display text-section font-semibold tracking-display text-balance text-ink md:text-section-md xl:text-section-xl"
+                  {...titleProps}
+                >
+                  {text.title.text}
+                </h1>
+                <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink-muted md:text-lead">
+                  <span className="inline-flex items-center gap-1.5">
+                    <PinIcon className="size-4" />
+                    <span {...placeProps}>{place.text}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {t.rich("metaBy", {
+                        name: agencyName,
+                        agency: (chunks) => (
+                          <span lang={agencyLang} dir="auto">
+                            {chunks}
+                          </span>
+                        ),
+                      })}
+                    </span>
+                  </span>
+                </p>
+                {preview && (!durationText || !trip.pickup_area) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {!durationText && missing("duration")}
+                    {!trip.pickup_area && missing("pickupArea")}
+                  </div>
+                )}
+              </div>
+
+              {/* Phones: the prices under the title, plain (owner's second round: no price card);
+                  from lg they head the booking card. */}
+              <div className="mt-6 flex flex-col gap-3 lg:hidden">
+                {priceBlock("section")}
                 {estimate && <RatesNote locale={locale} />}
               </div>
 
               {/* Round 4 AC-17: the next date, and Compare out of the booking path. Spec 0019 AC-5
                   (owner 2026-12-10): never a seat count. */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 lg:mt-6">
                 {nextDeparture ? (
                   <p className="text-small text-ink-muted">
                     {tCard("nextDate", { date: formatCardDate(nextDeparture.departsAt, locale) })}
@@ -617,6 +618,12 @@ export async function TripPageView({
             aria-label={t("sections.tripDetails")}
             className="lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:rounded-card lg:bg-muted"
           >
+            {/* Owner's second round: the prices head the booking card from lg (no price card in
+                the main column), above the Reserve box. */}
+            <div className="hidden flex-col gap-3 px-5 pt-5 lg:flex">
+              {priceBlock("h3")}
+              {estimate && <RatesNote locale={locale} />}
+            </div>
             <BookingWidget
               locale={locale}
               preview={preview}
