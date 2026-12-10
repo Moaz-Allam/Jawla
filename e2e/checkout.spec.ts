@@ -47,7 +47,11 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   await visitor.getByRole("button", { name: "More Adults" }).click();
   // Spec 0019 AC-8: the Reserve box holds the total for the travelers and Reserve Now.
   const reserve = visitor.locator("#dates").getByRole("button", { name: "Reserve Now" });
-  const box = visitor.locator("#dates div").filter({ has: reserve }).last();
+  // The innermost div holding the button is the box (`has` is matched inside each div).
+  const box = visitor
+    .locator("#dates div")
+    .filter({ has: visitor.getByRole("button", { name: "Reserve Now" }) })
+    .last();
   await expect(box).toContainText(/EGP\s3,000/);
   await expect(box).toContainText("for 2 travelers");
   // AC-11: enabled once the Turnstile widget produced a token.

@@ -169,7 +169,12 @@ test("a tourist asks to cancel; an admin confirms one request and declines anoth
     "The agency has already confirmed your seats. Message us on WhatsApp to talk it over.";
   await secondRequests.getByLabel("Note to the tourist").fill(note);
   await secondRequests.getByRole("button", { name: "Decline request" }).click();
-  await expect(secondRequests.getByText("Request declined.")).toBeVisible({ timeout: 20_000 });
+  // The page refreshes with the request decided: the form goes, the status and the note show.
+  await expect(secondRequests.getByRole("button", { name: "Decline request" })).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await expect(secondRequests).toContainText("Declined");
+  await expect(secondRequests.getByText(note)).toBeVisible();
   await page.reload();
   await expect(secondRequests).toContainText("Declined");
 
