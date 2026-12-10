@@ -89,6 +89,16 @@ describe("sendBookingEmails", () => {
     });
     expect(tourist!.email.html).toContain('dir="rtl"');
     expect(tourist!.email.text).toContain("?token=");
+    // Spec 0020 AC-1: the sign in link for this booking's lead email, in its language.
+    const signIn =
+      /https?:\/\/\S+\/ar\/bookings\/(BK-[0-9A-Z]{6})\/sign-in\?token=(\d{10})\.[\w-]{43}/.exec(
+        tourist!.email.text,
+      );
+    expect(signIn).not.toBeNull();
+    const expiresAt = Number(signIn![2]) * 1000;
+    expect(expiresAt - Date.now()).toBeGreaterThan(59 * 60 * 1000);
+    expect(expiresAt - Date.now()).toBeLessThanOrEqual(60 * 60 * 1000);
+    expect(tourist!.email.text).not.toContain(BOOKING_ID);
     expect(ops).toMatchObject({ to: "ops@leal.local", idempotencyKey: `${BOOKING_ID}:ops` });
     expect(ops!.email.text).toContain(
       "/admin/trips/c0000000-0000-4000-8000-000000000001/departures/",

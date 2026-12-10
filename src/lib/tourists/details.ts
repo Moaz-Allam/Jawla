@@ -29,11 +29,18 @@ export async function loadMyDetails(): Promise<SavedDetails | null> {
   return row ? { fullName: row.full_name, phone: row.phone, nationality: row.nationality } : null;
 }
 
-/** AC-9: saves the caller's details; a refusal comes back as its code (`invalid_phone`, ...). */
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * AC-9: saves the caller's details; a refusal comes back as its code (`invalid_phone`, ...). Spec
+ * 0020 passes the client that has just signed the tourist in, whose session the request cookies do
+ * not carry yet.
+ */
 export async function saveMyDetails(
   details: TouristDetails,
+  client?: ServerClient,
 ): Promise<{ ok: true } | { ok: false; code: string }> {
-  const supabase = await createClient();
+  const supabase = client ?? (await createClient());
   const { error } = await supabase.schema("api").rpc("save_my_details", {
     p_full_name: details.fullName,
     p_phone: details.phone,

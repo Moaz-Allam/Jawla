@@ -51,6 +51,11 @@ export type ConfirmationEmailData = {
   supportUrl: string | null;
   /** Spec 0012 AC-13: `/<locale>/bookings`, where the tourist signs in with this email. */
   myBookingsUrl: string;
+  /**
+   * Spec 0020 AC-1: "Sign in and save my details", good once for `hours` after sending. Left out,
+   * the email has no such button.
+   */
+  signIn?: { url: string; hours: number } | null;
 };
 
 /** Spec 0012 AC-4: the tourist sign in email (code and one tap link). */
@@ -206,6 +211,9 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     t("confirmation.cancellationAgency"),
   ];
   const support = supportLine(t, data.supportUrl);
+  const signInNote = data.signIn
+    ? t("confirmation.signInNote", { brand: brand.name[data.locale], hours: data.signIn.hours })
+    : null;
 
   const bodyHtml = [
     `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(t("confirmation.title"))}</h1>`,
@@ -220,6 +228,9 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     ]),
     button(t("viewBooking"), data.bookingUrl),
     paragraph(t("confirmation.linkNote"), true),
+    ...(signInNote && data.signIn
+      ? [button(t("confirmation.signInButton"), data.signIn.url), paragraph(signInNote, true)]
+      : []),
     paragraphWithLink(
       t("confirmation.myBookings", { url: data.myBookingsUrl }),
       data.myBookingsUrl,
@@ -261,6 +272,9 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     "",
     `${t("viewBooking")}: ${data.bookingUrl}`,
     t("confirmation.linkNote"),
+    ...(signInNote && data.signIn
+      ? ["", `${t("confirmation.signInButton")}: ${data.signIn.url}`, signInNote, ""]
+      : []),
     t("confirmation.myBookings", { url: data.myBookingsUrl }),
     "",
     t("confirmation.pickupTitle"),

@@ -53,7 +53,8 @@ select is(
     'request_cancellation_by_token(p_booking_id uuid, p_via text, p_reason text): service_role',
     'save_my_details(p_full_name text, p_phone text, p_nationality text): authenticated',
     'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated',
-    'trips_next_departures(p_trip_ids uuid[], p_cutoff_hours integer): anon'
+    'trips_next_departures(p_trip_ids uuid[], p_cutoff_hours integer): anon',
+    'use_booking_sign_in_link(p_booking_id uuid, p_expires_at timestamp with time zone): service_role'
   ],
   'every api function and who may execute it is on the reviewed list'
 );

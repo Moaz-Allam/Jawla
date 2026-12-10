@@ -16,6 +16,7 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { logger } from "@/lib/observability/logger";
 import { platform } from "@/config/platform";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { bookingSignInUrl } from "@/lib/tourists/booking-link";
 import type { ItineraryStep } from "@/lib/trips/schemas";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
@@ -180,6 +181,16 @@ export async function sendBookingEmails(
         bookingUrl,
         supportUrl: support,
         myBookingsUrl: myBookingsUrl(locale),
+        // Spec 0020 AC-1: good once, for a set time from now (a resend carries a fresh link).
+        signIn: {
+          url: bookingSignInUrl({
+            bookingId: row.id,
+            leadEmail: row.lead_email,
+            reference: row.reference,
+            locale,
+          }),
+          hours: platform.touristSignIn.bookingLinkHours,
+        },
       });
       if (await deliver(row.id, "confirmation", row.reference, row.lead_email, email)) sent++;
     }

@@ -985,7 +985,18 @@ in `project-overview.md` §6).*
   block at the top of the booking card, so each travelers row carries its price per person (rule 2:
   the child price stays visible); the header Menu back below 1280px (`SiteMenu`, in the place of the
   phone search icon, measured on the live site at 390px first: 9px were free beside the search
-  icon on trip pages).
+  icon on trip pages). PR #42 merged 2026-12-10 (CI green) and checked live.
+- **2026-12-10, spec 0020** (owner: "automatic login after first reservation and save the info for
+  later reservations", land on the homepage, "Explore destinations" with no confirmed trips; "do pr
+  checks and reviews for it"). Automatic sign in from the typed email was declined as unsafe (anyone
+  could type someone else's address, rule 9); the owner chose a "Sign in and save my details" button
+  in the confirmation email, once only, 1 hour, the usual sign in unchanged ("this does not prevent
+  them from registering"), landing home for this sign in only, and the Explore button on both My
+  bookings and Settings. Our own HMAC link, since Supabase links expire with the code after 10
+  minutes; migration `booking_sign_in_link` (`public.booking_link_uses`,
+  `api.use_booking_sign_in_link`, service role only) makes it work once; no owner step (the
+  migration goes live with the merge and needs nothing first). The G3 wipe and the showcase erase
+  include the new table. Branch `feat/sign-in-from-confirmation-email`.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
@@ -1073,6 +1084,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-10 | **Spec 0020:** the confirmation email's "Sign in and save my details" button signs the booking's email in once, within 1 hour (`platform.touristSignIn.bookingLinkHours`), saves the booking's name, phone, and nationality, and lands on the homepage; no sign in from a typed email without proof (rule 9); the usual sign in unchanged. "Explore destinations" on My bookings and Settings with no trip confirmed and ahead | Owner (chat) | [0020](../docs/specs/0020-sign-in-from-confirmation-email.md) |
 | 2026-12-10 | **Spec 0019 (customer feedback round):** no flowers in the home hero; the tagline under the logo; destinations right after the hero as box cards; trip cards without the summary; **no seat counts anywhere a customer looks** (cards, trip page, compare; overrides brief §5 "View live availability" as a number; sold out still shows); the gallery collage back at the top of the trip page; a light blue Reserve box with the total and Reserve Now at the top of the booking card; signed in tourists book with the account email, and their name, phone, and nationality are saved after each booking (name and nationality read only once saved, phone editable; Settings "Your details"); customers ask to cancel with a reason from the email link, the booking browser, or the account, an admin confirms (the existing cancel; the refund line counted from the request's arrival, as Terms 16.5 says) or declines with a note, with WhatsApp support beside it; a request sent with the booking link emails the booking's address (security review guardrail, owner "yes build it"); **rule 9: the link token and the account view and ask to cancel**. Second round the same day: a 3 word header slogan, destinations in one scrolling row, no flowers anywhere, the trip title beside the booking card with the prices in it (no price card), "More trips" at full width | Owner (chat) | [0019](../docs/specs/0019-customer-feedback-cancellation-requests.md), project-overview §4 rule 9 |
 | 2026-12-08 | Showcase listings on production for demos: 2 fictional agencies (Coral & Dune Expeditions, Nile Lantern Travel) and 2 trips per destination, real and bookable while XPay is in test mode ("forget about Google indexing"), seeded and erased by `scripts/showcase/`. **Owner's exception to rule 2** (the agencies and trips are samples, not real offers) until the erase, which must run before live XPay keys (`docs/launch-checklist.md` §5 step 0). Kept: no Verified Provider mark, no reviews or ratings, honest content (no "best", no invented statistics, wildlife and balloon caveats) | Owner | `scripts/showcase/`, launch checklist §5 |
 | 2026-12-06 | Position 15 (spec 0018): Arabic trip title, summary, description and destination name as optional admin fields with English fallback (migration `arabic_content`). **Partly overrides Q20** (trip content English only) for these four fields on public pages | Owner | spec 0018, architecture → Search visibility |

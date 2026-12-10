@@ -9,6 +9,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { DetailsForm } from "@/components/tourists/details-form";
 import { EmailLanguageForm } from "@/components/tourists/email-language-form";
+import { ExploreDestinationsLink } from "@/components/tourists/explore-destinations";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
@@ -22,13 +23,14 @@ import { deleteMyAccount, signOutEverywhere } from "@/lib/tourists/account-actio
 import { logger } from "@/lib/observability/logger";
 import { loadMyDetails } from "@/lib/tourists/details";
 import { signInPath } from "@/lib/tourists/paths";
-import { getTouristSession } from "@/lib/tourists/queries";
+import { getTouristSession, loadMyBookings } from "@/lib/tourists/queries";
 import { localeTag } from "@/lib/trips/format";
 
 type Props = { params: Promise<{ locale: string }> };
 
-// Settings (spec 0016 AC-5 to AC-9): the account email (read only), the saved checkout details (spec
-// 0019 AC-11), the email language, the display currency (kept on the account), sign out everywhere,
+// Settings (spec 0016 AC-5 to AC-9): the account email (read only), "Explore destinations" when no
+// trip is confirmed and ahead (spec 0020 AC-6), the saved checkout details (spec 0019 AC-11), the
+// email language, the display currency (kept on the account), sign out everywhere,
 // and delete account. Signed out, or a tourist
 // the database no longer counts: to `/sign-in`, which comes back here. Any other session goes to
 // /staff. Every action runs with the tourist's own session. Never indexed.
@@ -78,7 +80,7 @@ export default async function AccountPage({ params }: Props) {
 
   const t = await getTranslations({ locale, namespace: "touristAccount.settings" });
   const tc = await getTranslations({ locale, namespace: "checkout" });
-  const [savedLocale, { chosen }, details] = await Promise.all([
+  const [savedLocale, { chosen }, details, upcoming] = await Promise.all([
     loadAccountLocale(),
     displayContext(),
     // A failed read shows the form empty rather than failing Settings (and Delete account).
@@ -88,6 +90,15 @@ export default async function AccountPage({ params }: Props) {
       });
       return null;
     }),
+    // Spec 0020 AC-6: whether any trip is confirmed and ahead; a failed read shows nothing.
+    loadMyBookings()
+      .then((rows) => rows.some((row) => row.label === "confirmed"))
+      .catch((error: unknown) => {
+        logger.warn("tourist.bookings_unavailable", {
+          error: error instanceof Error ? error.message : "unknown",
+        });
+        return true;
+      }),
   ]);
   const countries = countryOptions(locale);
   const currencyName =
@@ -110,6 +121,12 @@ export default async function AccountPage({ params }: Props) {
             {session.email}
           </p>
         </Section>
+
+        {!upcoming && (
+          <Section heading={t("tripsHeading")} intro={t("tripsNone")}>
+            <ExploreDestinationsLink label={t("explore")} />
+          </Section>
+        )}
 
         <Section heading={t("detailsHeading")} intro={t("detailsIntro")}>
           {!details && <p className="text-small text-ink">{t("detailsNone")}</p>}

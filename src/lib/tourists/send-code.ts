@@ -33,13 +33,25 @@ export type SendCodeOutcome = "staff" | "not_tourist" | "sent" | "skipped";
 /** How recent an unmarked user from `generateLink` must be to count as one it just made (I2). */
 const JUST_MADE_MS = 60_000;
 
+/** A tourist's fresh sign in: the 8 digit code and the link token Supabase Auth just made. */
+export type TouristSignIn = {
+  outcome: "ready";
+  user: { id: string; user_metadata: unknown };
+  code: string;
+  hashedToken: string;
+};
+
 /**
- * Staff emails get nothing (AC-3); otherwise the tourist user is created (an existing one is fine),
- * Supabase Auth makes the code and link (`generateLink`, which sends nothing itself, AC-0), and the
- * email goes out only when the user carries the tourist mark. An existing auth user without the mark
- * (for example a removed staff login) gets nothing, and no code is even made for them.
+ * Staff emails get nothing (AC-3); otherwise the tourist user is created (an existing one is fine)
+ * and Supabase Auth makes the code and link (`generateLink`, which sends nothing itself, AC-0), but
+ * only for a user that carries the tourist mark. An existing auth user without the mark (for example
+ * a removed staff login) gets nothing, and no code is even made for them. Shared by "Send code" and
+ * the confirmation email's sign in link (spec 0020 AC-3).
  */
-export async function sendTouristCode(email: string, locale: AppLocale): Promise<SendCodeOutcome> {
+export async function prepareTouristSignIn(
+  email: string,
+  locale: AppLocale,
+): Promise<TouristSignIn | { outcome: "staff" | "not_tourist" }> {
   const admin = createAdminClient();
 
   const { data: staff, error: staffError } = await admin
@@ -48,7 +60,7 @@ export async function sendTouristCode(email: string, locale: AppLocale): Promise
     .eq("email", email)
     .maybeSingle();
   if (staffError) throw new Error(`Tourist sign in: staff check failed (${staffError.code}).`);
-  if (staff) return "staff";
+  if (staff) return { outcome: "staff" };
 
   const created = await admin.auth.admin.createUser({
     email,
@@ -69,7 +81,7 @@ export async function sendTouristCode(email: string, locale: AppLocale): Promise
       .schema("api")
       .rpc("is_tourist_email", { p_email: email });
     if (error) throw new Error(`Tourist sign in: tourist check failed (${error.code}).`);
-    if (!tourist) return "not_tourist";
+    if (!tourist) return { outcome: "not_tourist" };
   }
 
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
@@ -93,13 +105,21 @@ export async function sendTouristCode(email: string, locale: AppLocale): Promise
         }
       }
     }
-    return "not_tourist";
+    return { outcome: "not_tourist" };
   }
   const code = link.data.properties.email_otp;
   const hashedToken = signInLinkToken(link.data.properties.hashed_token);
   if (!/^\d{8}$/.test(code) || !hashedToken) {
     throw new Error("Tourist sign in: Supabase Auth returned an unexpected code or link.");
   }
+  return { outcome: "ready", user, code, hashedToken };
+}
+
+/** "Send code": the sign in email goes out only for a tourist (see `prepareTouristSignIn`). */
+export async function sendTouristCode(email: string, locale: AppLocale): Promise<SendCodeOutcome> {
+  const prepared = await prepareTouristSignIn(email, locale);
+  if (prepared.outcome !== "ready") return prepared.outcome;
+  const { user, code, hashedToken } = prepared;
 
   // Spec 0016 AC-6: the account's email language (Settings); a new account took the page's.
   const emailLocale = accountLocaleOf(user.user_metadata) ?? locale;

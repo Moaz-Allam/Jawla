@@ -439,6 +439,29 @@ commission rate at time of booking.
 - **Seat counts** stay in `/api/trips/<id>/departures` (the picker's "Sold out" and travellers
   limit, and e2e's `expectSeats`); no customer page prints them since spec 0019.
 
+## Sign in from the confirmation email (spec 0020)
+
+- **Link**: the confirmation email adds "Sign in and save my details" to
+  `/<locale>/bookings/<reference>/sign-in?token=<expiry>.<mac>` (`src/lib/tourists/booking-link.ts`:
+  HMAC-SHA256 of `account-link:v1:<booking id>:<lead email>:<expiry>` with `APP_HMAC_SECRET`; life
+  `platform.touristSignIn.bookingLinkHours`, 1 hour). Not a Supabase magic link: those expire with
+  the sign in code (`otp_expiry` 600 s).
+- **Page and action**: the page checks only the token's shape and expiry and shows one button
+  (`BookingSignIn`). `signInWithBookingLink` (`src/lib/tourists/booking-link-actions.ts`) refuses a
+  staff session, counts failed checks per address (`tsign:booking-link:<address hash>`,
+  `platform.bookingLinkFailureLimit`), checks the HMAC against the booking's id and lead email (and
+  `confirmed_at`), records the use (`api.use_booking_sign_in_link`, migration
+  `booking_sign_in_link`: `public.booking_link_uses`, primary key booking id and expiry, service role
+  only, so a link works once), then `prepareTouristSignIn` (shared with "Send code" in
+  `send-code.ts`: staff and unmarked users get nothing; creates the tourist with the
+  `tourist_email` pin) and `verifyOtp` on the server's own Supabase client (`@supabase/ssr` keeps
+  the new session in memory for the rest of the request), checks the claims (the prepared user, the
+  tourist mark, the lead email), saves the booking's lead name, phone, and nationality with
+  `saveMyDetails(details, client)`, and returns; the browser goes to `/`. The rate limit table is not
+  used as the once only mark because its windows are clock aligned.
+- **Explore destinations** (`ExploreDestinations`, `ExploreDestinationsLink`): My bookings and
+  Settings, when no row is labelled `confirmed` (confirmed and ahead).
+
 ## Support links and analytics (position 12, spec 0010)
 
 - **Support (brief §22)**: one helper, `whatsAppSupportUrl` (`src/lib/bookings/support.ts`), our

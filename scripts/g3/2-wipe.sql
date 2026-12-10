@@ -53,6 +53,7 @@ union all select 'trips', (select count(*) from public.trips)
 union all select 'departures', (select count(*) from public.departures)
 union all select 'bookings', (select count(*) from public.bookings)
 union all select 'cancellation_requests', (select count(*) from public.cancellation_requests)
+union all select 'booking_link_uses', (select count(*) from public.booking_link_uses)
 union all select 'tourist_details', (select count(*) from public.tourist_details)
 union all select 'payments', (select count(*) from public.payments)
 union all select 'refunds', (select count(*) from public.refunds)
@@ -77,6 +78,7 @@ truncate table
   public.refunds,
   public.settlements,
   public.cancellation_requests,
+  public.booking_link_uses,
   public.booking_notes,
   public.booking_travelers,
   public.payments,
