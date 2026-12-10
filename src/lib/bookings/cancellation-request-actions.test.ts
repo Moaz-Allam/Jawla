@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // checks, then a signed in tourist's own session); both paths write with the service role (the token
 // path for the booking it opened, as `link` or `browser`; the account path for the session's user id,
 // checked again in Postgres), so every request alerts the team; nothing is written without access;
-// the alert and the event carry no personal data and never undo the request.
+// the alert and the event carry no personal data and never undo the request; a link request is also
+// told to the booking's own address (owner 2026-12-10), never with the reason.
 
 const BOOKING_ID = "b0000000-0000-4000-8000-000000000001";
 const REQUEST_ID = "c0000000-0000-4000-8000-000000000001";
@@ -53,7 +54,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 
 const sendOpsAlert = vi.fn(async (..._args: unknown[]) => undefined); // eslint-disable-line @typescript-eslint/no-unused-vars
-vi.mock("./notifications", () => ({ sendOpsAlert }));
+const sendCancellationRequestNotice = vi.fn(async (..._args: unknown[]) => undefined); // eslint-disable-line @typescript-eslint/no-unused-vars
+vi.mock("./notifications", () => ({ sendOpsAlert, sendCancellationRequestNotice }));
 const captureServerEvent = vi.fn(async (..._args: unknown[]) => undefined); // eslint-disable-line @typescript-eslint/no-unused-vars
 vi.mock("@/lib/observability/server-analytics", () => ({ captureServerEvent }));
 
@@ -135,10 +137,16 @@ describe("requestCancellation", () => {
       { analyticsId: "ph-1", bookingId: BOOKING_ID },
       { via: "link" },
     );
-    // Never the reason in the alert or the event.
-    expect(JSON.stringify([sendOpsAlert.mock.calls, captureServerEvent.mock.calls])).not.toMatch(
-      /flight/,
-    );
+    // A forwarded link can ask too: the booking's own address hears of it, keyed by the request.
+    expect(sendCancellationRequestNotice).toHaveBeenCalledWith(BOOKING_ID, REQUEST_ID);
+    // Never the reason in the alert, the notice, or the event.
+    expect(
+      JSON.stringify([
+        sendOpsAlert.mock.calls,
+        sendCancellationRequestNotice.mock.calls,
+        captureServerEvent.mock.calls,
+      ]),
+    ).not.toMatch(/flight/);
   });
 
   it("records the checkout cookie of the browser that booked as `browser`", async () => {
@@ -148,6 +156,8 @@ describe("requestCancellation", () => {
       "request_cancellation_by_token",
       expect.objectContaining({ p_via: "browser" }),
     );
+    expect(sendOpsAlert).toHaveBeenCalledTimes(1);
+    expect(sendCancellationRequestNotice).not.toHaveBeenCalled();
   });
 
   it("writes for the session's user with the service role when only the account opens the booking", async () => {
@@ -160,6 +170,7 @@ describe("requestCancellation", () => {
       p_reason: "My flight was moved.",
     });
     expect(sendOpsAlert).toHaveBeenCalledTimes(1);
+    expect(sendCancellationRequestNotice).not.toHaveBeenCalled();
     expect(captureServerEvent).toHaveBeenCalledWith(
       "cancellation_request_sent",
       expect.anything(),
@@ -179,6 +190,7 @@ describe("requestCancellation", () => {
     };
     expect(await ask()).toEqual({ ok: false, code: "request_pending" });
     expect(sendOpsAlert).not.toHaveBeenCalled();
+    expect(sendCancellationRequestNotice).not.toHaveBeenCalled();
   });
 
   it("keeps the request when the alert or the event fails", async () => {

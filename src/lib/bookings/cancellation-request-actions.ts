@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { touristBookingAccess, touristUserId } from "@/lib/tourists/queries";
 import { openBookingPage } from "./booking-page";
 import { rawClientAddress } from "./client-address";
-import { sendOpsAlert } from "./notifications";
+import { sendCancellationRequestNotice, sendOpsAlert } from "./notifications";
 import { cancellationRequestSchema } from "./schemas";
 import { checkoutCookieName, viewCookieName } from "./tokens";
 
@@ -19,9 +19,10 @@ import { checkoutCookieName, viewCookieName } from "./tokens";
 // browser that booked (`browser`) goes to the token writer with the booking it opened; a signed in
 // tourist passes the My bookings test under their own session, then the account writer checks that
 // test again in Postgres for their user id. Both writers are service role only, so every request
-// passes here and alerts the team (security review 2026-12-10). Nothing changes on the booking until
-// an admin confirms. The alert and the event run after the commit; a failure is logged and never
-// undoes the request. The reason is never logged.
+// passes here and alerts the team (security review 2026-12-10). A request sent with the link is also
+// told to the booking's own address, since a forwarded link can ask too (owner 2026-12-10). Nothing
+// changes on the booking until an admin confirms. The emails and the event run after the commit; a
+// failure is logged and never undoes the request. The reason is never logged or emailed.
 
 export type CancellationRequestVia = "link" | "browser" | "account";
 
@@ -90,9 +91,13 @@ export async function requestCancellation(
   return { ok: true };
 }
 
-/** AC-15: the team's alert email and the product event; neither carries personal data. */
+/**
+ * AC-15: the booking's address for a link request (first, so it is out before the team's alert),
+ * the team's alert email, and the product event; the alert and the event carry no personal data.
+ */
 async function afterRequest(reference: string, written: Written, via: CancellationRequestVia) {
   logger.info("booking.cancellation_requested", { reference, via });
+  if (via === "link") await sendCancellationRequestNotice(written.booking_id, written.request_id);
   try {
     await sendOpsAlert(
       {

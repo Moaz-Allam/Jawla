@@ -24,7 +24,8 @@ vi.mock("@/lib/email", async (importOriginal) => ({
   opsRecipient,
 }));
 
-const { sendBookingEmails, sendDuplicateRefundNotice } = await import("./notifications");
+const { sendBookingEmails, sendCancellationRequestNotice, sendDuplicateRefundNotice } =
+  await import("./notifications");
 
 const BOOKING_ID = "b0000000-0000-4000-8000-000000000001";
 
@@ -212,5 +213,50 @@ describe("sendDuplicateRefundNotice (AC-26)", () => {
     expect(input!.email.text.replace(/ /g, " ")).toContain(
       "Your booking stays confirmed, and the extra payment of EGP 6,000 is being refunded in full.",
     );
+  });
+});
+
+describe("sendCancellationRequestNotice (spec 0019, owner 2026-12-10)", () => {
+  const REQUEST_ID = "e0000000-0000-4000-8000-000000000001";
+  const booking = {
+    id: BOOKING_ID,
+    reference: "BK-7KQ2MX",
+    locale: "ar",
+    departs_at: "2026-10-16T03:00:00Z",
+    token_version: 1,
+    lead_email: "mona@example.com",
+    trip: { title: "Sunrise Balloon" },
+  };
+
+  it("tells the booking's address in its language, keyed by the request, with the booking link", async () => {
+    db.queue("bookings", booking);
+    await sendCancellationRequestNotice(BOOKING_ID, REQUEST_ID);
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const input = sendEmail.mock.calls[0]![0] as unknown as {
+      to: string;
+      idempotencyKey: string;
+      kind: string;
+      email: { subject: string; html: string; text: string };
+    };
+    expect(input).toMatchObject({
+      to: "mona@example.com",
+      idempotencyKey: `${REQUEST_ID}:cancellation_request_notice`,
+      kind: "cancellation_request",
+    });
+    expect(input.email.subject).toBe("طلب إلغاء للحجز BK-7KQ2MX");
+    expect(input.email.html).toContain('dir="rtl"');
+    expect(input.email.text).toMatch(/\/ar\/bookings\/BK-7KQ2MX\/open\?token=/);
+    expect(raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing without a lead email, and never throws when the send fails", async () => {
+    db.queue("bookings", { ...booking, lead_email: null });
+    await sendCancellationRequestNotice(BOOKING_ID, REQUEST_ID);
+    expect(sendEmail).not.toHaveBeenCalled();
+
+    db.queue("bookings", booking);
+    sendEmail.mockRejectedValueOnce(new Error("resend down"));
+    await expect(sendCancellationRequestNotice(BOOKING_ID, REQUEST_ID)).resolves.toBeUndefined();
   });
 });

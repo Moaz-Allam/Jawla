@@ -1,8 +1,8 @@
 # 0019. Customer feedback round: home, trip pages, saved checkout details, cancellation requests
 
 **Date**: 2026-12-10
-**Status**: In Progress (owner request 2026-12-10; decisions below answered by the owner the same day;
-built 2026-12-10, in review)
+**Status**: Accepted (owner request 2026-12-10; decisions below answered by the owner the same day;
+built and reviewed 2026-12-10, merged 2026-12-10 in PR #40)
 **Branch**: `feat/customer-requests-0019`
 
 ## Summary
@@ -59,9 +59,14 @@ only rule for the booking page (item 9).
   later reviews it"; slice review 2026-12-10). Declining needs a short note shown on the booking
   page. When the booking is cancelled any other way, or completes after its trip, an open request
   closes.
-- **No new tourist email** for a request or a decline in this version: the booking page shows the
-  request's state, the existing cancellation email goes out when it is confirmed, and the team gets an
-  ops alert email for each new request.
+- **One new tourist email, for a request sent with the booking link** (owner 2026-12-10, after the
+  security review: the link works for anyone the booking email was forwarded to). It goes to the
+  booking's lead email in the booking's language: a request came with the booking link, nothing
+  changes until the team reviews it, and "if you didn't, message us on WhatsApp so we can keep your
+  booking", with the booking link; never the reason. A request from the browser that booked or the
+  account sends none. No email for a decline: the booking page shows the request's state, the
+  existing cancellation email goes out when it is confirmed, and the team gets an ops alert email for
+  each new request.
 - **A request asked before the free cancellation line but confirmed after it** refunds in full: the
   database counts the request's arrival (`api.admin_cancel_booking` replaced with that one change),
   the cancel panel shows the same outcome, the admin's request card says so, and the tourist's card
@@ -188,10 +193,12 @@ only rule for the booking page (item 9).
   status; for `link`, a caution that a forwarded link can ask) with a Decline form, and its cancel
   panel opens with "The tourist", a neutral reason, and the outcome measured at the request's
   arrival. The settlements page marks a booking with an open request.
-- **AC-15**: After a request is stored: an ops alert email to the team (reason
-  `cancellation_requested`, the reference and the admin link, no personal data; idempotency key
-  `<booking id>:cancellation_request:<request id>`) and the server event
-  `cancellation_request_sent` (no personal data). Failures are logged and never undo the request.
+- **AC-15**: After a request is stored: for a `link` request, the notice email to the booking's lead
+  email (above; idempotency key `<request id>:cancellation_request_notice`, sent before the alert);
+  an ops alert email to the team (reason `cancellation_requested`, the reference and the admin link,
+  no personal data; idempotency key `<booking id>:cancellation_request:<request id>`); and the server
+  event `cancellation_request_sent` (no personal data). Failures are logged and never undo the
+  request.
 
 ### Housekeeping
 
@@ -200,5 +207,6 @@ only rule for the booking page (item 9).
 - **AC-17**: Tests: pgTAP for both tables (RLS, privileges, every refusal, the trigger, audit rows);
   unit tests for the new schemas and actions; e2e: seat counts read through the public departures API
   instead of the page, a request from the booking link confirmed by the admin (the audit log free of
-  the reason), a request from the browser that booked declined, a request from the account, and a
+  the reason; the notice email sent without it), a request from the browser that booked declined (no
+  notice), a request from the account, and a
   signed in tourist's locked checkout fields.

@@ -579,3 +579,74 @@ export function cancellationEmail(data: CancellationEmailData): RenderedEmail {
     text,
   };
 }
+
+export type CancellationRequestEmailData = {
+  locale: Locale;
+  reference: string;
+  tripTitle: string;
+  departsAt: string;
+  bookingUrl: string;
+  supportUrl: string | null;
+};
+
+/**
+ * Spec 0019 (owner 2026-12-10, security review guardrail): a cancellation request sent with the
+ * booking link, which works for anyone the email was forwarded to, is told to the booking's own
+ * address so a payer who did not ask can tell the team. Never carries the request's reason: that
+ * text comes from whoever held the link.
+ */
+export function cancellationRequestEmail(data: CancellationRequestEmailData): RenderedEmail {
+  const t = translator(data.locale);
+  const subject = t("cancellationRequest.subject", { reference: data.reference });
+  const title = t("cancellationRequest.title");
+  const body = t("cancellationRequest.body");
+  const ifYou = t("cancellationRequest.ifYou");
+  const ifNot = data.supportUrl
+    ? t("cancellationRequest.ifNot", { url: data.supportUrl })
+    : t("cancellationRequest.ifNotNoSupport");
+  const when = t("dateTime", {
+    date: departureDate(data.departsAt, data.locale),
+    time: formatDepartureTime(data.departsAt, data.locale),
+  });
+
+  const bodyHtml = [
+    `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(title)}</h1>`,
+    paragraph(body),
+    table([
+      row(t("reference"), `<strong>${escapeHtml(data.reference)}</strong>`),
+      row(t("trip"), content(data.tripTitle)),
+      row(t("date"), escapeHtml(when)),
+    ]),
+    paragraph(ifYou),
+    data.supportUrl ? paragraphWithLink(ifNot, data.supportUrl) : paragraph(ifNot),
+    button(t("viewBooking"), data.bookingUrl),
+  ].join("");
+
+  const text = [
+    title,
+    body,
+    "",
+    `${t("reference")}: ${data.reference}`,
+    `${t("trip")}: ${data.tripTitle}`,
+    `${t("date")}: ${when}`,
+    "",
+    ifYou,
+    ifNot,
+    "",
+    `${t("viewBooking")}: ${data.bookingUrl}`,
+    "",
+    t("footer", { brand: brand.name[data.locale] }),
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({
+      locale: data.locale,
+      title: subject,
+      brand: brand.name[data.locale],
+      bodyHtml,
+      footer: t("footer", { brand: brand.name[data.locale] }),
+    }),
+    text,
+  };
+}

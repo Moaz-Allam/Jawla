@@ -3,6 +3,7 @@ import { localSql } from "./support/db";
 import {
   fillDetails,
   outboxEmail,
+  outboxFor,
   payAndOpenProvider,
   providerAction,
   reserve,
@@ -19,7 +20,8 @@ import {
 } from "./support/trips";
 
 // Spec 0019 at 390px on `next start`, with the fake provider and the email outbox (AC-17): a tourist
-// asks to cancel from the email link; the team gets an alert without personal data; an admin finds
+// asks to cancel from the email link; the booking's address is told and the team gets an alert, both
+// without the reason; an admin finds
 // the open request and confirms it by cancelling for the tourist with a neutral reason (the request
 // closes as confirmed; the tourist's words never reach the audit log). A second request comes from
 // the browser that booked, in Arabic, and the admin declines it with a note the tourist then sees.
@@ -99,6 +101,13 @@ test("a tourist asks to cancel; an admin confirms one request and declines anoth
   expect(`${alert.subject}\n${alert.text}\n${alert.html}`).not.toMatch(
     /Mona|mona@example|Friday|flight/i,
   );
+  // A request sent with the link is told to the booking's own address, since a forwarded link can
+  // ask too (owner 2026-12-10): the booking link and support, never the reason.
+  const notice = await outboxEmail(first, "cancellation_request");
+  expect(notice.to).toBe((await outboxEmail(first, "confirmation")).to);
+  expect(notice.subject).toBe(`Cancellation requested for booking ${first}`);
+  expect(notice.text).toMatch(LINK);
+  expect(`${notice.text}\n${notice.html}`).not.toMatch(/Friday|flight/i);
 
   // AC-14: the admin list shows the open request; the booking shows its reason (escaped, rule 11),
   // where it came from with the forwarded link caution, and the cancel panel opens for the tourist
@@ -157,6 +166,12 @@ test("a tourist asks to cancel; an admin confirms one request and declines anoth
   await cardAr.getByRole("button", { name: "طلب الإلغاء" }).click();
   await expect(cardAr.getByText(/نحن نراجع طلبك/)).toBeVisible({ timeout: 20_000 });
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
+  // The browser that booked is the payer's own: the team hears of it, the booking's address does
+  // not (the notice would be written before the alert).
+  await outboxEmail(second, "alert");
+  expect(outboxFor(second).filter((email) => email.kind === "cancellation_request")).toHaveLength(
+    0,
+  );
 
   // The admin sees where it came from (no forwarded link caution) and declines it with a note; the
   // tourist sees the note and may ask again.

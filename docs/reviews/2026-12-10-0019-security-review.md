@@ -15,7 +15,7 @@ Actions
 
 No rule that never bends is broken by a confirmed exploit. One medium finding (the tourist's reason
 reached the permanent audit log through the admin cancel), several low ones, and guardrails. All are
-fixed in this branch except where noted.
+fixed in this branch.
 
 ## Findings and what was done
 
@@ -25,7 +25,7 @@ fixed in this branch except where noted.
 | 2 | Low | `api.request_my_cancellation` was granted to `authenticated`, so a signed in tourist could file a request straight through PostgREST without the team alert or the event (AC-15) | Fixed: replaced with `api.request_cancellation_by_account(user id, reference, reason)`, service role only; the action reads the user from the verified claims (`touristUserId`) after `touristBookingAccess`, and the function checks `private.tourist_email_of(user)` against the booking's lead email again. pgTAP pins the grants |
 | 3 | Low | A decline and a cancel at the same moment could leave a declined request on a customer cancelled booking | Fixed: the decline locks the booking first (the admin cancel's lock order), so the second of the two sees the first. The remaining case (an admin cancels for the tourist after a decline) is a deliberate later decision, not a race |
 | 4 | Low | `not_allowed` and `forbidden` were raised with SQLSTATE 42501, which `dbErrorCode` never maps, so the tourist saw "unavailable" | Fixed: `not_allowed` is an ordinary refusal (P0001) and maps; `forbidden` stays 42501 like every admin function and is no longer in the guard codes (the actions refuse non admins first) |
-| 5 | Medium (guardrail) | Anyone holding a forwarded link can ask to cancel, and the admin could not tell the payer from someone else | Partly fixed: `via` now separates `link` (the email link) from `browser` (the checkout cookie of the browser that booked) and `account`; a `link` request's admin card warns that a forwarded link can ask and to contact the lead traveler if anything looks off. **Open for the owner**: an email to the booking's address when a link request arrives ("if this wasn't you...") is a new tourist email, left out of this version by the spec |
+| 5 | Medium (guardrail) | Anyone holding a forwarded link can ask to cancel, and the admin could not tell the payer from someone else | Partly fixed: `via` now separates `link` (the email link) from `browser` (the checkout cookie of the browser that booked) and `account`; a `link` request's admin card warns that a forwarded link can ask and to contact the lead traveler if anything looks off; and (owner 2026-12-10) a `link` request emails the booking's own address ("if you didn't, message us on WhatsApp so we can keep your booking"), without the reason |
 | 6 | Low (guardrail) | An open request never closed once the trip took place | Fixed: the trigger also closes it (CLOSED) when the operations job completes the booking; pgTAP runs the job |
 | 7 | Low (guardrail) | A payout could be processed while a request was open | Fixed: the settlements page marks bookings with an open request ("answer it before paying out") |
 | 8 | Low (guardrail) | The decline note hint said only the tourist sees it | Fixed: "Anyone with the booking link sees it on the booking page: leave out names and contact details." |

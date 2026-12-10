@@ -2006,6 +2006,14 @@
       "refundFull": "A full refund of {amount} is on its way to your card. It can take up to {days} days.",
       "refundNone": "No refund applies because it was cancelled within {hours} hours of departure.",
       "refundAlready": "Your payment was already refunded."
+    },
+    "cancellationRequest": {
+      "subject": "Cancellation requested for booking {reference}",
+      "title": "We received a cancellation request",
+      "body": "We received a request to cancel your booking, sent with the link from your booking email. Nothing changes until our team reviews it, and we'll email you if the booking is cancelled.",
+      "ifYou": "If you sent it, there's nothing else to do.",
+      "ifNot": "If you didn't, message us on WhatsApp so we can keep your booking: {url}",
+      "ifNotNoSupport": "If you didn't, contact our support team as soon as you can so we can keep your booking."
     }
   },
   "booking": {

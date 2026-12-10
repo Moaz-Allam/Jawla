@@ -963,9 +963,16 @@ in `project-overview.md` §6).*
   the booking first, requests closing on COMPLETED, the settlements page marking open requests, the
   privacy policy naming the saved details and the reason, the 14px tagline, no seat count in the hold
   refusal, "live availability" copy. pgTAP 32 files and 1,374 pass.
-  Owner questions: approve the privacy wording; a tourist email when a link request arrives (security
-  review guardrail, a new email, left out by the spec); the deploy order (apply `customer_requests`
-  before merging, or watch the integration right after: the booking page reads the new table).
+  Owner answers the same day: privacy wording approved; "yes build it" for the tourist email (a
+  request sent with the booking link emails the booking's lead email: nothing changes until the team
+  reviews it, "if you didn't, message us on WhatsApp so we can keep your booking", the booking link,
+  never the reason; none for the browser that booked or the account); deploy order: the recommended
+  one, the migration first. Second CI run: e2e 56 passed, 2 failed (a Reserve box locator; the
+  decline's success notice unmounts with its form, so the test checks the decided request); third
+  run (`48556285675`) green on all three jobs, e2e 58 passed. The notice email in a fourth commit,
+  CI green. Migration `customer_requests` applied to the cloud project with `npx supabase db push`
+  before the merge (dry run listed only it), so the merge's GitHub integration finds it applied.
+  **PR #40 merged to `main` 2026-12-10** (owner: "merge").
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
@@ -1053,7 +1060,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
-| 2026-12-10 | **Spec 0019 (customer feedback round):** no flowers in the home hero; the tagline under the logo; destinations right after the hero as box cards; trip cards without the summary; **no seat counts anywhere a customer looks** (cards, trip page, compare; overrides brief §5 "View live availability" as a number; sold out still shows); the gallery collage back at the top of the trip page; a light blue Reserve box with the total and Reserve Now at the top of the booking card; signed in tourists book with the account email, and their name, phone, and nationality are saved after each booking (name and nationality read only once saved, phone editable; Settings "Your details"); customers ask to cancel with a reason from the email link, the booking browser, or the account, an admin confirms (the existing cancel, refund rules unchanged) or declines with a note, with WhatsApp support beside it; **rule 9: the link token and the account view and ask to cancel** | Owner (chat) | [0019](../docs/specs/0019-customer-feedback-cancellation-requests.md), project-overview §4 rule 9 |
+| 2026-12-10 | **Spec 0019 (customer feedback round):** no flowers in the home hero; the tagline under the logo; destinations right after the hero as box cards; trip cards without the summary; **no seat counts anywhere a customer looks** (cards, trip page, compare; overrides brief §5 "View live availability" as a number; sold out still shows); the gallery collage back at the top of the trip page; a light blue Reserve box with the total and Reserve Now at the top of the booking card; signed in tourists book with the account email, and their name, phone, and nationality are saved after each booking (name and nationality read only once saved, phone editable; Settings "Your details"); customers ask to cancel with a reason from the email link, the booking browser, or the account, an admin confirms (the existing cancel; the refund line counted from the request's arrival, as Terms 16.5 says) or declines with a note, with WhatsApp support beside it; a request sent with the booking link emails the booking's address (security review guardrail, owner "yes build it"); **rule 9: the link token and the account view and ask to cancel** | Owner (chat) | [0019](../docs/specs/0019-customer-feedback-cancellation-requests.md), project-overview §4 rule 9 |
 | 2026-12-08 | Showcase listings on production for demos: 2 fictional agencies (Coral & Dune Expeditions, Nile Lantern Travel) and 2 trips per destination, real and bookable while XPay is in test mode ("forget about Google indexing"), seeded and erased by `scripts/showcase/`. **Owner's exception to rule 2** (the agencies and trips are samples, not real offers) until the erase, which must run before live XPay keys (`docs/launch-checklist.md` §5 step 0). Kept: no Verified Provider mark, no reviews or ratings, honest content (no "best", no invented statistics, wildlife and balloon caveats) | Owner | `scripts/showcase/`, launch checklist §5 |
 | 2026-12-06 | Position 15 (spec 0018): Arabic trip title, summary, description and destination name as optional admin fields with English fallback (migration `arabic_content`). **Partly overrides Q20** (trip content English only) for these four fields on public pages | Owner | spec 0018, architecture → Search visibility |
 | 2026-12-06 | No price in structured data for a trip with a mandatory extra cost; no `sameAs` until Leal has social profiles; no rating or review markup until real reviews exist; AI crawlers stay allowed; the "Book us on Leal" badge is its own slice after 15a | Owner | spec 0018 |

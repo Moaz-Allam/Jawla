@@ -425,9 +425,12 @@ commission rate at time of booking.
   `bookings_close_cancellation_requests` trigger closes an open request in the same transaction
   (APPROVED for a customer cancel, CLOSED for an agency or Leal cancel or when the operations job
   completes the booking). Nothing on the booking changes until an admin cancels (rules 5 and 8
-  untouched). After a new request the team gets an ops alert email (`cancellation_requested`, the
-  reference and the admin link only) and PostHog gets `cancellation_request_sent` with `via`; both
-  failures are logged and never undo the request. Pages: the booking page's "Cancel this booking"
+  untouched). After a new request: a `link` request sends the booking's lead email a notice
+  (`cancellationRequestEmail` through `sendCancellationRequestNotice`, keyed
+  `<request id>:cancellation_request_notice`, the booking link and support, never the reason; owner
+  2026-12-10, since a forwarded link can ask); the team gets an ops alert email
+  (`cancellation_requested`, the reference and the admin link only); PostHog gets
+  `cancellation_request_sent` with `via`. Failures are logged and never undo the request. Pages: the booking page's "Cancel this booking"
   card (the refund that applies now, or the one the open request was asked under, the form, the
   pending or declined state, support), `/admin/bookings` "Open cancellation requests", the booking's
   "Cancellation requests" section (a caution on `link` requests, the decline form), and the
