@@ -2299,10 +2299,12 @@
     "bookingLink": {
       "metaTitle": "Sign in · {brand}",
       "title": "Sign in and save your details",
-      "body": "Press the button to sign in on this device with the email this booking was made with. Your name, phone, and nationality from the booking are saved, so your next booking fills them in.",
+      "body": "Press the button to sign in on this device with the email this booking was made with. Your details from the booking are saved, so your next booking fills them in.",
+      "account": "You'll sign in with this email:",
       "button": "Sign in and save my details",
       "expired": "This link has expired or was already used. You can still sign in with your email: we send you a code.",
-      "unavailable": "Something went wrong. Please try again, or sign in with your email.",
+      "otherAccount": "This device is signed in with another email. Sign out from the account menu first, then open the link in your email again.",
+      "unavailable": "Something went wrong. Sign in with your email instead: we send you a code.",
       "signIn": "Sign in with your email"
     },
     "explore": "Explore destinations",

@@ -26,6 +26,7 @@ vi.mock("@/lib/email", async (importOriginal) => ({
 
 const { sendBookingEmails, sendCancellationRequestNotice, sendDuplicateRefundNotice } =
   await import("./notifications");
+const { bookingLinkMatches, parseBookingLinkToken } = await import("@/lib/tourists/booking-link");
 
 const BOOKING_ID = "b0000000-0000-4000-8000-000000000001";
 
@@ -91,10 +92,17 @@ describe("sendBookingEmails", () => {
     expect(tourist!.email.text).toContain("?token=");
     // Spec 0020 AC-1: the sign in link for this booking's lead email, in its language.
     const signIn =
-      /https?:\/\/\S+\/ar\/bookings\/(BK-[0-9A-Z]{6})\/sign-in\?token=(\d{10})\.[\w-]{43}/.exec(
+      /https?:\/\/\S+\/ar\/bookings\/(BK-[0-9A-Z]{6})\/sign-in\/open\?token=(\d{10})\.[\w-]{43}/.exec(
         tourist!.email.text,
       );
     expect(signIn).not.toBeNull();
+    expect(signIn![1]).toBe(row().reference);
+    expect(signIn![0]).toContain("/sign-in/open?token=");
+    const token = parseBookingLinkToken(new URL(signIn![0]).searchParams.get("token"));
+    expect(token).not.toBeNull();
+    expect(
+      bookingLinkMatches({ bookingId: BOOKING_ID, leadEmail: "mona@example.com" }, token!),
+    ).toBe(true);
     const expiresAt = Number(signIn![2]) * 1000;
     expect(expiresAt - Date.now()).toBeGreaterThan(59 * 60 * 1000);
     expect(expiresAt - Date.now()).toBeLessThanOrEqual(60 * 60 * 1000);

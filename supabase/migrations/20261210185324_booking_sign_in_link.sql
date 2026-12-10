@@ -3,8 +3,9 @@
 -- checked by the server only (APP_HMAC_SECRET never reaches the database). The database records
 -- that a link was used, so each works once (AC-3): `public.booking_link_uses`, written only by
 -- `api.use_booking_sign_in_link()`, service role only, which the server calls after checking the
--- HMAC. It accepts only a confirmed booking and an expiry ahead of now and at most a day away. A
--- row holds no personal data, goes with its booking, and is dropped a day after its expiry.
+-- HMAC. It accepts only a confirmed booking and an expiry ahead of now and at most a day away (plus
+-- five minutes for clocks that differ between the app and the database). A row holds no personal
+-- data, goes with its booking, and is dropped a day after its expiry.
 
 create table public.booking_link_uses (
   booking_id uuid not null references public.bookings (id) on delete cascade,
@@ -32,7 +33,7 @@ set search_path = ''
 as $$
 begin
   if p_booking_id is null or p_expires_at is null
-    or p_expires_at <= now() or p_expires_at > now() + interval '1 day' then
+    or p_expires_at <= now() or p_expires_at > now() + interval '1 day 5 minutes' then
     return false;
   end if;
   if not exists (

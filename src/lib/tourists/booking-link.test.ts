@@ -4,9 +4,11 @@ vi.mock("server-only", () => ({}));
 
 const {
   bookingLinkExpired,
+  bookingLinkHours,
   bookingLinkLifetimeSeconds,
   bookingLinkMatches,
   bookingLinkToken,
+  bookingSignInCookieName,
   bookingSignInUrl,
   parseBookingLinkToken,
 } = await import("./booking-link");
@@ -28,7 +30,10 @@ function parsed(token: string) {
 }
 
 describe("booking sign in token", () => {
-  it("lasts the configured hours, clamped to 1 to 24", () => {
+  it("lasts the configured hours, clamped to 1 to 24, which the email states too", () => {
+    expect(bookingLinkHours(0)).toBe(1);
+    expect(bookingLinkHours(48)).toBe(24);
+    expect(bookingLinkHours(3)).toBe(3);
     expect(bookingLinkLifetimeSeconds(1)).toBe(3600);
     expect(bookingLinkLifetimeSeconds(0)).toBe(3600);
     expect(bookingLinkLifetimeSeconds(48)).toBe(24 * 3600);
@@ -94,15 +99,22 @@ describe("booking sign in token", () => {
     }
   });
 
+  it("names one cookie per booking, host only on deployments", () => {
+    expect(bookingSignInCookieName("BK-ABC123", {})).toBe("leal_bsi_BK-ABC123");
+    expect(bookingSignInCookieName("BK-ABC123", { VERCEL_ENV: "production" })).toBe(
+      "__Host-leal_bsi_BK-ABC123",
+    );
+  });
+
   it("builds the email's URL on our own origin, in the booking's language", () => {
     const url = new URL(
       bookingSignInUrl({ ...SUBJECT, reference: "BK-ABC123", locale: "ar" }, NOW),
     );
-    expect(url.pathname).toBe("/ar/bookings/BK-ABC123/sign-in");
+    expect(url.pathname).toBe("/ar/bookings/BK-ABC123/sign-in/open");
     expect(url.searchParams.get("token")).toMatch(/^\d{10}\.[A-Za-z0-9_-]{43}$/);
     expect(url.search).not.toContain("mona");
     expect(
       new URL(bookingSignInUrl({ ...SUBJECT, reference: "BK-ABC123", locale: "en" }, NOW)).pathname,
-    ).toBe("/bookings/BK-ABC123/sign-in");
+    ).toBe("/bookings/BK-ABC123/sign-in/open");
   });
 });

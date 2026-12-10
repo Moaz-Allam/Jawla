@@ -996,7 +996,16 @@ in `project-overview.md` §6).*
   minutes; migration `booking_sign_in_link` (`public.booking_link_uses`,
   `api.use_booking_sign_in_link`, service role only) makes it work once; no owner step (the
   migration goes live with the merge and needs nothing first). The G3 wipe and the showcase erase
-  include the new table. Branch `feat/sign-in-from-confirmation-email`.
+  include the new table. Branch `feat/sign-in-from-confirmation-email`, PR #43. Fresh reviews
+  (`docs/reviews/2026-12-10-0020-*.md`): the security review found login CSRF (major: a link
+  someone sends you signed you in to their account, and since spec 0019 checkout books with the
+  account email); fixed by naming the email on the page and refusing a device signed in with another
+  email; also the token moves into an httpOnly cookie (`/sign-in/open`), unreadable session claims
+  are refused, used links count, saved name and nationality are kept as at checkout. Open owner calls:
+  the older `/bookings/sign-in` link page has the same CSRF gap (spec 0012 I1, with Q28), and a
+  notice email after each confirmation email sign in. CI: the e2e job pinned to `ubuntu-24.04`
+  (owner yes): the ubuntu-latest image 20261207 lists only Microsoft's apt repository, so
+  `playwright install --with-deps` failed.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

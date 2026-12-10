@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import type { AppLocale } from "@/i18n/routing";
 import { appHmacSecret, tokenMatches } from "@/lib/bookings/tokens";
-import { appOrigin, localePath } from "@/lib/site";
+import { appOrigin, isDeployment, localePath } from "@/lib/site";
 import { platform } from "@/config/platform";
 
 // The confirmation email's "Sign in and save my details" link (spec 0020 AC-1, AC-3). The token is
@@ -20,11 +20,14 @@ function mac(subject: BookingLinkSubject, expiresAt: number, secret: string): st
     .digest("base64url");
 }
 
-/** The link's lifetime in seconds, from the platform config (1 to 24 hours). */
-export function bookingLinkLifetimeSeconds(
-  hours: number = platform.touristSignIn.bookingLinkHours,
-) {
-  return Math.min(24, Math.max(1, Math.trunc(hours))) * 60 * 60;
+/** The link's lifetime in whole hours, from the platform config, clamped to 1 to 24. */
+export function bookingLinkHours(hours: number = platform.touristSignIn.bookingLinkHours): number {
+  return Math.min(24, Math.max(1, Math.trunc(hours)));
+}
+
+/** The link's lifetime in seconds (what the token and the email both use). */
+export function bookingLinkLifetimeSeconds(hours?: number): number {
+  return bookingLinkHours(hours) * 60 * 60;
 }
 
 /** A token for this booking's lead email, good until `now` plus the lifetime. */
@@ -61,11 +64,31 @@ export function bookingLinkMatches(
   return tokenMatches(mac(subject, token.expiresAt, secret), token.mac);
 }
 
-/** The email's button: our own origin, never a request's host. */
+/** The page the email's button ends on (no token in its address). */
+export function bookingSignInPagePath(reference: string, locale: AppLocale): string {
+  return localePath(locale, `/bookings/${reference}/sign-in`);
+}
+
+/**
+ * The email's button: our own origin, never a request's host. It opens `/sign-in/open`, a route that
+ * moves the token into an httpOnly cookie and goes on to the clean page (as the booking link does,
+ * G1 review 2026-10-11), so the token never sits in an address the page, history, or analytics keep.
+ */
 export function bookingSignInUrl(
   booking: BookingLinkSubject & { reference: string; locale: AppLocale },
   now: Date = new Date(),
 ): string {
   const token = bookingLinkToken(booking, now);
-  return `${appOrigin()}${localePath(booking.locale, `/bookings/${booking.reference}/sign-in`)}?token=${token}`;
+  return `${appOrigin()}${bookingSignInPagePath(booking.reference, booking.locale)}/open?token=${token}`;
+}
+
+/**
+ * One cookie per booking. On deployments the `__Host-` prefix makes the browser refuse one set by
+ * any other host or path; local http runs keep the plain name.
+ */
+export function bookingSignInCookieName(
+  reference: string,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  return `${isDeployment(env) ? "__Host-" : ""}leal_bsi_${reference}`;
 }

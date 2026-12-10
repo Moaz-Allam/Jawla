@@ -34,9 +34,10 @@ const FAILED = "This link has expired or was already used.";
 
 /** The confirmation email's sign in link, as a path on the app under test. */
 function signInLinkOf(text: string): string {
-  const link = /https?:\/\/\S+\/bookings\/BK-[0-9A-Z]{6}\/sign-in\?token=\d{10}\.[\w-]{43}/.exec(
-    text,
-  )?.[0];
+  const link =
+    /https?:\/\/\S+\/bookings\/BK-[0-9A-Z]{6}\/sign-in\/open\?token=\d{10}\.[\w-]{43}/.exec(
+      text,
+    )?.[0];
   if (!link) throw new Error("No sign in link in the confirmation email.");
   const url = new URL(link);
   return url.pathname + url.search;
@@ -71,15 +72,27 @@ test("the confirmation email signs the guest in once, keeps their details, and l
   expect(confirmation.text).toContain(`${BUTTON}: `);
   expect(confirmation.text).toContain("It works once, within 1 hour of this email");
   const link = signInLinkOf(confirmation.text);
-  expect(link.startsWith(`/bookings/${reference}/sign-in?token=`)).toBe(true);
+  expect(link.startsWith(`/bookings/${reference}/sign-in/open?token=`)).toBe(true);
+
+  // Spec 0012 AC-10: a staff session never uses the page (and opening it spends nothing).
+  await page.goto(link);
+  await expect(page).toHaveURL(/\/admin/);
 
   // AC-2: opening the page (twice) uses nothing; only the press does.
   const tourist = await freshPage(browser);
-  await tourist.goto(link);
+  // Security review 2026-12-10: the token moves into a cookie and leaves the address; the page names
+  // the email the button signs in with; no referrer.
+  const landed = await tourist.goto(link);
+  await expectPath(tourist, `/bookings/${reference}/sign-in`);
+  expect(tourist.url()).not.toContain("token=");
+  expect(landed?.headers()["referrer-policy"]).toBe("no-referrer");
+  await expect(tourist.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
   await expect(tourist.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(tourist.getByRole("heading", { level: 1 })).toHaveText(
     "Sign in and save your details",
   );
+  await expect(tourist.locator("main")).toContainText("You'll sign in with this email:");
+  await expect(tourist.locator("main [data-ph-mask]")).toHaveText(email);
   await tourist.reload();
   const press = tourist.locator("main").getByRole("button", { name: BUTTON });
   await expect(press).toBeEnabled({ timeout: 20_000 });
@@ -126,13 +139,18 @@ test("the confirmation email signs the guest in once, keeps their details, and l
   await expect(other.locator("main").getByRole("alert")).toHaveText(new RegExp(`^${FAILED}`));
   await expect(accountMenu(other, "en")).toHaveCount(0);
 
-  // A changed signature fails on the press; a passed expiry fails at once, with no button.
-  await other.goto(link.replace(/\.[\w-]{43}$/, `.${"A".repeat(43)}`));
-  await other.locator("main").getByRole("button", { name: BUTTON }).click();
-  await expect(other.locator("main").getByRole("alert")).toHaveText(new RegExp(`^${FAILED}`));
-  await other.goto(link.replace(/token=\d{10}/, "token=1000000000"));
-  await expect(other.locator("main").getByRole("alert")).toHaveText(new RegExp(`^${FAILED}`));
-  await expect(other.locator("main").getByRole("button", { name: BUTTON })).toHaveCount(0);
+  // A changed signature, a passed expiry, and a malformed token fail on the page, with no button and
+  // no email shown.
+  for (const changed of [
+    link.replace(/\.[\w-]{43}$/, `.${"A".repeat(43)}`),
+    link.replace(/token=\d{10}/, "token=1000000000"),
+    link.replace(/token=.*$/, "token=nonsense"),
+  ]) {
+    await other.goto(changed);
+    await expect(other.locator("main").getByRole("alert")).toHaveText(new RegExp(`^${FAILED}`));
+    await expect(other.locator("main").getByRole("button", { name: BUTTON })).toHaveCount(0);
+    await expect(other.locator("main")).not.toContainText(email);
+  }
   await other.locator("main").getByRole("link", { name: "Sign in with your email" }).click();
   await expectPath(other, "/sign-in");
   await expect(accountMenu(other, "en")).toHaveCount(0);
