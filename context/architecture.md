@@ -235,9 +235,10 @@ commission rate at time of booking.
 ## Tourist accounts (position 14, spec 0012)
 
 - **Optional, view only, guest checkout unchanged.** A tourist signs in with only their email at
-  `/sign-in` (since spec 0016; `/bookings` sends a signed out visitor there): an 8 digit code and a
-  one tap link, both made by Supabase Auth and sent by us. Nothing
-  in checkout reads a tourist session; the booking link and cookies work as before.
+  `/sign-in` (since spec 0016; `/bookings` sends a signed out visitor there): an 8 digit code made by
+  Supabase Auth and sent by us (the email's one tap link was removed by spec 0021: a link someone
+  sends you could sign you in to their account). Since spec 0019 checkout fills the account's email
+  and saved details for a signed in tourist; the booking link and cookies work as before.
 - **Who is a tourist:** an `auth.users` row with `app_metadata.account = "tourist"` (only the secret
   key writes it) and no `staff_members` row. Sign up also stores `app_metadata.tourist_email`, the
   address it proved. The guard trigger `staff_members_tourist_guard` refuses a
@@ -253,15 +254,15 @@ commission rate at time of booking.
   user is created unconfirmed with the mark (an existing one is fine only when `is_tourist_email`;
   a plain user `generateLink` made because the purge raced the request is deleted again),
   `auth.admin.generateLink({ type: "magiclink" })` gives `email_otp` and `hashed_token` (it sends no
-  email), and the email door sends the code and `/<locale>/bookings/sign-in?token=<hashed_token>`
-  (`Idempotency-Key` `tourist-sign-in:<user id>:<sha256 prefix>`). A new request replaces the last
-  code.
-- **Checking a code or link** happens in the browser (`verifyOtp`, type `email` for both, so
+  email), and the email door sends the code only (spec 0021; `Idempotency-Key`
+  `tourist-sign-in:<user id>:<sha256 prefix of hashed_token>`). A new request replaces the last
+  code. `/bookings/sign-in` stays for links sent before spec 0021: it reads nothing and points to
+  the code.
+- **Checking a code** happens in the browser (`verifyOtp`, type `email`, so
   Supabase's per address limit applies to the real visitor and `@supabase/ssr` sets the cookies;
   the one exception is spec 0020's confirmation email link, verified on the server, see below);
-  `confirmTouristSession` then signs out (this browser only) any session without the mark. The link
-  page spends the token only when its button is pressed (mail scanners open links). Code sessions
-  carry `amr` `otp`, which is why staff need `password` (Staff auth above).
+  `confirmTouristSession` then signs out (this browser only) any session without the mark. Code
+  sessions carry `amr` `otp`, which is why staff need `password` (Staff auth above).
 - **Reading bookings** is decided in Postgres under the tourist's own session: `private.tourist_email()`
   (the caller's lowercased email when confirmed, marked, not banned, not deleted, not staff, and still
   equal to `app_metadata.tourist_email`, so moving the account to another address matches nothing),
@@ -279,8 +280,8 @@ commission rate at time of booking.
   (`tourist.purged_unconfirmed`, count only). Confirmed accounts are kept (the tourist deletes their
   own in Settings since spec 0016, or the owner on request in the dashboard; bookings stay). The G3
   wipe removes every pre-launch tourist account (owner 2026-12-06, spec 0017).
-- **Privacy:** events `tourist_code_requested`, `tourist_signed_in` (`method` `code`, `link`, or
-  `booking_email` since spec 0020), `my_bookings_viewed` (count
+- **Privacy:** events `tourist_code_requested`, `tourist_signed_in` (`method` `code`, or
+  `booking_email` since spec 0020; `link` until spec 0021), `my_bookings_viewed` (count
   bucket), `tourist_signed_out`, never with the email, user id, or a reference; inputs are masked in
   replay and the shown email is `data-ph-mask`; `/bookings` pages are `noindex`, `no-referrer`. The
   sensitive address keys are stripped from a parameter style fragment too (`#access_token=…`).
@@ -297,7 +298,7 @@ commission rate at time of booking.
   (native `popover`: email masked in replay, My bookings, Match marked Soon and `aria-disabled`,
   Settings, Sign out), or "Staff area" for any other session. The checkout header has none of it.
   The Sign in link's `next` (`headerSignInNext`) drops `token`, `access_token`, `refresh_token`, and
-  `code`, and is left out on both sign in pages, so the emailed link's token never reaches a link.
+  `code`, and is left out on both sign in pages, so a link's token never reaches a link.
   `/account` is a public page for recording: `isStaffPath` matches only `account/password` and
   `account/two-step` (the staff layout's `StaffPrivacy` guards those).
 - **`next`.** `afterSignInPath` (`src/lib/tourists/paths.ts`) keeps a same site path (`safeNextPath`:

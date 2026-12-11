@@ -284,21 +284,16 @@ describe("confirmation email (AC-29)", () => {
   });
 });
 
-describe("tourist sign in email (spec 0012 AC-4)", () => {
-  const data = {
-    locale: "en" as const,
-    code: "04817263",
-    signInUrl: "https://leal.world/bookings/sign-in?token=a1b2c3d4e5f6a7b8&x=<b>",
-  };
+describe("tourist sign in email (spec 0012 AC-4, spec 0021)", () => {
+  const data = { locale: "en" as const, code: "04817263" };
 
-  it("carries the code, the link, and how long they work, in English", () => {
+  it("carries the code and how long it works, in English", () => {
     const email = touristSignInEmail(data);
     expect(email.subject).toBe("Your Leal sign in code");
     for (const expected of [
       "Your sign in code",
       "04817263",
-      "Sign in: https://leal.world/bookings/sign-in?token=a1b2c3d4e5f6a7b8&x=<b>",
-      "This code and link work for 10 minutes and only once.",
+      "This code works for 10 minutes and only once.",
       "If you did not ask for this, ignore this email.",
     ]) {
       expect(email.text).toContain(expected);
@@ -306,12 +301,13 @@ describe("tourist sign in email (spec 0012 AC-4)", () => {
     expect(email.html).toContain(">04817263</p>");
   });
 
-  it("escapes the link in the HTML", () => {
-    const email = touristSignInEmail(data);
-    expect(email.html).not.toContain("<b>");
-    expect(email.html).toContain(
-      'href="https://leal.world/bookings/sign-in?token=a1b2c3d4e5f6a7b8&amp;x=&lt;b&gt;"',
-    );
+  it("has no sign in link or button, in either language (spec 0021: login CSRF)", () => {
+    for (const locale of ["en", "ar"] as const) {
+      const email = touristSignInEmail({ ...data, locale });
+      expect(email.text).not.toMatch(/https?:\/\//);
+      expect(email.html).not.toContain("<a ");
+      expect(email.html).not.toContain("sign-in");
+    }
   });
 
   it("is right to left in Arabic, with the code left to right in Western digits", () => {

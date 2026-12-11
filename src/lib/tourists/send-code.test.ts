@@ -43,8 +43,7 @@ vi.mock("@/lib/email", async () => {
   return { sendEmail, touristSignInEmail: templates.touristSignInEmail };
 });
 
-const { sendTouristCode, touristEmailHash, touristSignInKey, touristSignInUrl } =
-  await import("./send-code");
+const { sendTouristCode, touristEmailHash, touristSignInKey } = await import("./send-code");
 
 const EMAIL = "tourist.one@example.com";
 const HASHED = "3f".repeat(28);
@@ -64,7 +63,7 @@ beforeEach(() => {
 });
 
 describe("sendTouristCode", () => {
-  it("creates an unconfirmed tourist and emails Supabase's code and our link", async () => {
+  it("creates an unconfirmed tourist and emails Supabase's code, with no link (spec 0021)", async () => {
     expect(await sendTouristCode(EMAIL, "ar")).toBe("sent");
     expect(eq).toHaveBeenCalledWith("email", EMAIL);
     expect(createUser).toHaveBeenCalledWith({
@@ -86,7 +85,10 @@ describe("sendTouristCode", () => {
     expect(message.idempotencyKey).toMatch(/^tourist-sign-in:u-new:[0-9a-f]{16}$/);
     expect(message.idempotencyKey).not.toContain(HASHED);
     expect(message.email.text).toContain("04817263");
-    expect(message.email.text).toContain(touristSignInUrl("ar", HASHED));
+    for (const body of [message.email.text, message.email.html]) {
+      expect(body).not.toContain(HASHED);
+      expect(body).not.toContain("/bookings/sign-in");
+    }
   });
 
   it("sends a returning tourist a new code without creating anyone", async () => {
@@ -118,14 +120,13 @@ describe("sendTouristCode", () => {
     };
     expect(await sendTouristCode(EMAIL, "en")).toBe("sent");
     const message = sendEmail.mock.calls[0]?.[0] as { email: { text: string } };
-    expect(message.email.text).toContain(touristSignInUrl("ar", HASHED));
     expect(message.email.text).toContain("استخدم هذا الرمز لتسجيل الدخول");
   });
 
   it("uses the page's language when the account has none saved", async () => {
     expect(await sendTouristCode(EMAIL, "ar")).toBe("sent");
     const message = sendEmail.mock.calls[0]?.[0] as { email: { text: string } };
-    expect(message.email.text).toContain(touristSignInUrl("ar", HASHED));
+    expect(message.email.text).toContain("استخدم هذا الرمز لتسجيل الدخول");
   });
 
   it("gives a staff email nothing: no user, no code, no email", async () => {
@@ -220,10 +221,5 @@ describe("helpers", () => {
     const secret = "s".repeat(32);
     expect(touristEmailHash(EMAIL, secret)).toMatch(/^[0-9a-f]{64}$/);
     expect(touristEmailHash(EMAIL, secret)).not.toBe(touristEmailHash(EMAIL, "t".repeat(32)));
-  });
-
-  it("builds the link on our own origin and locale path", () => {
-    expect(touristSignInUrl("ar", HASHED)).toMatch(/\/ar\/bookings\/sign-in\?token=3f3f/);
-    expect(touristSignInUrl("en", HASHED)).not.toContain("/en/");
   });
 });

@@ -61,10 +61,8 @@ export type ConfirmationEmailData = {
 /** Spec 0012 AC-4: the tourist sign in email (code and one tap link). */
 export type TouristSignInEmailData = {
   locale: Locale;
-  /** The 8 digit code from Supabase Auth. */
+  /** The 8 digit code from Supabase Auth; the only way in (spec 0021: no link). */
   code: string;
-  /** `/<locale>/bookings/sign-in?token=<hashed token>` on our own origin. */
-  signInUrl: string;
 };
 
 export type RefundEmailData = {
@@ -332,8 +330,6 @@ export function touristSignInEmail(data: TouristSignInEmailData): RenderedEmail 
     `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(t("title"))}</h1>`,
     paragraph(t("intro", { brand: brandName })),
     `<p dir="ltr" style="margin:8px 0 16px;color:#20262d;font-size:30px;font-weight:700;letter-spacing:6px;font-family:Arial,Helvetica,sans-serif">${escapeHtml(data.code)}</p>`,
-    paragraph(t("orButton")),
-    button(t("signIn"), data.signInUrl),
     paragraph(t("validity"), true),
     paragraph(t("ignore"), true),
   ].join("");
@@ -343,9 +339,6 @@ export function touristSignInEmail(data: TouristSignInEmailData): RenderedEmail 
     t("intro", { brand: brandName }),
     "",
     data.code,
-    "",
-    t("orButton"),
-    `${t("signIn")}: ${data.signInUrl}`,
     "",
     t("validity"),
     t("ignore"),

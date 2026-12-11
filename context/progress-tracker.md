@@ -1001,18 +1001,25 @@ in `project-overview.md` §6).*
   someone sends you signed you in to their account, and since spec 0019 checkout books with the
   account email); fixed by naming the email on the page and refusing a device signed in with another
   email; also the token moves into an httpOnly cookie (`/sign-in/open`), unreadable session claims
-  are refused, used links count, saved name and nationality are kept as at checkout. Open owner calls:
-  the older `/bookings/sign-in` link page has the same CSRF gap (spec 0012 I1, with Q28), and a
-  notice email after each confirmation email sign in. CI: the e2e job pinned to `ubuntu-24.04`
-  (owner yes): the ubuntu-latest image 20261207 lists only Microsoft's apt repository, so
-  `playwright install --with-deps` failed.
+  are refused, used links count, saved name and nationality are kept as at checkout. CI: the e2e job
+  pinned to `ubuntu-24.04` (owner yes): the ubuntu-latest image 20261207 lists only Microsoft's apt
+  repository, so `playwright install --with-deps` failed. PR #43 merged 2026-12-10 (CI green); the
+  migration is on the cloud project (Supabase GitHub integration) and the open route was checked
+  live with a made up token (cookie cleared, no referrer, the expired notice).
+- **2026-12-11, spec 0021** (owner: "continue then", after the recommendation on the two open calls
+  from spec 0020): the "Send code" email carries the code only; its one tap link had the same login
+  CSRF gap and cannot name the account before it is spent. `/bookings/sign-in` stays for links sent
+  before (10 minutes) and only points to the code; `SignInLink` and `method: "link"` are gone. No
+  notice email after a confirmation email sign in (Settings has "Sign out everywhere"). No migration.
+  Branch `fix/code-email-without-link`.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
   PageSpeed (AC-9, AC-18). Follow ups: the compare bar's stored English title; the "Book us on Leal"
   agency badge slice (15b, owner decision 4).
 
-  Open owner calls: Q28 b to d (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
+  Open owner calls: Q28 b to d (tourist sign-in hardening; the link gap of spec 0012 I1 is closed by
+  spec 0021), Q22 (draft the Cancellation and Refund Policy
   page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
   preview branch needs its hostname on the Turnstile widget (free plan: 10).
 
@@ -1093,6 +1100,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-11 | **Spec 0021:** the tourist sign in email carries the 8 digit code only; its one tap link is removed (login CSRF: a link someone sends you signed you in to their account, and since spec 0019 checkout books with the account email). `/bookings/sign-in` only points to the code. No notice email after a sign in from the confirmation email | Owner, "continue then" after the recommendation (2026-12-11) | [0021](../docs/specs/0021-sign-in-email-code-only.md) |
 | 2026-12-10 | **Spec 0020:** the confirmation email's "Sign in and save my details" button signs the booking's email in once, within 1 hour (`platform.touristSignIn.bookingLinkHours`), saves the booking's name, phone, and nationality, and lands on the homepage; no sign in from a typed email without proof (rule 9); the usual sign in unchanged. "Explore destinations" on My bookings and Settings with no trip confirmed and ahead | Owner (chat) | [0020](../docs/specs/0020-sign-in-from-confirmation-email.md) |
 | 2026-12-10 | **Spec 0019 (customer feedback round):** no flowers in the home hero; the tagline under the logo; destinations right after the hero as box cards; trip cards without the summary; **no seat counts anywhere a customer looks** (cards, trip page, compare; overrides brief §5 "View live availability" as a number; sold out still shows); the gallery collage back at the top of the trip page; a light blue Reserve box with the total and Reserve Now at the top of the booking card; signed in tourists book with the account email, and their name, phone, and nationality are saved after each booking (name and nationality read only once saved, phone editable; Settings "Your details"); customers ask to cancel with a reason from the email link, the booking browser, or the account, an admin confirms (the existing cancel; the refund line counted from the request's arrival, as Terms 16.5 says) or declines with a note, with WhatsApp support beside it; a request sent with the booking link emails the booking's address (security review guardrail, owner "yes build it"); **rule 9: the link token and the account view and ask to cancel**. Second round the same day: a 3 word header slogan, destinations in one scrolling row, no flowers anywhere, the trip title beside the booking card with the prices in it (no price card), "More trips" at full width | Owner (chat) | [0019](../docs/specs/0019-customer-feedback-cancellation-requests.md), project-overview §4 rule 9 |
 | 2026-12-08 | Showcase listings on production for demos: 2 fictional agencies (Coral & Dune Expeditions, Nile Lantern Travel) and 2 trips per destination, real and bookable while XPay is in test mode ("forget about Google indexing"), seeded and erased by `scripts/showcase/`. **Owner's exception to rule 2** (the agencies and trips are samples, not real offers) until the erase, which must run before live XPay keys (`docs/launch-checklist.md` §5 step 0). Kept: no Verified Provider mark, no reviews or ratings, honest content (no "best", no invented statistics, wildlife and balloon caveats) | Owner | `scripts/showcase/`, launch checklist §5 |
