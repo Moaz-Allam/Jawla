@@ -11,7 +11,12 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "admin_cancel_booking":
+            "admin_bookings_on_cancelled_departures":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agency_name": string,"departs_at": string,"id": string,"reference": string,"trip_title": string
+            }[]
+                           },
+"admin_cancel_booking":
 { Args: { "p_booking_id": string,"p_expected_percent": number,"p_full_refund": boolean,"p_initiator": string,"p_reason": string }; Returns: {
               "already_refunded": boolean,"outcome": string,"refund_id": string,"refund_percent": number,"refunded_after_payout": boolean
             }[]

@@ -109,6 +109,8 @@ export type AdminTripRow = {
   title: string;
   slug: string;
   status: TripStatus;
+  /** Owner 2026-12-11: an admin hid it; its agency cannot publish it again. */
+  hiddenByAdmin: boolean;
   updatedAt: string;
   agency: { id: string; name: string; disabledAt: string | null };
   destination: { name: string };
@@ -122,7 +124,7 @@ export async function listTrips(supabase: Client, page: number, filters: TripFil
   let query = supabase
     .from("trips")
     .select(
-      "id, title, slug, status, updated_at, agency:agencies!inner(id, name, disabled_at), destination:destinations!inner(name)",
+      "id, title, slug, status, hidden_by_admin, updated_at, agency:agencies!inner(id, name, disabled_at), destination:destinations!inner(name)",
       { count: "exact" },
     )
     .order("updated_at", { ascending: false })
@@ -137,6 +139,7 @@ export async function listTrips(supabase: Client, page: number, filters: TripFil
     title: row.title,
     slug: row.slug,
     status: row.status as TripStatus,
+    hiddenByAdmin: row.hidden_by_admin,
     updatedAt: row.updated_at,
     agency: { id: row.agency.id, name: row.agency.name, disabledAt: row.agency.disabled_at },
     destination: { name: row.destination.name },

@@ -48,6 +48,8 @@ const GUARD_CODES = new Set([
   "departure_cancelled",
   // owner 2026-12-11 (agency self service): an admin hid the trip; only an admin publishes it again
   "trip_hidden_by_admin",
+  "too_many_drafts",
+  "refund_review_pending",
   // spec 0006 slice 08b (verification): Enable is refused while the status is Suspended
   "verification_suspended",
   // amended 2026-11-20: Approved needs every requirement checked, and locks checked items

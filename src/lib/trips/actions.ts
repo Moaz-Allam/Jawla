@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireListingEditor } from "@/lib/auth/session";
-import { type DbError, dbErrorCode } from "@/lib/db/errors";
+import { type DbError, dbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { pingIndexNow } from "@/lib/seo/indexnow";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import { publishReadiness, type ReadinessItem } from "./readiness";
 import {
@@ -26,7 +27,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type Client = SupabaseClient<Database>;
 
 export type TripActionResult<T = undefined> =
-  ActionResult<T> | { ok: false; code: "trip_incomplete"; missing: ReadinessItem[] };
+  | ActionResult<T>
+  | { ok: false; code: "trip_incomplete"; missing: ReadinessItem[] }
+  // Switching unlimited seats off: the seats a departure already sold or holds.
+  | { ok: false; code: "allocation_below_floor"; floor: number };
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -169,6 +173,15 @@ export async function updateTrip(input: UpdateTripInput): Promise<TripActionResu
     .eq("id", id)
     .select("status, slug, destination:destinations!inner(slug), agency:agencies!inner(slug)");
   if (error) {
+    const known = dbError(error);
+    if (known?.code === "allocation_below_floor") {
+      const floor = known.detail.floor;
+      return {
+        ok: false,
+        code: "allocation_below_floor",
+        floor: typeof floor === "number" ? floor : 0,
+      };
+    }
     const result = refusal(error, "updateTrip");
     if (result.code === "trip_incomplete") {
       return {
@@ -210,6 +223,12 @@ export async function setTripStatus(
   });
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
 
+  const { data: before } = await guard.supabase
+    .from("trips")
+    .select("status")
+    .eq("id", parsed.data.id)
+    .maybeSingle();
+
   const { data, error } = await guard.supabase
     .from("trips")
     .update({
@@ -235,16 +254,16 @@ export async function setTripStatus(
   if (!changed) return fail("not_found");
 
   revalidateAdmin();
-  // Spec 0018 AC-15: a publish adds the page, an unpublish removes it (it becomes a 404). Asking for
-  // the status a trip already has pings again: harmless, every URL was already public.
-  pingTripPages(changed);
+  // Spec 0018 AC-15: a publish adds the page, an unpublish removes it (it becomes a 404). Only a
+  // real change is announced (security review 2026-12-11: agencies can call this in a loop).
+  if (before?.status !== changed.status) pingTripPages(changed);
   return ok({ status: parsed.data.status });
 }
 
 /**
  * AC-7: only a trip that was never published. The row goes first (audited, media rows cascade), then
- * every file in its folder through the Storage API; a failed file removal is logged and left as a
- * harmless orphan.
+ * every file in its folder through the Storage API; a failed file removal is logged and left as an
+ * orphan.
  */
 export async function deleteTrip(_previous: unknown, formData: FormData): Promise<ActionResult> {
   const guard = await requireListingEditor();
@@ -262,7 +281,13 @@ export async function deleteTrip(_previous: unknown, formData: FormData): Promis
   if (error) return refusal(error, "deleteTrip");
   if (data.length === 0) return fail("not_found");
 
-  await removeTripFolder(guard.supabase, id.data);
+  // The caller's own delete proved the trip was theirs. An agency's storage policies stop seeing
+  // the folder once the row is gone (security review 2026-12-11), so its files go through the
+  // server's storage door; an admin's session still sees them.
+  await removeTripFolder(
+    guard.staff.role === "admin" ? guard.supabase : createAdminClient(),
+    id.data,
+  );
   revalidateAdmin();
   return ok(undefined);
 }

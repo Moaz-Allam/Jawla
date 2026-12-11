@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -18,6 +18,8 @@ import {
 import type { AdminDeparture } from "@/lib/departures/queries";
 import { DEPARTURE_DATES_MAX, DEPARTURE_SEATS_MAX } from "@/lib/departures/schemas";
 import { cairoParts, formatDepartureDateTime, formatLocalDate } from "@/lib/departures/time";
+import { brand } from "@/config/brand";
+import type { AppLocale } from "@/i18n/routing";
 import { useActionError } from "../../use-action-error";
 
 // Spec 0004 AC-1 to AC-6: a trip's departures with live seat counts from the database, adding
@@ -59,6 +61,7 @@ export function DeparturesPanel({
   departureBase = `/admin/trips/${tripId}/departures/`,
 }: Props) {
   const t = useTranslations("admin.trips.departures");
+  const brandName = brand.name[useLocale() as AppLocale];
   const message = useActionError();
   const router = useRouter();
   const ready = useHydrated();
@@ -78,16 +81,19 @@ export function DeparturesPanel({
     return message(result.code, { date, floor: detail.floor ?? 0 });
   }
 
-  function run(
-    action: () => Promise<DepartureActionResult<unknown>>,
-    success: string,
+  function run<T>(
+    action: () => Promise<DepartureActionResult<T>>,
+    success: string | ((data: T) => string),
     after?: () => void,
   ) {
     setFeedback(null);
     startTransition(async () => {
       const result = await action();
       if (result.ok) {
-        setFeedback({ tone: "success", text: success });
+        setFeedback({
+          tone: "success",
+          text: typeof success === "function" ? success(result.data) : success,
+        });
         after?.();
         router.refresh();
       } else {
@@ -178,6 +184,7 @@ export function DeparturesPanel({
                       {t("cancel.withBookings", {
                         confirmed: departure.confirmed,
                         held: departure.held,
+                        brand: brandName,
                       })}
                     </Notice>
                   )}
@@ -189,7 +196,10 @@ export function DeparturesPanel({
                       onClick={() =>
                         run(
                           () => cancelDeparture({ id: departure.id }),
-                          taken(departure) > 0 ? t("cancel.doneWithBookings") : t("cancel.done"),
+                          (data) =>
+                            data.confirmedBookings > 0
+                              ? t("cancel.doneWithBookings", { brand: brandName })
+                              : t("cancel.done"),
                           () => setCancellingId(null),
                         )
                       }

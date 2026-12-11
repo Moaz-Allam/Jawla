@@ -27,7 +27,8 @@ export async function alertConfirmedBookingsOfCancelledDeparture(
         {
           reason: "departure_cancelled",
           reference: booking.reference,
-          detail: cancelledBy === "agency" ? "the agency" : "an admin",
+          // A code; the alert text says who (admin.emails.alertBody.departure_cancelled).
+          detail: cancelledBy,
           amount: null,
           adminUrl: `${appOrigin()}/admin/bookings/${booking.reference}`,
         },

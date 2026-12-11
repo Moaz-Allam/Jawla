@@ -616,7 +616,7 @@
       "changeNote": "To change these, message the {brand} team. You can change your logo, photos, and videos yourself below.",
       "logoTitle": "Your logo",
       "mediaRule": "Your logo, photos, videos, and captions go live at once. They must not show a phone number, an email address, a web address, a social media handle, or a QR code: the {brand} team removes media that does.",
-      "editTitle": "Edit your public profile",
+      "editTitle": "Edit your agency details",
       "editIntro": "Shown on your agency page. No email addresses, web addresses, or phone numbers."
     },
     "pagination": {
@@ -960,7 +960,7 @@
       "cannot_disable_self": "You can't disable your own account.",
       "last_admin": "At least one active admin must remain.",
       "immutable_column": "That detail can't be changed after creation.",
-      "forbidden_column": "That change is for Leal admins only.",
+      "forbidden_column": "That change is for {brand} admins only.",
       "unauthenticated": "Your session ended. Sign in again to continue.",
       "access_disabled": "Your access is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
@@ -1040,7 +1040,9 @@
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
       "name_ar_taken": "Another destination already has that Arabic name.",
       "invalid_state": "That has already changed. Reload the page.",
-      "trip_hidden_by_admin": "Leal hid this trip, so only Leal can publish it again."
+      "trip_hidden_by_admin": "{brand} hid this trip, so only {brand} can publish it again.",
+      "too_many_drafts": "You have 20 drafts. Publish or delete one before starting another.",
+      "refund_review_pending": "Its departure was cancelled: cancel and refund the booking first."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1059,7 +1061,8 @@
       "status": {
         "draft": "Draft",
         "published": "Published",
-        "unpublished": "Unpublished"
+        "unpublished": "Unpublished",
+        "hidden": "Hidden by admin"
       },
       "hiddenAgencyDisabled": "Hidden: agency disabled",
       "columns": {
@@ -1196,7 +1199,7 @@
         "hide": "Hide from the site",
         "hideNote": "Hiding takes the page down and stops the agency from publishing it again until you publish it.",
         "hiddenAdmin": "Hidden by an admin. The agency cannot publish it until you publish it again.",
-        "hiddenAgency": "Leal hid this trip. Contact Leal to publish it again; you can still edit it."
+        "hiddenAgency": "{brand} hid this trip. Contact {brand} to publish it again; you can still edit it."
       },
       "media": {
         "title": "Photos and videos",
@@ -1292,8 +1295,8 @@
           "yes": "Yes, cancel it",
           "keep": "Keep it",
           "done": "Departure cancelled.",
-          "withBookings": "{confirmed, plural, =0 {No booked seats} one {# booked seat} other {# booked seats}} and {held, plural, =0 {no held seats} one {# held seat} other {# held seats}}. Holds end with the cancel. Leal is alerted to refund every confirmed booking in full and email the tourist.",
-          "doneWithBookings": "Departure cancelled. Leal was alerted to refund its confirmed bookings."
+          "withBookings": "{confirmed, plural, =0 {No booked seats} one {# booked seat} other {# booked seats}} and {held, plural, =0 {no held seats} one {# held seat} other {# held seats}}. Holds end with the cancel. {brand} is alerted to refund every confirmed booking in full and email the tourist.",
+          "doneWithBookings": "Departure cancelled. {brand} was alerted to refund its confirmed bookings."
         },
         "thisDate": "This date",
         "unlimited": "Unlimited"
@@ -1366,7 +1369,8 @@
           "duplicate_payment": "second payment for a confirmed booking",
           "booking_cancelled": "cancelled by an admin"
         }
-      }
+      },
+      "unlimited": "Unlimited"
     },
     "emails": {
       "bookingSubject": "New booking {reference}: {trip}, {date}",
@@ -1397,7 +1401,7 @@
         "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
         "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand.",
         "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see.",
-        "departure_cancelled": "The departure of {reference} was cancelled by {detail}, and this booking is still confirmed. Open the booking in Admin and cancel it with \"The agency\" as who cancels, so the tourist gets the full refund and the cancellation email."
+        "departure_cancelled": "The departure of {reference} was cancelled by {detail, select, agency {the agency} other {an admin}}, and this booking is still confirmed. Open the booking in Admin and cancel it with \"The agency\" as who cancels, so the tourist gets the full refund and the cancellation email."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",
@@ -1684,6 +1688,14 @@
         "confirmHint": "To confirm, cancel the booking below with \"The tourist\" as who cancels; the refund counts from when the request arrived, and the request closes with it.",
         "linkCaution": "Asked with the booking link, which works for anyone the booking email was forwarded to. If anything looks off, contact the lead traveler before confirming.",
         "inTimeNote": "Asked before the free cancellation line ({deadline}, Egypt time): confirming it refunds in full, because the Terms count the time the request arrived."
+      },
+      "cancelledDepartures": {
+        "title": "{count, plural, one {# booking needs a refund} other {# bookings need a refund}}: departure cancelled",
+        "intro": "These bookings are still confirmed on a departure that was cancelled. Open each one and cancel it with \"The agency\" as who cancels: the tourist gets a full refund and an email. Until then the booking never completes and its agency is never paid for it.",
+        "reference": "Booking",
+        "trip": "Trip",
+        "agency": "Agency",
+        "departure": "Departure"
       }
     }
   },
