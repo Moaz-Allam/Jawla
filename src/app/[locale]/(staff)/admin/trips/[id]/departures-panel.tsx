@@ -22,7 +22,9 @@ import { useActionError } from "../../use-action-error";
 
 // Spec 0004 AC-1 to AC-6: a trip's departures with live seat counts from the database, adding
 // several dates at once, editing seats (never below booked + held) and the time (only while nothing
-// is booked or held), and cancelling an empty departure. Times are always Egypt (Cairo) time.
+// is booked or held), and cancelling a departure (owner 2026-12-11: bookings and all; the team is
+// alerted to refund each confirmed booking). Times are always Egypt (Cairo) time. Shared by Admin and
+// the agency portal.
 
 type Props = {
   tripId: string;
@@ -32,6 +34,10 @@ type Props = {
   /** Departures leaving before this instant are inside the sales cutoff. */
   salesCloseBefore: string;
   cutoffHours: number;
+  /** Owner 2026-12-11: the trip sells without a seat cap. */
+  unlimited?: boolean;
+  /** Where a departure's bookings page lives (`<base><departure id>`), or null for no link. */
+  departureBase?: string | null;
 };
 
 type Feedback = { tone: "success" | "error"; text: string } | null;
@@ -49,6 +55,8 @@ export function DeparturesPanel({
   today,
   salesCloseBefore,
   cutoffHours,
+  unlimited = false,
+  departureBase = `/admin/trips/${tripId}/departures/`,
 }: Props) {
   const t = useTranslations("admin.trips.departures");
   const message = useActionError();
@@ -112,9 +120,10 @@ export function DeparturesPanel({
         </p>
       ) : (
         <DepartureTable
-          tripId={tripId}
           rows={upcoming}
           salesCloseBefore={salesCloseBefore}
+          unlimited={unlimited}
+          departureBase={departureBase}
           actions={(departure) => (
             <div className="flex flex-wrap gap-2">
               <Button
@@ -130,8 +139,7 @@ export function DeparturesPanel({
               </Button>
               <Button
                 variant="destructive"
-                disabled={!ready || pending || taken(departure) > 0}
-                title={taken(departure) > 0 ? t("cancel.lockedHint") : undefined}
+                disabled={!ready || pending}
                 onClick={() => {
                   setEditingId(null);
                   setCancellingId(departure.id);
@@ -165,6 +173,14 @@ export function DeparturesPanel({
               return (
                 <div className="flex flex-col gap-3 rounded-card border border-danger/40 p-4">
                   <p className="text-body text-ink">{t("cancel.confirm", { when })}</p>
+                  {taken(departure) > 0 && (
+                    <Notice tone="error">
+                      {t("cancel.withBookings", {
+                        confirmed: departure.confirmed,
+                        held: departure.held,
+                      })}
+                    </Notice>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="destructive"
@@ -173,7 +189,7 @@ export function DeparturesPanel({
                       onClick={() =>
                         run(
                           () => cancelDeparture({ id: departure.id }),
-                          t("cancel.done"),
+                          taken(departure) > 0 ? t("cancel.doneWithBookings") : t("cancel.done"),
                           () => setCancellingId(null),
                         )
                       }
@@ -204,7 +220,12 @@ export function DeparturesPanel({
             </Button>
           </div>
           {showPast && (
-            <DepartureTable tripId={tripId} rows={past} salesCloseBefore={salesCloseBefore} />
+            <DepartureTable
+              rows={past}
+              salesCloseBefore={salesCloseBefore}
+              unlimited={unlimited}
+              departureBase={departureBase}
+            />
           )}
         </div>
       )}
@@ -240,15 +261,17 @@ function StatusCell({
 }
 
 function DepartureTable({
-  tripId,
   rows,
   salesCloseBefore,
+  unlimited,
+  departureBase,
   actions,
   below,
 }: {
-  tripId: string;
   rows: AdminDeparture[];
   salesCloseBefore: string;
+  unlimited: boolean;
+  departureBase: string | null;
   actions?: (departure: AdminDeparture) => ReactNode;
   below?: (departure: AdminDeparture) => ReactNode;
 }) {
@@ -290,14 +313,20 @@ function DepartureTable({
               <DepartureRows key={departure.id} extra={extra} columns={actions ? 7 : 6}>
                 <td className={`${cell} font-semibold whitespace-nowrap`}>
                   {/* Spec 0004 AC-19: each departure's bookings live on its own page. */}
-                  <Link
-                    href={`/admin/trips/${tripId}/departures/${departure.id}`}
-                    className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
+                  {departureBase ? (
+                    <Link
+                      href={`${departureBase}${departure.id}`}
+                      className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <time dateTime={departure.departsAt}>
+                        {formatDepartureDateTime(departure.departsAt)}
+                      </time>
+                    </Link>
+                  ) : (
                     <time dateTime={departure.departsAt}>
                       {formatDepartureDateTime(departure.departsAt)}
                     </time>
-                  </Link>
+                  )}
                 </td>
                 <td className={cell}>
                   <StatusCell departure={departure} salesCloseBefore={salesCloseBefore} />
@@ -306,7 +335,7 @@ function DepartureTable({
                 <td className={`${cell} text-end tabular-nums`}>{departure.confirmed}</td>
                 <td className={`${cell} text-end tabular-nums`}>{departure.held}</td>
                 <td className={`${cell} text-end font-semibold tabular-nums`}>
-                  {departure.available}
+                  {unlimited ? t("unlimited") : departure.available}
                 </td>
                 {actions && <td className={cell}>{actions(departure)}</td>}
               </DepartureRows>

@@ -488,7 +488,8 @@
       "confirmed": "Confirmed",
       "held": "Held",
       "available": "Available",
-      "heldNote": "Held seats are reserved during checkout right now."
+      "heldNote": "Held seats are reserved during checkout right now.",
+      "unlimited": "Unlimited"
     },
     "welcome": "Welcome, {name}",
     "dashboard": {
@@ -517,10 +518,11 @@
     "trips": {
       "metaTitle": "Trips",
       "heading": "Your trips",
-      "intro": "Our team writes and publishes your trips. You control the seats on each date.",
+      "intro": "Create, edit, and publish your trips. Published trips go live at once.",
       "status": {
         "published": "Published",
-        "unpublished": "Unpublished"
+        "unpublished": "Unpublished",
+        "draft": "Draft"
       },
       "perPerson": "{price} per person",
       "perAdult": "{price} per adult",
@@ -529,7 +531,9 @@
       "noUpcoming": "No upcoming dates",
       "departures": "Departures and seats",
       "viewOnSite": "View on site",
-      "empty": "Our team is preparing your trips. They appear here once published."
+      "empty": "No trips yet. Create your first trip.",
+      "new": "New trip",
+      "edit": "Edit trip"
     },
     "trip": {
       "back": "All trips",
@@ -539,7 +543,7 @@
       "cancelled": "Cancelled",
       "departed": "Departed",
       "bookingsCount": "{count, plural, =0 {0 bookings} one {{countText} booking} other {{countText} bookings}}",
-      "noUpcoming": "No upcoming departures for this trip. Our team adds new dates.",
+      "noUpcoming": "No upcoming departures for this trip. Add dates from Edit trip.",
       "noPast": "No past or cancelled departures yet."
     },
     "editor": {
@@ -557,7 +561,9 @@
         "invalid_seats": "Enter a whole number from 0 to 500.",
         "not_found": "This departure is no longer available.",
         "unexpected": "Something went wrong. Nothing was changed."
-      }
+      },
+      "backToTrip": "Back to the trip",
+      "liveNote": "Changes to a published trip show on the site as soon as you save."
     },
     "bookings": {
       "metaTitle": "Bookings",
@@ -609,7 +615,9 @@
       "notSet": "Not set",
       "changeNote": "To change these, message the {brand} team. You can change your logo, photos, and videos yourself below.",
       "logoTitle": "Your logo",
-      "mediaRule": "Your logo, photos, videos, and captions go live at once. They must not show a phone number, an email address, a web address, a social media handle, or a QR code: the {brand} team removes media that does."
+      "mediaRule": "Your logo, photos, videos, and captions go live at once. They must not show a phone number, an email address, a web address, a social media handle, or a QR code: the {brand} team removes media that does.",
+      "editTitle": "Edit your public profile",
+      "editIntro": "Shown on your agency page. No email addresses, web addresses, or phone numbers."
     },
     "pagination": {
       "label": "Pages",
@@ -952,7 +960,7 @@
       "cannot_disable_self": "You can't disable your own account.",
       "last_admin": "At least one active admin must remain.",
       "immutable_column": "That detail can't be changed after creation.",
-      "forbidden_column": "That change isn't allowed.",
+      "forbidden_column": "That change is for Leal admins only.",
       "unauthenticated": "Your session ended. Sign in again to continue.",
       "access_disabled": "Your access is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
@@ -1031,7 +1039,8 @@
       "invalid_description_ar": "Keep the Arabic text to 5,000 characters.",
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
       "name_ar_taken": "Another destination already has that Arabic name.",
-      "invalid_state": "That has already changed. Reload the page."
+      "invalid_state": "That has already changed. Reload the page.",
+      "trip_hidden_by_admin": "Leal hid this trip, so only Leal can publish it again."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1160,7 +1169,9 @@
         "arabicIntro": "Shown on Arabic pages instead of the English text. Each empty field shows the English one. Never needed to publish. Plain text only.",
         "titleArLabel": "Arabic title",
         "summaryArLabel": "Arabic summary",
-        "descriptionArLabel": "Arabic “What to expect”"
+        "descriptionArLabel": "Arabic “What to expect”",
+        "unlimitedSeats": "Unlimited seats",
+        "unlimitedSeatsHint": "Every departure of this trip sells without a seat limit; booked seats are still counted. To switch it off, each upcoming departure needs at least as many seats as are booked or held."
       },
       "readiness": {
         "title": "Publishing",
@@ -1181,7 +1192,11 @@
         "unpublished": "Unpublished. The public page now shows \"not found\".",
         "firstPublished": "First published {date} (Cairo time)",
         "liveNote": "Live: tourists see each save immediately.",
-        "saveFirst": "Save your changes before publishing."
+        "saveFirst": "Save your changes before publishing.",
+        "hide": "Hide from the site",
+        "hideNote": "Hiding takes the page down and stops the agency from publishing it again until you publish it.",
+        "hiddenAdmin": "Hidden by an admin. The agency cannot publish it until you publish it again.",
+        "hiddenAgency": "Leal hid this trip. Contact Leal to publish it again; you can still edit it."
       },
       "media": {
         "title": "Photos and videos",
@@ -1227,7 +1242,7 @@
       },
       "departures": {
         "title": "Departures",
-        "intro": "Dates tourists can book, in Egypt time (Cairo). Online sales close {hours} hours before each departure. Seats never go below what is booked or held.",
+        "intro": "Dates tourists can book, in Egypt time (Cairo). Online sales close {hours} hours before each departure. Seats never go below what is booked or held, unless the trip has unlimited seats.",
         "columns": {
           "when": "Departure (Egypt time)",
           "status": "Status",
@@ -1277,9 +1292,11 @@
           "yes": "Yes, cancel it",
           "keep": "Keep it",
           "done": "Departure cancelled.",
-          "lockedHint": "A departure with booked or held seats can't be cancelled yet."
+          "withBookings": "{confirmed, plural, =0 {No booked seats} one {# booked seat} other {# booked seats}} and {held, plural, =0 {no held seats} one {# held seat} other {# held seats}}. Holds end with the cancel. Leal is alerted to refund every confirmed booking in full and email the tourist.",
+          "doneWithBookings": "Departure cancelled. Leal was alerted to refund its confirmed bookings."
         },
-        "thisDate": "This date"
+        "thisDate": "This date",
+        "unlimited": "Unlimited"
       }
     },
     "departure": {
@@ -1370,7 +1387,8 @@
         "refund_stuck": "refund needs a manual refund",
         "paid_without_amount": "paid without an amount",
         "refunded_after_payout": "refunded after payout",
-        "cancellation_requested": "cancellation requested"
+        "cancellation_requested": "cancellation requested",
+        "departure_cancelled": "departure cancelled"
       },
       "alertBody": {
         "refund_started": "A payment for {reference} could not be confirmed ({detail}). An automatic full refund of {amount} was requested from XPay. The tourist was told by email.",
@@ -1378,7 +1396,8 @@
         "refund_stuck": "The refund of {amount} for {reference} could not be requested for 24 hours. Refund it by hand in the XPay dashboard; the payment is recognized when XPay reports it.",
         "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
         "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand.",
-        "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see."
+        "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see.",
+        "departure_cancelled": "The departure of {reference} was cancelled by {detail}, and this booking is still confirmed. Open the booking in Admin and cancel it with \"The agency\" as who cancels, so the tourist gets the full refund and the cancellation email."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",

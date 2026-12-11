@@ -99,7 +99,9 @@ export type OpsAlertReason =
   // spec 0009 AC-7: a booking refunded after its agency was paid; the money is recovered by hand
   | "refunded_after_payout"
   // spec 0019 AC-15: a tourist asked to cancel; an admin confirms or declines in Admin
-  | "cancellation_requested";
+  | "cancellation_requested"
+  // owner 2026-12-11: a departure with this confirmed booking was cancelled; an admin refunds it
+  | "departure_cancelled";
 
 export type OpsAlertEmailData = {
   reason: OpsAlertReason;

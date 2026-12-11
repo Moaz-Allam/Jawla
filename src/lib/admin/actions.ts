@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { syncAccessBans } from "@/lib/auth/access-sync";
 import { firstIssueCode } from "@/lib/auth/schemas";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireListingEditor } from "@/lib/auth/session";
 import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
@@ -38,6 +38,7 @@ function field(formData: FormData, name: string): string {
 
 function revalidateAdmin() {
   revalidatePath("/admin", "layout");
+  revalidatePath("/portal", "layout");
 }
 
 type LoginRef = { user_id: string } | { user_id: string }[] | null;
@@ -93,8 +94,9 @@ export async function createAgency(
   return ok({ id: data.id });
 }
 
+/** The agency's names; owner 2026-12-11: an agency login renames its own agency (audited). */
 export async function updateAgency(_previous: unknown, formData: FormData): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor(field(formData, "id"));
   if (!guard.ok) return guard;
 
   const parsed = updateAgencySchema.safeParse({
@@ -116,12 +118,15 @@ export async function updateAgency(_previous: unknown, formData: FormData): Prom
   return ok(undefined);
 }
 
-/** Spec 0005 AC-13: the public title shown under the agency name (blank clears it; audited). */
+/**
+ * Spec 0005 AC-13: the public title shown under the agency name (blank clears it; audited). Owner
+ * 2026-12-11: also an agency login, for its own agency.
+ */
 export async function setAgencyTagline(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor(field(formData, "id"));
   if (!guard.ok) return guard;
 
   const parsed = agencyTaglineSchema.safeParse({

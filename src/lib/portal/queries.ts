@@ -50,7 +50,7 @@ export type PortalTrip = {
   id: string;
   title: string;
   slug: string;
-  status: "published" | "unpublished";
+  status: "published" | "unpublished" | "draft";
   destinationName: string;
   pricePiasters: number | null;
   childPricePiasters: number | null;
@@ -65,7 +65,8 @@ export async function loadPortalTrips(): Promise<PortalTrip[]> {
     id: row.id,
     title: row.title,
     slug: row.slug,
-    status: row.status === "published" ? "published" : "unpublished",
+    status:
+      row.status === "published" ? "published" : row.status === "draft" ? "draft" : "unpublished",
     destinationName: row.destination_name,
     pricePiasters: row.price_per_person_piasters,
     childPricePiasters: row.child_price_per_person_piasters,

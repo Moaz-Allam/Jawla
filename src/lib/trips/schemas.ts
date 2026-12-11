@@ -273,6 +273,8 @@ export const updateTripSchema = z
     pickupInstructions: optionalText(PICKUP_INSTRUCTIONS_MAX, "invalid_pickup_instructions"),
     // Spec 0005 AC-10: featured on the home page; changes order and the card mark only.
     isFeatured: z.boolean("invalid_input"),
+    // Owner 2026-12-11: no seat cap on any departure of this trip (seats sold are still counted).
+    unlimitedSeats: z.boolean("invalid_input").default(false),
   })
   .superRefine((input, context) => {
     // AC-8: the child price and the child age come together, and children never pay more.
@@ -316,6 +318,7 @@ export const updateTripSchema = z
       pickup_area: input.pickupArea,
       pickup_instructions: input.pickupInstructions,
       is_featured: input.isFeatured,
+      unlimited_seats: input.unlimitedSeats,
     },
   }));
 

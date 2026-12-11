@@ -65,6 +65,40 @@ export async function unreferencedFiles(
   return files.filter((file) => !used.has(file));
 }
 
+/**
+ * Owner 2026-12-11: the same cleanup across the calling agency's trip folders (row level security
+ * returns its own trips only), since the database counts unused trip uploads per agency.
+ */
+export async function removeStaleTripUploads(
+  supabase: Client,
+  now: number = Date.now(),
+): Promise<void> {
+  try {
+    const { data: trips, error: tripsError } = await supabase.from("trips").select("id");
+    if (tripsError) throw new Error(tripsError.code ?? "unknown");
+    for (const trip of trips) {
+      const folder = `trips/${trip.id}`;
+      const { data, error } = await supabase.storage.from("media").list(folder, { limit: 100 });
+      if (error) throw new Error(error.name);
+      const stale = data
+        .filter((file) => {
+          const created = file.created_at ? Date.parse(file.created_at) : NaN;
+          return (
+            file.id !== null && Number.isFinite(created) && now - created > STALE_AGENCY_UPLOAD_MS
+          );
+        })
+        .map((file) => `${folder}/${file.name}`);
+      await removeMediaFiles(supabase, await unreferencedFiles(supabase, stale, "trip"), {
+        tripId: trip.id,
+      });
+    }
+  } catch (error) {
+    logger.warn("media: stale trip upload cleanup failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
 /** An agency upload left unused this long is abandoned (spec 0014 security review). */
 export const STALE_AGENCY_UPLOAD_MS = 60 * 60 * 1000;
 

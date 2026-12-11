@@ -18,7 +18,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("trips.metaTitle")} · ${t("metaTitle")} · ${brand.name[locale]}` };
 }
 
-// Spec 0007 AC-4: the agency's published and unpublished trips (never drafts), by title.
+// Spec 0007 AC-4: the agency's trips by title; owner 2026-12-11: drafts too, and the agency creates
+// and edits its own trips.
 export default async function PortalTrips({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -31,6 +32,11 @@ export default async function PortalTrips({ params }: Props) {
       <div className="flex flex-col gap-2">
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("trips.heading")}</h1>
         <p className="max-w-prose text-body text-ink-muted">{t("trips.intro")}</p>
+        <div>
+          <Link href="/portal/trips/new" className={buttonClasses("primary")}>
+            {t("trips.new")}
+          </Link>
+        </div>
       </div>
 
       {trips.length === 0 ? (
@@ -67,7 +73,15 @@ async function TripRow({ trip, locale }: { trip: PortalTrip; locale: AppLocale }
               {trip.title}
             </Link>
           </h2>
-          <StatusBadge tone={trip.status === "published" ? "success" : "warning"}>
+          <StatusBadge
+            tone={
+              trip.status === "published"
+                ? "success"
+                : trip.status === "draft"
+                  ? "neutral"
+                  : "warning"
+            }
+          >
             {t(`status.${trip.status}`)}
           </StatusBadge>
         </div>
@@ -94,7 +108,10 @@ async function TripRow({ trip, locale }: { trip: PortalTrip; locale: AppLocale }
         </p>
       </div>
       <div className="flex flex-wrap gap-2 sm:shrink-0 sm:flex-col sm:items-stretch">
-        <Link href={`/portal/trips/${trip.id}`} className={buttonClasses("primary")}>
+        <Link href={`/portal/trips/${trip.id}/edit`} className={buttonClasses("primary")}>
+          {t("edit")}
+        </Link>
+        <Link href={`/portal/trips/${trip.id}`} className={buttonClasses("secondary")}>
           {t("departures")}
         </Link>
         {trip.status === "published" && (

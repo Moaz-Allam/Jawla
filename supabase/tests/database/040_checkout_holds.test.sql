@@ -571,13 +571,21 @@ select throws_ok(
   $$ update public.departures set departs_at = departs_at + interval '1 hour' where id = 'f0000000-0000-4000-8000-000000000018' $$,
   'P0001', 'departure_has_bookings', 'a departure with booked or held seats cannot move'
 );
+-- Owner 2026-12-11: a departure with bookings may be cancelled (an admin then refunds). Each cancel
+-- runs in a block that raises afterwards, so it rolls back and the rows stay for the tests below.
 select throws_ok(
-  $$ update public.departures set status = 'cancelled' where id = 'f0000000-0000-4000-8000-000000000018' $$,
-  'P0001', 'departure_has_bookings', 'a departure with booked or held seats cannot be cancelled'
+  $$ do $b$ begin
+       update public.departures set status = 'cancelled' where id = 'f0000000-0000-4000-8000-000000000018';
+       raise exception 'cancelled_then_rolled_back';
+     end $b$ $$,
+  'P0001', 'cancelled_then_rolled_back', 'a departure with booked or held seats can be cancelled'
 );
 select throws_ok(
-  $$ update public.departures set status = 'cancelled' where id = 'f0000000-0000-4000-8000-000000000017' $$,
-  'P0001', 'departure_has_bookings', 'held seats alone block a cancel'
+  $$ do $b$ begin
+       update public.departures set status = 'cancelled' where id = 'f0000000-0000-4000-8000-000000000017';
+       raise exception 'cancelled_then_rolled_back';
+     end $b$ $$,
+  'P0001', 'cancelled_then_rolled_back', 'held seats alone no longer block a cancel'
 );
 
 -- ---------------------------------------------------------------- snapshots survive trip edits (rule 2)

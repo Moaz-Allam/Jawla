@@ -149,9 +149,12 @@ export type TripEditorData = TripPage & {
   agency_disabled_at: string | null;
   /** Spec 0005 AC-10. */
   is_featured: boolean;
+  /** Owner 2026-12-11. */
+  unlimited_seats: boolean;
+  hidden_by_admin: boolean;
 };
 
-/** Everything the editor needs, read with the admin's session. */
+/** Everything the editor needs, read with the caller's session (an admin, or the trip's agency). */
 export async function getTripForEditor(
   supabase: Client,
   id: string,
@@ -159,7 +162,7 @@ export async function getTripForEditor(
   const { data, error } = await supabase
     .from("trips")
     .select(
-      `${TRIP_PAGE_COLUMNS}, first_published_at, is_featured, agency_state:agencies!inner(disabled_at)`,
+      `${TRIP_PAGE_COLUMNS}, first_published_at, is_featured, unlimited_seats, hidden_by_admin, agency_state:agencies!inner(disabled_at)`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -168,6 +171,8 @@ export async function getTripForEditor(
   const row = data as unknown as TripPage & {
     first_published_at: string | null;
     is_featured: boolean;
+    unlimited_seats: boolean;
+    hidden_by_admin: boolean;
     agency_state: { disabled_at: string | null };
   };
   const { agency_state: agencyState, ...trip } = row;

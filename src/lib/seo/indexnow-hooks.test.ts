@@ -30,7 +30,12 @@ const pingIndexNow = vi.fn<(paths: readonly string[]) => void>();
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({
-  requireAdmin: async () => ({ ok: true, staff: { userId: "a1" }, supabase }),
+  requireAdmin: async () => ({ ok: true, staff: { userId: "a1", role: "admin" }, supabase }),
+  requireListingEditor: async () => ({
+    ok: true,
+    staff: { userId: "a1", role: "admin" },
+    supabase,
+  }),
 }));
 vi.mock("@/lib/observability/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },

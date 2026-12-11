@@ -17,3 +17,13 @@ export function maxTravelers(
 ): number {
   return Math.max(0, Math.min(cap, available));
 }
+
+/**
+ * Owner 2026-12-11: a trip with unlimited seats reports this many free seats on every departure
+ * (private.departure_seat_counts); pages show "Unlimited" instead of the number.
+ */
+export const UNLIMITED_AVAILABLE = 100000;
+
+export function isUnlimitedAvailable(available: number): boolean {
+  return available >= UNLIMITED_AVAILABLE;
+}

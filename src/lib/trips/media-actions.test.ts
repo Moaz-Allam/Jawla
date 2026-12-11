@@ -24,7 +24,11 @@ const supabase = {
 };
 
 vi.mock("@/lib/auth/session", () => ({
-  requireAdmin: async () => ({ ok: true, staff: { userId: "a1" }, supabase }),
+  requireListingEditor: async () => ({
+    ok: true,
+    staff: { userId: "a1", role: "admin" },
+    supabase,
+  }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { error: vi.fn() } }));

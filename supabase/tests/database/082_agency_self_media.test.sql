@@ -143,9 +143,9 @@ select lives_ok(
 );
 select throws_ok(
   $$ update public.agencies
-     set logo_path = 'agencies/a0000000-0000-4000-8000-000000000821/logo-e0000000-0000-4000-8000-0000000000c2.webp', tagline = 'Best in Egypt'
+     set logo_path = 'agencies/a0000000-0000-4000-8000-000000000821/logo-e0000000-0000-4000-8000-0000000000c2.webp', verified_at = now()
      where id = 'a0000000-0000-4000-8000-000000000821' $$,
-  '42501', null, 'an agency cannot change anything but the logo on its row'
+  '42501', null, 'an agency cannot set its own Verified mark (owner 2026-12-11: admin only)'
 );
 select throws_ok(
   $$ update public.agencies
