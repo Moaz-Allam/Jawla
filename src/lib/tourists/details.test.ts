@@ -24,7 +24,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ schema: () => ({ rpc }) }),
 }));
 
-const { loadCheckoutAccount, loadMyDetails } = await import("./details");
+const { loadCheckoutAccount, loadMyDetails, saveMyDetails } = await import("./details");
 const { saveDetails } = await import("./details-actions");
 
 function form(fields: Record<string, string>) {
@@ -37,6 +37,34 @@ beforeEach(() => {
   vi.clearAllMocks();
   session = { status: "guest", email: null };
   answers = {};
+});
+
+// Spec 0020: the booking link signs in with the server's own client, whose session the request
+// cookies do not carry yet, so both reads and writes take that client when given.
+describe("the signed in client", () => {
+  it("is the one loadMyDetails and saveMyDetails use when given", async () => {
+    const ownRpc = vi.fn(async (name: string) =>
+      name === "my_details"
+        ? {
+            data: [{ full_name: "Mona Adel", phone: "+201001234567", nationality: "EG" }],
+            error: null,
+          }
+        : { data: null, error: null },
+    );
+    const own = { schema: () => ({ rpc: ownRpc }) } as unknown as Parameters<
+      typeof loadMyDetails
+    >[0];
+    await expect(loadMyDetails(own)).resolves.toEqual({
+      fullName: "Mona Adel",
+      phone: "+201001234567",
+      nationality: "EG",
+    });
+    await expect(
+      saveMyDetails({ fullName: "Mona Adel", phone: "+201001234567", nationality: "EG" }, own),
+    ).resolves.toEqual({ ok: true });
+    expect(ownRpc.mock.calls.map(([name]) => name)).toEqual(["my_details", "save_my_details"]);
+    expect(rpc).not.toHaveBeenCalled();
+  });
 });
 
 describe("loadCheckoutAccount", () => {

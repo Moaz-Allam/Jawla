@@ -51,7 +51,10 @@ jobs:
 
   e2e:
     name: E2E journeys (390px, EN + AR, local Supabase)
-    runs-on: ubuntu-latest
+    # Pinned 2026-12-10: the ubuntu-latest image 20261207 (Ubuntu 26.04) lists only Microsoft's apt
+    # repository, so `playwright install --with-deps` cannot find its font packages. Back to
+    # ubuntu-latest once that image installs them again.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4

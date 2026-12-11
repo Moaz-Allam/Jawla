@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { SupportLink } from "@/components/checkout/support-line";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
+import { ExploreDestinations } from "@/components/tourists/explore-destinations";
 import { MyBookingsViewed } from "@/components/tourists/my-bookings-parts";
 import { CalendarIcon, ChevronEndIcon } from "@/components/ui/icons";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
@@ -96,9 +97,13 @@ async function SignedIn({ locale }: { locale: AppLocale }) {
         <h2 id="my-bookings-list" className="text-body font-bold text-ink">
           {t("listLabel")}
         </h2>
-        {rows.length === 0 ? (
-          <p className="rounded-card bg-muted p-5 text-body text-ink">{t("empty")}</p>
-        ) : (
+        {!rows.some((row) => row.label === "confirmed") && (
+          <ExploreDestinations
+            text={rows.length === 0 ? t("empty") : t("noUpcoming")}
+            label={t("explore")}
+          />
+        )}
+        {rows.length > 0 && (
           <ul className="flex flex-col gap-3">
             {rows.map((row) => (
               <li key={row.reference}>

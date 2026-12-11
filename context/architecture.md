@@ -257,7 +257,8 @@ commission rate at time of booking.
   (`Idempotency-Key` `tourist-sign-in:<user id>:<sha256 prefix>`). A new request replaces the last
   code.
 - **Checking a code or link** happens in the browser (`verifyOtp`, type `email` for both, so
-  Supabase's per address limit applies to the real visitor and `@supabase/ssr` sets the cookies);
+  Supabase's per address limit applies to the real visitor and `@supabase/ssr` sets the cookies;
+  the one exception is spec 0020's confirmation email link, verified on the server, see below);
   `confirmTouristSession` then signs out (this browser only) any session without the mark. The link
   page spends the token only when its button is pressed (mail scanners open links). Code sessions
   carry `amr` `otp`, which is why staff need `password` (Staff auth above).
@@ -270,15 +271,16 @@ commission rate at time of booking.
   `api.my_booking_access(reference)`. Tourists get `execute` on these three only; every staff policy
   and function refuses them. Index `bookings_lead_email_idx`.
 - **Session split (AC-10):** `getStaffSession` returns `tourist` for a marked session, so staff pages
-  send it to `/bookings`; `/bookings`, `/bookings/sign-in`, `/sign-in`, and `/account` send any other
-  session to `/staff`. "Sign out" signs out tourist sessions only.
+  send it to `/bookings`; `/bookings`, `/bookings/sign-in`, `/bookings/<reference>/sign-in` (spec
+  0020), `/sign-in`, and `/account` send any other session to `/staff`. "Sign out" signs out tourist sessions only.
 - **Purge:** pg_cron `purge-unconfirmed-tourists` (daily 00:41 UTC) runs
   `private.purge_unconfirmed_tourists()`: marked users never confirmed whose creation and last code
   (`recovery_sent_at`, else `confirmation_sent_at`) are both over 24 hours old; one audit entry
   (`tourist.purged_unconfirmed`, count only). Confirmed accounts are kept (the tourist deletes their
   own in Settings since spec 0016, or the owner on request in the dashboard; bookings stay). The G3
   wipe removes every pre-launch tourist account (owner 2026-12-06, spec 0017).
-- **Privacy:** events `tourist_code_requested`, `tourist_signed_in`, `my_bookings_viewed` (count
+- **Privacy:** events `tourist_code_requested`, `tourist_signed_in` (`method` `code`, `link`, or
+  `booking_email` since spec 0020), `my_bookings_viewed` (count
   bucket), `tourist_signed_out`, never with the email, user id, or a reference; inputs are masked in
   replay and the shown email is `data-ph-mask`; `/bookings` pages are `noindex`, `no-referrer`. The
   sensitive address keys are stripped from a parameter style fragment too (`#access_token=…`).
@@ -438,6 +440,41 @@ commission rate at time of booking.
   the new table; `tourist_details` goes with the auth users.
 - **Seat counts** stay in `/api/trips/<id>/departures` (the picker's "Sold out" and travellers
   limit, and e2e's `expectSeats`); no customer page prints them since spec 0019.
+
+## Sign in from the confirmation email (spec 0020)
+
+- **Link**: the confirmation email adds "Sign in and save my details" to
+  `/<locale>/bookings/<reference>/sign-in?token=<expiry>.<mac>` (`src/lib/tourists/booking-link.ts`:
+  HMAC-SHA256 of `account-link:v1:<booking id>:<lead email>:<expiry>` with `APP_HMAC_SECRET`; life
+  `platform.touristSignIn.bookingLinkHours`, 1 hour). Not a Supabase magic link: those expire with
+  the sign in code (`otp_expiry` 600 s).
+- **Open route, page, and action** (security review 2026-12-10): the email's URL is
+  `/bookings/<reference>/sign-in/open?token=…`, a route that moves a well shaped, unexpired token
+  into the httpOnly cookie `[__Host-]leal_bsi_<reference>` (until the token's expiry) and redirects to
+  the clean page, so the token stays out of the page address, history, and analytics.
+  `checkBookingLink` (`src/lib/tourists/booking-link-check.ts`, token from the cookie only) checks
+  the address's failed attempts first (`tsign:booking-link:<address hash>`,
+  `platform.bookingLinkFailureLimit`), then the HMAC against the booking's id and lead email (and
+  `confirmed_at`), counting each failure. The page runs it and **names the email the button signs in
+  with** (login CSRF: a link someone sends you would sign you in to their account, and since spec
+  0019 checkout books with the account's email), or says the device is signed in with another email.
+  `BookingSignIn` has one button. `signInWithBookingLink` (`booking-link-actions.ts`) refuses a staff
+  session and a session cookie whose claims cannot be read, runs the check again, refuses a device
+  signed in with another email, records the use (`api.use_booking_sign_in_link`, migration
+  `booking_sign_in_link`: `public.booking_link_uses`, primary key booking id and expiry, service role
+  only, so a link works once; a used link counts as a failure), clears the cookie, and, unless the
+  device is already signed in with that email, runs `prepareTouristSignIn` (shared with "Send code"
+  in `send-code.ts`: staff and unmarked users get nothing; creates the tourist with the
+  `tourist_email` pin) and `verifyOtp` **on the server's own Supabase client** (`@supabase/ssr` keeps
+  the new session in memory for the rest of the request). Supabase's verify limit
+  (`token_verifications`, per address) therefore counts the server's outgoing address for these
+  sign ins, shared by all of them; fine at pilot volume. It then checks the claims (the prepared user,
+  the tourist mark, the lead email) and saves the booking's details with `saveMyDetails(details,
+  client)`: as at checkout, a saved name and nationality stay and the phone is the booking's. The
+  browser goes to `/`. The rate limit table is not used as the once only mark because its windows are
+  clock aligned.
+- **Explore destinations** (`ExploreDestinations`, `ExploreDestinationsLink`): My bookings and
+  Settings, when no row is labelled `confirmed` (confirmed and ahead).
 
 ## Support links and analytics (position 12, spec 0010)
 

@@ -155,6 +155,9 @@ export type Database = {
 { Args: { "p_cutoff_hours": number,"p_trip_ids": (string)[] }; Returns: {
               "available_seats": number,"departs_at": string,"departure_id": string,"has_open_dates": boolean,"trip_id": string
             }[]
+                           },
+"use_booking_sign_in_link":
+{ Args: { "p_booking_id": string,"p_expires_at": string }; Returns: boolean
                            }
           }
           Enums: {
@@ -266,6 +269,25 @@ isOneToOne: true
                   }
                   Relationships: [
                     
+                  ]
+                },"booking_link_uses": {
+                  Row: {
+                    "booking_id": string,"expires_at": string,"used_at": string
+                  }
+                  Insert: {
+                    "booking_id": string,"expires_at": string,"used_at"?: string
+                  }
+                  Update: {
+                    "booking_id"?: string,"expires_at"?: string,"used_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "booking_link_uses_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"booking_notes": {
                   Row: {

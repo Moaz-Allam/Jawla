@@ -1986,7 +1986,9 @@
       "cancellationLate": "No refund within {hours} hours of departure.",
       "cancellationAgency": "Full refund if the agency cancels the trip.",
       "linkNote": "Anyone with this link can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it.",
-      "myBookings": "See all your bookings any time: sign in with this email at {url}"
+      "myBookings": "See all your bookings any time: sign in with this email at {url}",
+      "signInButton": "Sign in and save my details",
+      "signInNote": "One press signs you in to {brand} with this email and saves your name, phone, and nationality for your next booking. It works once, within {hours, plural, one {# hour} other {# hours}} of this email; after that, sign in with your email any time. Only you should use it."
     },
     "refund": {
       "subject": "We couldn't confirm your booking {reference}: full refund on its way",
@@ -2293,7 +2295,20 @@
       "button": "Sign in",
       "expired": "This link has expired or was already used.",
       "back": "Back to My bookings"
-    }
+    },
+    "bookingLink": {
+      "metaTitle": "Sign in · {brand}",
+      "title": "Sign in and save your details",
+      "body": "Press the button to sign in on this device with the email this booking was made with. Your details from the booking are saved, so your next booking fills them in.",
+      "account": "You'll sign in with this email:",
+      "button": "Sign in and save my details",
+      "expired": "This link has expired or was already used. You can still sign in with your email: we send you a code.",
+      "otherAccount": "This device is signed in with another email. Sign out from the account menu first, then open the link in your email again.",
+      "unavailable": "Something went wrong. Sign in with your email instead: we send you a code.",
+      "signIn": "Sign in with your email"
+    },
+    "explore": "Explore destinations",
+    "noUpcoming": "You have no upcoming trips."
   },
   "signIn": {
     "metaTitle": "Sign in · {brand}",
@@ -2354,7 +2369,10 @@
       "errors": {
         "invalid": "Choose English or Arabic.",
         "unavailable": "Something went wrong. Please try again."
-      }
+      },
+      "tripsHeading": "Your trips",
+      "tripsNone": "No upcoming confirmed trips yet.",
+      "explore": "Explore destinations"
     }
   }
 }

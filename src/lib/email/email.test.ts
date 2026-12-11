@@ -245,6 +245,30 @@ describe("confirmation email (AC-29)", () => {
     expect(arabic.text).not.toMatch(/[٠-٩]/);
   });
 
+  // Spec 0020 AC-1: the sign in button, its note with the time it works, both escaped.
+  it("offers 'Sign in and save my details' once for the set hours, only when given a link", () => {
+    const url = "https://leal.world/bookings/BK-7KQ2MX/sign-in?token=1796000000.abc&x=1";
+    const english = confirmationEmail({ ...confirmation, signIn: { url, hours: 1 } });
+    expect(plain(english.text)).toContain(`Sign in and save my details: ${url}`);
+    expect(plain(english.text)).toContain(
+      "One press signs you in to Leal with this email and saves your name, phone, and nationality for your next booking. It works once, within 1 hour of this email; after that, sign in with your email any time. Only you should use it.",
+    );
+    expect(english.html).toContain(
+      'href="https://leal.world/bookings/BK-7KQ2MX/sign-in?token=1796000000.abc&amp;x=1"',
+    );
+    expect(english.html).toContain(">Sign in and save my details</a>");
+    expect(plain(confirmationEmail({ ...confirmation, signIn: { url, hours: 3 } }).text)).toContain(
+      "within 3 hours of this email",
+    );
+    const arabic = confirmationEmail({ ...confirmation, locale: "ar", signIn: { url, hours: 2 } });
+    expect(arabic.text).toContain(`سجّل الدخول واحفظ بياناتي: ${url}`);
+    expect(arabic.text).toContain("خلال ساعتين من هذه الرسالة");
+    for (const without of [email, confirmationEmail({ ...confirmation, signIn: null })]) {
+      expect(without.text).not.toContain("Sign in and save my details");
+      expect(without.html).not.toContain("/sign-in?token=");
+    }
+  });
+
   it("leaves out empty sections", () => {
     const bare = confirmationEmail({
       ...confirmation,
