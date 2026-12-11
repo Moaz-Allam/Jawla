@@ -124,3 +124,20 @@ export async function requireStaff(need: AccessNeed = {}) {
 export function requireAdmin() {
   return requireStaff({ role: "admin" });
 }
+
+/**
+ * Agency self service (owner, 2026-12-11; spec 0014 for media): an admin (any agency) or an agency
+ * login (its own agency only). With `agencyId` null (an action addressed by a trip, departure, or
+ * media id) any agency login passes here; row level security and the guards then limit it to its
+ * own rows.
+ */
+export async function requireListingEditor(agencyId: string | null = null) {
+  const guard = await requireStaff();
+  if (!guard.ok) return guard;
+  if (guard.staff.role === "admin") return guard;
+  const own = guard.staff.agency?.id ?? null;
+  if (guard.staff.role === "agency" && own !== null && (agencyId === null || agencyId === own)) {
+    return guard;
+  }
+  return { ok: false as const, code: "forbidden" as const };
+}

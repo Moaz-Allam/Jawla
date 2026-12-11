@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireListingEditor } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { pingIndexNow } from "@/lib/seo/indexnow";
@@ -13,13 +13,15 @@ import {
   createTripSchema,
   setTripStatusSchema,
   tripIdSchema,
+  type TripRowUpdate,
   type UpdateTripInput,
   updateTripSchema,
 } from "./schemas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// Trip actions (spec 0003 API surface). Each runs requireAdmin first, writes with the admin's own
-// session (RLS, guard triggers, and the audit log apply), and returns expected refusals as codes.
+// Trip actions (spec 0003 API surface). Each checks the caller first (an admin, or since the owner's
+// 2026-12-11 decision an agency login for its own trips), writes with the caller's own session (RLS,
+// guard triggers, and the audit log apply), and returns expected refusals as codes.
 
 type Client = SupabaseClient<Database>;
 
@@ -39,6 +41,7 @@ function field(formData: FormData, name: string): string {
 
 function revalidateAdmin() {
   revalidatePath("/admin", "layout");
+  revalidatePath("/portal", "layout");
 }
 
 /** What a changed trip's public pages are named by, read back from the write itself. */
@@ -87,16 +90,21 @@ async function missingItems(supabase: Client, tripId: string): Promise<Readiness
   return publishReadiness(data, await photoCount(supabase, tripId));
 }
 
-/** AC-2: a draft for an active agency; the agency never changes afterwards. */
+/**
+ * AC-2: a draft for an active agency; the agency never changes afterwards. An agency login always
+ * creates for its own agency, whatever the form says.
+ */
 export async function createTrip(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
+  const agencyId =
+    guard.staff.role === "admin" ? field(formData, "agencyId") : (guard.staff.agency?.id ?? "");
 
   const parsed = createTripSchema.safeParse({
-    agencyId: field(formData, "agencyId"),
+    agencyId,
     destinationId: field(formData, "destinationId"),
     title: field(formData, "title"),
     slug: field(formData, "slug"),
@@ -130,12 +138,17 @@ export async function createTrip(
  * wins). A save that would leave a published trip incomplete is refused with the missing items.
  */
 export async function updateTrip(input: UpdateTripInput): Promise<TripActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = updateTripSchema.safeParse(input);
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
-  const { id, row } = parsed.data;
+  const { id } = parsed.data;
+  // Only admins feature a trip: an agency's save never sends the flag (the guard refuses a change).
+  const row: Omit<TripRowUpdate, "is_featured"> & { is_featured?: boolean } = {
+    ...parsed.data.row,
+  };
+  if (guard.staff.role !== "admin") delete row.is_featured;
 
   const { data: current, error: readError } = await guard.supabase
     .from("trips")
@@ -179,12 +192,16 @@ export async function updateTrip(input: UpdateTripInput): Promise<TripActionResu
   return ok(undefined);
 }
 
-/** AC-6: publish or unpublish; the database decides, the action names what is missing. */
+/**
+ * AC-6: publish or unpublish; the database decides, the action names what is missing. Owner
+ * 2026-12-11: an agency publishes its own trips live at once; an admin's unpublish hides the trip, so
+ * the agency cannot publish it again until an admin does (an admin's publish lifts the hide).
+ */
 export async function setTripStatus(
   _previous: unknown,
   formData: FormData,
 ): Promise<TripActionResult<{ status: "published" | "unpublished" }>> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = setTripStatusSchema.safeParse({
@@ -195,7 +212,12 @@ export async function setTripStatus(
 
   const { data, error } = await guard.supabase
     .from("trips")
-    .update({ status: parsed.data.status })
+    .update({
+      status: parsed.data.status,
+      ...(guard.staff.role === "admin" && parsed.data.status === "unpublished"
+        ? { hidden_by_admin: true }
+        : {}),
+    })
     .eq("id", parsed.data.id)
     .select("status, slug, destination:destinations!inner(slug), agency:agencies!inner(slug)");
   if (error) {
@@ -225,7 +247,7 @@ export async function setTripStatus(
  * harmless orphan.
  */
 export async function deleteTrip(_previous: unknown, formData: FormData): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const id = tripIdSchema.safeParse(field(formData, "id"));

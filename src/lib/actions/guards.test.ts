@@ -86,9 +86,28 @@ const SELF_MEDIA_BY_AGENCY = [
   "prepareAgencyMediaUpload",
   "addAgencyMedia",
 ];
-const SELF_MEDIA_BY_ID = ["updateAgencyMediaCaption", "moveAgencyMedia", "deleteAgencyMedia"];
+const SELF_MEDIA_BY_ID = [
+  "updateAgencyMediaCaption",
+  "moveAgencyMedia",
+  "deleteAgencyMedia",
+  // Owner 2026-12-11: an agency runs its own trips, their media, and their departures.
+  "createTrip",
+  "updateTrip",
+  "setTripStatus",
+  "deleteTrip",
+  "prepareMediaUpload",
+  "addTripMedia",
+  "updateMediaCaption",
+  "moveTripMedia",
+  "deleteTripMedia",
+  "createDepartures",
+  "updateDeparture",
+  "cancelDeparture",
+];
+// Owner 2026-12-11: an agency edits its own profile text; the form names the agency.
+const SELF_PROFILE_BY_FORM = ["updateAgency", "setAgencyTagline", "updateAgencyProfile"];
 const selfMedia = admin.filter(([name]) =>
-  [...SELF_MEDIA_BY_AGENCY, ...SELF_MEDIA_BY_ID].includes(name),
+  [...SELF_MEDIA_BY_AGENCY, ...SELF_MEDIA_BY_ID, ...SELF_PROFILE_BY_FORM].includes(name),
 );
 const adminOnly = admin.filter(([name]) => !selfMedia.some(([other]) => other === name));
 // Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
@@ -239,6 +258,19 @@ describe("every staff server action checks the database first (AC-18)", () => {
         ok: false,
         code: "forbidden",
       });
+      expect(secretKeyClient).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(selfMedia.filter(([name]) => SELF_PROFILE_BY_FORM.includes(name)))(
+    "%s refuses an agency user for an agency that is not its own (owner 2026-12-11)",
+    async (_name, action) => {
+      claims = { sub: "b1" };
+      staffRow = agencyUser;
+      const form = new FormData();
+      form.set("id", "a0000000-0000-4000-8000-000000000002");
+      await expect(action(null, form)).resolves.toEqual({ ok: false, code: "forbidden" });
       expect(secretKeyClient).not.toHaveBeenCalled();
       expect(writes).not.toHaveBeenCalled();
     },

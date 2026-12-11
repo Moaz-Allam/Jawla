@@ -22,11 +22,16 @@ export function StatusPanel({
   status,
   missing,
   firstPublished,
+  hiddenByAdmin = false,
+  viewer = "admin",
 }: {
   tripId: string;
   status: TripStatus;
   missing: ReadinessItem[];
   firstPublished: string | null;
+  /** Owner 2026-12-11: an admin hid the trip; only an admin publishes it again. */
+  hiddenByAdmin?: boolean;
+  viewer?: "admin" | "agency";
 }) {
   const t = useTranslations("admin.trips.readiness");
   const tStaff = useTranslations("staff");
@@ -44,11 +49,14 @@ export function StatusPanel({
   const target = status === "published" ? "unpublished" : "published";
   const label =
     status === "published"
-      ? t("unpublish")
+      ? viewer === "admin"
+        ? t("hide")
+        : t("unpublish")
       : status === "unpublished"
         ? t("republish")
         : t("publish");
-  const blocked = target === "published" && (shownMissing.length > 0 || dirty);
+  const lockedByAdmin = viewer === "agency" && hiddenByAdmin;
+  const blocked = target === "published" && (shownMissing.length > 0 || dirty || lockedByAdmin);
 
   return (
     <section
@@ -62,6 +70,12 @@ export function StatusPanel({
         <p className="text-small text-ink-muted">{t("firstPublished", { date: firstPublished })}</p>
       )}
       {status === "published" && <p className="text-small text-ink">{t("liveNote")}</p>}
+      {status === "published" && viewer === "admin" && (
+        <p className="text-small text-ink-muted">{t("hideNote")}</p>
+      )}
+      {hiddenByAdmin && (
+        <Notice tone="error">{viewer === "admin" ? t("hiddenAdmin") : t("hiddenAgency")}</Notice>
+      )}
 
       {shownMissing.length === 0 ? (
         <p className="flex items-center gap-2 text-small font-semibold text-success">

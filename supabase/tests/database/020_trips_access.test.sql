@@ -3,7 +3,7 @@
 -- asserted directly, so a later grant that widens anon's access fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(53);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -189,8 +189,13 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
-select is_empty('select 1 from public.trips', 'agency user reads no trips yet (position 07 adds them)');
-select is_empty('select 1 from public.trip_media', 'agency user reads no trip media');
+-- Owner 2026-12-11: an agency reads, writes, and uploads for its own trips only.
+select results_eq(
+  'select count(*)::int from public.trips', 'values (3)', 'agency user reads its own trips in any status, and only those'
+);
+select results_eq(
+  'select count(*)::int from public.trip_media', 'values (3)', 'agency user reads its own trips'' media only'
+);
 select ok(
   (select count(*) from public.destinations where slug in ('dahab', 'siwa', 'marsa-alam', 'hurghada', 'luxor', 'aswan')) = 6,
   'agency user reads destinations'
@@ -214,21 +219,31 @@ select throws_ok(
 );
 select throws_ok(
   $$ insert into public.trips (agency_id, destination_id, slug, title)
+     values ('a0000000-0000-4000-8000-000000000002', (select id from public.destinations where slug = 'dahab'), 'agency-trip-other', 'Agency') $$,
+  '42501', null, 'agency user cannot create a trip for another agency'
+);
+select lives_ok(
+  $$ insert into public.trips (agency_id, destination_id, slug, title)
      values ('a0000000-0000-4000-8000-000000000001', (select id from public.destinations where slug = 'dahab'), 'agency-trip', 'Agency') $$,
-  '42501', null, 'agency user cannot create trips'
+  'agency user creates a trip for its own agency'
 );
 select results_eq(
-  $$ with changed as (update public.trips set title = 'Hijacked' returning 1) select count(*)::int from changed $$,
+  $$ with changed as (update public.trips set title = 'Hijacked' where agency_id <> 'a0000000-0000-4000-8000-000000000001' returning 1)
+     select count(*)::int from changed $$,
   'values (0)',
-  'agency user cannot change trips'
+  'agency user cannot change another agency''s trips'
 );
 select throws_ok(
   $$ insert into public.destinations (slug, name) values ('rogue', 'Rogue') $$,
   '42501', null, 'agency user cannot create destinations'
 );
 select is_empty(
-  $$ select 1 from storage.objects where bucket_id = 'media' $$,
-  'agency user cannot list the media bucket'
+  $$ select 1 from storage.objects where bucket_id = 'media' and name not like 'trips/c0000000-0000-4000-8000-00000000000_/%' $$,
+  'agency user lists nothing outside its trip folders'
+);
+select is_empty(
+  $$ select 1 from storage.objects where bucket_id = 'media' and name like 'trips/c0000000-0000-4000-8000-000000000004/%' $$,
+  'agency user cannot list another agency''s trip folder'
 );
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'trips/agency/x.jpg', '{}') $$,

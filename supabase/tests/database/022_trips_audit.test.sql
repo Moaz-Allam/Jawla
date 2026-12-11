@@ -94,7 +94,7 @@ select results_eq(
 select results_eq(
   $$ select new_value - 'title' - 'destination_id' from public.audit_log
      where entity_type = 'trip' and entity_id = 'c0000000-0000-4000-8000-000000000001' and action = 'trip.created' $$,
-  $$ values ('{"slug": "audit-trip", "status": "draft", "duration_hours": 8.0, "price_per_person_piasters": 150000, "extra_costs": [], "is_featured": false}'::jsonb) $$,
+  $$ values ('{"slug": "audit-trip", "status": "draft", "duration_hours": 8.0, "price_per_person_piasters": 150000, "extra_costs": [], "is_featured": false, "hidden_by_admin": false, "unlimited_seats": false}'::jsonb) $$,
   'the create entry holds the audited fields that were set'
 );
 select results_eq(

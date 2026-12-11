@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireListingEditor } from "@/lib/auth/session";
 import { type DbError, type DbErrorDetail, dbError } from "@/lib/db/errors";
+import { alertConfirmedBookingsOfCancelledDeparture } from "./cancel-alerts";
 import {
   type CreateDeparturesInput,
   createDeparturesSchema,
@@ -14,9 +15,10 @@ import {
   updateDepartureSchema,
 } from "./schemas";
 
-// Departure actions (spec 0004 API surface). Each runs requireAdmin first and writes with the
-// admin's own session, so RLS, the guard trigger (floor, cancel and move rules, Cairo time checks),
-// and the audit log all apply. Refusals keep the database's detail (the failing date, the floor).
+// Departure actions (spec 0004 API surface). Each checks the caller first (an admin, or since the
+// owner's 2026-12-11 decision an agency login for its own trips) and writes with the caller's own
+// session, so RLS, the guard trigger (floor, cancel and move rules, Cairo time checks), and the audit
+// log all apply. Refusals keep the database's detail (the failing date, the floor).
 
 export type DepartureActionResult<T = undefined> =
   { ok: true; data: T } | { ok: false; code: string; detail?: DbErrorDetail };
@@ -34,13 +36,14 @@ function refusal(
 
 function revalidateAdmin() {
   revalidatePath("/admin", "layout");
+  revalidatePath("/portal", "layout");
 }
 
 /** AC-2: several Cairo dates at one time and seat count, all or nothing. */
 export async function createDepartures(
   input: CreateDeparturesInput,
 ): Promise<DepartureActionResult<{ count: number }>> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = createDeparturesSchema.safeParse(input);
@@ -62,7 +65,7 @@ export async function createDepartures(
 
 /** AC-3, AC-4: new date, time, and seats for one departure; the database decides what may change. */
 export async function updateDeparture(input: UpdateDepartureInput): Promise<DepartureActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = updateDepartureSchema.safeParse(input);
@@ -80,9 +83,14 @@ export async function updateDeparture(input: UpdateDepartureInput): Promise<Depa
   return ok(undefined);
 }
 
-/** AC-5: cancel a departure with nothing sold or held. Final. */
-export async function cancelDeparture(input: { id: string }): Promise<DepartureActionResult> {
-  const guard = await requireAdmin();
+/**
+ * AC-5: cancel a departure. Final. Owner 2026-12-11: allowed with bookings too; every booking still
+ * confirmed alerts the team, who cancel it with a full refund. Returns how many were alerted.
+ */
+export async function cancelDeparture(input: {
+  id: string;
+}): Promise<DepartureActionResult<{ confirmedBookings: number }>> {
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const id = departureIdSchema.safeParse(input?.id);
@@ -96,6 +104,10 @@ export async function cancelDeparture(input: { id: string }): Promise<DepartureA
   if (error) return refusal(error, "cancelDeparture");
   if (data.length === 0) return fail("not_found");
 
+  const confirmedBookings = await alertConfirmedBookingsOfCancelledDeparture(
+    id.data,
+    guard.staff.role === "admin" ? "admin" : "agency",
+  );
   revalidateAdmin();
-  return ok(undefined);
+  return ok({ confirmedBookings });
 }

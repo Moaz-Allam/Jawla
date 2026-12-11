@@ -29,9 +29,13 @@ const FIELD_CODES: Record<string, "agencyId" | "destinationId" | "title" | "slug
 export function CreateTripForm({
   agencies,
   destinations,
+  basePath = "/admin/trips",
 }: {
+  /** Empty for an agency login: its trips are always its own (owner 2026-12-11). */
   agencies: Option[];
   destinations: Option[];
+  /** Where the new trip's editor lives: `<basePath>/<id>`. */
+  basePath?: string;
 }) {
   const t = useTranslations("admin.trips.create");
   const tStaff = useTranslations("staff");
@@ -45,8 +49,8 @@ export function CreateTripForm({
   const [slugEdited, setSlugEdited] = useState(false);
 
   useEffect(() => {
-    if (state?.ok) router.push(`/admin/trips/${state.data.id}`);
-  }, [state, router]);
+    if (state?.ok) router.push(`${basePath}/${state.data.id}`);
+  }, [state, router, basePath]);
 
   const error = state && !state.ok ? state.code : null;
   const fieldWithError = error ? FIELD_CODES[error] : undefined;
@@ -60,23 +64,25 @@ export function CreateTripForm({
           {message(error)}
         </Notice>
       )}
-      <SelectField
-        label={t("agency")}
-        hint={t("agencyHint")}
-        name="agencyId"
-        required
-        defaultValue=""
-        error={errorFor("agencyId")}
-      >
-        <option value="" disabled>
-          {t("agencyPlaceholder")}
-        </option>
-        {agencies.map((agency) => (
-          <option key={agency.id} value={agency.id}>
-            {agency.name}
+      {agencies.length > 0 && (
+        <SelectField
+          label={t("agency")}
+          hint={t("agencyHint")}
+          name="agencyId"
+          required
+          defaultValue=""
+          error={errorFor("agencyId")}
+        >
+          <option value="" disabled>
+            {t("agencyPlaceholder")}
           </option>
-        ))}
-      </SelectField>
+          {agencies.map((agency) => (
+            <option key={agency.id} value={agency.id}>
+              {agency.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
       <SelectField
         label={t("destination")}
         name="destinationId"

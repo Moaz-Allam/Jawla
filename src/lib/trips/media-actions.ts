@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireListingEditor } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
-import { removeMediaFiles, unreferencedFiles } from "@/lib/media/server";
+import { removeMediaFiles, removeStaleTripUploads, unreferencedFiles } from "@/lib/media/server";
 import { moveInOrder } from "./content";
 import {
   addTripMediaSchema,
@@ -20,7 +20,9 @@ import {
 // Trip media actions (spec 0003 AC-5, upload flow). prepareMediaUpload checks the limits and returns
 // a fresh server generated path; the browser uploads the file there with the admin's own session;
 // addTripMedia inserts the row, whose guard verifies the stored file (type, size, folder) under the
-// trip's row lock. Deletes remove the row first (audited), then the files.
+// trip's row lock. Deletes remove the row first (audited), then the files. Owner 2026-12-11: an agency
+// login runs these for its own trips (row level security, the storage policies, and the guards check
+// again); the database lets it hold at most 4 unused uploads across its trip folders.
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -30,13 +32,14 @@ function refusal(error: DbError, operation: string): { ok: false; code: string }
 
 function revalidateAdmin() {
   revalidatePath("/admin", "layout");
+  revalidatePath("/portal", "layout");
 }
 
 export type PreparedUpload = { path: string; posterPath: string | null };
 
 /** A fresh path for one upload (plus one for a video's poster), after the limit check. */
 export async function prepareMediaUpload(input: unknown): Promise<ActionResult<PreparedUpload>> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = prepareMediaUploadSchema.safeParse(input);
@@ -58,6 +61,7 @@ export async function prepareMediaUpload(input: unknown): Promise<ActionResult<P
     .eq("kind", kind);
   if (error) return refusal(error, "prepareMediaUpload count");
   if ((count ?? 0) >= MEDIA_LIMITS[kind]) return fail("media_limit");
+  if (guard.staff.role !== "admin") await removeStaleTripUploads(guard.supabase);
 
   const name = crypto.randomUUID();
   return ok({
@@ -68,7 +72,7 @@ export async function prepareMediaUpload(input: unknown): Promise<ActionResult<P
 
 /** Records an uploaded file. On a refusal the uploaded file (and poster) is removed again. */
 export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: string }>> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = addTripMediaSchema.safeParse(input);
@@ -102,7 +106,7 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
 
 /** Captions are photos only; they are the photo's alt text. */
 export async function updateMediaCaption(input: unknown): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = updateMediaCaptionSchema.safeParse(input);
@@ -126,7 +130,7 @@ export async function updateMediaCaption(input: unknown): Promise<ActionResult> 
  * swaps the two neighbours. Only positions change, which writes no audit entry.
  */
 export async function moveTripMedia(input: unknown): Promise<ActionResult<{ order: string[] }>> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const parsed = moveTripMediaSchema.safeParse(input);
@@ -167,7 +171,7 @@ export async function moveTripMedia(input: unknown): Promise<ActionResult<{ orde
 
 /** Deletes the row (refused for the last photo of a published trip), then its files. */
 export async function deleteTripMedia(input: unknown): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireListingEditor();
   if (!guard.ok) return guard;
 
   const mediaId = mediaIdSchema.safeParse(

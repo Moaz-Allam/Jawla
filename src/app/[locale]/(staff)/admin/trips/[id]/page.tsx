@@ -113,6 +113,7 @@ export default async function TripEditorPage({ params }: Props) {
               today={cairoToday(now)}
               salesCloseBefore={closeBefore}
               cutoffHours={platform.bookingCutoffHours}
+              unlimited={trip.unlimited_seats}
             />
             <DeleteTripPanel tripId={trip.id} wasPublished={trip.first_published_at !== null} />
           </div>
@@ -123,6 +124,7 @@ export default async function TripEditorPage({ params }: Props) {
               status={trip.status}
               missing={missing}
               firstPublished={trip.first_published_at ? formatCairo(trip.first_published_at) : null}
+              hiddenByAdmin={trip.hidden_by_admin}
             />
           </aside>
         </div>
