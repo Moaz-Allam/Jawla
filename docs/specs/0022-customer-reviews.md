@@ -265,6 +265,74 @@ Travellers whose trip has happened rate it from 1 to 5 stars and write a comment
     reviews that break them but never for being negative. The owner approves the wording before the
     merge.
 
+## Build notes (2026-12-11)
+
+These differ from the text above. They were decided while building, and the behaviour the owner
+chose is the same:
+
+- **Reads and writes go only through `api` functions** (security definer, `search_path = ''`).
+  - The three tables have RLS on and no grants at all, in place of column grants and policies
+    (AC-1).
+  - The public read functions check the switch and `PUBLISHED` themselves, in place of security
+    invoker (AC-3).
+  - Why: one door, and the switch cannot be missed by a direct table read.
+- **Review requests are recorded in `public.review_requests`**, not in `bookings.review_request_sent_at`.
+  - Why: the bookings guard locks booking columns, and that guard stays untouched.
+- **No erase trigger** (AC-2):
+  - Booking details are erased only for abandoned holds, never for a `COMPLETED` booking, so a review
+    never loses its name that way.
+  - "Verified traveller" still shows for a review without a name.
+- **The windows (90 and 30 days) live in the database** (`private.review_write_window()`,
+  `private.review_edit_window()`), not in `platform.reviews`.
+  - Why: the database decides them.
+- **The name rule is computed in SQL** (`private.reviewer_name`) when the review is written.
+- **Who may edit or delete** (owner decision 8, as built): any way that opens the booking page (the
+  link, the checkout cookie, or the account) may edit or delete within the 30 days. The review keeps
+  how it was first written (`via`), and the audit records how each edit came.
+- **The agency ratings function is `api.ratings_of_agencies`, and its reviews function is
+  `api.reviews_of_agency`.**
+  - Why: `agency_*` names are reserved for the portal's agency only functions (pgTAP `070`).
+- **The switch is audited as `site_settings.updated`**, with `reviews_enabled` old and new, by the
+  existing settings audit trigger.
+- **The switch lives on the admin Reviews page** (AC-11). There is no separate Settings page in
+  Admin, so the switch sits with what it controls.
+- **Agency replies accept 1 to 1000 characters**, with the same text rules as reviews.
+
+## Proposed Terms and Privacy wording (AC-12; waiting for the owner's approval)
+
+Not yet in `src/content/legal/`. It goes in once the owner approves or changes it.
+
+**Terms, a new "Reviews" paragraph:**
+
+- English: "Reviews. After a completed trip booked on Leal, the traveller, or anyone with the
+  booking's link or access to the account it was booked with, may post one review with 1 to 5 stars
+  and a comment. Reviews show at once on the trip page with the traveller's first name, last
+  initial, and month of travel, and count toward the agency's rating. A review must be about the
+  trip and must not contain contact details, links, abuse, or other people's private information.
+  Leal may hide a review, or an agency's reply, that breaks these rules, and tells its writer why;
+  Leal never hides a review for being negative. A review can be edited or deleted for 30 days after
+  it is posted. Each agency may post one public reply to each review."
+- Arabic: "التقييمات. بعد انتهاء رحلة محجوزة عبر Leal، يمكن للمسافر، أو لمن لديه رابط الحجز أو
+  إمكانية الدخول إلى الحساب الذي حُجزت به الرحلة، نشر تقييم واحد من نجمة إلى 5 نجوم مع تعليق. تظهر
+  التقييمات فورًا في صفحة الرحلة مع الاسم الأول للمسافر والحرف الأول من اسم عائلته وشهر السفر،
+  وتُحتسب ضمن تقييم الوكالة. يجب أن يتعلق التقييم بالرحلة وألا يحتوي على بيانات تواصل أو روابط أو
+  إساءة أو معلومات خاصة بأشخاص آخرين. يجوز لـ Leal إخفاء تقييم أو رد وكالة يخالف هذه القواعد مع
+  إبلاغ كاتبه بالسبب، ولا تخفي Leal أي تقييم لكونه سلبيًا. يمكن تعديل التقييم أو حذفه خلال 30 يومًا
+  من نشره. ويجوز لكل وكالة نشر رد علني واحد على كل تقييم."
+
+**Privacy, a new "Reviews" paragraph:**
+
+- English: "Reviews. If you post a review, your first name and last initial, the month you
+  travelled, your stars, and your comment are public on the trip page and the agency's page. We keep
+  which booking it belongs to and how it was posted; only Leal's admins see that. Agencies see the
+  same public review and nothing more about you. You can delete your review for 30 days after
+  posting it; after that, ask us and we will hide it."
+- Arabic: "التقييمات. إذا نشرت تقييمًا، فإن اسمك الأول والحرف الأول من اسم عائلتك وشهر سفرك وعدد
+  النجوم وتعليقك تظهر للجميع في صفحة الرحلة وصفحة الوكالة. ونحتفظ بالحجز الذي يخصه التقييم وطريقة
+  نشره، ولا يطّلع على ذلك إلا مشرفو Leal. ولا ترى الوكالات سوى التقييم العلني نفسه دون أي معلومات
+  أخرى عنك. يمكنك حذف تقييمك خلال 30 يومًا من نشره، وبعد ذلك يمكنك أن تطلب منا إخفاءه."
+- The last sentence is a promise. Hiding is the only removal admins have, so it says "hide".
+
 ## Out of scope
 
 - Photos in reviews, helpful votes, sorting or filtering reviews, a star distribution chart.

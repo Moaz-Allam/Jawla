@@ -6,6 +6,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { BookingActions } from "@/components/bookings/booking-actions";
 import { CancellationRequestForm } from "@/components/bookings/cancellation-request-form";
+import { OwnReview, ReviewForm } from "@/components/reviews/review-form";
+import { formatReviewDate } from "@/components/reviews/review-item";
 import { CheckoutPolicy } from "@/components/checkout/checkout-policy";
 import { PaymentReturn } from "@/components/checkout/payment-return";
 import { SupportLine, SupportLink } from "@/components/checkout/support-line";
@@ -41,6 +43,7 @@ import {
 import { localePath } from "@/lib/site";
 import { whatsAppSupportUrl } from "@/lib/bookings/support";
 import { emailStatus } from "@/lib/email";
+import { bookingReview, reviewsEnabled } from "@/lib/reviews/queries";
 import { touristBookingAccess } from "@/lib/tourists/queries";
 import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 
@@ -333,6 +336,8 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
           <p className="text-small text-ink-muted print:hidden">{t("linkNote")}</p>
         </Card>
 
+        {booking.status === "COMPLETED" && <ReviewCard booking={booking} locale={locale} />}
+
         <WhatHappensNext booking={booking} locale={locale} />
 
         <Card>
@@ -402,6 +407,64 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
         {/* Support: inside What happens next (AC-19), and beside a cancellation request (spec 0019). */}
       </div>
     </div>
+  );
+}
+
+/**
+ * Spec 0022 AC-4: "Review your trip" on a completed booking, however the page opened (the page
+ * checked access first, so the review is read with the service role). The form while it may be
+ * written, the review with Edit and Delete for 30 days, then "Your review"; Leal's reason when an
+ * admin hid it; nothing past the 90 days without a review, or while reviews are off. The email's
+ * button lands here (`#review`).
+ */
+async function ReviewCard({ booking, locale }: { booking: BookingPageData; locale: AppLocale }) {
+  if (!(await reviewsEnabled())) return null;
+  const state = await bookingReview(booking.id);
+  const review = state.review;
+  if (!review && !state.canWrite) return null;
+  const t = await getTranslations({ locale, namespace: "booking.review" });
+
+  return (
+    <section id="review" aria-labelledby="review-title" className="scroll-mt-24 print:hidden">
+      <Card>
+        <h2 id="review-title" className="text-body font-bold text-ink">
+          {review ? t("yours") : t("title")}
+        </h2>
+        {!review ? (
+          <>
+            <p className="text-small text-ink">{t("intro")}</p>
+            <ReviewForm reference={booking.reference} />
+          </>
+        ) : review.status === "HIDDEN" ? (
+          <div role="status" className="flex flex-col gap-1 rounded-control bg-surface px-4 py-3">
+            <p className="text-small font-semibold text-ink">
+              {t("hidden", { brand: brand.name[locale] })}
+            </p>
+            {review.hiddenReason && (
+              <p className="text-body whitespace-pre-line text-ink" dir="auto">
+                {review.hiddenReason}
+              </p>
+            )}
+          </div>
+        ) : (
+          <OwnReview
+            reference={booking.reference}
+            review={{
+              rating: review.rating,
+              comment: review.comment,
+              reviewerName: review.reviewerName,
+              edited: review.editedAt !== null,
+            }}
+            canEdit={state.canEdit}
+            editableUntil={
+              state.canEdit && state.editableUntil
+                ? formatReviewDate(state.editableUntil, locale)
+                : null
+            }
+          />
+        )}
+      </Card>
+    </section>
   );
 }
 

@@ -3,6 +3,7 @@ import { CompareToggle } from "@/components/compare/compare-toggle";
 import { getTranslations } from "next-intl/server";
 import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { PriceEstimate } from "@/components/fx/price-estimate";
+import { RatingLine } from "@/components/reviews/stars";
 import { CalendarIcon } from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -10,13 +11,15 @@ import { dateLine, formatCardDate, type NextDeparture } from "@/lib/discovery/ca
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { destinationName, tripText } from "@/lib/discovery/localized";
 import { type ListingTrip, priceUnit } from "@/lib/discovery/listing";
+import type { Rating } from "@/lib/reviews/queries";
 import { durationMessage, formatEgp } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 
 // One trip in a list (spec 0005 AC-2, AC-3): cover, Featured mark, destination and agency, title,
 // duration, the EGP price with its unit and the on site fees line, and the next open date (spec 0019
-// AC-4, owner 2026-12-10: no summary and no seat count on cards). The whole card is one link (the title's link stretches over it). Facts only: no rating,
-// booked count, or wishlist (rule 2). The plain Verified Provider mark sits in the agency line, never
+// AC-4, owner 2026-12-10: no summary and no seat count on cards). The whole card is one link (the title's link stretches over it). Facts only: no booked
+// count or wishlist (rule 2); the rating is the published reviews' average and count, only when the
+// trip has one (spec 0022 AC-8). The plain Verified Provider mark sits in the agency line, never
 // on the image corner (spec 0006 slice 08b, AC-18). Look (spec 0013): a `muted` card with the photo
 // inset in `rounded-media`, a butter Featured pill, the price in the display face; the card lifts 2px
 // and the photo scales on hover (motion-safe only).
@@ -27,6 +30,8 @@ import { mediaUrl } from "@/lib/trips/media-url";
 export type TripCardProps = {
   trip: ListingTrip;
   next: NextDeparture | undefined;
+  /** Spec 0022 AC-8: the published reviews' average and count; absent without any. */
+  rating?: Rating;
   /** The dates call failed: show no date line instead of a false "No dates available yet". */
   datesUnavailable?: boolean;
   locale: AppLocale;
@@ -43,6 +48,7 @@ export type TripCardProps = {
 export async function TripCard({
   trip,
   next,
+  rating,
   datesUnavailable = false,
   locale,
   sizes,
@@ -130,6 +136,7 @@ export async function TripCard({
             </span>
             {trip.agency.verifiedAt && <VerifiedBadge locale={locale} />}
           </p>
+          {rating && <RatingLine rating={rating} locale={locale} />}
           {!datesUnavailable && (
             <p className="flex items-center gap-1.5 text-small">
               <CalendarIcon className="size-4 text-ink-muted" />

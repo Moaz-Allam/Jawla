@@ -98,6 +98,10 @@ Don't create staff or agencies while it runs.
 3. [ ] Admin: cancel it as an **agency cancel** (full refund). The refund shows as confirmed and the
    money returns to your card.
 4. [ ] **Send**: the booking reference and what you saw at each step.
+5. [ ] Admin → Reviews → **Turn reviews on** (spec 0022). Only now: after the wipe, with live keys and
+   the showcase gone, so no test booking can ever write a public review. From then on each completed
+   booking gets one "How was your trip?" email (hourly at minute 40) and can review from its booking
+   page.
 
 ## 8. Watch the first day
 

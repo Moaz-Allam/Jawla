@@ -97,3 +97,28 @@ begin
 end
 $$;`);
 }
+
+/**
+ * Spec 0022: the trip happened `days` days ago (at least 2), so the operations job marks its
+ * confirmed bookings COMPLETED. The departure, its bookings' `departs_at` snapshots, and their
+ * settlements move together in replica mode (as `departWithin`), then the job runs once.
+ */
+export function completeTrip(reference: string, days = 3) {
+  if (!/^BK-[0-9A-HJKMNP-TV-Z]{6}$/.test(reference)) throw new Error(`Bad reference ${reference}`);
+  if (!Number.isInteger(days) || days < 2 || days > 80) throw new Error(`Bad days ${days}`);
+  localSql(`do $$
+declare
+  v_departure uuid;
+  v_at timestamptz := date_trunc('minute', now()) - interval '${days} days';
+begin
+  select departure_id into strict v_departure from public.bookings where reference = '${reference}';
+  set local session_replication_role = replica;
+  update public.departures set departs_at = v_at where id = v_departure;
+  update public.bookings set departs_at = v_at where departure_id = v_departure;
+  update public.settlements set eligible_at = v_at - interval '24 hours'
+    where booking_id in (select id from public.bookings where departure_id = v_departure);
+  set local session_replication_role = origin;
+  perform private.operations_tick();
+end
+$$;`);
+}

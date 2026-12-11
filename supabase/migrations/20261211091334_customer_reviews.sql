@@ -607,7 +607,11 @@ $$;
 
 -- The portal: the agency's published reviews, newest first (or only those without a reply), with its
 -- reply and whether Leal hid it. The same public fields as everyone sees (rule 3).
-create function api.my_agency_reviews(p_unreplied boolean, p_limit integer, p_offset integer)
+create function api.my_agency_reviews(
+  p_unreplied boolean default false,
+  p_limit integer default 20,
+  p_offset integer default 0
+)
 returns table (
   id uuid,
   rating smallint,
@@ -678,7 +682,12 @@ $$;
 
 -- Every review, hidden ones included, with what only admins see: the booking, how it was written,
 -- and why it was hidden. Filters: all, published, hidden, replied; or one booking's review.
-create function api.admin_reviews(p_filter text, p_booking_id uuid, p_limit integer, p_offset integer)
+create function api.admin_reviews(
+  p_filter text default 'all',
+  p_booking_id uuid default null,
+  p_limit integer default 50,
+  p_offset integer default 0
+)
 returns table (
   id uuid,
   booking_id uuid,

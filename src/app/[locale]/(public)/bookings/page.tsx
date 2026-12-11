@@ -19,6 +19,7 @@ import type { MyBookingLabel } from "@/lib/tourists/labels";
 import { countBucket } from "@/lib/tourists/labels";
 import { signInPath } from "@/lib/tourists/paths";
 import { getTouristSession, loadMyBookings, type MyBookingRow } from "@/lib/tourists/queries";
+import { myReviewableReferences } from "@/lib/reviews/queries";
 import { localePath } from "@/lib/site";
 import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 
@@ -83,6 +84,8 @@ async function SignedIn({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "myBookings" });
   const support = await getTranslations({ locale, namespace: "checkout.support" });
   const rows = await loadMyBookings();
+  // Spec 0022 AC-4: completed bookings still waiting for a review (none while reviews are off).
+  const reviewable = await myReviewableReferences().catch(() => new Set<string>());
   const supportUrl = whatsAppSupportUrl(
     process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP,
     t("supportMessage"),
@@ -107,7 +110,7 @@ async function SignedIn({ locale }: { locale: AppLocale }) {
           <ul className="flex flex-col gap-3">
             {rows.map((row) => (
               <li key={row.reference}>
-                <BookingRow row={row} locale={locale} />
+                <BookingRow row={row} locale={locale} reviewable={reviewable.has(row.reference)} />
               </li>
             ))}
           </ul>
@@ -117,7 +120,15 @@ async function SignedIn({ locale }: { locale: AppLocale }) {
   );
 }
 
-async function BookingRow({ row, locale }: { row: MyBookingRow; locale: AppLocale }) {
+async function BookingRow({
+  row,
+  locale,
+  reviewable,
+}: {
+  row: MyBookingRow;
+  locale: AppLocale;
+  reviewable: boolean;
+}) {
   const t = await getTranslations({ locale, namespace: "myBookings" });
   const booking = await getTranslations({ locale, namespace: "booking" });
   const summary = await getTranslations({ locale, namespace: "checkout.summary" });
@@ -183,6 +194,16 @@ async function BookingRow({ row, locale }: { row: MyBookingRow; locale: AppLocal
           </dd>
         </div>
       </dl>
+      {reviewable && (
+        <p>
+          <Link
+            href={`/bookings/${row.reference}#review`}
+            className="relative z-10 inline-flex min-h-11 items-center gap-1.5 rounded-control font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t("reviewYourTrip")}
+          </Link>
+        </p>
+      )}
       <ChevronEndIcon className="absolute end-4 bottom-5 size-5 text-ink-muted" aria-hidden />
     </article>
   );

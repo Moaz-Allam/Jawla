@@ -32,7 +32,7 @@ export type Database = {
 { Args: { "p_review_id": string }; Returns: undefined
                            },
 "admin_reviews":
-{ Args: { "p_booking_id": string,"p_filter": string,"p_limit": number,"p_offset": number }; Returns: {
+{ Args: { "p_booking_id"?: string,"p_filter"?: string,"p_limit"?: number,"p_offset"?: number }; Returns: {
               "agency_name": string,"booking_id": string,"comment": string,"created_at": string,"edited_at": string,"hidden_at": string,"hidden_reason": string,"id": string,"locale": string,"rating": number,"reference": string,"reply_body": string,"reply_created_at": string,"reply_edited_at": string,"reply_hidden_reason": string,"reply_status": string,"reviewer_name": string,"status": string,"total_count": number,"trip_month": string,"trip_title": string,"via": string
             }[]
                            },
@@ -137,7 +137,7 @@ export type Database = {
 { Args: { "p_booking_id": string }; Returns: boolean
                            },
 "my_agency_reviews":
-{ Args: { "p_limit": number,"p_offset": number,"p_unreplied": boolean }; Returns: {
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_unreplied"?: boolean }; Returns: {
               "comment": string,"created_at": string,"edited_at": string,"id": string,"locale": string,"rating": number,"reply_body": string,"reply_created_at": string,"reply_edited_at": string,"reply_hidden_reason": string,"reply_status": string,"reviewer_name": string,"total_count": number,"trip_month": string,"trip_title": string,"trip_title_ar": string
             }[]
                            },

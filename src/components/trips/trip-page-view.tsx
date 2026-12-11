@@ -76,6 +76,7 @@ export async function TripPageView({
   departures,
   preview = false,
   checkout = null,
+  reviews = null,
 }: {
   trip: TripPage;
   locale: AppLocale;
@@ -84,6 +85,8 @@ export async function TripPageView({
   preview?: boolean;
   /** Spec 0004 AC-11: the Turnstile site key while booking is open (never in the admin preview). */
   checkout?: { siteKey: string } | null;
+  /** Spec 0022 AC-6: the Reviews section's body while reviews are on (never in the admin preview). */
+  reviews?: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: "trip" });
   // Spec 0018 AC-12: the Arabic title, summary, description, and destination name on Arabic pages
@@ -215,6 +218,7 @@ export async function TripPageView({
     { id: "details", label: t("sections.details") },
     { id: "expect", label: t("sections.expect") },
     { id: "agency", label: t("sections.agency") },
+    ...(reviews ? [{ id: "reviews", label: t("sections.reviews") }] : []),
   ];
 
   return (
@@ -604,6 +608,17 @@ export async function TripPageView({
                 </Link>
               </div>
             </section>
+
+            {reviews && (
+              <section
+                id="reviews"
+                aria-labelledby="reviews-title"
+                className="scroll-mt-20 flex flex-col gap-5"
+              >
+                <SectionHeading id="reviews-title">{t("sections.reviews")}</SectionHeading>
+                {reviews}
+              </section>
+            )}
 
             {/* Round 4 AC-20: the help block shows only with a support number (no "coming soon"). */}
             {supportUrl && (
