@@ -1019,7 +1019,7 @@ in `project-overview.md` §6).*
   the e2e journey `e2e/customer-reviews.spec.ts` (reviews on for the whole e2e run, set in global
   setup, since journeys run in parallel). The
   owner turns reviews on after G3 (`docs/launch-checklist.md` §7 step 5). Build notes in the spec;
-  the Terms and Privacy paragraphs wait for the owner's wording approval (AC-12).
+  the Terms (§29) and Privacy (§11) reviews paragraphs are in, wording owner approved 2026-12-11.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

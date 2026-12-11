@@ -298,9 +298,12 @@ chose is the same:
   Admin, so the switch sits with what it controls.
 - **Agency replies accept 1 to 1000 characters**, with the same text rules as reviews.
 
-## Proposed Terms and Privacy wording (AC-12; waiting for the owner's approval)
+## Terms and Privacy wording (AC-12; approved by the owner 2026-12-11)
 
-Not yet in `src/content/legal/`. It goes in once the owner approves or changes it.
+In `src/content/legal/` since 2026-12-11, word for word, the lead word in bold: the Terms paragraph
+at the end of §29 "Reviews and user content", the Privacy paragraph at the end of §11, after the
+cancellation requests paragraph (as specs 0012 and 0019 did). The version lines are unchanged, as
+in spec 0019.
 
 **Terms, a new "Reviews" paragraph:**
 

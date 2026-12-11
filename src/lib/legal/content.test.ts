@@ -31,6 +31,24 @@ describe("legal documents", () => {
     );
   });
 
+  it("carries the owner's reviews paragraphs in both languages (spec 0022 AC-12)", () => {
+    const paragraphs = (kind: "terms" | "privacy", locale: "en" | "ar") =>
+      legalDocument(kind, locale).blocks.map((b) => text(b.runs));
+    const terms = paragraphs("terms", "en");
+    const reviews = terms.findIndex((t) => t.startsWith("Reviews. After a completed trip"));
+    // At the end of section 29, before section 30.
+    expect(terms[reviews + 1]).toBe("30. INTELLECTUAL PROPERTY");
+    expect(terms[reviews]).toContain("Leal never hides a review for being negative.");
+    expect(paragraphs("terms", "ar").some((t) => t.startsWith("التقييمات. بعد انتهاء رحلة"))).toBe(
+      true,
+    );
+    const privacy = paragraphs("privacy", "en").find((t) => t.startsWith("Reviews. If you post"));
+    expect(privacy).toContain("Agencies see the same public review and nothing more about you.");
+    expect(
+      paragraphs("privacy", "ar").some((t) => t.startsWith("التقييمات. إذا نشرت تقييمًا")),
+    ).toBe(true);
+  });
+
   it("has no empty text and keeps the line breaks of the version lines", () => {
     for (const kind of ["terms", "privacy"] as const) {
       for (const locale of ["en", "ar"] as const) {
