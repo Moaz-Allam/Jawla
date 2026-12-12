@@ -1092,6 +1092,13 @@ in `project-overview.md` §6).*
   of 61** (Turnstile reachable; this cloud session needs `NODE_USE_ENV_PROXY=1` so the Next server's
   `fetch` uses the proxy). Left for the owner: the R2 token and the five Vercel variables, then the
   merge (spec 0021 → Owner steps).
+  **Same day, main merged in and draft PR #53** (owner: merge main, re-run the checks, open a draft,
+  do not merge): main at 3f2aa12 (customer reviews, next 16.5.1, zod 4.6.7) merged in commit 4e011de;
+  conflicts in `AGENTS.md`, `src/lib/trips/actions.ts` and its delete test (R2 folder release kept),
+  pgTAP 005 (both function lists), and `database.types.ts` (regenerated). Checks after the merge:
+  unit 1431, pgTAP 1629, e2e 62 of 62, lint, typecheck, format. PR #53's GitHub checks started on the
+  private repo; its Vercel preview built without the R2 variables. Not merged: the merge waits for the
+  owner's yes, after the R2 token and the five Vercel variables.
 
 ## Blockers
 
