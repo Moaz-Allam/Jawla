@@ -289,6 +289,7 @@ export function TripEditor({
 
   const error = result && !result.ok ? result.code : null;
   const errorField = error ? FIELD_CODES[error] : undefined;
+  const floor = result && !result.ok && "floor" in result ? result.floor : 0;
   const errorFor = (field: FieldKey) =>
     errorField === field && error ? message(error) : undefined;
   const missing = result && !result.ok && "missing" in result ? result.missing : null;
@@ -860,7 +861,9 @@ export function TripEditor({
       </Section>
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-ink-muted/20 bg-surface/95 px-4 py-3 shadow-card backdrop-blur-sm md:mx-0 md:rounded-card md:border">
-        {error && !errorField && !missing && <Notice tone="error">{message(error)}</Notice>}
+        {error && !errorField && !missing && (
+          <Notice tone="error">{message(error, { floor })}</Notice>
+        )}
         {errorField && error && <Notice tone="error">{message(error)}</Notice>}
         {missing && (
           <Notice tone="error">

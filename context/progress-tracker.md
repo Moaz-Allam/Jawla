@@ -1006,6 +1006,21 @@ in `project-overview.md` §6).*
   notice email after each confirmation email sign in. CI: the e2e job pinned to `ubuntu-24.04`
   (owner yes): the ubuntu-latest image 20261207 lists only Microsoft's apt repository, so
   `playwright install --with-deps` failed.
+- **2026-12-11, agency self service** (owner: "give them all access" plus "an option to make seat
+  count inf"; no spec, "just edit merge and deploy right away"; then "ignore CI just deploy"):
+  agency logins edit their profile text, create and publish their trips live at once, upload trip
+  media, and add, change, and cancel departures; per trip unlimited seats; an admin's unpublish hides
+  a trip from its agency. Owner answers: unlimited per trip; live at once, admin can hide or remove;
+  the Verified mark stays on a rename (audited); any departure may be cancelled; verification stays
+  admin only and no verification document is required in the portal. PR #46 merged before CI and
+  reviews (owner's choice); its e2e then failed on 4 tests (renamed button, heading clash), fixed on
+  `fix/agency-self-service-review`. Fresh reviews (`docs/reviews/2026-12-11-agency-self-service-*.md`)
+  found trip text without the contact rule (rule 3) and a cancelled departure that could strand a
+  paid tourist; both fixed in migration `agency_self_service_fixes` (contact rule on trip text for
+  every caller; bookings on cancelled departures never complete or pay out, admins cancel and refund
+  them at any time from a list on the bookings page; 20 drafts per agency), plus the minor items.
+  Open: Arabic text of the reused admin editor (English fallback); an admin alert when a verified
+  agency renames itself; a scheduled sweep of unused trip uploads; rate limits on agency writes.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

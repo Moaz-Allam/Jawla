@@ -64,7 +64,7 @@ test("admin publishes a trip; tourists see it in English and Arabic; unpublishin
 
   // Unpublish: the very next request is a 404 in both languages (AC-10).
   await page.goto(trip.editorUrl);
-  await page.getByRole("button", { name: "Unpublish" }).click();
+  await page.getByRole("button", { name: "Hide from the site" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Unpublished." })).toBeVisible();
   // The visitor last chose Arabic, so the unprefixed path answers in Arabic too (next-intl cookie).
   expect((await visitor.goto(`/trips/${trip.slug}`))?.status()).toBe(404);

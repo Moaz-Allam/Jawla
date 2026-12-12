@@ -274,7 +274,7 @@ export const updateTripSchema = z
     // Spec 0005 AC-10: featured on the home page; changes order and the card mark only.
     isFeatured: z.boolean("invalid_input"),
     // Owner 2026-12-11: no seat cap on any departure of this trip (seats sold are still counted).
-    unlimitedSeats: z.boolean("invalid_input").default(false),
+    unlimitedSeats: z.boolean("invalid_input"),
   })
   .superRefine((input, context) => {
     // AC-8: the child price and the child age come together, and children never pay more.

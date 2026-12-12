@@ -92,6 +92,7 @@ const editorInput: UpdateTripInput = {
   pickupArea: "Lighthouse",
   pickupInstructions: "",
   isFeatured: false,
+  unlimitedSeats: false,
 };
 
 beforeEach(() => {
@@ -127,6 +128,16 @@ describe("setTripStatus", () => {
     expect(await setTripStatus(null, form({ id: TRIP, status: "published" }))).toEqual({
       ok: false,
       code: "not_found",
+    });
+    expect(pingIndexNow).not.toHaveBeenCalled();
+  });
+
+  it("announces nothing when the trip already had that status (security review 2026-12-11)", async () => {
+    results["trips:read"] = { data: { status: "published" }, error: null };
+    results["trips:update"] = { data: [pages("published")], error: null };
+    expect(await setTripStatus(null, form({ id: TRIP, status: "published" }))).toEqual({
+      ok: true,
+      data: { status: "published" },
     });
     expect(pingIndexNow).not.toHaveBeenCalled();
   });

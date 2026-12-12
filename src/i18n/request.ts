@@ -27,6 +27,9 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const en = (await import("../../messages/en.json")).default as Tree;
   return {
     locale,
-    messages: { ...messages, admin: withFallback(en.admin as Tree, messages.admin as Tree) },
+    messages: {
+      ...messages,
+      admin: withFallback(en.admin as Tree, (messages.admin as Tree | undefined) ?? {}),
+    },
   };
 });
