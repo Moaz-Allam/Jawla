@@ -58,8 +58,8 @@ Everything else: tests land with the code, in the same change.
 ## Validation and errors
 
 - Every server action and route handler parses input with Zod before use.
-- Customer-facing errors are plain and actionable, never raw codes (brief §37), e.g. "Something went
-  wrong. Your card was not charged. Please try again." / "Your seat reservation expired. Please check
+- Customer-facing errors are plain and actionable, never raw codes (brief §37), e.g. "We couldn't open
+  the payment page just now. Please try again in a moment." / "Your seat reservation expired. Please check
   availability again." Log the technical detail server-side.
 
 ## Naming and layout

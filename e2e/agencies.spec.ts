@@ -52,7 +52,9 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
   await about.fill("Write to bookings@agency.test for group rates.");
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(
-    page.getByText(/Remove email addresses, web addresses, social handles, and phone numbers/),
+    page.getByText(
+      /Remove contact details: email addresses, websites, social media handles, and phone numbers/,
+    ),
   ).toBeVisible();
   await about.fill(
     "Small groups <b>only</b>, with guides from Dahab.\n\nEvery trip starts in the town centre.",

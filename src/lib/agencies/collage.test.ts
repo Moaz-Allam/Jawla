@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { collageBlocks } from "./collage";
+import { AGENCY_MEDIA_LIMITS } from "./schemas";
 
 const sizes = (total: number) =>
   collageBlocks(total).map((block) => (block.kind === "feature" ? "F" : String(block.count)));
 
 describe("the agency header collage", () => {
   it("covers every item once, in order, with no holes", () => {
-    for (let total = 0; total <= 14; total += 1) {
+    // Every count an agency can hold (owner 2026-12-12: 25 photos and 5 videos).
+    const most = AGENCY_MEDIA_LIMITS.photo + AGENCY_MEDIA_LIMITS.video;
+    for (let total = 0; total <= most; total += 1) {
       const blocks = collageBlocks(total);
       let next = 0;
       for (const block of blocks) {

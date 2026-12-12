@@ -1,4 +1,4 @@
--- Spec 0006 AC-8: two uploads racing for an agency's twelfth photo slot leave exactly 12 photos. The
+-- Spec 0006 AC-8: two uploads racing for an agency's last photo slot (twenty-fifth) leave exactly 25 photos. The
 -- media guard locks the agency row before counting, so the second upload waits for the first and then
 -- sees the limit (as 023 does for trips).
 --
@@ -39,11 +39,11 @@ insert into race_sql values
     insert into storage.objects (bucket_id, name, metadata)
       select 'media', format('agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
         '{"mimetype": "image/jpeg", "size": 1000}'
-      from generate_series(1, 13) n;
+      from generate_series(1, 26) n;
     insert into public.agency_media (agency_id, kind, storage_path, width, height, position, byte_size)
       select 'a0000000-0000-4000-8000-0000000ace81', 'photo',
         format('agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')), 800, 600, n - 1, 1000
-      from generate_series(1, 11) n;
+      from generate_series(1, 24) n;
     commit;
   $$);
 
@@ -53,11 +53,11 @@ select extensions.dblink_exec('setup', (select body from race_sql where name = '
 select is(
   (select n from extensions.dblink('setup',
      $$ select count(*)::int from public.agency_media where agency_id = 'a0000000-0000-4000-8000-0000000ace81' $$) as t(n int)),
-  11,
-  'the agency starts with 11 photos'
+  24,
+  'the agency starts with 24 photos'
 );
 
--- First upload: holds the agency row lock, as the guard does, and adds the twelfth photo.
+-- First upload: holds the agency row lock, as the guard does, and adds the twenty-fifth photo.
 select extensions.dblink_exec('holder', 'begin');
 select * from extensions.dblink('holder',
   $$ select 1 from public.agencies where id = 'a0000000-0000-4000-8000-0000000ace81' for update $$) as t(locked int);
@@ -65,7 +65,7 @@ select extensions.dblink_exec('holder', $$
   set local session_replication_role = replica;
   insert into public.agency_media (agency_id, kind, storage_path, width, height, position, byte_size)
   values ('a0000000-0000-4000-8000-0000000ace81', 'photo',
-          'agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-000000000012.jpg', 800, 600, 11, 1000);
+          'agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-000000000025.jpg', 800, 600, 24, 1000);
   set local session_replication_role = origin;
 $$);
 
@@ -73,7 +73,7 @@ $$);
 select extensions.dblink_send_query('racer', $$
   insert into public.agency_media (agency_id, kind, storage_path, width, height)
   values ('a0000000-0000-4000-8000-0000000ace81', 'photo',
-          'agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-000000000013.jpg', 800, 600)
+          'agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-000000000026.jpg', 800, 600)
 $$);
 -- Wait (up to 5 s) until the second upload is blocked on a lock, rather than a fixed sleep.
 create temporary table race_wait (blocked boolean);
@@ -87,7 +87,7 @@ begin
     select exists (
       select 1 from pg_stat_activity
       where wait_event_type = 'Lock' and pid <> pg_backend_pid()
-        and query like '%ace81/e0000000-0000-4000-8000-000000000013.jpg%'
+        and query like '%ace81/e0000000-0000-4000-8000-000000000026.jpg%'
     ) into waiting;
     tries := tries + 1;
   end loop;
@@ -112,8 +112,8 @@ select * from extensions.dblink_get_result('racer', false) as t(status text);
 select is(
   (select n from extensions.dblink('setup',
      $$ select count(*)::int from public.agency_media where agency_id = 'a0000000-0000-4000-8000-0000000ace81' and kind = 'photo' $$) as t(n int)),
-  12,
-  'exactly 12 photos remain'
+  25,
+  'exactly 25 photos remain'
 );
 
 select extensions.dblink_exec('setup', (select body from race_sql where name = 'cleanup'));
