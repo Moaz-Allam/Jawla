@@ -20,10 +20,12 @@ select ok(
   (select prosrc from pg_proc where oid = 'private.guard_trip_media()'::regprocedure) like '%private.media_limit(''trip'', new.kind)%',
   'the trip media guard reads its limit from private.media_limit'
 );
+-- The count check compares with private.media_limit, never with a number of its own (the older form
+-- was `>= (case new.kind when 'photo' then 12 else 2 end)`). File size checks keep their numbers.
 select ok(
-  (select prosrc !~ 'when ''photo'' then [0-9]+'
+  (select prosrc !~* '>=\s*\(?\s*(case\s+new\.kind\s+when\s+''photo''\s+then\s+)?[0-9]+'
    from pg_proc where oid = 'private.guard_agency_media()'::regprocedure)
-  and (select prosrc !~ 'when ''photo'' then [0-9]+'
+  and (select prosrc !~* '>=\s*\(?\s*(case\s+new\.kind\s+when\s+''photo''\s+then\s+)?[0-9]+'
    from pg_proc where oid = 'private.guard_trip_media()'::regprocedure),
   'neither guard holds its own numbers'
 );
