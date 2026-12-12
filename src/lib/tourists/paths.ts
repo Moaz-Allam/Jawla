@@ -13,7 +13,7 @@ function bare(path: string): string {
   return page || "/";
 }
 
-/** The two sign in pages: the code form and the emailed link's page. */
+/** The two sign in pages: the code form and the old link address (spec 0021). */
 function isSignInPage(path: string): boolean {
   const page = bare(path);
   return page === "/sign-in" || page === "/bookings/sign-in";

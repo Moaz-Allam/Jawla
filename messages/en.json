@@ -2435,9 +2435,7 @@
     "subject": "Your {brand} sign in code",
     "title": "Your sign in code",
     "intro": "Use this code to sign in to {brand} and see your bookings:",
-    "orButton": "Or sign in with one tap:",
-    "signIn": "Sign in",
-    "validity": "This code and link work for 10 minutes and only once.",
+    "validity": "This code works for 10 minutes and only once.",
     "ignore": "If you did not ask for this, ignore this email.",
     "footer": "You get this email because someone asked to sign in to {brand} with this address."
   },
@@ -2479,11 +2477,9 @@
     },
     "link": {
       "metaTitle": "Sign in · {brand}",
-      "title": "Sign in to see your bookings",
-      "body": "Press the button to sign in on this device.",
-      "button": "Sign in",
-      "expired": "This link has expired or was already used.",
-      "back": "Back to My bookings"
+      "title": "Sign in with your code",
+      "retired": "Sign in emails no longer have a link. Type the code from the email on the page where you asked for it, or ask for a new code.",
+      "signIn": "Go to sign in"
     },
     "bookingLink": {
       "metaTitle": "Sign in · {brand}",

@@ -21,7 +21,6 @@ import {
   copy,
   enterCode,
   freshPage,
-  linkOf,
   nthSignInEmail,
   requestCode,
   signInEmails,
@@ -82,7 +81,7 @@ function authUsers(email: string): { users: number; tourists: number } {
   return JSON.parse(match[1]!);
 }
 
-test("a tourist signs in with the code, sees only their own bookings, views one, and signs out; the link works once, in Arabic (AC-1, AC-2, AC-4 to AC-8, AC-12, AC-13, AC-15)", async ({
+test("a tourist signs in with the code, sees only their own bookings, views one, and signs out; in Arabic the email holds only the code and the old link address points to it (AC-1, AC-2, AC-4 to AC-8, AC-12, AC-13, AC-15, spec 0021)", async ({
   page,
   browser,
 }) => {
@@ -212,38 +211,39 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
   await expect(deleter.locator("main").getByRole("listitem").first()).toContainText(confirmed);
   expect(authUsers(emailA)).toEqual({ users: 1, tourists: 1 });
 
-  // AC-6 in Arabic: B's link signs in once, on the button only; B sees none of A's bookings.
+  // Spec 0021 in Arabic: the sign in email holds the code only (no link someone could send you);
+  // B signs in with it and sees none of A's bookings.
   const requester = await freshPage(browser);
   await requester.goto("/ar/bookings");
   await requestCode(requester, emailB, "ar");
   const emailToB = await nthSignInEmail(emailB, 1);
   expect(emailToB.subject).toBe("رمز تسجيل الدخول إلى Leal");
-  const link = linkOf(emailToB);
-  expect(link).toMatch(/^\/ar\/bookings\/sign-in\?token=[\w-]+$/);
-
-  const viaLink = await freshPage(browser);
-  const linkPage = await viaLink.goto(link);
-  // AC-6: the link's token never leaves in a Referer header, from the header or the page's own tag.
-  expect(linkPage?.headers()["referrer-policy"]).toBe("no-referrer");
-  await expect(viaLink.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
-  await expect(viaLink.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-  await viaLink.locator("main").getByRole("button", { name: copy.ar.signIn }).click();
-  await expectPath(viaLink, "/ar/bookings");
-  await expect(accountMenu(viaLink, "ar")).toBeVisible({ timeout: 20_000 });
+  for (const body of [emailToB.text, emailToB.html]) {
+    expect(body).not.toContain("/bookings/sign-in");
+    expect(body).not.toContain("token=");
+  }
+  await enterCode(requester, codeOf(emailToB), "ar");
+  await expectPath(requester, "/ar/bookings");
+  await expect(accountMenu(requester, "ar")).toBeVisible({ timeout: 20_000 });
   await expect(
-    viaLink.locator("main").getByText("لا توجد حجوزات لهذا البريد بعد.", { exact: false }),
+    requester.locator("main").getByText("لا توجد حجوزات لهذا البريد بعد.", { exact: false }),
   ).toBeVisible();
-  expect((await viaLink.goto(`/ar/bookings/${confirmed}`))?.status()).toBe(404);
+  expect((await requester.goto(`/ar/bookings/${confirmed}`))?.status()).toBe(404);
 
+  // The old link address (links sent before spec 0021) signs no one in and points to the code; an
+  // old link's token never leaves in a Referer header.
   const again = await freshPage(browser);
-  await again.goto(link);
-  await again.locator("main").getByRole("button", { name: copy.ar.signIn }).click();
-  await expect(
-    again.locator("main").getByText("انتهت صلاحية هذا الرابط أو سبق استخدامه."),
-  ).toBeVisible();
-  await expect(
-    again.locator("main").getByRole("link", { name: "العودة إلى حجوزاتي" }),
-  ).toBeVisible();
+  const oldLink = await again.goto("/ar/bookings/sign-in?token=pkce_0123456789abcdef0123");
+  expect(oldLink?.headers()["referrer-policy"]).toBe("no-referrer");
+  await expect(again.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
+  await expect(again.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(again.locator("main").getByRole("status")).toHaveText(
+    "لم تعد رسائل تسجيل الدخول تحتوي على رابط. اكتب الرمز الموجود في الرسالة في الصفحة التي طلبته منها، أو اطلب رمزًا جديدًا.",
+  );
+  await expect(again.locator("main").getByRole("button")).toHaveCount(0);
+  await again.locator("main").getByRole("link", { name: "الانتقال إلى تسجيل الدخول" }).click();
+  await expectPath(again, "/ar/sign-in");
+  await expect(accountMenu(again, "ar")).toHaveCount(0);
 
   // AC-2: a code typed in Arabic Indic digits works.
   await again.goto("/ar/bookings");

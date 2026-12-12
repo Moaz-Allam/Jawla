@@ -5,7 +5,7 @@ import { PHONE } from "./payments";
 import { visitorAddress } from "./trips";
 
 // Tourist sign in helpers (spec 0012; the sign in page and account menu of spec 0016): the email
-// outbox, the code and link in a sign in email, and the sign in steps, in English and Arabic.
+// outbox, the code in a sign in email, and the sign in steps, in English and Arabic.
 
 const OUTBOX = ".outbox";
 
@@ -37,14 +37,6 @@ export function codeOf(email: SignInEmail): string {
   const code = /^(\d{8})$/m.exec(email.text)?.[1];
   if (!code) throw new Error("No 8 digit code in the sign in email.");
   return code;
-}
-
-/** The email's sign in link, as a path on the app under test (the email names the app's origin). */
-export function linkOf(email: SignInEmail): string {
-  const link = /https?:\/\/\S+\/bookings\/sign-in\?token=[\w-]+/.exec(email.text)?.[0];
-  if (!link) throw new Error("No sign in link in the sign in email.");
-  const url = new URL(link);
-  return url.pathname + url.search;
 }
 
 export const copy = {

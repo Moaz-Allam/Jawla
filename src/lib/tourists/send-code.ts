@@ -3,7 +3,6 @@ import { createHash, createHmac } from "node:crypto";
 import type { AppLocale } from "@/i18n/routing";
 import { appHmacSecret } from "@/lib/bookings/tokens";
 import { sendEmail, touristSignInEmail } from "@/lib/email";
-import { appOrigin, localePath } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accountLocaleOf } from "./account";
 import { signInLinkToken } from "./sign-in";
@@ -23,17 +22,16 @@ export function touristSignInKey(userId: string, hashedToken: string): string {
   return `tourist-sign-in:${userId}:${digest}`;
 }
 
-/** AC-4: the email's button: our own origin, never the request's host. */
-export function touristSignInUrl(locale: AppLocale, hashedToken: string): string {
-  return `${appOrigin()}${localePath(locale, "/bookings/sign-in")}?token=${encodeURIComponent(hashedToken)}`;
-}
-
 export type SendCodeOutcome = "staff" | "not_tourist" | "sent" | "skipped";
 
 /** How recent an unmarked user from `generateLink` must be to count as one it just made (I2). */
 const JUST_MADE_MS = 60_000;
 
-/** A tourist's fresh sign in: the 8 digit code and the link token Supabase Auth just made. */
+/**
+ * A tourist's fresh sign in: the 8 digit code and the link token Supabase Auth just made. "Send code"
+ * emails only the code (spec 0021: a link someone sends you could sign you in to their account); the
+ * token is used only by the confirmation email's sign in (spec 0020), on the server, at once.
+ */
 export type TouristSignIn = {
   outcome: "ready";
   user: { id: string; user_metadata: unknown };
@@ -115,7 +113,10 @@ export async function prepareTouristSignIn(
   return { outcome: "ready", user, code, hashedToken };
 }
 
-/** "Send code": the sign in email goes out only for a tourist (see `prepareTouristSignIn`). */
+/**
+ * "Send code": the sign in email goes out only for a tourist (see `prepareTouristSignIn`) and holds
+ * the code only, which works in the browser that asked for it (spec 0021).
+ */
 export async function sendTouristCode(email: string, locale: AppLocale): Promise<SendCodeOutcome> {
   const prepared = await prepareTouristSignIn(email, locale);
   if (prepared.outcome !== "ready") return prepared.outcome;
@@ -125,11 +126,7 @@ export async function sendTouristCode(email: string, locale: AppLocale): Promise
   const emailLocale = accountLocaleOf(user.user_metadata) ?? locale;
   const result = await sendEmail({
     to: email,
-    email: touristSignInEmail({
-      locale: emailLocale,
-      code,
-      signInUrl: touristSignInUrl(emailLocale, hashedToken),
-    }),
+    email: touristSignInEmail({ locale: emailLocale, code }),
     idempotencyKey: touristSignInKey(user.id, hashedToken),
     kind: "tourist_sign_in",
   });
