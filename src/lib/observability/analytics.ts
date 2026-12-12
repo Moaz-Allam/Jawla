@@ -22,6 +22,12 @@ export type AnalyticsEvent =
   | "cancellation_requested"
   // Spec 0019 AC-15: a tourist asked to cancel (the brief's "Cancellation requested" moment).
   | "cancellation_request_sent"
+  // Spec 0022: reviews (stars, how written, language; never text, name, reference, or user id).
+  | "review_posted"
+  | "review_edited"
+  | "review_deleted"
+  | "review_hidden"
+  | "review_reply_posted"
   // Spec 0012 AC-15: tourist accounts, with no email, user id, or booking reference.
   | "tourist_code_requested"
   | "tourist_signed_in"

@@ -357,6 +357,13 @@ const ERASE_TABLES = [
     "booking_id in (select id from sc_bookings) or agency_id in (select id from sc_agencies)",
   ],
   ["cancellation_requests", "booking_id in (select id from sc_bookings)"],
+  // Spec 0022: the showcase never seeds a review, but a demo booking completed and reviewed would.
+  [
+    "review_replies",
+    "review_id in (select id from public.reviews where booking_id in (select id from sc_bookings))",
+  ],
+  ["reviews", "booking_id in (select id from sc_bookings)"],
+  ["review_requests", "booking_id in (select id from sc_bookings)"],
   ["booking_link_uses", "booking_id in (select id from sc_bookings)"],
   ["booking_notes", "booking_id in (select id from sc_bookings)"],
   ["booking_travelers", "booking_id in (select id from sc_bookings)"],

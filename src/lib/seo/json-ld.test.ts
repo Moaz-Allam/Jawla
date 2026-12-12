@@ -267,10 +267,40 @@ describe("tripJsonLd (AC-2 to AC-4, AC-7)", () => {
     expect(nodes[0]).not.toHaveProperty("description");
   });
 
-  it("never carries a rating or review", () => {
-    const keys = keysDeep(tripJsonLd(tripInput()));
-    expect(keys.has("aggregateRating")).toBe(false);
+  it("carries no rating or review without published reviews", () => {
+    for (const rating of [undefined, null, { average: 0, count: 0 }]) {
+      const keys = keysDeep(tripJsonLd({ ...tripInput(), rating }));
+      expect(keys.has("aggregateRating")).toBe(false);
+      expect(keys.has("review")).toBe(false);
+    }
+  });
+
+  it("carries the page's average and count on a trip with an offer (spec 0022 AC-9)", () => {
+    const nodes = tripJsonLd({ ...tripInput(), rating: { average: 4.7, count: 3 } });
+    expect(nodes[0]).toMatchObject({
+      "@type": ["Product", "TouristTrip"],
+      aggregateRating: {
+        "@type": "AggregateRating",
+        ratingValue: 4.7,
+        reviewCount: 3,
+        bestRating: 5,
+        worstRating: 1,
+      },
+    });
+    const keys = keysDeep(nodes);
     expect(keys.has("review")).toBe(false);
+    // Only the trip node: never the provider agency or Leal's organization.
+    expect(nodes.filter((node) => "aggregateRating" in node)).toHaveLength(1);
+  });
+
+  it("carries no rating on a trip without an offer", () => {
+    const keys = keysDeep(
+      tripJsonLd({
+        ...tripInput({ price_per_person_piasters: null }),
+        rating: { average: 4.7, count: 3 },
+      }),
+    );
+    expect(keys.has("aggregateRating")).toBe(false);
   });
 });
 

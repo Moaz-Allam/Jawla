@@ -12,7 +12,8 @@
 -- own audit and auth log entries, destinations, site settings, exchange rates, database jobs, Vault
 -- secrets, and the schema. Goes: every other auth user (agency logins and tourist accounts, with their
 -- sessions and identities), agencies and everything under them, trips, departures, bookings,
--- payments, refunds, settlements, notes, cancellation requests, saved tourist details (with their
+-- payments, refunds, settlements, notes, cancellation requests, reviews and their replies and
+-- requests, saved tourist details (with their
 -- accounts), rate limits, and every other audit and auth log entry. One
 -- audit entry records the wipe with its counts.
 --
@@ -54,6 +55,9 @@ union all select 'trips', (select count(*) from public.trips)
 union all select 'departures', (select count(*) from public.departures)
 union all select 'bookings', (select count(*) from public.bookings)
 union all select 'cancellation_requests', (select count(*) from public.cancellation_requests)
+union all select 'reviews', (select count(*) from public.reviews)
+union all select 'review_replies', (select count(*) from public.review_replies)
+union all select 'review_requests', (select count(*) from public.review_requests)
 union all select 'booking_link_uses', (select count(*) from public.booking_link_uses)
 union all select 'tourist_details', (select count(*) from public.tourist_details)
 union all select 'payments', (select count(*) from public.payments)
@@ -81,6 +85,9 @@ truncate table
   public.refunds,
   public.settlements,
   public.cancellation_requests,
+  public.review_replies,
+  public.reviews,
+  public.review_requests,
   public.booking_link_uses,
   public.booking_notes,
   public.booking_travelers,

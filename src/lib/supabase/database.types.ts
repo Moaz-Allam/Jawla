@@ -24,6 +24,23 @@ export type Database = {
 "admin_decline_cancellation_request":
 { Args: { "p_note": string,"p_request_id": string }; Returns: undefined
                            },
+"admin_hide_review":
+{ Args: { "p_reason": string,"p_review_id": string }; Returns: undefined
+                           },
+"admin_hide_review_reply":
+{ Args: { "p_reason": string,"p_review_id": string }; Returns: undefined
+                           },
+"admin_restore_review":
+{ Args: { "p_review_id": string }; Returns: undefined
+                           },
+"admin_restore_review_reply":
+{ Args: { "p_review_id": string }; Returns: undefined
+                           },
+"admin_reviews":
+{ Args: { "p_booking_id"?: string,"p_filter"?: string,"p_limit"?: number,"p_offset"?: number }; Returns: {
+              "agency_name": string,"booking_id": string,"comment": string,"created_at": string,"edited_at": string,"hidden_at": string,"hidden_reason": string,"id": string,"locale": string,"rating": number,"reference": string,"reply_body": string,"reply_created_at": string,"reply_edited_at": string,"reply_hidden_reason": string,"reply_status": string,"reviewer_name": string,"status": string,"total_count": number,"trip_month": string,"trip_title": string,"via": string
+            }[]
+                           },
 "admin_trip_departures":
 { Args: { "p_trip_id": string }; Returns: {
               "allocated_seats": number,"available_seats": number,"cancelled_at": string,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
@@ -104,11 +121,36 @@ export type Database = {
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"delete_review_by_account":
+{ Args: { "p_reference": string,"p_user_id": string }; Returns: undefined
+                           },
+"delete_review_by_token":
+{ Args: { "p_booking_id": string,"p_via": string }; Returns: undefined
+                           },
+"delete_review_reply":
+{ Args: { "p_review_id": string }; Returns: undefined
+                           },
+"due_review_requests":
+{ Args: { "p_limit": number }; Returns: {
+              "booking_id": string,"lead_email": string,"locale": string,"reference": string,"token_version": number,"trip_title": string,"trip_title_ar": string
+            }[]
+                           },
 "end_user_sessions":
 { Args: { "p_user_id": string }; Returns: number
                            },
 "is_tourist_email":
 { Args: { "p_email": string }; Returns: boolean
+                           },
+"mark_review_request_sent":
+{ Args: { "p_booking_id": string }; Returns: boolean
+                           },
+"my_agency_reviews":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_unreplied"?: boolean }; Returns: {
+              "comment": string,"created_at": string,"edited_at": string,"id": string,"locale": string,"rating": number,"reply_body": string,"reply_created_at": string,"reply_edited_at": string,"reply_hidden_reason": string,"reply_status": string,"reviewer_name": string,"total_count": number,"trip_month": string,"trip_title": string,"trip_title_ar": string
+            }[]
+                           },
+"my_agency_unreplied_review_count":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "my_booking_access":
 { Args: { "p_reference": string }; Returns: boolean
@@ -123,11 +165,21 @@ export type Database = {
               "full_name": string,"nationality": string,"phone": string
             }[]
                            },
+"my_reviewable_bookings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "reference": string
+            }[]
+                           },
 "my_tourist_email":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "rate_limit_retry_after":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
+                           },
+"ratings_of_agencies":
+{ Args: { "p_agency_ids": (string)[] }; Returns: {
+              "agency_id": string,"average": number,"review_count": number
+            }[]
                            },
 "record_two_step_enrolled":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -163,12 +215,48 @@ export type Database = {
 "reserve_media_upload":
 { Args: { "p_byte_size": number,"p_content_type": string,"p_name": string }; Returns: undefined
                            },
+"review_booking_reference":
+{ Args: { "p_review_id": string }; Returns: string
+                           },
+"review_for_booking":
+{ Args: { "p_booking_id": string }; Returns: {
+              "can_edit": boolean,"can_write": boolean,"comment": string,"created_at": string,"editable_until": string,"edited_at": string,"hidden_reason": string,"rating": number,"review_id": string,"reviewer_name": string,"status": string,"writable_until": string
+            }[]
+                           },
+"reviews_of_agency":
+{ Args: { "p_agency_id": string,"p_limit": number,"p_offset": number }; Returns: {
+              "comment": string,"created_at": string,"edited_at": string,"id": string,"locale": string,"rating": number,"reply_body": string,"reply_created_at": string,"reply_edited_at": string,"reviewer_name": string,"trip_month": string,"trip_public": boolean,"trip_slug": string,"trip_title": string,"trip_title_ar": string
+            }[]
+                           },
 "save_my_details":
 { Args: { "p_full_name": string,"p_nationality": string,"p_phone": string }; Returns: undefined
+                           },
+"save_review_by_account":
+{ Args: { "p_comment": string,"p_rating": number,"p_reference": string,"p_user_id": string }; Returns: {
+              "booking_id": string,"created": boolean,"review_id": string
+            }[]
+                           },
+"save_review_by_token":
+{ Args: { "p_booking_id": string,"p_comment": string,"p_rating": number,"p_via": string }; Returns: {
+              "booking_id": string,"created": boolean,"review_id": string
+            }[]
+                           },
+"save_review_reply":
+{ Args: { "p_body": string,"p_review_id": string }; Returns: undefined
                            },
 "trip_departures":
 { Args: { "p_cutoff_hours": number,"p_trip_id": string }; Returns: {
               "available_seats": number,"departs_at": string,"id": string
+            }[]
+                           },
+"trip_ratings":
+{ Args: { "p_trip_ids": (string)[] }; Returns: {
+              "average": number,"review_count": number,"trip_id": string
+            }[]
+                           },
+"trip_reviews":
+{ Args: { "p_limit": number,"p_offset": number,"p_trip_id": string }; Returns: {
+              "comment": string,"created_at": string,"edited_at": string,"id": string,"locale": string,"rating": number,"reply_body": string,"reply_created_at": string,"reply_edited_at": string,"reviewer_name": string,"trip_month": string
             }[]
                            },
 "trips_next_departures":
@@ -518,6 +606,81 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"review_replies": {
+                  Row: {
+                    "agency_id": string,"author_user_id": string | null,"body": string,"created_at": string,"edited_at": string | null,"hidden_at": string | null,"hidden_by": string | null,"hidden_reason": string | null,"review_id": string,"status": string
+                  }
+                  Insert: {
+                    "agency_id": string,"author_user_id"?: string | null,"body": string,"created_at"?: string,"edited_at"?: string | null,"hidden_at"?: string | null,"hidden_by"?: string | null,"hidden_reason"?: string | null,"review_id": string,"status"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"author_user_id"?: string | null,"body"?: string,"created_at"?: string,"edited_at"?: string | null,"hidden_at"?: string | null,"hidden_by"?: string | null,"hidden_reason"?: string | null,"review_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_replies_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "review_replies_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: true
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"review_requests": {
+                  Row: {
+                    "booking_id": string,"sent_at": string
+                  }
+                  Insert: {
+                    "booking_id": string,"sent_at"?: string
+                  }
+                  Update: {
+                    "booking_id"?: string,"sent_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_requests_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: true
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reviews": {
+                  Row: {
+                    "agency_id": string,"author_user_id": string | null,"booking_id": string,"comment": string,"created_at": string,"edited_at": string | null,"hidden_at": string | null,"hidden_by": string | null,"hidden_reason": string | null,"id": string,"locale": string,"rating": number,"reviewer_name": string | null,"status": string,"trip_id": string,"trip_month": string,"via": string
+                  }
+                  Insert: {
+                    "agency_id": string,"author_user_id"?: string | null,"booking_id": string,"comment": string,"created_at"?: string,"edited_at"?: string | null,"hidden_at"?: string | null,"hidden_by"?: string | null,"hidden_reason"?: string | null,"id"?: string,"locale": string,"rating": number,"reviewer_name"?: string | null,"status"?: string,"trip_id": string,"trip_month": string,"via": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"author_user_id"?: string | null,"booking_id"?: string,"comment"?: string,"created_at"?: string,"edited_at"?: string | null,"hidden_at"?: string | null,"hidden_by"?: string | null,"hidden_reason"?: string | null,"id"?: string,"locale"?: string,"rating"?: number,"reviewer_name"?: string | null,"status"?: string,"trip_id"?: string,"trip_month"?: string,"via"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reviews_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: true
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"settlements": {
                   Row: {
                     "agency_id": string,"amount_piasters": number,"booking_id": string,"booking_refunded_at": string | null,"commission_piasters": number,"created_at": string,"currency": string,"eligible_at": string,"gross_piasters": number,"hold_reason": string | null,"id": string,"paid_on": string | null,"payout_reference": string | null,"processing_at": string | null,"settled_at": string | null,"status": string,"updated_at": string
@@ -545,13 +708,13 @@ isOneToOne: true
                   ]
                 },"site_settings": {
                   Row: {
-                    "hero_image_path": string | null,"id": boolean,"updated_at": string,"updated_by": string | null
+                    "hero_image_path": string | null,"id": boolean,"reviews_enabled": boolean,"updated_at": string,"updated_by": string | null
                   }
                   Insert: {
-                    "hero_image_path"?: string | null,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "hero_image_path"?: string | null,"id"?: boolean,"reviews_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "hero_image_path"?: string | null,"id"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "hero_image_path"?: string | null,"id"?: boolean,"reviews_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     

@@ -10,7 +10,10 @@ import { requireStaffPage } from "@/lib/auth/session";
 import { isUnlimitedAvailable } from "@/lib/departures/seats";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
+import { logger } from "@/lib/observability/logger";
 import { loadPortalBookings, loadPortalDepartures } from "@/lib/portal/queries";
+import { reviewsEnabled, unrepliedReviewCount } from "@/lib/reviews/queries";
+import { createClient } from "@/lib/supabase/server";
 import { formatNumber } from "@/lib/trips/format";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -31,9 +34,19 @@ export default async function PortalDashboard({ params }: Props) {
   setRequestLocale(locale);
   const staff = await requireStaffPage("portal", locale);
   const t = await getTranslations({ locale, namespace: "portal" });
-  const [departures, bookings] = await Promise.all([
+  const [departures, bookings, unreplied] = await Promise.all([
     loadPortalDepartures({}, 1, platform.portalDashboardItems),
     loadPortalBookings({ view: "recent" }, 1, platform.portalDashboardItems),
+    // Spec 0022 AC-10: agencies get no email per review; the dashboard says how many wait.
+    // A failed read leaves the line out; the dashboard never fails for it.
+    reviewsEnabled()
+      .then(async (on) => (on ? unrepliedReviewCount(await createClient()) : null))
+      .catch((error: unknown) => {
+        logger.warn("portal.review_count_failed", {
+          error: error instanceof Error ? error.message : "unknown",
+        });
+        return null;
+      }),
   ]);
   const n = (value: number) => formatNumber(value, locale);
 
@@ -42,6 +55,14 @@ export default async function PortalDashboard({ params }: Props) {
       <h1 className="text-h1 font-bold text-primary md:text-h1-lg">
         {t("welcome", { name: staff.displayName })}
       </h1>
+
+      {unreplied !== null && (
+        <p className="text-body text-ink">
+          <Link href="/portal/reviews?filter=unreplied" className={sectionLink}>
+            {t("reviews.unreplied", { count: unreplied, number: n(unreplied) })}
+          </Link>
+        </p>
+      )}
 
       <section aria-labelledby="portal-next-departures" className="flex flex-col gap-3">
         <h2 id="portal-next-departures" className="text-h2 font-bold text-ink md:text-h2-lg">

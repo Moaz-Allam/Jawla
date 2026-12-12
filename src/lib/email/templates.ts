@@ -100,6 +100,11 @@ export type OpsAlertReason =
   | "refunded_after_payout"
   // spec 0019 AC-15: a tourist asked to cancel; an admin confirms or declines in Admin
   | "cancellation_requested"
+  // spec 0022: a new review, shown at once; the detail is its stars ("4 stars", never its text or
+  // name); an edit of one, and an agency's reply or its edit (no detail: an admin reads it in Admin)
+  | "review_posted"
+  | "review_edited"
+  | "review_reply_saved"
   // owner 2026-12-11: a departure with this confirmed booking was cancelled; an admin refunds it
   | "departure_cancelled";
 
@@ -663,6 +668,60 @@ export function cancellationRequestEmail(data: CancellationRequestEmailData): Re
       bodyHtml,
       footer: t("footer", { brand: brand.name[data.locale] }),
     }),
+    text,
+  };
+}
+
+export type ReviewRequestEmailData = {
+  locale: Locale;
+  reference: string;
+  /** The trip title in the booking's language (the Arabic one where the agency set it). */
+  tripTitle: string;
+  /** The booking link, opening at the review card. */
+  reviewUrl: string;
+};
+
+/**
+ * Spec 0022 AC-5: the one "How was your trip?" email after a completed trip, in the booking's
+ * language, with one button to the booking page's review card. Every value escaped (rule 11).
+ */
+export function reviewRequestEmail(data: ReviewRequestEmailData): RenderedEmail {
+  const t = translator(data.locale);
+  const brandName = brand.name[data.locale];
+  const subject = t("reviewRequest.subject", { trip: data.tripTitle });
+  const title = t("reviewRequest.title");
+  const body = t("reviewRequest.body", { brand: brandName });
+  const onlyOnce = t("reviewRequest.onlyOnce");
+  const footer = t("footer", { brand: brandName });
+
+  const bodyHtml = [
+    `<h1 style="margin:0 0 8px;font-size:22px;color:#20262d">${escapeHtml(title)}</h1>`,
+    paragraph(body),
+    table([
+      row(t("reference"), `<strong>${escapeHtml(data.reference)}</strong>`),
+      row(t("trip"), `<span dir="auto">${escapeHtml(data.tripTitle)}</span>`),
+    ]),
+    button(t("reviewRequest.button"), data.reviewUrl),
+    paragraph(onlyOnce),
+  ].join("");
+
+  const text = [
+    title,
+    body,
+    "",
+    `${t("reference")}: ${data.reference}`,
+    `${t("trip")}: ${data.tripTitle}`,
+    "",
+    `${t("reviewRequest.button")}: ${data.reviewUrl}`,
+    "",
+    onlyOnce,
+    "",
+    footer,
+  ].join("\n");
+
+  return {
+    subject,
+    html: layout({ locale: data.locale, title: subject, brand: brandName, bodyHtml, footer }),
     text,
   };
 }

@@ -195,6 +195,9 @@ export const AUDIT_ENTITIES = [
   "settlement",
   // Spec 0016 AC-13: a tourist deleting their own account (actor role `tourist`, no email).
   "tourist",
+  // Spec 0022: reviews and agency replies (never their text).
+  "review",
+  "review_reply",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 

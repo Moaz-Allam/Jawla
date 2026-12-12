@@ -29,6 +29,11 @@ export async function captureServerEvent(
     | "booking_confirmed"
     | "cancellation_requested"
     | "cancellation_request_sent"
+    | "review_posted"
+    | "review_edited"
+    | "review_deleted"
+    | "review_hidden"
+    | "review_reply_posted"
   >,
   who: { analyticsId: string | null; bookingId: string },
   properties: Properties = {},

@@ -8,6 +8,7 @@ import {
   opsAlertEmail,
   opsBookingEmail,
   refundEmail,
+  reviewRequestEmail,
   touristSignInEmail,
   type ConfirmationEmailData,
   type OpsBookingEmailData,
@@ -396,6 +397,41 @@ describe("cancellation request email (spec 0019, owner 2026-12-10)", () => {
     expect(email.html).toContain('dir="rtl"');
     expect(email.text).toContain("تواصل مع فريق الدعم في أقرب وقت");
     expect(email.html).not.toContain("wa.me");
+  });
+});
+
+describe("review request email (spec 0022 AC-5)", () => {
+  const request = {
+    locale: "en" as const,
+    reference: "BK-7KQ2MX",
+    tripTitle: confirmation.tripTitle,
+    reviewUrl: "https://leal.world/bookings/BK-7KQ2MX/open?token=abc&x=1#review",
+  };
+
+  it("asks once, with one button to the booking's review card, every value escaped", () => {
+    const email = reviewRequestEmail(request);
+    expect(email.subject).toBe(`How was ${confirmation.tripTitle}?`);
+    expect(email.text).toContain("How was your trip?");
+    expect(email.text).toContain(
+      "Review your trip: https://leal.world/bookings/BK-7KQ2MX/open?token=abc&x=1#review",
+    );
+    expect(email.text).toContain(
+      "This is the only email we'll send you about reviewing this trip.",
+    );
+    expect(email.html).toContain(
+      'href="https://leal.world/bookings/BK-7KQ2MX/open?token=abc&amp;x=1#review"',
+    );
+    expect(email.html.match(/<a /g)).toHaveLength(1);
+    // Trip text is escaped (rule 11).
+    expect(email.html).not.toContain("<script>");
+    expect(email.html).toContain("&lt;script&gt;");
+  });
+
+  it("reads right to left in Arabic, with the Arabic title the caller chose", () => {
+    const email = reviewRequestEmail({ ...request, locale: "ar", tripTitle: "رحلة الأقصر" });
+    expect(email.subject).toBe("كيف كانت رحلة الأقصر؟");
+    expect(email.html).toContain('dir="rtl"');
+    expect(email.text).toContain("قيّم رحلتك");
   });
 });
 

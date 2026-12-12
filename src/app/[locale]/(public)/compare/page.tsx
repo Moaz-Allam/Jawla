@@ -26,6 +26,8 @@ import { pageMetadata } from "@/lib/discovery/seo";
 import { parseCompareSlugs } from "@/lib/compare/params";
 import { loadCompareDates, loadComparedTrips } from "@/lib/compare/queries";
 import { buildCompareRows, type Translate } from "@/lib/compare/rows";
+import { logger } from "@/lib/observability/logger";
+import { type Rating, reviewsEnabled, tripRatings } from "@/lib/reviews/queries";
 import { formatNumber } from "@/lib/trips/format";
 
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<SearchParams> };
@@ -49,6 +51,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
+/** Spec 0022 AC-8: the ratings row's numbers, or null (no row) while reviews are off or unreadable. */
+async function compareRatings(tripIds: string[]): Promise<ReadonlyMap<string, Rating> | null> {
+  try {
+    if (!(await reviewsEnabled())) return null;
+    return await tripRatings(tripIds);
+  } catch (error) {
+    logger.warn("compare.ratings_read_failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
+}
+
 export default async function ComparePage({ params, searchParams }: Props) {
   await connection();
   const { locale } = await params;
@@ -57,7 +72,7 @@ export default async function ComparePage({ params, searchParams }: Props) {
 
   const slugs = parseCompareSlugs((await searchParams).trips);
   const { trips, dropped } = await loadComparedTrips(slugs);
-  const [dates, estimates] = await Promise.all([
+  const [dates, estimates, ratings] = await Promise.all([
     loadCompareDates(trips),
     Promise.all(
       trips.map((trip) =>
@@ -66,10 +81,18 @@ export default async function ComparePage({ params, searchParams }: Props) {
           : estimateText(trip.price_per_person_piasters, locale),
       ),
     ),
+    compareRatings(trips.map((trip) => trip.id)),
   ]);
   const tAll = await getTranslations({ locale });
   const t = await getTranslations({ locale, namespace: "compare" });
-  const rows = buildCompareRows(trips, dates, locale, tAll as unknown as Translate, estimates);
+  const rows = buildCompareRows(
+    trips,
+    dates,
+    locale,
+    tAll as unknown as Translate,
+    estimates,
+    ratings,
+  );
   const linkClass =
     "inline-flex min-h-11 items-center rounded-control font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
