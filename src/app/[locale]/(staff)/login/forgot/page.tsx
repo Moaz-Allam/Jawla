@@ -4,7 +4,7 @@ import { StaffFrame } from "@/components/staff/staff-frame";
 import { brand } from "@/config/brand";
 import type { AppLocale } from "@/i18n/routing";
 import { guardStaffPage } from "@/lib/auth/session";
-import { turnstileSiteKey } from "@/lib/bookings/turnstile";
+import { STAFF_PASSWORD_RESET_ACTION, turnstileSiteKey } from "@/lib/bookings/turnstile";
 import { ForgotForm } from "./forgot-form";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -28,7 +28,7 @@ export default async function ForgotPasswordPage({ params }: Props) {
         <section className="rounded-card bg-surface p-6 shadow-card md:p-8">
           <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("title")}</h1>
           <p className="mt-2 text-body text-ink-muted">{t("intro")}</p>
-          <ForgotForm siteKey={turnstileSiteKey()} />
+          <ForgotForm siteKey={turnstileSiteKey()} turnstileAction={STAFF_PASSWORD_RESET_ACTION} />
         </section>
       </div>
     </StaffFrame>

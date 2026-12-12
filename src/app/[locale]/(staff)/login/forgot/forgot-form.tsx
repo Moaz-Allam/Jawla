@@ -11,13 +11,19 @@ import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { requestStaffReset, type ResetRequestResult } from "@/lib/auth/reset-actions";
-import { STAFF_PASSWORD_RESET_ACTION } from "@/lib/bookings/turnstile";
 
 type Failure = Extract<ResetRequestResult, { ok: false }>;
 
 // Spec 0023 AC-4: the answer is the same for every email; the server sends the link only to a staff
 // account with access.
-export function ForgotForm({ siteKey }: { siteKey: string | null }) {
+export function ForgotForm({
+  siteKey,
+  turnstileAction,
+}: {
+  siteKey: string | null;
+  /** From the server page: the Turnstile module is server only. */
+  turnstileAction: string;
+}) {
   const t = useTranslations("staffReset.forgot");
   const locale = useLocale() as AppLocale;
   const hydrated = useHydrated();
@@ -95,7 +101,7 @@ export function ForgotForm({ siteKey }: { siteKey: string | null }) {
       {siteKey && (
         <TurnstileWidget
           siteKey={siteKey}
-          action={STAFF_PASSWORD_RESET_ACTION}
+          action={turnstileAction}
           locale={locale}
           onToken={setToken}
           resetKey={resetKey}
