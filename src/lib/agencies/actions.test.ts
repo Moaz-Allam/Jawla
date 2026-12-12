@@ -245,7 +245,7 @@ describe("setAgencyLogo cleanup (AC-7)", () => {
 
 describe("agency media (AC-8)", () => {
   it("checks the limit before handing out a path, with a poster path for videos", async () => {
-    state.mediaCount = 12;
+    state.mediaCount = 25;
     await expect(
       prepareAgencyMediaUpload({
         agencyId: AGENCY,
@@ -254,7 +254,16 @@ describe("agency media (AC-8)", () => {
         byteSize: 1000,
       }),
     ).resolves.toEqual({ ok: false, code: "media_limit" });
-    state.mediaCount = 1;
+    state.mediaCount = 5;
+    await expect(
+      prepareAgencyMediaUpload({
+        agencyId: AGENCY,
+        kind: "video",
+        contentType: "video/mp4",
+        byteSize: 1000,
+      }),
+    ).resolves.toEqual({ ok: false, code: "media_limit" });
+    state.mediaCount = 4;
     const video = await prepareAgencyMediaUpload({
       agencyId: AGENCY,
       kind: "video",
