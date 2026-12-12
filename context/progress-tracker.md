@@ -1050,6 +1050,19 @@ in `project-overview.md` §6).*
   cloud project. **Owner, before the merge:** an R2 API token (Object Read & Write, `leal-media`) and
   the five Vercel variables (spec 0021 → Owner steps), then a fresh security review, and the copy
   re-run for files uploaded since. The verification bucket stays in Supabase Storage.
+  **Same day, reviews and fixes** (`docs/reviews/2026-12-12-0021-security-review.md`,
+  `…-slice-review.md`; commit 03ffc80): one Medium (a discard released a reservation while its upload
+  URL still worked, so unlimited untracked files) and four Lows, plus the slice review's Major (no
+  test of cross-agency releases) and minors, all fixed: a 30 minute hold before any release, URLs of
+  5 minutes that sign `If-None-Match: *` (bucket CORS updated, checked with a real preflight), no
+  confirmation of a file with `Content-Encoding` or `Content-Disposition`, row locks between guards
+  and releases (checked in two sessions, both orders), admins and agencies sweep before uploads,
+  signed R2 addresses scrubbed from Sentry and PostHog. All 64 files checked from the public address
+  (status, type, size, SHA-256 against the Supabase originals); the Supabase bucket still holds the
+  same 64 (newest 2026-12-11). Checks: unit 1394, pgTAP 1498, lint, typecheck, format, and **e2e 61
+  of 61** (Turnstile reachable; this cloud session needs `NODE_USE_ENV_PROXY=1` so the Next server's
+  `fetch` uses the proxy). Left for the owner: the R2 token and the five Vercel variables, then the
+  merge (spec 0021 → Owner steps).
 
 ## Blockers
 
