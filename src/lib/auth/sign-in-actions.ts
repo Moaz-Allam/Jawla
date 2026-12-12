@@ -6,11 +6,13 @@ import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { addressKey, clientHash, rawClientAddress } from "@/lib/bookings/client-address";
 import { consumeRateLimit, rateLimitRetryAfter, retryMinutes } from "@/lib/bookings/rate-limit";
-import { sendEmail, staffLockedEmail, staffNewDeviceEmail } from "@/lib/email";
+import { STAFF_SIGN_IN_ACTION, verifyTurnstile } from "@/lib/bookings/turnstile";
+import { staffLockedEmail, staffNewDeviceEmail } from "@/lib/email";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { appOrigin, isDeployment, localePath } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { hasEffectiveAccess } from "./access";
 import { describeDevice, isDeviceId, newDeviceId } from "./device";
 import { mapSignInError, type SignInErrorCode } from "./sign-in-errors";
 import {
@@ -19,13 +21,18 @@ import {
   normalizeStaffEmail,
   staffEmailHash,
 } from "./staff-email";
+import { sendStaffEmail } from "./staff-mail";
 
 // Spec 0023 AC-2, AC-3, AC-9: staff sign in runs here, on the server, so failed attempts can be
-// counted per email (the lock) and the device checked after a good one. Errors are reported with a
-// stage and a code only: never the email, the password, or the device id (rule 3).
+// counted (the lock) and the device checked after a good one. The lock counts wrong passwords per
+// email from one address (so a stranger elsewhere cannot lock a staff member out), with a higher cap
+// per email across all addresses; a password reset clears both. Turnstile keeps scripted guessing
+// off the Supabase Auth sign in limit, which all staff share here (one server). Errors are reported
+// with a stage and a code only: never the email, the password, or the device id (rule 3).
 
 export type StaffSignInResult =
-  { ok: true } | { ok: false; code: SignInErrorCode | "locked"; minutes?: number };
+  | { ok: true }
+  | { ok: false; code: SignInErrorCode | "locked" | "bot_check_failed"; minutes?: number };
 
 function report(stage: string, error: unknown) {
   raiseAlert(
@@ -39,11 +46,27 @@ function pageLocale(value: unknown): AppLocale {
   return value === "ar" ? "ar" : "en";
 }
 
-const { failuresPerEmail, perAddress, windowMinutes } = platform.staffSignIn;
+const { failuresPerEmail, failuresAllAddresses, perAddress, windowMinutes } = platform.staffSignIn;
+
+/** The two lock counters of one email, from one address and from all addresses. */
+function lockKeys(email: string, address: string) {
+  const emailHash = staffEmailHash(email);
+  return [
+    {
+      key: `ssign:fail:${emailHash}:${clientHash(addressKey(address))}`,
+      limit: { attempts: failuresPerEmail, windowMinutes },
+    },
+    {
+      key: `ssign:failall:${emailHash}`,
+      limit: { attempts: failuresAllAddresses, windowMinutes },
+    },
+  ] as const;
+}
 
 export async function signInStaff(input: {
   email: unknown;
   password: unknown;
+  turnstileToken: unknown;
   locale: unknown;
 }): Promise<StaffSignInResult> {
   let stage = "limits";
@@ -55,8 +78,15 @@ export async function signInStaff(input: {
       return { ok: false, code: "invalid_credentials" };
     }
 
-    const admin = createAdminClient();
     const address = rawClientAddress(await headers());
+    stage = "bot_check";
+    const token = typeof input?.turnstileToken === "string" ? input.turnstileToken : "";
+    if (!(await verifyTurnstile({ token, remoteIp: address, action: STAFF_SIGN_IN_ACTION }))) {
+      return { ok: false, code: "bot_check_failed" };
+    }
+
+    stage = "limits";
+    const admin = createAdminClient();
     const byAddress = await consumeRateLimit(admin, `ssign:ip:${clientHash(addressKey(address))}`, {
       attempts: perAddress,
       windowMinutes,
@@ -71,12 +101,9 @@ export async function signInStaff(input: {
     }
 
     // AC-3: any email can be locked, so a lock says nothing about whether the email has an account.
-    const failKey = `ssign:fail:${staffEmailHash(email)}`;
-    const failLimit = { attempts: failuresPerEmail, windowMinutes };
-    const lock = await rateLimitRetryAfter(admin, failKey, failLimit);
-    if (!lock.ok) {
-      return { ok: false, code: "locked", minutes: retryMinutes(lock.retryAfterSeconds) };
-    }
+    const locks = lockKeys(email, address);
+    const locked = await lockedFor(admin, locks);
+    if (locked !== null) return { ok: false, code: "locked", minutes: locked };
 
     stage = "sign_in";
     const supabase = await createClient();
@@ -85,11 +112,10 @@ export async function signInStaff(input: {
       const code = mapSignInError(error);
       if (code !== "invalid_credentials") return { ok: false, code };
       stage = "count";
-      await consumeRateLimit(admin, failKey, failLimit);
-      const now = await rateLimitRetryAfter(admin, failKey, failLimit);
-      if (now.ok) return { ok: false, code: "invalid_credentials" };
+      for (const lock of locks) await consumeRateLimit(admin, lock.key, lock.limit);
+      const minutes = await lockedFor(admin, locks);
+      if (minutes === null) return { ok: false, code: "invalid_credentials" };
       // This failure locked the email: tell the account, if it is an active staff login.
-      const minutes = retryMinutes(now.retryAfterSeconds);
       after(() => sendLockedEmail(email, locale, minutes).catch((e) => report("locked_email", e)));
       return { ok: false, code: "locked", minutes };
     }
@@ -105,7 +131,21 @@ export async function signInStaff(input: {
   }
 }
 
+type AdminClient = ReturnType<typeof createAdminClient>;
 type UserClient = Awaited<ReturnType<typeof createClient>>;
+
+/** Minutes until sign in opens again, or null when neither counter is over its limit. */
+async function lockedFor(
+  admin: AdminClient,
+  locks: ReturnType<typeof lockKeys>,
+): Promise<number | null> {
+  let seconds = 0;
+  for (const lock of locks) {
+    const state = await rateLimitRetryAfter(admin, lock.key, lock.limit);
+    if (!state.ok) seconds = Math.max(seconds, state.retryAfterSeconds);
+  }
+  return seconds > 0 ? retryMinutes(seconds) : null;
+}
 
 /** AC-9: remembers this browser for the login, and emails the login when it is a new one. */
 async function checkDevice(supabase: UserClient, email: string, locale: AppLocale) {
@@ -137,7 +177,7 @@ async function checkDevice(supabase: UserClient, email: string, locale: AppLocal
   after(async () => {
     try {
       const { browser, system } = describeDevice(userAgent);
-      await sendEmail({
+      await sendStaffEmail(createAdminClient(), {
         to: email,
         email: staffNewDeviceEmail({
           locale,
@@ -155,25 +195,30 @@ async function checkDevice(supabase: UserClient, email: string, locale: AppLocal
   });
 }
 
-/** AC-3: the "sign in locked" email, only for an active staff login. */
+/** AC-3: the "sign in paused" email, only for a staff login with access, at most once a day. */
 async function sendLockedEmail(email: string, locale: AppLocale, minutes: number) {
   const admin = createAdminClient();
   const { data: staff, error } = await admin
     .from("staff_members")
-    .select("user_id, disabled_at")
+    .select("user_id, role, disabled_at, agency:agencies(disabled_at)")
     .eq("email", email)
     .maybeSingle();
   if (error) throw new Error(`Staff lookup failed (${error.code}).`);
-  if (!staff || staff.disabled_at !== null) return;
-  const window = Math.floor(Date.now() / (windowMinutes * 60_000));
-  await sendEmail({
+  if (!staff || !hasEffectiveAccess(staff)) return;
+  const once = await consumeRateLimit(admin, `smail:locked:${staffEmailHash(email)}`, {
+    attempts: platform.staffEmails.lockedPerDay,
+    windowMinutes: 24 * 60,
+  });
+  if (!once.ok) return;
+  const day = new Date().toISOString().slice(0, 10);
+  await sendStaffEmail(admin, {
     to: email,
     email: staffLockedEmail({
       locale,
       minutes,
       resetUrl: `${appOrigin()}${localePath(locale, "/login/forgot")}`,
     }),
-    idempotencyKey: `staff-locked:${staff.user_id}:${window}`,
+    idempotencyKey: `staff-locked:${staff.user_id}:${day}`,
     kind: "staff_locked",
   });
 }

@@ -8,7 +8,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { addressKey, clientHash, rawClientAddress } from "@/lib/bookings/client-address";
 import { consumeRateLimit, retryMinutes } from "@/lib/bookings/rate-limit";
 import { STAFF_PASSWORD_RESET_ACTION, verifyTurnstile } from "@/lib/bookings/turnstile";
-import { sendEmail, staffResetEmail } from "@/lib/email";
+import { staffResetEmail } from "@/lib/email";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { appOrigin, localePath } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -16,6 +16,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { hasEffectiveAccess } from "./access";
 import { PASSWORD_MAX, PASSWORD_MIN } from "./schemas";
 import { normalizeStaffEmail, sleepUntil, staffEmailHash } from "./staff-email";
+import { notifySecurityChange, sendStaffEmail } from "./staff-mail";
 
 // Spec 0023 AC-4 to AC-6: "Forgot password?" for staff. The request answers the same way, after the
 // same time, for every email; the work happens in `after()`. The reset sets the password with the
@@ -131,7 +132,7 @@ async function sendResetLink(email: string, locale: AppLocale) {
   const digest = createHash("sha256").update(hashed).digest("hex").slice(0, 16);
   // The token rides in the fragment: it never reaches a server log (AC-5).
   const resetUrl = `${appOrigin()}${localePath(locale, "/login/reset")}#token=${hashed}`;
-  await sendEmail({
+  await sendStaffEmail(admin, {
     to: email,
     email: staffResetEmail({ locale, resetUrl, minutes: LIMITS.linkMinutes }),
     idempotencyKey: `staff-reset:${staff.user_id}:${digest}`,
@@ -145,6 +146,7 @@ export async function resetStaffPassword(input: {
   token: unknown;
   password: unknown;
   confirm: unknown;
+  locale?: unknown;
 }): Promise<ResetResult> {
   let stage = "check";
   try {
@@ -199,12 +201,39 @@ export async function resetStaffPassword(input: {
       throw new Error(`Setting the password failed (${updateError.code ?? "unknown"}).`);
     }
 
+    // The password is set: from here on the answer is ok. Ending the sessions and the audit entry
+    // (one transaction) get a second try; if both fail, the alert asks the team to end them.
     stage = "record";
-    const { error: recordError } = await admin
-      .schema("api")
-      .rpc("record_password_reset", { p_user_id: userId });
-    if (recordError)
-      throw new Error(`Recording the reset failed (${recordError.code ?? "unknown"}).`);
+    let recordError: { code?: string } | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      ({ error: recordError } = await admin
+        .schema("api")
+        .rpc("record_password_reset", { p_user_id: userId }));
+      if (!recordError) break;
+    }
+    if (recordError) {
+      raiseAlert(
+        "Staff password reset: sessions not ended, audit entry missing",
+        { stage, error: recordError.code ?? "unknown" },
+        "error",
+      );
+    }
+
+    // A reset clears the sign in lock of the email, and tells the login.
+    const email = normalizeStaffEmail(data.user.email);
+    if (email) {
+      stage = "unlock";
+      const { error: clearError } = await admin
+        .schema("api")
+        .rpc("clear_staff_sign_in_lock", { p_email_hash: staffEmailHash(email) });
+      if (clearError) report(stage, new Error(`Clearing the lock failed (${clearError.code}).`));
+      notifySecurityChange({
+        email,
+        userId,
+        change: "password_reset",
+        locale: pageLocale(input?.locale),
+      });
+    }
     return { ok: true };
   } catch (error) {
     report(stage, error);

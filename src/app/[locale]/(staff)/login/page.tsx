@@ -4,6 +4,7 @@ import { StaffFrame } from "@/components/staff/staff-frame";
 import { brand } from "@/config/brand";
 import type { AppLocale } from "@/i18n/routing";
 import { guardStaffPage } from "@/lib/auth/session";
+import { STAFF_SIGN_IN_ACTION, turnstileSiteKey } from "@/lib/bookings/turnstile";
 import { LoginForm } from "./login-form";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -44,7 +45,7 @@ export default async function LoginPage({ params }: Props) {
         <section className="order-1 rounded-card bg-surface p-6 shadow-card md:order-2 md:p-8">
           <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("title")}</h1>
           <p className="mt-2 text-body text-ink-muted">{t("intro", { brand: brandName })}</p>
-          <LoginForm />
+          <LoginForm siteKey={turnstileSiteKey()} turnstileAction={STAFF_SIGN_IN_ACTION} />
           <p className="mt-6 border-t border-ink-muted/20 pt-4 text-small text-ink-muted">
             {t("help", { brand: brandName })}
           </p>

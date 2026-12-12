@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
@@ -22,6 +22,7 @@ type Props = {
 // recovery codes left, and "sign out of all other sessions".
 export function SecuritySettings({ role, twoStepOn, recoveryLeft, recoveryUsed }: Props) {
   const t = useTranslations("security");
+  const locale = useLocale();
   const router = useRouter();
   const hydrated = useHydrated();
   const [pending, setPending] = useState<"off" | "sessions" | null>(null);
@@ -34,7 +35,7 @@ export function SecuritySettings({ role, twoStepOn, recoveryLeft, recoveryUsed }
     setPending("off");
     setNotice(null);
     try {
-      const result = await turnOffTwoStep();
+      const result = await turnOffTwoStep(locale);
       if (result.ok) {
         setNotice({ tone: "success", text: t("turnedOff") });
         router.refresh();

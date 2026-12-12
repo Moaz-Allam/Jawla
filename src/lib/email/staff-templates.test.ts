@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { staffLockedEmail, staffNewDeviceEmail, staffResetEmail } from "./staff-templates";
+import {
+  staffLockedEmail,
+  staffNewDeviceEmail,
+  staffResetEmail,
+  staffSecurityChangedEmail,
+} from "./staff-templates";
 
 // Spec 0023 AC-3, AC-5, AC-9: the staff security emails, in both languages, escaped (rule 11).
 
@@ -53,7 +58,31 @@ describe("staff security emails", () => {
       minutes: 15,
       resetUrl: "https://leal.world/login/forgot",
     });
-    expect(email.text).toContain("paused for 15 minutes");
+    expect(email.text).toContain("for 15 minutes");
     expect(email.text).toContain("https://leal.world/login/forgot");
+  });
+
+  it("the security change email names the change and when, in both languages", () => {
+    for (const locale of ["en", "ar"] as const) {
+      for (const change of ["password_reset", "two_step_off", "recovery_code_used"] as const) {
+        const email = staffSecurityChangedEmail({
+          locale,
+          change,
+          at,
+          resetUrl: "https://leal.world/login/forgot",
+        });
+        expect(email.subject.length).toBeGreaterThan(0);
+        expect(email.text).toContain("https://leal.world/login/forgot");
+        expect(email.text).not.toMatch(/changed\.|\{/);
+      }
+    }
+    expect(
+      staffSecurityChangedEmail({
+        locale: "en",
+        change: "two_step_off",
+        at,
+        resetUrl: "https://x/r",
+      }).text,
+    ).toContain("Two step sign in was turned off");
   });
 });

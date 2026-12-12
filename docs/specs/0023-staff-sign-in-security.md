@@ -34,13 +34,18 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   the value, the autocomplete hints, or what the form sends.
 - **AC-2 (sign in on the server)**: the login form calls a server action, which signs in with
   Supabase Auth and sets the session cookies. It returns the same message for an unknown email and
-  a wrong password (spec 0002 AC-2 unchanged).
-- **AC-3 (lock)**: 5 failed sign ins for one email within 15 minutes lock that email's sign in until
-  the window ends. Any email can be locked, staff or not, so the lock says nothing about whether
-  an account exists. While locked, the form says so and how many minutes are left, and suggests
-  "Forgot password?". One network address gets 30 attempts per 15 minutes. The first lock of a
-  window sends the account, if it is an active staff login, a "sign in locked" email. Limits live in
-  `platform.staffSignIn`.
+  a wrong password (spec 0002 AC-2 unchanged). Review amendment: the form has a Turnstile check
+  (action `staff_sign_in`), checked first. Supabase Auth's per address sign in limit now counts the
+  server's address for every staff member, so scripted guessing must not reach it.
+- **AC-3 (lock)**: 5 failed sign ins for one email from one network address within 15 minutes lock
+  that email's sign in from that address until the window ends (review amendment: so a stranger
+  cannot lock a staff member out of their own network); 50 failed sign ins for one email from all
+  addresses lock it everywhere. A password reset (AC-6) clears both. Any email can be locked, staff
+  or not, so the lock says nothing about whether an account exists. While locked, the form says so
+  and how many minutes are left, and suggests "Forgot password?". One network address gets 30
+  attempts per 15 minutes, which also bounds parallel attempts that pass the lock check together.
+  A lock sends the account, if it is a staff login with access, a "sign in paused" email, at most
+  once a day. Limits live in `platform.staffSignIn`.
   Supabase Auth's own endpoint still takes a password from anyone holding the public key, and
   Supabase's per address limits govern those calls. The lock covers our sign in page; the
   authenticator is what protects admins against a password guessed elsewhere.
@@ -62,17 +67,23 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   writes `staff.password_reset` to the audit log. It **never signs the browser in**. The page then
   sends the staff member to sign in with the new password, and the two step code follows as usual.
   A spent, expired, or wrong token says "This link has expired or was already used" with a link to
-  ask again.
-- **AC-7 (two step for agencies)**: the portal's profile page has a "Two step login" section. Off:
+  ask again. Review amendment: ending the sessions and the audit entry get a second try; if both
+  fail, the page still says the password is set (it is) and an alert asks the team to end them. The
+  reset then clears the email's sign in lock (`api.clear_staff_sign_in_lock`).
+- **AC-7 (two step for agencies)**: the staff "Password and security" page (`/account/password`,
+  linked from the portal and the admin area; review amendment: one page for both roles instead of the
+  portal profile) has a "Two step login" section. Off:
   "Turn on" opens `/account/two-step` to set up an authenticator, the same page admins use, now in
   EN and AR for agencies (admins stay English). On: the agency enters the code after the password at
   every sign in. The database enforces it: `private.current_staff()` returns nothing to a session
   below `aal2` for a login with a verified authenticator, so every agency policy and function refuses
   a password only session, not just the pages. "Turn off" (at `aal2`, agencies only) removes the
   authenticator and the recovery codes in one database call (`api.turn_off_two_step()`), audited as
-  `staff.two_step_disabled`. Admins cannot turn it off.
-- **AC-8 (recovery codes)**: right after setting up an authenticator, and from the profile or
-  account page, staff at `aal2` can create 10 recovery codes (`api.create_recovery_codes()`, which
+  `staff.two_step_disabled`. Admins cannot turn it off. The owner's reset script
+  (`npm run admin:reset-two-step`) serves agency logins too, for an agency that lost its
+  authenticator and its recovery codes.
+- **AC-8 (recovery codes)**: right after setting up an authenticator, and from the Password and
+  security page, staff at `aal2` can create 10 recovery codes (`api.create_recovery_codes()`, which
   replaces older ones and is audited as `staff.recovery_codes_created`). They are shown once, with
   Copy and Download. Only a hash is stored. On the code page, "Use a recovery code" takes one code
   (`api.use_recovery_code(code)`, 5 tries per 15 minutes per login). A right code is spent, and in
@@ -85,12 +96,18 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   an email to that login: when it happened, the browser and system (from the user agent, roughly),
   and what to do if it wasn't them (reset the password, sign out other sessions). The very first
   sign in of a login sends nothing.
-- **AC-10 (sign out other sessions)**: the portal profile page and the admin's account page have
-  "Sign out of all other sessions". `api.end_my_other_sessions()` deletes every other session of the
+- **AC-10 (sign out other sessions)**: the Password and security page has "Sign out of all other
+  sessions". `api.end_my_other_sessions()` deletes every other session of the
   caller (their refresh tokens go with them) and writes `staff.other_sessions_ended`. Other admin
   sessions stop at once (`is_admin()` checks the session row). Other agency pages stop at once
   (`getStaffSession` now asks Supabase Auth for every staff login). A copied agency access token
   still works against the Data API until it expires (at most an hour).
+- **AC-12 (staff email cap and security emails)** (review amendment): every staff email (sign in
+  paused, reset link, new device, security change) goes through `src/lib/auth/staff-mail.ts`, which
+  caps them across all staff at 20 an hour and 60 a day where Resend sends
+  (`platform.staffEmails`), so anyone asking for resets or typing wrong passwords can never use up
+  the free plan's 100 emails a day that booking emails need. A reset, two step login turned off, and
+  a recovery code used each send the login a "security setting changed" email.
 - **AC-11 (no new leaks)**: no message, email, or log says whether an email has an account. Codes,
   tokens, recovery codes, and device ids are never logged or sent to analytics. Every new function
   revokes PUBLIC execute and is pgTAP tested. Every new string is in EN and AR (the admin area stays
@@ -106,16 +123,27 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   - Functions `api.create_recovery_codes()`, `api.recovery_codes_left()`, `api.use_recovery_code(text)`,
     `api.turn_off_two_step()`, `api.end_my_other_sessions()`, `api.note_staff_device(text)` (user
     session) and `api.record_password_reset(uuid)` (service role).
-- **Server**: `src/lib/auth/sign-in-actions.ts` (sign in, lock, new device), `src/lib/auth/reset.ts`
-  and `reset-actions.ts` (forgot, reset), `src/lib/auth/security-actions.ts` (recovery codes, turn
-  off, sign out others). Emails `staffResetEmail`, `staffNewDeviceEmail`, `staffLockedEmail` in
-  `src/lib/email/templates.ts`.
+- **Server**: `src/lib/auth/sign-in-actions.ts` (sign in, lock, new device),
+  `src/lib/auth/reset-actions.ts` (forgot, reset), `src/lib/auth/security-actions.ts` (recovery
+  codes, turn off, sign out others), `src/lib/auth/staff-mail.ts` (the email cap and the security
+  change email). Emails `staffResetEmail`, `staffNewDeviceEmail`, `staffLockedEmail`,
+  `staffSecurityChangedEmail` in `src/lib/email/staff-templates.ts`.
 - **Session**: `getStaffSession` lists factors for every staff login. `needsTwoStep` becomes "below
   aal2 and (admin, or has an authenticator)".
 - **UI**: `PasswordField` (`src/components/ui/password-field.tsx`), the forgot and reset pages, the
-  security section (`src/components/staff/security-settings.tsx`) on the portal profile and the
-  admin account page, recovery code entry on the two step page. `proxy.ts` keeps `/ar/account/two-step`
+  security section (`src/components/staff/security-settings.tsx`) on `/account/password`, recovery code entry on the two step page. `proxy.ts` keeps `/ar/account/two-step`
   in Arabic (admins are sent to English by the page).
+
+## Accepted limits (review, 2026-12-12)
+
+- Parallel wrong passwords that pass the lock check together are each counted, so a burst can
+  overshoot the 5 by a few; the 30 per address limit bounds it.
+- A copied agency access token works against the Data API until it expires (at most an hour), as
+  in AC-10.
+- Logins that signed in before this change get no new device email at their first sign in after
+  it (no known device yet), as for any first sign in.
+- Recovery codes are stored as unsalted SHA-256 hashes of 50 random bits each, spent once and
+  limited to 5 tries per 15 minutes.
 
 ## Out of scope
 

@@ -121,3 +121,35 @@ export function staffLockedEmail(data: StaffLockedEmailData): RenderedEmail {
     text: [intro, notYours, data.resetUrl],
   });
 }
+
+export type StaffSecurityChange = "password_reset" | "two_step_off" | "recovery_code_used";
+
+export type StaffSecurityChangedEmailData = {
+  locale: Locale;
+  change: StaffSecurityChange;
+  at: Date;
+  resetUrl: string;
+};
+
+/** Spec 0023 review: tells the login when its password or two step sign in changed. */
+export function staffSecurityChangedEmail(data: StaffSecurityChangedEmailData): RenderedEmail {
+  const t = translator(data.locale);
+  const brandName = brand.name[data.locale];
+  const subject = t("changed.subject", { brand: brandName });
+  const title = t("changed.title");
+  const what = t(`changed.${data.change}`, { brand: brandName });
+  const detail = t("changed.detail", { when: when(data.at, data.locale) });
+  const yours = t("changed.yours");
+  const notYours = t("changed.notYours", { brand: brandName });
+  return render(data.locale, subject, t("footer", { brand: brandName }), {
+    title,
+    html: [
+      paragraph(what),
+      paragraph(detail),
+      paragraph(yours, true),
+      paragraph(notYours),
+      button(t("changed.button"), data.resetUrl),
+    ],
+    text: [what, detail, "", yours, notYours, data.resetUrl],
+  });
+}

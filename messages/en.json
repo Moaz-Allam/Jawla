@@ -422,7 +422,8 @@
       "unreachable": "We can't reach the sign in service right now. Check your connection and try again in a moment.",
       "unexpected": "We couldn't sign you in just now. Please try again.",
       "locked": "{count, plural, one {Too many wrong passwords for this email. Sign in is paused for {minutes} minute, or reset your password now.} other {Too many wrong passwords for this email. Sign in is paused for {minutes} minutes, or reset your password now.}}",
-      "rate_limited_for": "{count, plural, one {Too many sign in attempts from this network. Try again in {minutes} minute.} other {Too many sign in attempts from this network. Try again in {minutes} minutes.}}"
+      "rate_limited_for": "{count, plural, one {Too many sign in attempts from this network. Try again in {minutes} minute.} other {Too many sign in attempts from this network. Try again in {minutes} minutes.}}",
+      "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again."
     },
     "forgot": "Forgot password?"
   },
@@ -2679,7 +2680,7 @@
       "title": "Reset your password",
       "intro": "Someone asked to reset the password of your {brand} staff account. Use this button to set a new one:",
       "button": "Set a new password",
-      "validity": "{minutes, plural, one {The link works for # minute and only once.} other {The link works for # minutes and only once.}} You'll still enter your authenticator code when you sign in.",
+      "validity": "{minutes, plural, one {The link works for # minute and only once.} other {The link works for # minutes and only once.}} If your account uses an authenticator, you'll still enter its code when you sign in.",
       "ignore": "If you didn't ask for this, ignore this email: your password stays the same."
     },
     "newDevice": {
@@ -2696,8 +2697,19 @@
     "locked": {
       "subject": "Sign in to your {brand} account was paused",
       "title": "Sign in paused",
-      "intro": "{minutes, plural, one {Someone entered a wrong password for your staff account several times, so sign in with this email is paused for # minute.} other {Someone entered a wrong password for your staff account several times, so sign in with this email is paused for # minutes.}}",
+      "intro": "{minutes, plural, one {Someone entered a wrong password for your staff account several times, so we paused sign in from where they tried for # minute.} other {Someone entered a wrong password for your staff account several times, so we paused sign in from where they tried for # minutes.}}",
       "notYours": "If it wasn't you, reset your password to be safe.",
+      "button": "Reset my password"
+    },
+    "changed": {
+      "subject": "A security setting of your {brand} account changed",
+      "title": "Security setting changed",
+      "password_reset": "The password of your {brand} staff account was reset with an emailed link, and every session was signed out.",
+      "two_step_off": "Two step sign in was turned off for your {brand} staff account.",
+      "recovery_code_used": "A recovery code was used to sign in to your {brand} staff account, so its authenticator was removed.",
+      "detail": "When: {when} (Cairo time).",
+      "yours": "If this was you, there's nothing to do.",
+      "notYours": "If it wasn't you, reset your password now and tell the {brand} team.",
       "button": "Reset my password"
     }
   }

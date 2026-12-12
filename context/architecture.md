@@ -128,10 +128,16 @@ commission rate at time of booking.
   `/admin` or `/account/two-step`; the two step page sends an admin on `/ar` to English and keeps an
   agency's language (spec 0023). Staff pages are `noindex` and never session recorded.
 - **Staff sign in security (spec 0023):** sign in runs in a server action
-  (`src/lib/auth/sign-in-actions.ts`), limited per address (`ssign:ip:`) and locked per email after
-  `platform.staffSignIn.failuresPerEmail` wrong passwords in the window (`ssign:fail:<HMAC>`, one
-  email to the owner). Supabase's own Auth endpoint is still reachable directly and is not counted;
-  the authenticator protects admins. "Forgot password?" (`reset-actions.ts`): Turnstile, limits per
+  (`src/lib/auth/sign-in-actions.ts`) behind Turnstile (`staff_sign_in`), limited per address
+  (`ssign:ip:`) and locked per email and address after `platform.staffSignIn.failuresPerEmail`
+  wrong passwords in the window (`ssign:fail:<email HMAC>:<address HMAC>`), and per email
+  everywhere after `failuresAllAddresses` (`ssign:failall:<email HMAC>`); a password reset clears
+  both (`api.clear_staff_sign_in_lock`). The lock emails the staff login itself, at most once a day.
+  Every staff email goes through `src/lib/auth/staff-mail.ts`, capped across all staff
+  (`platform.staffEmails`, `smail:global:hour` and `smail:global:day`) where Resend sends; a reset,
+  two step turned off, or a recovery code used sends a "security setting changed" email. Supabase's
+  own Auth endpoint is still reachable directly and is not counted; the authenticator protects
+  admins. "Forgot password?" (`reset-actions.ts`): Turnstile, limits per
   address and per email, a fixed answer time, and the link (`/login/reset#token=`, Supabase
   `generateLink` recovery) sent in `after()` only to a staff account with access; the reset checks
   the token on a stateless client, sets the password with the secret key, then

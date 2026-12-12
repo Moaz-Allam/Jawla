@@ -32,7 +32,8 @@ export function PasswordField({ label, name, hint, error, id, className = "", ..
       <label htmlFor={fieldId} className="text-small font-semibold text-ink">
         {label}
       </label>
-      <div className="relative">
+      {/* The same direction as the input, so `pe-12` and the button's `end-0` are the same side. */}
+      <div className="relative" dir={input.dir}>
         <input
           id={fieldId}
           name={name}

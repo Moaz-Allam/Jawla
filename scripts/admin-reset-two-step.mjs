@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // `npm run admin:reset-two-step -- --env <env file> --email <email> [--production]`
-// Spec 0011 AC-8: restores an admin who lost their authenticator, run by the owner. Same safety as
-// admin:create: prints the target Supabase host and refuses a non local host unless --production is
-// passed. Refuses an unknown email or a login that is not an admin. Then, in this order: deletes
+// Spec 0011 AC-8: restores an admin who lost their authenticator, run by the owner; spec 0023 AC-7: an
+// agency login too (agencies can turn two step sign in on). Same safety as admin:create: prints the
+// target Supabase host and refuses a non local host unless --production is passed. Refuses an
+// unknown email. Then, in this order: deletes
 // every factor of that user (Supabase Auth admin API), ends every session of that user
 // (api.end_user_sessions), and only after both succeed writes the audit entry
 // `staff.two_step_reset` (api.record_two_step_reset, which also refuses while anything is left).
 // A failure names the step; running it again is safe. The admin sets up a new authenticator at their
-// next sign in. An access token already issued stays valid until it expires (about one hour).
+// next sign in (an agency signs in with the password only). An access token already issued stays valid until it expires (about one hour).
 // Documented exception to the rule 4 lint rules: plain Node cannot load the server-only door.
 
 import { parseArgs } from "node:util";
@@ -55,9 +56,6 @@ export async function resetTwoStep(supabase, email, log = () => {}) {
     .maybeSingle();
   if (lookupError) throw new StepError("find the login", lookupError.code ?? "unknown");
   if (!staff) throw new CliError("not_found", `${email} has no staff login.`);
-  if (staff.role !== "admin") {
-    throw new CliError("not_admin", `${email} is not an admin; two step login is for admins only.`);
-  }
   const userId = staff.user_id;
 
   const { data: listed, error: listError } = await supabase.auth.admin.mfa.listFactors({ userId });

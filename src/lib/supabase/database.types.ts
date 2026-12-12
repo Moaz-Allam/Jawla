@@ -112,6 +112,9 @@ export type Database = {
               "amount_piasters": number,"currency": string,"hold_expires_at": string,"payment_id": string
             }[]
                            },
+"clear_staff_sign_in_lock":
+{ Args: { "p_email_hash": string }; Returns: number
+                           },
 "consume_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },

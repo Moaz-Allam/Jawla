@@ -20,6 +20,11 @@
 --                                    signed in before (AC-9).
 --   api.record_password_reset(uuid)  service role: after the reset sets a password, clears the
 --                                    password mark, ends every session, and audits (AC-6).
+--   api.clear_staff_sign_in_lock(text) service role: a finished reset clears that email's sign in
+--                                    lock (review fix).
+--   private.current_factor_since()   recovery codes count only when made after the current
+--                                    authenticator (review fix).
+--   private.assert_admin_login()     the owner's two step reset script serves agency logins too.
 --
 -- Factors and sessions live in Supabase Auth's own tables (auth.mfa_factors, auth.sessions). Deleting
 -- their rows is how api.end_user_sessions (spec 0011) already ends sessions; a session's refresh
@@ -165,6 +170,20 @@ create table private.staff_recovery_codes (
 alter table private.staff_recovery_codes enable row level security;
 revoke all on private.staff_recovery_codes from public, anon, authenticated, service_role;
 
+-- Codes made before the current authenticator was set up never work (review fix): after an owner
+-- reset or a turn off and a new setup, codes someone else may have saved are dead.
+create function private.current_factor_since(p_user_id uuid)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(max(f.created_at), 'infinity'::timestamptz)
+  from auth.mfa_factors f
+  where f.user_id = p_user_id and f.status::text = 'verified';
+$$;
+
 create function api.create_recovery_codes()
 returns setof text
 language plpgsql
@@ -208,6 +227,7 @@ begin
   return (
     select count(*)::integer from private.staff_recovery_codes c
     where c.user_id = v_staff.user_id and c.used_at is null
+      and c.created_at >= private.current_factor_since(v_staff.user_id)
   );
 end;
 $$;
@@ -244,6 +264,7 @@ begin
   update private.staff_recovery_codes c set used_at = now()
     where c.user_id = v_staff.user_id
       and c.used_at is null
+      and c.created_at >= private.current_factor_since(v_staff.user_id)
       and c.code_hash = private.recovery_code_hash(v_staff.user_id, v_code);
   if not found then
     return 'wrong';
@@ -409,8 +430,53 @@ begin
 end;
 $$;
 
+-- ============================================================================ review fixes
+-- A finished password reset clears the sign in lock of that email (every address), so a lock can't
+-- keep the account's owner out after they prove the email is theirs. Service role only; the keys are
+-- HMACs of the email (`ssign:fail:<email>:<address>`, `ssign:failall:<email>`).
+create function api.clear_staff_sign_in_lock(p_email_hash text)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_count integer;
+begin
+  if p_email_hash is null or p_email_hash !~ '^[0-9a-f]{64}$' then
+    raise exception using message = 'invalid_key', detail = 'Pass the email hash.';
+  end if;
+  delete from public.rate_limits r
+    where r.key = 'ssign:failall:' || p_email_hash
+       or r.key like 'ssign:fail:' || p_email_hash || ':%';
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+-- The owner's two step reset (`npm run admin:reset-two-step`, spec 0011 AC-8) now serves agency
+-- logins too (spec 0023 AC-7: an agency whose authenticator someone else set up gets it back).
+create or replace function private.assert_admin_login(p_user_id uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text;
+begin
+  select s.role into v_role from public.staff_members s where s.user_id = p_user_id;
+  if v_role is null then
+    raise exception using message = 'not_found', detail = 'No staff login with this id.';
+  end if;
+end;
+$$;
+
 -- ============================================================================ function privileges
 revoke all on function
+  private.current_factor_since(uuid),
+  api.clear_staff_sign_in_lock(text),
   private.two_step_staff(),
   private.recovery_code_hash(uuid, text),
   private.new_recovery_code(),
@@ -431,4 +497,5 @@ grant execute on function
   api.end_my_other_sessions(),
   api.note_staff_device(text)
   to authenticated;
-grant execute on function api.record_password_reset(uuid) to service_role;
+grant execute on function api.record_password_reset(uuid), api.clear_staff_sign_in_lock(text)
+  to service_role;

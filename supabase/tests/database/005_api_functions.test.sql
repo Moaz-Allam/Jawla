@@ -42,6 +42,7 @@ select is(
     'checkout_payment_session(p_payment_id uuid, p_session_id text, p_checkout_url text): service_role',
     'checkout_save_details(p_booking_id uuid, p_email text, p_phone text, p_nationality text, p_travelers jsonb): service_role',
     'checkout_start_payment(p_booking_id uuid, p_provider text, p_max_attempts integer, p_hold_minutes integer, p_min_window_minutes integer): service_role',
+    'clear_staff_sign_in_lock(p_email_hash text): service_role',
     'consume_rate_limit(p_key text, p_max integer, p_window_seconds integer): service_role',
     'create_recovery_codes(): authenticated',
     'delete_my_account(): authenticated',

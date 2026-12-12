@@ -69,8 +69,19 @@ export const platform = {
    */
   staffSignIn: {
     failuresPerEmail: 5,
+    failuresAllAddresses: 50,
     perAddress: 30,
     windowMinutes: 15,
+  },
+  /**
+   * A cap on every staff email sent through Resend (spec 0023 review: the locked, reset, new device,
+   * and security change emails must never use up the free plan's 100 emails a day that booking
+   * emails need), and at most one "sign in paused" email a login a day.
+   */
+  staffEmails: {
+    perHour: 20,
+    perDay: 60,
+    lockedPerDay: 1,
   },
   /**
    * "Forgot password?" for staff (spec 0023 AC-4, AC-5): requests per address and per email in an

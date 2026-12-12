@@ -227,13 +227,14 @@ select throws_ok(
   $$ select api.end_user_sessions('00000000-0000-4000-8000-0000000110c1') $$,
   'not_found', 'a user without a staff row is refused'
 );
-select throws_ok(
-  $$ select api.end_user_sessions('00000000-0000-4000-8000-0000000110b1') $$,
-  'not_admin', 'an agency login is refused'
+-- Spec 0023 AC-7: agencies can have an authenticator too, so the owner can reset an agency login.
+select is(
+  (select api.end_user_sessions('00000000-0000-4000-8000-0000000110b1')), 0,
+  'an agency login can be reset too (spec 0023): no session to end here'
 );
-select throws_ok(
-  $$ select api.record_two_step_reset('00000000-0000-4000-8000-0000000110b1', 1, 1) $$,
-  'not_admin', 'no reset entry for an agency login'
+select lives_ok(
+  $$ select api.record_two_step_reset('00000000-0000-4000-8000-0000000110b1', 1, 0) $$,
+  'a reset entry for an agency login once nothing is left (spec 0023)'
 );
 select throws_ok(
   $$ select api.record_two_step_reset('00000000-0000-4000-8000-0000000110a3', 1, 2) $$,

@@ -123,7 +123,7 @@ export function TwoStepForm({
     setPending(true);
     setProblem(null);
     try {
-      const result = await spendRecoveryCode(code);
+      const result = await spendRecoveryCode(code, locale);
       if (!result.ok) {
         return setProblem(
           result.code === "wrong"

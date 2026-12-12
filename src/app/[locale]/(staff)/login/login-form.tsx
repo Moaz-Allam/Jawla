@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useState, useTransition } from "react";
+import { TurnstileWidget } from "@/components/checkout/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -16,9 +17,18 @@ type SignInFailure = Extract<StaffSignInResult, { ok: false }>;
 
 // Spec 0023 AC-1 to AC-3: sign in runs on the server, so failed attempts count per email and lock
 // it for a while. The server then routes by role from /staff.
-export function LoginForm() {
+export function LoginForm({
+  siteKey,
+  turnstileAction,
+}: {
+  siteKey: string | null;
+  /** From the server page: the Turnstile module is server only. */
+  turnstileAction: string;
+}) {
   const t = useTranslations("login");
   const locale = useLocale() as AppLocale;
+  const [token, setToken] = useState("");
+  const [resetKey, setResetKey] = useState(0);
   const [error, setError] = useState<SignInFailure | null>(null);
   const [pending, startTransition] = useTransition();
   const ready = useHydrated();
@@ -33,10 +43,16 @@ export function LoginForm() {
     setError(null);
 
     startTransition(async () => {
-      const result: StaffSignInResult = await signInStaff({ email, password, locale }).catch(
-        () => ({ ok: false, code: "unreachable" }) as const,
-      );
+      const result: StaffSignInResult = await signInStaff({
+        email,
+        password,
+        turnstileToken: token,
+        locale,
+      }).catch(() => ({ ok: false, code: "unreachable" }) as const);
       if (!result.ok) {
+        // A Turnstile token works once: the next attempt gets a fresh one.
+        setToken("");
+        setResetKey((key) => key + 1);
         setError(result);
         return;
       }
@@ -75,9 +91,18 @@ export function LoginForm() {
           {t("forgot")}
         </Link>
       </div>
+      {siteKey && (
+        <TurnstileWidget
+          siteKey={siteKey}
+          action={turnstileAction}
+          locale={locale}
+          onToken={setToken}
+          resetKey={resetKey}
+        />
+      )}
       <Button
         type="submit"
-        disabled={!ready}
+        disabled={!ready || (Boolean(siteKey) && token === "")}
         pending={pending}
         pendingLabel={t("submitting")}
         className="mt-2"

@@ -2,10 +2,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { localSql } from "./support/db";
-import { enterTwoStepCode, expectPath, freshAgencyLogin, pageAlert, signIn } from "./support/staff";
+import {
+  enterTwoStepCode,
+  expectPath,
+  freshAgencyLogin,
+  pageAlert,
+  signIn,
+  submitStaffLogin,
+} from "./support/staff";
 import { visitorAddress } from "./support/trips";
 
-// Spec 0023 journeys at 390px: show password, the per email lock, forgot and reset password, two
+// Spec 0023 journeys at 390px: show password, the lock (per email and address), forgot and reset password, two
 // step sign in for agencies with recovery codes, the new device email, and signing out other
 // sessions. Each journey uses its own fresh agency login.
 
@@ -43,7 +50,14 @@ async function newPhone(browser: Browser): Promise<Page> {
 async function submitLogin(page: Page, email: string, password: string) {
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
-  await page.locator('form:has(input[name="password"]) button[type="submit"]').click();
+  await submitStaffLogin(page);
+}
+
+/** The lock counts in fixed 15 minute windows: never start a lock journey right before one ends. */
+async function awayFromWindowEdge(page: Page) {
+  const windowMs = 15 * 60_000;
+  const left = windowMs - (Date.now() % windowMs);
+  if (left < 120_000) await page.waitForTimeout(left + 2_000);
 }
 
 test("the password can be shown, and the sign in page links to a reset (AC-1, AC-4)", async ({
@@ -64,11 +78,13 @@ test("the password can be shown, and the sign in page links to a reset (AC-1, AC
   await expectPath(page, "/ar/login/forgot");
 });
 
-test("five wrong passwords pause sign in for that email and send one email (AC-3)", async ({
+test("five wrong passwords pause sign in for that email from that network and send one email (AC-3)", async ({
   browser,
 }) => {
+  test.setTimeout(240_000);
   const agency = await freshAgencyLogin("lock");
   const page = await newPhone(browser);
+  await awayFromWindowEdge(page);
   await page.goto("/login");
   for (let attempt = 1; attempt <= 4; attempt++) {
     await submitLogin(page, agency.email, `wrong-${attempt}-passphrase`);
@@ -78,13 +94,15 @@ test("five wrong passwords pause sign in for that email and send one email (AC-3
   }
   await submitLogin(page, agency.email, "wrong-5-passphrase");
   await expect(pageAlert(page)).toContainText("Too many wrong passwords for this email.");
-  // The right password is refused too while the email is paused, from any network.
-  const other = await newPhone(browser);
-  await other.goto("/login");
-  await submitLogin(other, agency.email, agency.password);
-  await expect(pageAlert(other)).toContainText("Too many wrong passwords for this email.");
-  await expectPath(other, "/login");
+  // The right password is refused too from that network while the email is paused.
+  await submitLogin(page, agency.email, agency.password);
+  await expect(pageAlert(page)).toContainText("Too many wrong passwords for this email.");
+  await expectPath(page, "/login");
   await expect.poll(() => outboxTo(agency.email, "staff_locked").length).toBe(1);
+  // Wrong passwords from elsewhere never lock the staff member out of their own network.
+  const own = await newPhone(browser);
+  await signIn(own, agency.email, agency.password);
+  await expectPath(own, "/portal");
 });
 
 test("forgot password sends a link that sets a new password and never signs in (AC-4 to AC-6)", async ({
@@ -103,7 +121,8 @@ test("forgot password sends a link that sets a new password and never signs in (
   // The same answer for an email with no account, and nothing is sent to it.
   const nobody = await newPhone(browser);
   await nobody.goto("/login/forgot");
-  await nobody.locator('input[name="email"]').fill(`nobody-${Date.now()}@leal.local`);
+  const nobodyEmail = `nobody-${Date.now()}@leal.local`;
+  await nobody.locator('input[name="email"]').fill(nobodyEmail);
   const sendNobody = nobody.getByRole("button", { name: "Send reset link" });
   await expect(sendNobody).toBeEnabled({ timeout: 20_000 });
   await sendNobody.click();
@@ -112,6 +131,7 @@ test("forgot password sends a link that sets a new password and never signs in (
   );
 
   await expect.poll(() => outboxTo(agency.email, "staff_password_reset").length).toBe(1);
+  expect(outboxTo(nobodyEmail, "staff_password_reset")).toHaveLength(0);
   const email = outboxTo(agency.email, "staff_password_reset")[0]!;
   const link = /https?:\/\/[^\s"]+(\/ar\/login\/reset#token=[0-9a-f]+)/.exec(email.text)?.[1];
   expect(link).toBeTruthy();
@@ -132,6 +152,7 @@ test("forgot password sends a link that sets a new password and never signs in (
   await reset.goto("/ar/portal");
   await expectPath(reset, "/ar/login");
   await expect.poll(() => auditCount("staff.password_reset", agency.userId)).toBe(1);
+  await expect.poll(() => outboxTo(agency.email, "staff_security_changed").length).toBe(1);
 
   // The link works once.
   const again = await newPhone(browser);
@@ -215,6 +236,8 @@ test("an agency turns on two step sign in, uses a recovery code, and turns it of
   await second.getByRole("button", { name: "Turn off" }).click();
   await expect(second.getByText("Two step sign in is off.")).toBeVisible();
   await expect.poll(() => auditCount("staff.two_step_disabled", agency.userId)).toBe(1);
+  // The recovery code and turning it off each emailed the login.
+  await expect.poll(() => outboxTo(agency.email, "staff_security_changed").length).toBe(2);
   await second.reload();
   await expect(second.getByTestId("two-step-status")).toHaveText(/^Off\./);
 });
@@ -233,7 +256,9 @@ test("sign out of all other sessions (AC-10)", async ({ browser }) => {
     second.getByRole("status").filter({ hasText: "تم تسجيل الخروج من جلسة أخرى واحدة." }),
   ).toBeVisible();
   await expect.poll(() => auditCount("staff.other_sessions_ended", agency.userId)).toBe(1);
-  // This device stays signed in.
+  // This device stays signed in; the other one is signed out.
   await second.goto("/ar/portal");
   await expectPath(second, "/ar/portal");
+  await first.goto("/ar/portal");
+  await expectPath(first, "/ar/login");
 });

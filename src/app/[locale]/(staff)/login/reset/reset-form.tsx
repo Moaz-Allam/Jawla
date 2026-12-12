@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -15,6 +15,7 @@ type Failure = Extract<ResetResult, { ok: false }>;
 // not left on screen or in a shared link.
 export function ResetForm() {
   const t = useTranslations("staffReset.reset");
+  const locale = useLocale();
   // undefined: not read yet; null: no token in the link.
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [pending, setPending] = useState(false);
@@ -48,7 +49,7 @@ export function ResetForm() {
     }
     setPending(true);
     try {
-      const result = await resetStaffPassword({ token, password, confirm });
+      const result = await resetStaffPassword({ token, password, confirm, locale });
       if (result.ok) setDone(true);
       else setError(result);
     } catch {

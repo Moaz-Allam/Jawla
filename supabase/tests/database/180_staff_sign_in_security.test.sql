@@ -3,7 +3,7 @@
 -- codes, AC-9 known devices, AC-10 sign out of all other sessions, AC-11 grants.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(66);
+select plan(77);
 
 -- Fixtures, written as the database owner with no JWT (system context).
 insert into auth.users (id, email, aud, role) values
@@ -223,6 +223,46 @@ select results_eq(
   $$ values ('system'::text, '{"sessions_ended": 2}'::jsonb) $$,
   'the reset is audited'
 );
+
+-- ---------------------------------------------------------------- review fixes
+select ok(has_function_privilege('service_role', 'api.clear_staff_sign_in_lock(text)', 'execute'), 'the secret key clears a sign in lock');
+select ok(not has_function_privilege('authenticated', 'api.clear_staff_sign_in_lock(text)', 'execute'), 'signed in users cannot clear a lock');
+select ok(not has_function_privilege('anon', 'api.clear_staff_sign_in_lock(text)', 'execute'), 'visitors cannot clear a lock');
+select ok(not has_function_privilege('authenticated', 'private.current_factor_since(uuid)', 'execute'), 'the factor helper is internal');
+
+insert into public.rate_limits (key, window_start, count) values
+  ('ssign:fail:' || repeat('1', 64) || ':addr1', now(), 5),
+  ('ssign:fail:' || repeat('1', 64) || ':addr2', now(), 2),
+  ('ssign:failall:' || repeat('1', 64), now(), 7),
+  ('ssign:fail:' || repeat('2', 64) || ':addr1', now(), 5),
+  ('ssign:ip:addr1', now(), 9);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select is(api.clear_staff_sign_in_lock(repeat('1', 64)), 3, 'a reset clears that email''s lock on every address');
+select throws_ok($$ select api.clear_staff_sign_in_lock('ssign:%') $$, 'invalid_key', 'only an email hash is accepted');
+reset role;
+select is(
+  (select count(*)::int from public.rate_limits where key in ('ssign:fail:' || repeat('2', 64) || ':addr1', 'ssign:ip:addr1')),
+  2, 'other emails and the address limit are kept'
+);
+
+-- Codes made before the current authenticator never work: agency C turned two step off above, an
+-- old code is still stored, then C sets up a new authenticator.
+insert into private.staff_recovery_codes (user_id, code_hash, created_at) values
+  ('00000000-0000-4000-8000-0000000180c1',
+   private.recovery_code_hash('00000000-0000-4000-8000-0000000180c1', 'cccccccccc'),
+   now() - interval '1 hour');
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret) values
+  ('f0000000-0000-4000-8000-0000000180c2', '00000000-0000-4000-8000-0000000180c1', 'C2', 'totp', 'verified', now(), now(), 'JBSWY3DPEHPK3PXE');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1","session_id":"e0000000-0000-4000-8000-0000000180c1"}', true);
+set local role authenticated;
+select is(api.use_recovery_code('ccccc-ccccc'), 'wrong', 'a code from before the new authenticator is refused');
+reset role;
+select is((select count(*)::int from auth.mfa_factors where user_id = '00000000-0000-4000-8000-0000000180c1'), 1, 'the new authenticator stays');
+
+-- The owner's two step reset serves agency logins too.
+select lives_ok($$ select private.assert_admin_login('00000000-0000-4000-8000-0000000180c1') $$, 'an agency login can be reset by the owner');
+select throws_ok($$ select private.assert_admin_login('00000000-0000-4000-8000-0000000180e1') $$, 'not_found', 'a user without a staff login cannot');
 
 select * from finish();
 rollback;

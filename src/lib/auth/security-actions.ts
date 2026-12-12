@@ -1,9 +1,15 @@
 "use server";
 
+import type { AppLocale } from "@/i18n/routing";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { logger } from "@/lib/observability/logger";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "./session";
+import { notifySecurityChange } from "./staff-mail";
+
+function pageLocale(value: unknown): AppLocale {
+  return value === "ar" ? "ar" : "en";
+}
 
 // Spec 0023 AC-7, AC-8, AC-10: the staff security settings. Each checks the caller's staff row first
 // (requireStaff), then calls one database function with the staff member's own session, which checks
@@ -37,6 +43,7 @@ function formatRecoveryCode(code: string): string {
  */
 export async function spendRecoveryCode(
   code: unknown,
+  locale?: unknown,
 ): Promise<{ ok: true } | { ok: false; code: "wrong" | "rate_limited" | "unexpected" }> {
   const value = typeof code === "string" ? code.slice(0, 64) : "";
   const supabase = await createClient();
@@ -45,13 +52,26 @@ export async function spendRecoveryCode(
     logger.warn("Using a recovery code failed", { code: error.code ?? "unknown" });
     return { ok: false, code: "unexpected" };
   }
-  if (data === "ok") return { ok: true };
+  if (data === "ok") {
+    const { data: claims } = await supabase.auth.getClaims();
+    const email = claims?.claims.email;
+    const userId = claims?.claims.sub;
+    if (typeof email === "string" && typeof userId === "string") {
+      notifySecurityChange({
+        email,
+        userId,
+        change: "recovery_code_used",
+        locale: pageLocale(locale),
+      });
+    }
+    return { ok: true };
+  }
   if (data === "rate_limited") return { ok: false, code: "rate_limited" };
   return { ok: false, code: "wrong" };
 }
 
 /** AC-7: agencies only (admins keep two step login). */
-export async function turnOffTwoStep(): Promise<ActionResult> {
+export async function turnOffTwoStep(locale?: unknown): Promise<ActionResult> {
   const guard = await requireStaff({ role: "agency" });
   if (!guard.ok) return guard;
   const { error } = await guard.supabase.schema("api").rpc("turn_off_two_step");
@@ -59,6 +79,12 @@ export async function turnOffTwoStep(): Promise<ActionResult> {
     logger.warn("Turning two step login off failed", { code: error.code ?? "unknown" });
     return fail(refused(error.code));
   }
+  notifySecurityChange({
+    email: guard.staff.email,
+    userId: guard.staff.userId,
+    change: "two_step_off",
+    locale: pageLocale(locale),
+  });
   return ok(undefined);
 }
 
