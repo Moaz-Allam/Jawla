@@ -1021,6 +1021,15 @@ in `project-overview.md` §6).*
   them at any time from a list on the bookings page; 20 drafts per agency), plus the minor items.
   Open: Arabic text of the reused admin editor (English fallback); an admin alert when a verified
   agency renames itself; a scheduled sweep of unused trip uploads; rate limits on agency writes.
+- **2026-12-12, Sentry clean up** (owner: "fix all of the open Jawla errors in Sentry"): every open
+  issue was from `next dev` on the owner's machine, none from production. JAWLA-5 ("The destination
+  stream closed early", POST `/admin/trips/[id]`): deleting a draft re-rendered the deleted trip's
+  page while the panel's client navigation cut the response off; `deleteTrip` now redirects to the
+  caller's trip list (`/admin/trips` or `/portal/trips`) itself. JAWLA-3 (Turbopack dev hot reload
+  "No link element found for chunk ….css"): ignored by the browser Sentry client
+  (`sentryIgnoreErrors` in `sentry.shared.ts`). JAWLA-N and JAWLA-P (`reserveButton is not
+  defined`): an unsaved local edit from 2026-12-05, already gone from the tree. PR #48 merged
+  2026-12-12 (CI green, no migration); all four issues resolved in Sentry.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
