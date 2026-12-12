@@ -76,6 +76,7 @@ const GUARD_CODES = new Set([
   "reviews_off",
   "booking_not_reviewable",
   "review_window_closed",
+  "review_limit",
   "invalid_rating",
   "invalid_comment",
   "contact_details",

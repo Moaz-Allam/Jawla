@@ -9,7 +9,7 @@
 -- and nothing at all while the reviews switch is off.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(101);
+select plan(131);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role, raw_app_meta_data, email_confirmed_at, created_at) values
@@ -42,6 +42,9 @@ from public.destinations d,
 where d.slug = 'dahab';
 
 set local session_replication_role = replica;
+-- Trip 170 is public; trip 171 stays a draft (the public reads skip it).
+update public.trips set status = 'published', first_published_at = now(), published_at = now()
+where id = 'c0000000-0000-4000-8000-000000000170';
 insert into public.departures (id, trip_id, departs_at, allocated_seats) values
   ('f0000000-0000-4000-8000-000000000170', 'c0000000-0000-4000-8000-000000000170', now() - interval '3 days', 40),
   ('f0000000-0000-4000-8000-000000000171', 'c0000000-0000-4000-8000-000000000170', now() + interval '10 days', 40),
@@ -106,6 +109,12 @@ select ok(
     and not has_function_privilege('authenticated', 'api.review_for_booking(uuid)', 'execute')
     and not has_function_privilege('anon', 'api.due_review_requests(integer)', 'execute'),
   'the traveller writers, the booking read, and the request functions are service role only'
+);
+select ok(
+  has_function_privilege('service_role', 'api.review_booking_reference(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'api.review_booking_reference(uuid)', 'execute')
+    and not has_function_privilege('anon', 'api.review_booking_reference(uuid)', 'execute'),
+  'only the server finds a review''s booking (an agency never learns which booking wrote a review)'
 );
 select ok(
   has_function_privilege('anon', 'api.trip_ratings(uuid[])', 'execute')
@@ -241,6 +250,18 @@ select throws_ok(
 );
 reset role;
 select is((select count(*)::int from public.reviews), 0, 'no refused attempt left a review');
+select ok(private.has_contact_details('Call 0100' || chr(8203) || '123' || chr(8203) || '4567 any time'),
+  'zero width spaces cannot split a phone number');
+select ok(private.has_contact_details('Write to mona at gmail dot com for tips'),
+  'a spelled out email service is caught');
+select ok(private.has_contact_details('Book at RED-SEA.TRAVEL instead'),
+  'a domain in capitals, with a travel ending, is caught');
+select ok(private.has_contact_details('Call (+20) 100-123-4567 for tips'),
+  'a phone number with brackets and dashes is caught');
+select ok(not private.has_contact_details('We went on 12/11/2026 and again on 11.12.2026, 10 people.'),
+  'dates are not phone numbers');
+select ok(not private.has_contact_details('It was amazing.Me and my wife loved it, 5 stars.'),
+  'a missing space after a full stop is not a domain');
 
 -- ================================================================ traveller writers: writing
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -413,6 +434,14 @@ select throws_ok(
   format($$ select api.admin_hide_review(%L, 'Off topic') $$, (select id from ids where name = 'r01')),
   '42501', null, 'an agency cannot hide a review'
 );
+select throws_ok(
+  format($$ select api.admin_restore_review(%L) $$, (select id from ids where name = 'r01')),
+  '42501', null, 'an agency cannot restore a review'
+);
+select throws_ok(
+  format($$ select api.admin_hide_review_reply(%L, 'Off topic') $$, (select id from ids where name = 'r01')),
+  '42501', null, 'an agency cannot hide a reply'
+);
 reset role;
 select results_eq(
   $$ select body, status, agency_id, edited_at is not null
@@ -427,6 +456,13 @@ select is(
       and l.entity_id = (select id::text from ids where name = 'r01')),
   2, 'each reply save is audited as the agency'
 );
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000170d2","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
+select throws_ok(
+  format($$ select api.delete_review_reply(%L) $$, (select id from ids where name = 'r01')),
+  'P0001', 'not_found', 'an agency cannot delete another agency''s reply'
+);
+reset role;
 
 -- ================================================================ admins hide and restore
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000170c1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000170c1","amr":[{"method":"password","timestamp":1764460800},{"method":"totp","timestamp":1764460800}]}', true);
@@ -500,6 +536,12 @@ select throws_ok(
   format($$ select api.save_review_reply(%L, 'Trying to change the hidden reply.') $$, (select id from ids where name = 'r01')),
   'P0001', 'reply_hidden', 'an agency cannot change a reply an admin hid'
 );
+select throws_ok(
+  format($$ select api.delete_review_reply(%L) $$, (select id from ids where name = 'r01')),
+  'P0001', 'reply_hidden', 'an agency cannot delete a reply an admin hid'
+);
+select is((select count(*)::int from api.my_agency_reviews(false, 50, 0)), 1,
+  'a hidden review leaves the agency''s list');
 select is(
   (select reply_status from api.my_agency_reviews(false, 50, 0) where id = (select id from ids where name = 'r01')),
   'HIDDEN', 'the agency sees that its reply was hidden'
@@ -529,9 +571,16 @@ select results_eq(
 );
 select results_eq(
   $$ select trip_title, trip_slug, trip_public from api.reviews_of_agency('a0000000-0000-4000-8000-000000000171', 10, 0) $$,
-  $$ values ('Trip 171'::text, 'trip-171'::text, false) $$,
-  'the agency page lists its reviews with each trip, and whether the trip is public'
+  $$ values ('Trip 171'::text, null::text, false) $$,
+  'the agency page lists its reviews with each trip, and never a hidden trip''s web address'
 );
+select is((select count(*)::int from api.trip_reviews('c0000000-0000-4000-8000-000000000171', 10, 0)), 0,
+  'a trip the public cannot see lists no reviews');
+select is((select count(*)::int from api.trip_ratings(array['c0000000-0000-4000-8000-000000000171'::uuid])), 0,
+  'and has no rating');
+select is(
+  (select count(*)::int from api.trip_ratings(array_fill('c0000000-0000-4000-8000-000000000170'::uuid, array[101]))),
+  0, 'more than 100 trips at once read nothing');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000170c1","role":"authenticated","aal":"aal2","session_id":"00000000-0000-4000-8000-0000000170c1","amr":[{"method":"password","timestamp":1764460800},{"method":"totp","timestamp":1764460800}]}', true);
@@ -572,6 +621,25 @@ select is(
   'the list pages'
 );
 reset role;
+set local session_replication_role = replica;
+update public.agencies set disabled_at = now(), disabled_reason = 'Test'
+where id = 'a0000000-0000-4000-8000-000000000170';
+set local session_replication_role = origin;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+set local role anon;
+select is((select count(*)::int from api.trip_ratings(array['c0000000-0000-4000-8000-000000000170'::uuid])), 0,
+  'a disabled agency''s trips have no rating');
+select is((select count(*)::int from api.trip_reviews('c0000000-0000-4000-8000-000000000170', 10, 0)), 0,
+  'nor any reviews listed');
+select is((select count(*)::int from api.ratings_of_agencies(array['a0000000-0000-4000-8000-000000000170'::uuid])), 0,
+  'nor an agency rating');
+select is((select count(*)::int from api.reviews_of_agency('a0000000-0000-4000-8000-000000000170', 10, 0)), 0,
+  'nor an agency page list');
+reset role;
+set local session_replication_role = replica;
+update public.agencies set disabled_at = null, disabled_reason = null
+where id = 'a0000000-0000-4000-8000-000000000170';
+set local session_replication_role = origin;
 
 -- ================================================================ the booking page and My bookings
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -598,6 +666,8 @@ select results_eq(
   $$ values (false) $$,
   'past the 90 days, nothing can be written'
 );
+select is(api.review_booking_reference((select id from ids where name = 'r01')), 'BK-R70001',
+  'the team''s alert for a reply finds the review''s booking');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000170a2","role":"authenticated","amr":[{"method":"otp","timestamp":1764460800}]}', true);
@@ -624,6 +694,60 @@ select results_eq(
 select is(api.mark_review_request_sent('b0000000-0000-4000-8000-000000017007'), true, 'the request is marked sent');
 select is(api.mark_review_request_sent('b0000000-0000-4000-8000-000000017007'), false, 'marking it again changes nothing');
 select is((select count(*)::int from api.due_review_requests(50)), 0, 'a sent request is never due again');
+reset role;
+
+-- ================================================================ an agency deletes its reply; 3 reviews per booking at most
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+insert into ids select 'r07', review_id from api.save_review_by_token(
+  'b0000000-0000-4000-8000-000000017007', 'link', 4, 'First try: a fine day out.');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000170d1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
+select lives_ok(
+  format($$ select api.save_review_reply(%L, 'Thank you, Omar.') $$, (select id from ids where name = 'r07')),
+  'the agency replies to the new review'
+);
+select lives_ok(
+  format($$ select api.delete_review_reply(%L) $$, (select id from ids where name = 'r07')),
+  'the agency deletes its own reply'
+);
+reset role;
+select ok(
+  exists (
+    select 1 from public.audit_log l
+    where l.action = 'review_reply.deleted' and l.actor_role = 'agency'
+      and l.entity_id = (select id::text from ids where name = 'r07')
+      and l.old_value ->> 'status' = 'PUBLISHED' and l.new_value is null
+  ),
+  'deleting a reply is audited as the agency'
+);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select lives_ok(
+  $$ select api.delete_review_by_token('b0000000-0000-4000-8000-000000017007', 'link') $$,
+  'the first review is deleted'
+);
+select lives_ok(
+  $$ select * from api.save_review_by_token('b0000000-0000-4000-8000-000000017007', 'link', 4, 'Second try: a fine day out.') $$,
+  'a second review is written'
+);
+select lives_ok(
+  $$ select api.delete_review_by_token('b0000000-0000-4000-8000-000000017007', 'link') $$,
+  'and deleted'
+);
+select lives_ok(
+  $$ select * from api.save_review_by_token('b0000000-0000-4000-8000-000000017007', 'link', 4, 'Third try: a fine day out.') $$,
+  'a third review is written'
+);
+select lives_ok(
+  $$ select api.delete_review_by_token('b0000000-0000-4000-8000-000000017007', 'link') $$,
+  'and deleted'
+);
+select throws_ok(
+  $$ select * from api.save_review_by_token('b0000000-0000-4000-8000-000000017007', 'link', 4, 'Fourth try: a fine day out.') $$,
+  'P0001', 'review_limit', 'a booking has at most 3 reviews in all, deleted ones included (no post and delete loop)'
+);
 reset role;
 
 -- ================================================================ the switch hides everything
@@ -673,6 +797,15 @@ select lives_ok(
 reset role;
 select is((select count(*)::int from public.review_replies where review_id = (select id from ids where name = 'r01')), 0,
   'the reply goes with its review');
+select ok(
+  exists (
+    select 1 from public.audit_log l
+    where l.action = 'review_reply.deleted' and l.actor_role = 'tourist'
+      and l.entity_id = (select id::text from ids where name = 'r01')
+      and (l.old_value ->> 'with_review')::boolean
+  ),
+  'the reply removed with its review is audited'
+);
 select ok(
   not exists (
     select 1 from public.audit_log l

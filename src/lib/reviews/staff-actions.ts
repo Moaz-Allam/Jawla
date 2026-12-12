@@ -4,9 +4,13 @@ import { revalidatePath } from "next/cache";
 import { fail } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin, requireStaff } from "@/lib/auth/session";
+import { sendOpsAlert } from "@/lib/bookings/notifications";
 import { type DbError, dbError } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { captureServerEvent } from "@/lib/observability/server-analytics";
+import { appOrigin } from "@/lib/site";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { cairoDay } from "./format";
 import { hideSchema, replySchema, reviewIdSchema } from "./schemas";
 
 // Spec 0022 AC-10, AC-11: the agency's one reply per review, and an admin hiding or restoring a
@@ -59,8 +63,38 @@ export async function saveReviewReply(
   if (error) return refusal(error, "saveReviewReply");
   logger.info("review_reply.saved", { reviewId: parsed.data.reviewId });
   revalidateReviews();
+  await replyAlert(parsed.data.reviewId);
   await staffEvent("review_reply_posted", parsed.data.reviewId);
   return { ok: true };
+}
+
+/**
+ * The team hears of every reply (security review 2026-12-11): replies show at once, and an agency's
+ * own contact details must never be public (rule 3), whatever gets past the text rules. At most one
+ * email a day per review; the booking comes from a service role read, never from the agency's call.
+ */
+async function replyAlert(reviewId: string) {
+  try {
+    const { data: reference, error } = await createAdminClient()
+      .schema("api")
+      .rpc("review_booking_reference", { p_review_id: reviewId });
+    if (error || !reference) throw new Error(`reference lookup failed (${error?.code ?? "none"})`);
+    await sendOpsAlert(
+      {
+        reason: "review_reply_saved",
+        reference,
+        detail: null,
+        amount: null,
+        adminUrl: `${appOrigin()}/admin/bookings/${reference}`,
+      },
+      `${reviewId}:review_reply_saved:${cairoDay()}`,
+    );
+  } catch (err) {
+    logger.error("review_reply.alert_failed", {
+      reviewId,
+      error: err instanceof Error ? err.message : "unknown",
+    });
+  }
 }
 
 export async function deleteReviewReply(

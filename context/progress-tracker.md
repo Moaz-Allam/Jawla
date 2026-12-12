@@ -1020,6 +1020,12 @@ in `project-overview.md` §6).*
   setup, since journeys run in parallel). The
   owner turns reviews on after G3 (`docs/launch-checklist.md` §7 step 5). Build notes in the spec;
   the Terms (§29) and Privacy (§11) reviews paragraphs are in, wording owner approved 2026-12-11.
+  Merged 2026-12-12 (PR #45, CI green; two fixes on the way: the switch read filtered on `id`, which
+  anon cannot select, and the e2e "Reviews" region match). The review fixes that were still
+  uncommitted then moved to `fix/customer-reviews-followups` with migration
+  `customer_reviews_followups` (the applied migration is never edited): a stricter contact rule,
+  3 reviews per booking in all, a write rate limit per opened booking, an alert on edits and
+  replies, public reads only for public trips, admin list by latest activity.
 - **2026-12-11, agency self service** (owner: "give them all access" plus "an option to make seat
   count inf"; no spec, "just edit merge and deploy right away"; then "ignore CI just deploy"):
   agency logins edit their profile text, create and publish their trips live at once, upload trip

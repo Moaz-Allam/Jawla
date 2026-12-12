@@ -58,6 +58,10 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
+let withinLimit = true;
+const consumeRateLimit = vi.fn(async (..._args: unknown[]) => ({ ok: withinLimit })); // eslint-disable-line @typescript-eslint/no-unused-vars
+vi.mock("@/lib/bookings/rate-limit", () => ({ consumeRateLimit }));
+
 const sendOpsAlert = vi.fn(async (..._args: unknown[]) => undefined); // eslint-disable-line @typescript-eslint/no-unused-vars
 vi.mock("@/lib/bookings/notifications", () => ({ sendOpsAlert }));
 const captureServerEvent = vi.fn(async (..._args: unknown[]) => undefined); // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -80,6 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   cookieJar.clear();
   adminAnswer = created;
+  withinLimit = true;
   openBookingPage.mockResolvedValue(null);
   touristBookingAccess.mockResolvedValue(false);
   touristUserId.mockResolvedValue(null);
@@ -139,7 +144,7 @@ describe("saveReview", () => {
     });
     expect(touristUserId).not.toHaveBeenCalled();
     expect(sendOpsAlert).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: "review_posted", reference: REFERENCE, detail: "4" }),
+      expect.objectContaining({ reason: "review_posted", reference: REFERENCE, detail: "4 stars" }),
       `${REVIEW_ID}:review_posted`,
     );
     const alert = JSON.stringify(sendOpsAlert.mock.calls);
@@ -173,19 +178,41 @@ describe("saveReview", () => {
     });
   });
 
-  it("sends no alert for an edit, only the edit event", async () => {
+  it("alerts on an edit with the booking only, once a day per review, and sends the edit event", async () => {
     openBookingPage.mockResolvedValue({ booking: { id: BOOKING_ID }, via: "link" });
     adminAnswer = {
       data: [{ review_id: REVIEW_ID, booking_id: BOOKING_ID, created: false }],
       error: null,
     };
     expect(await save()).toEqual({ ok: true });
-    expect(sendOpsAlert).not.toHaveBeenCalled();
+    expect(sendOpsAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "review_edited", reference: REFERENCE, detail: null }),
+      expect.stringMatching(new RegExp(`^${REVIEW_ID}:review_edited:\\d{4}-\\d{2}-\\d{2}$`)),
+    );
     expect(captureServerEvent).toHaveBeenCalledWith(
       "review_edited",
       expect.anything(),
       expect.objectContaining({ stars: 4 }),
     );
+  });
+
+  it("refuses past the write limit of an opened booking and writes nothing", async () => {
+    openBookingPage.mockResolvedValue({ booking: { id: BOOKING_ID }, via: "link" });
+    withinLimit = false;
+    expect(await save()).toEqual({ ok: false, code: "rate_limited" });
+    expect(await remove()).toEqual({ ok: false, code: "rate_limited" });
+    expect(consumeRateLimit).toHaveBeenCalledWith(
+      expect.anything(),
+      `review:${REFERENCE}`,
+      expect.anything(),
+    );
+    expect(adminRpc).not.toHaveBeenCalled();
+    expect(sendOpsAlert).not.toHaveBeenCalled();
+  });
+
+  it("counts no write for a booking that did not open", async () => {
+    expect(await save()).toEqual({ ok: false, code: "not_found" });
+    expect(consumeRateLimit).not.toHaveBeenCalled();
   });
 
   it("returns the database's refusal codes", async () => {

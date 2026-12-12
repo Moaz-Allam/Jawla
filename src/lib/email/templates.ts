@@ -100,8 +100,11 @@ export type OpsAlertReason =
   | "refunded_after_payout"
   // spec 0019 AC-15: a tourist asked to cancel; an admin confirms or declines in Admin
   | "cancellation_requested"
-  // spec 0022: a new review, shown at once; the detail is its stars (never its text or name)
+  // spec 0022: a new review, shown at once; the detail is its stars ("4 stars", never its text or
+  // name); an edit of one, and an agency's reply or its edit (no detail: an admin reads it in Admin)
   | "review_posted"
+  | "review_edited"
+  | "review_reply_saved"
   // owner 2026-12-11: a departure with this confirmed booking was cancelled; an admin refunds it
   | "departure_cancelled";
 

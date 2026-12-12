@@ -159,13 +159,22 @@ test("travellers review a completed trip; the rating shows everywhere; the agenc
   expect(await overflowX(reader)).toBeLessThanOrEqual(0);
   await expect(pageAlert(reader)).toHaveCount(0);
 
-  // The team's alert for the new review: the stars and the admin link, never the text or name.
-  const alert = await outboxEmail(a, "alert");
-  expect(alert.subject).toBe(`Action needed: ${a} new review (4 stars)`);
-  expect(alert.text).toMatch(new RegExp(`/admin/bookings/${a}`));
-  expect(`${alert.subject}\n${alert.text}\n${alert.html}`).not.toMatch(
-    /snorkelling|Mona|Great guide/,
-  );
+  // The team's alerts: the new review with its stars, then the edit with the booking only; both with
+  // the admin link, never the text or name.
+  await expect
+    .poll(() => outboxFor(a).filter((email) => email.kind === "alert").length, { timeout: 20_000 })
+    .toBe(2);
+  const alerts = outboxFor(a).filter((email) => email.kind === "alert");
+  expect(alerts.map((email) => email.subject).sort()).toEqual([
+    `Action needed: ${a} new review (4 stars)`,
+    `Action needed: ${a} review edited`,
+  ]);
+  for (const alert of alerts) {
+    expect(alert.text).toMatch(new RegExp(`/admin/bookings/${a}`));
+    expect(`${alert.subject}\n${alert.text}\n${alert.html}`).not.toMatch(
+      /snorkelling|Mona|Great guide/,
+    );
+  }
 
   // An Arabic review from My bookings, signed in with the booking's email.
   const tourist = await freshPage(browser);

@@ -88,7 +88,13 @@ export async function AdminReviewCard({
           </p>
         </div>
       )}
-      <ModerationForm reviewId={review.id} target="review" hidden={review.status === "HIDDEN"} />
+      {/* Keyed by the state: once the page refreshes, Hide turns into Restore (and back). */}
+      <ModerationForm
+        key={review.status}
+        reviewId={review.id}
+        target="review"
+        hidden={review.status === "HIDDEN"}
+      />
       {review.reply && (
         <div className="ms-4 flex flex-col gap-2 rounded-control bg-surface px-4 py-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -106,6 +112,7 @@ export async function AdminReviewCard({
             </p>
           )}
           <ModerationForm
+            key={review.reply.status}
             reviewId={review.id}
             target="reply"
             hidden={review.reply.status === "HIDDEN"}
