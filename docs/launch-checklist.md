@@ -35,8 +35,9 @@ and the admin and agency logins you already have.
 
 - Vercel stays on **Hobby** for now (owner 2026-12-06). Its terms are for non-commercial sites, so
   move to Pro when you can.
-- [ ] Optional: Supabase → move the Jawla org to **Pro** (daily backups, no pause when idle). The
-  current project is production; there is no staging copy.
+- Supabase stays on **Free** (owner 2026-12-12: always Free). Free has no daily backups and pauses a
+  project after a week with no activity, so keep the site in use. The current project is production;
+  there is no staging copy.
 
 ## 4. Wipe the test data (gate G3)
 
