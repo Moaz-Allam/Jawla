@@ -789,7 +789,7 @@
       "logoUploadFailed": "The upload didn't finish. Try again.",
       "media": {
         "title": "Photos and videos",
-        "intro": "Up to 12 photos and 2 videos, shown at the top of the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
+        "intro": "Up to 25 photos and 5 videos, shown at the top of the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
         "empty": "No photos or videos yet."
       }
     },
@@ -1040,7 +1040,7 @@
       "invalid_transition": "That status change isn't allowed.",
       "trip_incomplete": "This trip is missing something it needs to be published.",
       "trip_was_published": "This trip has been published, so it can't be deleted. Unpublish it instead.",
-      "media_limit": "This already holds the most it can: 12 photos and 2 videos.",
+      "media_limit": "This already holds the most it can: 15 photos and 3 videos for a trip, 25 photos and 5 videos for an agency.",
       "upload_missing": "The upload didn't arrive in full. Try again.",
       "upload_failed": "The upload failed. Check your connection and try again.",
       "last_photo": "A published trip needs at least one photo. Add another before deleting this one, or unpublish first.",
@@ -1254,7 +1254,7 @@
       },
       "media": {
         "title": "Photos and videos",
-        "intro": "Up to 12 photos and 2 videos. The first photo is the cover. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
+        "intro": "Up to 15 photos and 3 videos. The first photo is the cover. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
         "counts": "{photos} of {maxPhotos} photos · {videos} of {maxVideos} videos",
         "addPhotos": "Add photos",
         "addVideo": "Add a video",

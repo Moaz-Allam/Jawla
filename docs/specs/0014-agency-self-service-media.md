@@ -14,7 +14,7 @@ photos, and videos from the portal, **live at once** (no approval step); admins 
 
 - **Live at once** (owner, picked in chat). Admins see every add, delete, and logo change in the audit
   log (actor role `agency`) and can still delete anything from the admin media manager.
-- Same limits and checks as admin uploads: 12 photos and 2 videos, file type and size checked by the
+- Same limits and checks as admin uploads: 12 photos and 2 videos (amended 2026-12-12, owner: at most 15 photos and 3 videos per trip and 25 photos and 5 videos per agency, from `private.media_limit`, migration `media_limits`), file type and size checked by the
   media guard from the stored file, captions under the contact rule, files never replaced.
 - Profile text (About, title, office area, founding year, names) stays admin only.
 - The portal reuses the admin `MediaManager` and `AgencyLogoField` with the agency's own session; their
