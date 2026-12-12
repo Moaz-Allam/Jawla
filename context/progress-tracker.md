@@ -1043,7 +1043,10 @@ in `project-overview.md` §6).*
   in `api`; the nine media storage policies dropped), the R2 doors `src/lib/storage/r2-location.ts`
   and `r2.ts`, signed browser uploads, `NEXT_PUBLIC_MEDIA_BASE_URL` for reads and the CSP, local
   Supabase Storage's S3 endpoint as the stand-in for dev, CI, and e2e, `showcase` and G3 scripts on
-  R2. Checks: unit, pgTAP (1487), lint, typecheck; e2e locally. Not merged; nothing applied to the
+  R2. Checks: unit (1382), pgTAP (1487), lint, typecheck, format. e2e in the cloud session: 43 passed
+  (every upload: agency photo, portal logo and photo, destination image), 18 failed, all waiting for a
+  Turnstile token (that session's network blocks challenges.cloudflare.com); GitHub Actions runs
+  them on the PR. Showcase seed and erase, and the G3 wipe (rolled back), checked locally. Not merged; nothing applied to the
   cloud project. **Owner, before the merge:** an R2 API token (Object Read & Write, `leal-media`) and
   the five Vercel variables (spec 0021 → Owner steps), then a fresh security review, and the copy
   re-run for files uploaded since. The verification bucket stays in Supabase Storage.
