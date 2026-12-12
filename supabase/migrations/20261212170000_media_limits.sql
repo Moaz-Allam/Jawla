@@ -1,8 +1,30 @@
 -- Media limits (owner 2026-12-12): an agency holds at most 25 photos and 5 videos (was 12 and 2), a
--- trip at most 15 photos and 3 videos (was 12 and 2). Both guards are replaced whole, unchanged except
--- for the two numbers and the detail text; the latest bodies come from migrations
--- `agency_self_media` (guard_agency_media) and `agency_self_service` (guard_trip_media). The app has
--- the same numbers in `src/config/platform.ts`. Raising a limit leaves every existing row valid.
+-- trip at most 15 photos and 3 videos (was 12 and 2), whichever storage holds the files (Supabase
+-- Storage or Cloudflare R2): the limit is on the media rows, not the bucket.
+--
+-- One place for the numbers: `private.media_limit(owner, kind)`. Both guards call it instead of
+-- holding literals, and pgTAP 178 fails if a guard holds its own numbers again, so a later migration
+-- that replaces a guard (R2's `media_on_r2` does) must call it too. The app has the same numbers in
+-- `src/config/platform.ts` (unit test `src/lib/media/limits.test.ts`).
+--
+-- Both guards are replaced whole, unchanged except for the limit check and its detail text; the
+-- latest bodies come from migrations `agency_self_media` (guard_agency_media) and
+-- `agency_self_service` (guard_trip_media). Raising a limit leaves every existing row valid.
+
+-- ============================================================================ the numbers
+create function private.media_limit(p_owner text, p_kind text)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_owner
+    when 'agency' then case p_kind when 'photo' then 25 when 'video' then 5 end
+    when 'trip' then case p_kind when 'photo' then 15 when 'video' then 3 end
+  end
+$$;
+
+revoke all on function private.media_limit(text, text) from public, anon, authenticated, service_role;
 
 -- ============================================================================ agency media
 create or replace function private.guard_agency_media()
@@ -43,8 +65,9 @@ begin
   end if;
 
   if (select count(*) from public.agency_media m where m.agency_id = new.agency_id and m.kind = new.kind)
-    >= (case new.kind when 'photo' then 25 else 5 end) then
-    raise exception using message = 'media_limit', detail = 'An agency holds at most 25 photos and 5 videos.';
+    >= private.media_limit('agency', new.kind) then
+    raise exception using message = 'media_limit', detail = format('An agency holds at most %s photos and %s videos.',
+      private.media_limit('agency', 'photo'), private.media_limit('agency', 'video'));
   end if;
 
   if private.contact_in_text(new.caption) then
@@ -129,8 +152,9 @@ begin
   end if;
 
   if (select count(*) from public.trip_media m where m.trip_id = new.trip_id and m.kind = new.kind)
-    >= (case new.kind when 'photo' then 15 else 3 end) then
-    raise exception using message = 'media_limit', detail = 'A trip holds at most 15 photos and 3 videos.';
+    >= private.media_limit('trip', new.kind) then
+    raise exception using message = 'media_limit', detail = format('A trip holds at most %s photos and %s videos.',
+      private.media_limit('trip', 'photo'), private.media_limit('trip', 'video'));
   end if;
 
   if private.contact_in_text(new.caption) then

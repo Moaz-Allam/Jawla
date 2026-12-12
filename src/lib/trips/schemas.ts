@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { slugSchema } from "@/lib/admin/schemas";
+import { platform } from "@/config/platform";
 
 // Trip inputs (spec 0003 AC-2, AC-3, AC-5, AC-6). Each issue message is the action's result code.
 // The database enforces the same rules (check constraints, guard triggers); element shapes inside
@@ -342,8 +343,11 @@ export const MEDIA_RULES = {
   poster: { contentType: "image/jpeg", maxBytes: 1024 * 1024 },
 } as const;
 
-/** Per trip limits (15 and 3 since 2026-12-12, owner), also enforced by the database (media_limit). */
-export const MEDIA_LIMITS = { photo: 15, video: 3 } as const;
+/** Per trip limits, also enforced by the database (`private.media_limit`), whichever storage is used. */
+export const MEDIA_LIMITS = {
+  photo: platform.tripMediaPhotosMax,
+  video: platform.tripMediaVideosMax,
+} as const;
 
 export type MediaKind = "photo" | "video";
 

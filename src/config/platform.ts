@@ -77,11 +77,17 @@ export const platform = {
   /** Home agencies spotlight (spec 0013 round 4, AC-21; replaced the partner agencies row). */
   homeAgenciesMax: 6,
   /**
-   * Agency photos and videos (spec 0006 AC-8; 25 and 5 since 2026-12-12, owner). The database refuses more (`media_limit`), with the
-   * same numbers in `guard_agency_media`.
+   * Agency photos and videos (spec 0006 AC-8; 25 and 5 since 2026-12-12, owner). The database refuses
+   * more (`media_limit`): its numbers live in `private.media_limit()` (migration `media_limits`).
    */
   agencyMediaPhotosMax: 25,
   agencyMediaVideosMax: 5,
+  /**
+   * Trip photos and videos (spec 0003 AC-5; 15 and 3 since 2026-12-12, owner). The database refuses
+   * more (`media_limit`): its numbers live in `private.media_limit()` (migration `media_limits`).
+   */
+  tripMediaPhotosMax: 15,
+  tripMediaVideosMax: 3,
   /**
    * Agency verification (spec 0006 slice 08b, brief §8): one item per requirement, labels in
    * `messages` (`admin.verification.requirements`). Approved needs every one checked (amended
