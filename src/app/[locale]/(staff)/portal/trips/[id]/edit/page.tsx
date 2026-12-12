@@ -130,11 +130,7 @@ export default async function PortalTripEditor({ params }: Props) {
               unlimited={trip.unlimited_seats}
               departureBase={null}
             />
-            <DeleteTripPanel
-              tripId={trip.id}
-              wasPublished={trip.first_published_at !== null}
-              backPath="/portal/trips"
-            />
+            <DeleteTripPanel tripId={trip.id} wasPublished={trip.first_published_at !== null} />
           </div>
           <aside className="lg:sticky lg:top-6">
             <StatusPanel

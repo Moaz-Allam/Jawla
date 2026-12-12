@@ -45,6 +45,11 @@ vi.mock("@/lib/auth/session", () => ({
     supabase: sessionClient(),
   }),
 }));
+// Sentry JAWLA-5: a deleted draft sends the caller to their own trip list from the server.
+const redirect = vi.fn((target: { href: string; locale: string }) => {
+  throw new Error(`redirect ${target.locale}:${target.href}`);
+});
+vi.mock("@/i18n/navigation", () => ({ redirect }));
 const createAdminClient = vi.fn(() => secret.client);
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => createAdminClient() }));
 
@@ -61,13 +66,14 @@ beforeEach(() => {
   own = storage();
   secret = storage();
   createAdminClient.mockClear();
+  redirect.mockClear();
   deleted = [{ id: TRIP }];
 });
 
 describe("deleteTrip", () => {
   it("removes an agency's draft files through the server's storage door", async () => {
     role = "agency";
-    expect(await deleteTrip(null, form())).toEqual({ ok: true, data: undefined });
+    await expect(deleteTrip(null, form())).rejects.toThrow("redirect en:/portal/trips");
     expect(createAdminClient).toHaveBeenCalledOnce();
     expect(secret.remove).toHaveBeenCalledWith([`trips/${TRIP}/photo.jpg`]);
     expect(own.list).not.toHaveBeenCalled();
@@ -75,7 +81,7 @@ describe("deleteTrip", () => {
 
   it("uses an admin's own session for the files", async () => {
     role = "admin";
-    expect(await deleteTrip(null, form())).toEqual({ ok: true, data: undefined });
+    await expect(deleteTrip(null, form())).rejects.toThrow("redirect en:/admin/trips");
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(own.remove).toHaveBeenCalledWith([`trips/${TRIP}/photo.jpg`]);
   });
@@ -85,5 +91,6 @@ describe("deleteTrip", () => {
     deleted = [];
     expect(await deleteTrip(null, form())).toEqual({ ok: false, code: "not_found" });
     expect(createAdminClient).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
+import { redirect } from "@/i18n/navigation";
 import { requireListingEditor } from "@/lib/auth/session";
 import { type DbError, dbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
@@ -289,7 +290,13 @@ export async function deleteTrip(_previous: unknown, formData: FormData): Promis
     id.data,
   );
   revalidateAdmin();
-  return ok(undefined);
+  // Sentry JAWLA-5: returning here made the action re-render the deleted trip's page while the
+  // client's own navigation cut that response off ("The destination stream closed early"). The
+  // server sends the caller to their trip list instead, in the same response. Staff pages are English.
+  return redirect({
+    href: guard.staff.role === "admin" ? "/admin/trips" : "/portal/trips",
+    locale: "en",
+  });
 }
 
 async function removeTripFolder(supabase: Client, tripId: string): Promise<void> {
