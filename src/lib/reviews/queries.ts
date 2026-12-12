@@ -146,7 +146,6 @@ export async function reviewsEnabled(supabase: Client = createPublicClient()): P
   const { data, error } = await supabase
     .from("site_settings")
     .select("reviews_enabled")
-    .eq("id", true)
     .maybeSingle();
   if (error) throw new Error(`reviewsEnabled failed (${error.code ?? "unknown"}).`);
   return data?.reviews_enabled === true;
