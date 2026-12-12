@@ -122,10 +122,33 @@ commission rate at time of booking.
   setting passwords, bans, clearing the password mark. Admin writes otherwise use the admin's own
   session so the audit names them. Plain Node scripts (`db:seed`, `admin:create`, `test:e2e`) are
   documented lint exceptions.
-- **Routes:** `src/app/[locale]/(staff)/` (login, staff router, access disabled, account/password,
-  account/two-step, portal, admin). Admin and the two step page are English only: `proxy.ts`
-  redirects `/ar/admin/*` → `/admin/*` (and `/ar/account/two-step` → `/account/two-step`) and never
-  auto detects Arabic there. Staff pages are `noindex` and never session recorded.
+- **Routes:** `src/app/[locale]/(staff)/` (login, login/forgot, login/reset, staff router, access
+  disabled, account/password, account/two-step, account/recovery-codes, portal, admin). Admin is
+  English only: `proxy.ts` redirects `/ar/admin/*` → `/admin/*` and never auto detects Arabic on
+  `/admin` or `/account/two-step`; the two step page sends an admin on `/ar` to English and keeps an
+  agency's language (spec 0023). Staff pages are `noindex` and never session recorded.
+- **Staff sign in security (spec 0023):** sign in runs in a server action
+  (`src/lib/auth/sign-in-actions.ts`), limited per address (`ssign:ip:`) and locked per email after
+  `platform.staffSignIn.failuresPerEmail` wrong passwords in the window (`ssign:fail:<HMAC>`, one
+  email to the owner). Supabase's own Auth endpoint is still reachable directly and is not counted;
+  the authenticator protects admins. "Forgot password?" (`reset-actions.ts`): Turnstile, limits per
+  address and per email, a fixed answer time, and the link (`/login/reset#token=`, Supabase
+  `generateLink` recovery) sent in `after()` only to a staff account with access; the reset checks
+  the token on a stateless client, sets the password with the secret key, then
+  `api.record_password_reset` (service role) clears the mark, ends every session, and audits. It
+  never signs the browser in, so the authenticator still follows. Two step sign in is optional for
+  agencies: `current_staff()` needs `aal2` once a login has a verified factor (any role), and
+  `private.two_step_staff()` gates the security functions (`api.create_recovery_codes`,
+  `recovery_codes_left`, `turn_off_two_step` agency only, and `record_two_step_enrolled`). Recovery
+  codes: 10, sha256 of `user id:code` in `private.staff_recovery_codes`, shown once;
+  `api.use_recovery_code` (at aal1, 5 tries per 15 minutes) removes the factors, the codes, and
+  every other session (admins then set up again). `api.note_staff_device` keeps 20 device ids per
+  login (cookie `leal_staff_device`, `__Host-` on deployments) and the action emails a new device
+  sign in after the first. `api.end_my_other_sessions` ends every session but the caller's; an
+  agency's other access tokens stay valid until they expire (up to an hour), admin ones fail at
+  once (`is_admin` checks the session row). Audit actions: `staff.recovery_codes_created`,
+  `staff.recovery_code_used`, `staff.two_step_disabled`, `staff.other_sessions_ended`,
+  `staff.password_reset`.
 - **Admin two step login (gate G2, spec 0011):** admins sign in with a password, then a 6 digit code
   from an authenticator app (Supabase Auth TOTP; factors live in Supabase's `auth.mfa_factors`, no
   table of ours). `private.is_admin()` also requires `coalesce(auth.jwt() ->> 'aal', 'aal1') =

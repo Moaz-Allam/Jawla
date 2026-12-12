@@ -388,7 +388,7 @@
   "staff": {
     "areaName": "Staff area",
     "signOut": "Sign out",
-    "changePassword": "Change password",
+    "changePassword": "Password and security",
     "footer": "Staff area for the {brand} team and partner agencies.",
     "saving": "Saving…",
     "errors": {
@@ -468,7 +468,7 @@
     "signOut": "Sign out"
   },
   "account": {
-    "metaTitle": "Change password",
+    "metaTitle": "Password and security",
     "title": "Change your password",
     "forcedIntro": "You signed in with a temporary password. Choose your own password to continue.",
     "intro": "Use at least 12 characters. A short phrase is easier to remember than random symbols.",
@@ -707,7 +707,7 @@
       "trips": "Trips",
       "staff": "Staff",
       "audit": "Audit log",
-      "changePassword": "Change password",
+      "changePassword": "Password and security",
       "destinations": "Destinations",
       "homePage": "Home page",
       "label": "Admin",
@@ -2690,7 +2690,7 @@
       "browserOn": "{browser} on {system}",
       "unknownDevice": "An unknown browser",
       "yours": "If this was you, there's nothing to do.",
-      "notYours": "If it wasn't you, reset your password now, then use \"Sign out of all other sessions\" on your profile page.",
+      "notYours": "If it wasn't you, reset your password now, then use \"Sign out of all other sessions\" on the Password and security page.",
       "button": "Reset my password"
     },
     "locked": {

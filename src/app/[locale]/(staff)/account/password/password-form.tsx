@@ -4,8 +4,8 @@ import { useFormAction } from "@/components/ui/use-form-action";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { PasswordField } from "@/components/ui/password-field";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { FormState } from "@/lib/actions/result";
 import { changeOwnPassword } from "@/lib/auth/actions";
@@ -62,22 +62,20 @@ export function PasswordForm({ email }: { email: string }) {
       {message && <Notice tone="error">{message}</Notice>}
       {/* Lets password managers attach the new password to the right account. */}
       <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
-      <Field
+      <PasswordField
         label={t("currentPassword")}
         hint={t("currentPasswordHint")}
         name="currentPassword"
-        type="password"
         autoComplete="current-password"
         dir="ltr"
         required
         className="ph-no-capture"
         error={error === "wrong_current_password" ? t("errors.wrong_current_password") : undefined}
       />
-      <Field
+      <PasswordField
         label={t("newPassword")}
         hint={t("newPasswordHint")}
         name="newPassword"
-        type="password"
         autoComplete="new-password"
         dir="ltr"
         minLength={PASSWORD_MIN}

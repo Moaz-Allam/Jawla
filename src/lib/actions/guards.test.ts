@@ -77,7 +77,6 @@ const admin = [
   ...exported(agencyActions),
   ...exported(verificationActions),
   ...exported(operationsActions),
-  ...exported(twoStepActions),
 ];
 // Spec 0014: the logo and media actions serve admins and agency logins (own agency only).
 const SELF_MEDIA_BY_AGENCY = [
@@ -112,9 +111,13 @@ const selfMedia = admin.filter(([name]) =>
 const adminOnly = admin.filter(([name]) => !selfMedia.some(([other]) => other === name));
 // Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
 const agencyOnly = exported(portalActions);
-const staffActions = [...admin, ...agencyOnly, ...exported(authActions)].filter(
-  ([name]) => name !== "signOut",
-);
+// Spec 0023 AC-7: recording a two step setup serves every staff role.
+const staffActions = [
+  ...admin,
+  ...agencyOnly,
+  ...exported(authActions),
+  ...exported(twoStepActions),
+].filter(([name]) => name !== "signOut");
 
 const agencyUser = {
   user_id: "b1",

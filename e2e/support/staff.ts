@@ -5,6 +5,7 @@ import { expect, type Page } from "@playwright/test";
 // @ts-expect-error plain Node module without type declarations
 import { SEED, seedAdminLogin, seedAgencyWithLogin } from "../../scripts/db-seed.mjs";
 import { msUntilNextStep, totp } from "./totp";
+import { visitorAddress } from "./trips";
 
 // Helpers for the staff journeys. Accounts and passwords come from global-setup (seeded, random per
 // run) or from a fresh agency each journey creates for itself.
@@ -124,6 +125,9 @@ async function signInSteps(
   locale: "en" | "ar",
   options: { totpKey?: string; passwordOnly?: boolean },
 ) {
+  // Spec 0023 AC-3: staff sign in is limited per network address, so every sign in comes from its
+  // own address (as parallel journeys would on real networks).
+  await page.setExtraHTTPHeaders(visitorAddress());
   await page.goto(locale === "ar" ? "/ar/login" : "/login");
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);

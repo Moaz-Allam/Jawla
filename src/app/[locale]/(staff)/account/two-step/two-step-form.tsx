@@ -209,7 +209,9 @@ export function TwoStepForm({
           {problem && problem !== "recovery_wrong" && (
             <Notice tone="error">{t(`errors.${problem}`)}</Notice>
           )}
-          {role === "admin" && <p className="text-small text-ink-muted">{t("recoveryAdminNote")}</p>}
+          {role === "admin" && (
+            <p className="text-small text-ink-muted">{t("recoveryAdminNote")}</p>
+          )}
           <Field
             label={t("recoveryCode")}
             hint={t("recoveryHint")}

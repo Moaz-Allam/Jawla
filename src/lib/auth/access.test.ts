@@ -196,18 +196,29 @@ describe("two step login (spec 0011 AC-2, AC-9)", () => {
     });
   });
 
-  it("the two step page sends aal2 admins to /admin and agency logins to their portal", () => {
+  it("the two step page sends aal2 admins to /admin and agency logins past the code to their portal", () => {
     expect(staffPageRedirect(active(admin), "two-step", "en")).toEqual({
       href: "/admin",
       locale: "en",
     });
-    expect(staffPageRedirect(active(agencyUser), "two-step", "ar")).toEqual({
+    const agencyWithCode: Staff = { ...agencyUser, aal: "aal2", hasVerifiedFactor: true };
+    expect(staffPageRedirect(active(agencyWithCode), "two-step", "ar")).toEqual({
       href: "/portal",
       locale: "ar",
     });
+    // Spec 0023 AC-7: an agency sets up two step sign in by choice, or enters its code, in its
+    // own language.
+    expect(staffPageRedirect(active(agencyUser), "two-step", "ar")).toBeNull();
+    const agencyCode: Staff = { ...agencyUser, aal: "aal1", hasVerifiedFactor: true };
+    expect(staffPageRedirect(active(agencyCode), "two-step", "ar")).toBeNull();
+    expect(staffPageRedirect(active(agencyCode), "portal", "ar")).toEqual({
+      href: "/account/two-step",
+      locale: "ar",
+    });
+    // Anyone signed out goes to sign in, in the page's language (agencies use it in Arabic too).
     expect(staffPageRedirect(anonymous, "two-step", "ar")).toEqual({
       href: "/login",
-      locale: "en",
+      locale: "ar",
     });
     expect(staffPageRedirect(inactive, "two-step", "en")?.href).toBe("/access-disabled");
   });
