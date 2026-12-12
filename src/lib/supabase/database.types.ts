@@ -200,6 +200,9 @@ export type Database = {
               "booking_id": string,"created_at": string,"request_id": string
             }[]
                            },
+"review_booking_reference":
+{ Args: { "p_review_id": string }; Returns: string
+                           },
 "review_for_booking":
 { Args: { "p_booking_id": string }; Returns: {
               "can_edit": boolean,"can_write": boolean,"comment": string,"created_at": string,"editable_until": string,"edited_at": string,"hidden_reason": string,"rating": number,"review_id": string,"reviewer_name": string,"status": string,"writable_until": string

@@ -898,7 +898,9 @@
         "agency_verification": "Agency verification",
         "agency_verification_item": "Verification items",
         "settlement": "Settlements",
-        "tourist": "Tourist accounts"
+        "tourist": "Tourist accounts",
+        "review": "Reviews",
+        "review_reply": "Review replies"
       },
       "entity": {
         "agency": "Agency",
@@ -976,7 +978,12 @@
         "payout_reference": "Payout reference",
         "paid_on": "Paid on",
         "booking_refunded_at": "Booking refunded",
-        "booking_id": "Booking"
+        "booking_id": "Booking",
+        "rating": "Stars",
+        "via": "Written with",
+        "reviews_enabled": "Reviews on",
+        "with_review": "Removed with its review",
+        "edited": "Edited"
       },
       "bookingFilter": "Showing every change to booking {reference}, its payments, refunds, and settlement."
     },
@@ -1436,7 +1443,9 @@
         "paid_without_amount": "paid without an amount",
         "refunded_after_payout": "refunded after payout",
         "cancellation_requested": "cancellation requested",
-        "review_posted": "new review ({detail} stars)",
+        "review_posted": "new review ({detail})",
+        "review_edited": "review edited",
+        "review_reply_saved": "agency reply to a review",
         "departure_cancelled": "departure cancelled"
       },
       "alertBody": {
@@ -1446,7 +1455,9 @@
         "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
         "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand.",
         "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see.",
-        "review_posted": "Booking {reference} got a {detail} star review. It shows on the trip page now. Open the booking in Admin to read it, and hide it only if it breaks the review rules.",
+        "review_posted": "Booking {reference} got a new review ({detail}). It shows on the trip page now. Open the booking in Admin to read it, and hide it only if it breaks the review rules.",
+        "review_edited": "The traveller of {reference} edited their review. The change shows on the trip page now. Open the booking in Admin to read it, and hide it only if it breaks the review rules.",
+        "review_reply_saved": "The agency replied to the review of {reference}, or changed its reply. It shows on the trip page now. Open the booking in Admin to read it, and hide the reply if it breaks the rules (for example, the agency's phone number, WhatsApp, or a link).",
         "departure_cancelled": "The departure of {reference} was cancelled by {detail, select, agency {the agency} other {an admin}}, and this booking is still confirmed. Open the booking in Admin and cancel it with \"The agency\" as who cancels, so the tourist gets the full refund and the cancellation email."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
@@ -1748,7 +1759,7 @@
     "reviews": {
       "metaTitle": "Reviews · Admin",
       "title": "Reviews",
-      "intro": "Every review travellers wrote after a completed trip, newest first. Reviews and agency replies show at once; hide one only when it breaks the rules (contact details, abuse, someone else's private details, or not about the trip), never for being negative. The traveller sees your reason.",
+      "intro": "Every review travellers wrote after a completed trip. A new review, an edit, or an agency reply brings it to the top. Reviews and agency replies show at once; hide one only when it breaks the rules (contact details, abuse, someone else's private details, or not about the trip), never for being negative. The traveller sees your reason.",
       "switch": {
         "title": "Reviews switch",
         "body": "While reviews are off, nothing is written, shown, or emailed, and trip pages carry no rating markup. Turn them on after the launch wipe (G3), so no test booking can review.",
@@ -2266,6 +2277,8 @@
         "booking_not_reviewable": "Only a completed trip can be reviewed.",
         "review_window_closed": "Reviews can be written until 90 days after the trip.",
         "review_final": "Reviews are final 30 days after they're written, so this one can no longer change.",
+        "review_limit": "A booking can have at most 3 reviews in all, deleted ones included, so a new one can't be written.",
+        "rate_limited": "That's a lot of changes in a short time. Please try again in an hour.",
         "review_hidden": "This review was removed, so it can't be changed.",
         "not_found": "We couldn't open this booking. Open it again from your booking email.",
         "unavailable": "Something went wrong. Please try again."

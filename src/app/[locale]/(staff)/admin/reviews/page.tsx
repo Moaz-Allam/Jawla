@@ -25,8 +25,9 @@ export async function generateMetadata(): Promise<Metadata> {
 const tab =
   "inline-flex min-h-11 items-center rounded-pill px-4 text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-// Spec 0022 AC-11: every review, newest first, hidden ones included, by filter; the reviews switch
-// on top (there is no separate Settings page: the switch lives with what it controls).
+// Spec 0022 AC-11: every review, latest activity first (a new review, an edit, or a reply), hidden
+// ones included, by filter; the reviews switch on top (there is no separate Settings page: the
+// switch lives with what it controls).
 export default async function AdminReviewsPage({ searchParams }: Props) {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");

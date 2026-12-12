@@ -31,6 +31,8 @@ const KNOWN = new Set([
   "review_window_closed",
   "review_final",
   "review_hidden",
+  "review_limit",
+  "rate_limited",
   "not_found",
 ]);
 
@@ -197,10 +199,13 @@ export function OwnReview({
   review,
   canEdit,
   editableUntil,
+  verified,
 }: {
   reference: string;
   review: { rating: number; comment: string; reviewerName: string | null; edited: boolean };
   canEdit: boolean;
+  /** "Verified booking · Travelled March 2027", as the review shows publicly. */
+  verified: string;
   /** "12 Jan 2027", while the edit window lasts. */
   editableUntil: string | null;
 }) {
@@ -239,6 +244,7 @@ export function OwnReview({
           </p>
           {review.edited && <p className="text-small text-ink-muted">{reviews("edited")}</p>}
         </div>
+        <p className="text-small text-ink-muted">{verified}</p>
         <p className="text-body whitespace-pre-line text-ink" dir="auto">
           {review.comment}
         </p>

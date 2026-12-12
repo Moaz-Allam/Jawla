@@ -10,6 +10,7 @@ import { requireStaffPage } from "@/lib/auth/session";
 import { isUnlimitedAvailable } from "@/lib/departures/seats";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
+import { logger } from "@/lib/observability/logger";
 import { loadPortalBookings, loadPortalDepartures } from "@/lib/portal/queries";
 import { reviewsEnabled, unrepliedReviewCount } from "@/lib/reviews/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -37,7 +38,15 @@ export default async function PortalDashboard({ params }: Props) {
     loadPortalDepartures({}, 1, platform.portalDashboardItems),
     loadPortalBookings({ view: "recent" }, 1, platform.portalDashboardItems),
     // Spec 0022 AC-10: agencies get no email per review; the dashboard says how many wait.
-    reviewsEnabled().then(async (on) => (on ? unrepliedReviewCount(await createClient()) : null)),
+    // A failed read leaves the line out; the dashboard never fails for it.
+    reviewsEnabled()
+      .then(async (on) => (on ? unrepliedReviewCount(await createClient()) : null))
+      .catch((error: unknown) => {
+        logger.warn("portal.review_count_failed", {
+          error: error instanceof Error ? error.message : "unknown",
+        });
+        return null;
+      }),
   ]);
   const n = (value: number) => formatNumber(value, locale);
 

@@ -43,6 +43,7 @@ import {
 import { localePath } from "@/lib/site";
 import { whatsAppSupportUrl } from "@/lib/bookings/support";
 import { emailStatus } from "@/lib/email";
+import { logger } from "@/lib/observability/logger";
 import { bookingReview, reviewsEnabled } from "@/lib/reviews/queries";
 import { touristBookingAccess } from "@/lib/tourists/queries";
 import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
@@ -418,11 +419,22 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
  * button lands here (`#review`).
  */
 async function ReviewCard({ booking, locale }: { booking: BookingPageData; locale: AppLocale }) {
-  if (!(await reviewsEnabled())) return null;
-  const state = await bookingReview(booking.id);
+  let state: Awaited<ReturnType<typeof bookingReview>>;
+  try {
+    if (!(await reviewsEnabled())) return null;
+    state = await bookingReview(booking.id);
+  } catch (error) {
+    // The booking page never fails for its review card.
+    logger.warn("booking.review_read_failed", {
+      reference: booking.reference,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
   const review = state.review;
   if (!review && !state.canWrite) return null;
   const t = await getTranslations({ locale, namespace: "booking.review" });
+  const tReviews = await getTranslations({ locale, namespace: "reviews" });
 
   return (
     <section id="review" aria-labelledby="review-title" className="scroll-mt-24 print:hidden">
@@ -461,6 +473,13 @@ async function ReviewCard({ booking, locale }: { booking: BookingPageData; local
                 ? formatReviewDate(state.editableUntil, locale)
                 : null
             }
+            verified={tReviews("verified", {
+              month: new Intl.DateTimeFormat(localeTag(locale), {
+                month: "long",
+                year: "numeric",
+                timeZone: "Africa/Cairo",
+              }).format(new Date(booking.departsAt)),
+            })}
           />
         )}
       </Card>

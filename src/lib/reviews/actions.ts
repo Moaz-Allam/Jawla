@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
+import { platform } from "@/config/platform";
 import { openBookingPage } from "@/lib/bookings/booking-page";
 import { rawClientAddress } from "@/lib/bookings/client-address";
 import { sendOpsAlert } from "@/lib/bookings/notifications";
+import { consumeRateLimit } from "@/lib/bookings/rate-limit";
 import { checkoutCookieName, viewCookieName } from "@/lib/bookings/tokens";
 import { dbError } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
@@ -12,6 +14,7 @@ import { captureServerEvent } from "@/lib/observability/server-analytics";
 import { appOrigin } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { touristBookingAccess, touristUserId } from "@/lib/tourists/queries";
+import { cairoDay } from "./format";
 import { deleteReviewSchema, reviewSchema } from "./schemas";
 
 // A traveller writes, edits, or deletes the review of a completed booking (spec 0022 AC-4; rule 9 as
@@ -20,8 +23,10 @@ import { deleteReviewSchema, reviewSchema } from "./schemas";
 // (`browser`) goes to the token writer with the booking it opened; a signed in tourist passes the My
 // bookings test under their own session, then the account writer checks it again in Postgres for
 // their user id. Both writers are service role only, so every review passes here and alerts the
-// team. The database decides the switch, the state, the windows, and the text; the alert and the
-// event run after the commit, carry no text or name, and never undo the review.
+// team. The database decides the switch, the state, the windows, the text, and the 3 reviews a
+// booking may have in all; writes per booking are rate limited once it opened (a link alone cannot
+// loop, security review 2026-12-11). The alert and the event run after the commit, carry no text or
+// name, and never undo the review.
 
 export type ReviewVia = "link" | "browser" | "account";
 
@@ -74,6 +79,7 @@ export async function saveReview(_previous: ReviewState, formData: FormData): Pr
 
   const who = await access(reference);
   if (!who) return { ok: false, code: "not_found" };
+  if (!(await withinWriteLimit(reference))) return { ok: false, code: "rate_limited" };
 
   const result: { data: Saved[] | null; error: { code?: string; message?: string } | null } =
     who.kind === "token"
@@ -113,6 +119,7 @@ export async function deleteReview(
 
   const who = await access(reference);
   if (!who) return { ok: false, code: "not_found" };
+  if (!(await withinWriteLimit(reference))) return { ok: false, code: "rate_limited" };
 
   const { error } =
     who.kind === "token"
@@ -137,34 +144,48 @@ export async function deleteReview(
   return { ok: true };
 }
 
+/** Counted only after the booking opened, so nobody else can use up a booking's writes. */
+async function withinWriteLimit(reference: string): Promise<boolean> {
+  const limit = await consumeRateLimit(
+    createAdminClient(),
+    `review:${reference}`,
+    platform.reviewWriteRateLimit,
+  );
+  return limit.ok;
+}
+
 function revalidateReviews() {
   // Ratings show on listings, trip, agency, and comparison pages, all rendered per request; the
   // portal and admin layouts hold the counts.
   revalidatePath("/[locale]", "layout");
 }
 
-/** AC-1 notifications: the team's alert for a new review (stars only), and the product event. */
+/**
+ * AC-1 notifications: the team's alert for a new review (stars only) and for an edit (nothing but
+ * the booking: an edit can turn harmless text into abuse; at most one a day per review, the key and
+ * the email being the same all day), and the product event.
+ */
 async function afterWrite(reference: string, saved: Saved, via: ReviewVia, rating: number) {
   logger.info(saved.created ? "review.created" : "review.edited", { reference, via });
   revalidateReviews();
-  if (saved.created) {
-    try {
-      await sendOpsAlert(
-        {
-          reason: "review_posted",
-          reference,
-          detail: String(rating),
-          amount: null,
-          adminUrl: `${appOrigin()}/admin/bookings/${reference}`,
-        },
-        `${saved.review_id}:review_posted`,
-      );
-    } catch (error) {
-      logger.error("review.alert_failed", {
+  try {
+    await sendOpsAlert(
+      {
+        reason: saved.created ? "review_posted" : "review_edited",
         reference,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-    }
+        detail: saved.created ? `${rating} ${rating === 1 ? "star" : "stars"}` : null,
+        amount: null,
+        adminUrl: `${appOrigin()}/admin/bookings/${reference}`,
+      },
+      saved.created
+        ? `${saved.review_id}:review_posted`
+        : `${saved.review_id}:review_edited:${cairoDay()}`,
+    );
+  } catch (error) {
+    logger.error("review.alert_failed", {
+      reference,
+      error: error instanceof Error ? error.message : "unknown",
+    });
   }
   await event(saved.created ? "review_posted" : "review_edited", reference, saved.booking_id, {
     stars: rating,

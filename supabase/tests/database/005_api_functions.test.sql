@@ -66,6 +66,7 @@ select is(
     'refund_requested(p_refund_id uuid, p_provider_refund_id text): service_role',
     'request_cancellation_by_account(p_user_id uuid, p_reference text, p_reason text): service_role',
     'request_cancellation_by_token(p_booking_id uuid, p_via text, p_reason text): service_role',
+    'review_booking_reference(p_review_id uuid): service_role',
     'review_for_booking(p_booking_id uuid): service_role',
     'reviews_of_agency(p_agency_id uuid, p_limit integer, p_offset integer): anon,authenticated,service_role',
     'save_my_details(p_full_name text, p_phone text, p_nationality text): authenticated',

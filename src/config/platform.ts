@@ -43,6 +43,11 @@ export const platform = {
   /** Failed booking link checks per network address (AC-28). */
   bookingLinkFailureLimit: { attempts: 30, windowMinutes: 10 },
   /**
+   * Spec 0022 (security review 2026-12-11): review posts, edits, and deletes per booking, counted
+   * after the booking opened; the database also caps a booking at 3 reviews in all.
+   */
+  reviewWriteRateLimit: { attempts: 10, windowMinutes: 60 },
+  /**
    * Tourist sign in (spec 0012 AC-3, AC-9): code requests per network address and per email in a
    * window, and the fixed time the generic answer takes, so it never depends on the email.
    * `cap` (AC-9b, owner 2026-12-06): sign in emails for everyone together, per clock hour and per UTC

@@ -93,9 +93,15 @@ export function ReviewItem({
             })}
             <span className="font-normal text-ink-muted">
               {" · "}
-              <time dateTime={review.reply.createdAt}>
+              <time dateTime={review.reply.editedAt ?? review.reply.createdAt}>
                 {formatReviewDate(review.reply.editedAt ?? review.reply.createdAt, locale)}
               </time>
+              {review.reply.editedAt && (
+                <>
+                  {" · "}
+                  {t("edited")}
+                </>
+              )}
             </span>
           </p>
           <p className="text-body whitespace-pre-line text-ink" dir="auto">

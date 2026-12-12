@@ -28,6 +28,7 @@ import { SettlementActionForm } from "../../settlement-action-form";
 import { CancelPanel } from "./cancel-panel";
 import { DeclineRequestForm } from "./decline-request-form";
 import { AdminReviewCard } from "../../reviews/admin-review-card";
+import { logger } from "@/lib/observability/logger";
 import { adminReviews } from "@/lib/reviews/queries";
 import { NoteForm } from "./note-form";
 
@@ -81,10 +82,22 @@ export default async function AdminBookingPage({ params }: Props) {
   if (!booking) notFound();
   // Spec 0019 AC-14: the tourist's cancellation requests, newest first.
   const requests = await bookingRequests(supabase, booking.id);
-  // Spec 0022 AC-11: the booking's review, if any (hidden too).
-  const review = (
-    await adminReviews(supabase, { filter: "all", bookingId: booking.id, limit: 1, offset: 0 })
-  ).rows[0];
+  // Spec 0022 AC-11: the booking's review, if any (hidden too). A failed read leaves the section
+  // out: cancelling and refunding happen on this page.
+  const review = await adminReviews(supabase, {
+    filter: "all",
+    bookingId: booking.id,
+    limit: 1,
+    offset: 0,
+  })
+    .then((result) => result.rows[0])
+    .catch((error: unknown) => {
+      logger.warn("admin.booking_review_read_failed", {
+        reference,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return undefined;
+    });
   const openRequest = requests.find((request) => request.status === "PENDING") ?? null;
   const deadline = freeCancellationDeadline(booking.departsAt, booking.freeCancellationHours);
 

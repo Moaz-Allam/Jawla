@@ -61,17 +61,29 @@ function ratingMap<K extends string>(
   );
 }
 
+/** The rating functions read at most 100 ids a call (spec 0022 security review). */
+const RATING_BATCH = 100;
+
+function batches(ids: readonly string[]): string[][] {
+  const unique = [...new Set(ids)];
+  const out: string[][] = [];
+  for (let i = 0; i < unique.length; i += RATING_BATCH) out.push(unique.slice(i, i + RATING_BATCH));
+  return out;
+}
+
 /** AC-3, AC-8: each trip's published average and count; trips without a review are absent. */
 export async function tripRatings(
   tripIds: readonly string[],
   supabase: Client = createPublicClient(),
 ): Promise<Map<string, Rating>> {
-  if (tripIds.length === 0) return new Map();
-  const { data, error } = await supabase
-    .schema("api")
-    .rpc("trip_ratings", { p_trip_ids: [...new Set(tripIds)] });
-  if (error) throw new Error(`tripRatings failed (${error.code ?? "unknown"}).`);
-  return ratingMap(data, "trip_id");
+  const maps = await Promise.all(
+    batches(tripIds).map(async (ids) => {
+      const { data, error } = await supabase.schema("api").rpc("trip_ratings", { p_trip_ids: ids });
+      if (error) throw new Error(`tripRatings failed (${error.code ?? "unknown"}).`);
+      return ratingMap(data, "trip_id");
+    }),
+  );
+  return new Map(maps.flatMap((map) => [...map]));
 }
 
 /** AC-3, AC-7: each agency's published average and count, over all its trips. */
@@ -79,12 +91,16 @@ export async function agencyRatings(
   agencyIds: readonly string[],
   supabase: Client = createPublicClient(),
 ): Promise<Map<string, Rating>> {
-  if (agencyIds.length === 0) return new Map();
-  const { data, error } = await supabase
-    .schema("api")
-    .rpc("ratings_of_agencies", { p_agency_ids: [...new Set(agencyIds)] });
-  if (error) throw new Error(`agencyRatings failed (${error.code ?? "unknown"}).`);
-  return ratingMap(data, "agency_id");
+  const maps = await Promise.all(
+    batches(agencyIds).map(async (ids) => {
+      const { data, error } = await supabase
+        .schema("api")
+        .rpc("ratings_of_agencies", { p_agency_ids: ids });
+      if (error) throw new Error(`agencyRatings failed (${error.code ?? "unknown"}).`);
+      return ratingMap(data, "agency_id");
+    }),
+  );
+  return new Map(maps.flatMap((map) => [...map]));
 }
 
 /** AC-6: a page of the trip's published reviews, newest first (one more row tells "Show more"). */
