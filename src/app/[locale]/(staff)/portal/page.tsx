@@ -7,6 +7,7 @@ import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { requireStaffPage } from "@/lib/auth/session";
+import { isUnlimitedAvailable } from "@/lib/departures/seats";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
 import { loadPortalBookings, loadPortalDepartures } from "@/lib/portal/queries";
@@ -113,7 +114,9 @@ export default async function PortalDashboard({ params }: Props) {
                       data-label={t("seats.available")}
                       className={`${tbl.cell} ${tbl.number} font-semibold`}
                     >
-                      {n(departure.available)}
+                      {isUnlimitedAvailable(departure.available)
+                        ? t("seats.unlimited")
+                        : n(departure.available)}
                     </td>
                   </tr>
                 ))}

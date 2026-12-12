@@ -14,9 +14,12 @@ import { useActionError } from "../../use-action-error";
 export function DeleteTripPanel({
   tripId,
   wasPublished,
+  backPath = "/admin/trips",
 }: {
   tripId: string;
   wasPublished: boolean;
+  /** Where to go once the draft is gone. */
+  backPath?: string;
 }) {
   const t = useTranslations("admin.trips.danger");
   const tStaff = useTranslations("staff");
@@ -25,8 +28,8 @@ export function DeleteTripPanel({
   const { state, pending, onSubmit, ready } = useFormAction<FormState>(deleteTrip, null);
 
   useEffect(() => {
-    if (state?.ok) router.push("/admin/trips");
-  }, [state, router]);
+    if (state?.ok) router.push(backPath);
+  }, [state, router, backPath]);
 
   return (
     <section

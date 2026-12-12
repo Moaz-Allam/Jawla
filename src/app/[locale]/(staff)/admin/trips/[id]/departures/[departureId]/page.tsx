@@ -10,6 +10,7 @@ import { displayStatus } from "@/lib/bookings/status";
 import { ABANDONED_DETAILS_RETENTION_DAYS } from "@/lib/bookings/timing";
 import { adminTripDepartures } from "@/lib/departures/queries";
 import { departureIdSchema } from "@/lib/departures/schemas";
+import { isUnlimitedAvailable } from "@/lib/departures/seats";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
@@ -83,7 +84,9 @@ export default async function DepartureBookingsPage({ params }: Props) {
           ).map(([key, value]) => (
             <div key={key} className="flex items-baseline gap-2">
               <dt className="text-ink-muted">{t(`seats.${key}`)}</dt>
-              <dd className="font-semibold text-ink tabular-nums">{value}</dd>
+              <dd className="font-semibold text-ink tabular-nums">
+                {key === "available" && isUnlimitedAvailable(value) ? t("unlimited") : value}
+              </dd>
             </div>
           ))}
         </dl>

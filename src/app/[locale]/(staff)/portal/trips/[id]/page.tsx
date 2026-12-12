@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PortalPagination } from "@/components/portal/portal-pagination";
 import { portalTable as tbl } from "@/components/portal/portal-table";
 import { PortalSeatEditor, SeatEditorNotices } from "@/components/portal/seat-editor";
+import { buttonClasses } from "@/components/ui/button";
 import { ChevronStartIcon } from "@/components/ui/icons";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { brand } from "@/config/brand";
@@ -11,6 +12,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { staffPageRedirect } from "@/lib/auth/access";
 import { getStaffSession, requireStaffPage } from "@/lib/auth/session";
+import { isUnlimitedAvailable } from "@/lib/departures/seats";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import type { SearchParams } from "@/lib/discovery/params";
 import { parseTripPageParams, parseUuid, tripPageQuery } from "@/lib/portal/params";
@@ -23,7 +25,7 @@ type Props = {
   searchParams: Promise<SearchParams>;
 };
 
-/** AC-5: the trip only when the id is one of the agency's published or unpublished trips. */
+/** AC-5: the trip only when the id is one of the agency's own trips (drafts too, owner 2026-12-11). */
 async function ownTrip(rawId: string) {
   const id = parseUuid(rawId);
   if (!id) return null;
@@ -88,6 +90,11 @@ export default async function PortalTripPage({ params, searchParams }: Props) {
           </StatusBadge>
         </div>
         <p className="text-small text-ink-muted">{t("seats.heldNote")}</p>
+        <div>
+          <Link href={`${basePath}/edit`} className={buttonClasses("secondary")}>
+            {t("trips.edit")}
+          </Link>
+        </div>
       </div>
 
       <nav aria-label={t("trip.viewsLabel")}>
@@ -214,7 +221,7 @@ async function DepartureRow({
         {n(departure.held)}
       </td>
       <td data-label={t("seats.available")} className={`${tbl.cell} ${tbl.number} font-semibold`}>
-        {n(departure.available)}
+        {isUnlimitedAvailable(departure.available) ? t("seats.unlimited") : n(departure.available)}
       </td>
       <td data-label={t("columns.bookings")} className={tbl.cell}>
         {departure.bookingCount > 0 ? (

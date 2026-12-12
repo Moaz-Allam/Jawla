@@ -91,3 +91,34 @@ export async function openRequestReferences(
   if (error) throw new Error(`openRequestReferences failed (${error.code ?? "unknown"}).`);
   return new Set((data ?? []).flatMap((row) => (row.booking ? [row.booking.reference] : [])));
 }
+
+export type CancelledDepartureBooking = {
+  id: string;
+  reference: string;
+  departsAt: string;
+  tripTitle: string;
+  agencyName: string;
+};
+
+/**
+ * Owner 2026-12-11 (security review): confirmed bookings whose departure was cancelled, oldest
+ * departure first. They never complete and their settlements are never paid until an admin cancels
+ * and refunds them, so this list is the record whatever happened to the alert email.
+ */
+export async function bookingsOnCancelledDepartures(
+  supabase: Client,
+): Promise<CancelledDepartureBooking[]> {
+  const { data, error } = await supabase
+    .schema("api")
+    .rpc("admin_bookings_on_cancelled_departures");
+  if (error) {
+    throw new Error(`bookingsOnCancelledDepartures failed (${error.code ?? "unknown"}).`);
+  }
+  return data.map((row) => ({
+    id: row.id,
+    reference: row.reference,
+    departsAt: row.departs_at,
+    tripTitle: row.trip_title,
+    agencyName: row.agency_name,
+  }));
+}

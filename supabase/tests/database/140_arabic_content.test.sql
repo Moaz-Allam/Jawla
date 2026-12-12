@@ -124,7 +124,9 @@ select is(
   'two destinations cannot share an Arabic name'
 );
 
--- ---------------------------------------------------------------- an agency login cannot write
+-- ---------------------------------------------------------------- an agency login
+-- Owner 2026-12-11: an agency now edits its own trips, Arabic text included; the update runs in a
+-- block that raises afterwards, so it rolls back and the checks below still see the admin's text.
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000140b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1","session_id":"00000000-0000-4000-8000-0000000140b1"}', true);
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
@@ -132,9 +134,12 @@ insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
 set local role authenticated;
 
 select is(
-  pg_temp.error_message($$ update public.trips set title_ar = 'عنوان آخر' where id = 'c0000000-0000-4000-8000-000000000141' $$),
-  null,
-  'an agency update of its own trip''s Arabic title runs (row level security matches no row)'
+  pg_temp.error_message($$ do $b$ begin
+       update public.trips set title_ar = 'عنوان آخر' where id = 'c0000000-0000-4000-8000-000000000141';
+       raise exception 'rolled_back';
+     end $b$ $$),
+  'rolled_back',
+  'an agency updates its own trip''s Arabic title'
 );
 select is(
   pg_temp.error_message($$ update public.destinations set name_ar = 'أسوان' where slug = 'aswan' $$),

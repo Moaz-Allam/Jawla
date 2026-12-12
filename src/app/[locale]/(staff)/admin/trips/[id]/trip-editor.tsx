@@ -62,6 +62,7 @@ type EditorState = {
   pickupArea: string;
   pickupInstructions: string;
   isFeatured: boolean;
+  unlimitedSeats: boolean;
 };
 
 type FieldKey =
@@ -156,6 +157,7 @@ function initialState(trip: TripEditorData): EditorState {
     pickupArea: trip.pickup_area ?? "",
     pickupInstructions: trip.pickup_instructions ?? "",
     isFeatured: trip.is_featured,
+    unlimitedSeats: trip.unlimited_seats,
   };
 }
 
@@ -197,6 +199,7 @@ function toInput(id: string, state: EditorState): UpdateTripInput {
     pickupArea: state.pickupArea,
     pickupInstructions: state.pickupInstructions,
     isFeatured: state.isFeatured,
+    unlimitedSeats: state.unlimitedSeats,
   };
 }
 
@@ -245,10 +248,13 @@ export function TripEditor({
   trip,
   destinations,
   slugLocked,
+  canFeature = true,
 }: {
   trip: TripEditorData;
   destinations: { id: string; name: string }[];
   slugLocked: boolean;
+  /** Only admins feature a trip on the home page (owner 2026-12-11). */
+  canFeature?: boolean;
 }) {
   const t = useTranslations("admin.trips.editor");
   const tTrip = useTranslations("trip.inclusion");
@@ -283,6 +289,7 @@ export function TripEditor({
 
   const error = result && !result.ok ? result.code : null;
   const errorField = error ? FIELD_CODES[error] : undefined;
+  const floor = result && !result.ok && "floor" in result ? result.floor : 0;
   const errorFor = (field: FieldKey) =>
     errorField === field && error ? message(error) : undefined;
   const missing = result && !result.ok && "missing" in result ? result.missing : null;
@@ -408,18 +415,36 @@ export function TripEditor({
           <label className="flex min-h-11 items-center gap-3 text-body text-ink">
             <input
               type="checkbox"
-              name="isFeatured"
-              checked={state.isFeatured}
-              onChange={(event) => update({ isFeatured: event.target.checked })}
-              aria-describedby="featured-hint"
+              name="unlimitedSeats"
+              checked={state.unlimitedSeats}
+              onChange={(event) => update({ unlimitedSeats: event.target.checked })}
+              aria-describedby="unlimited-hint"
               className="size-5 accent-primary"
             />
-            {t("featured")}
+            {t("unlimitedSeats")}
           </label>
-          <p id="featured-hint" className="text-small text-ink-muted">
-            {t("featuredHint")}
+          <p id="unlimited-hint" className="text-small text-ink-muted">
+            {t("unlimitedSeatsHint")}
           </p>
         </div>
+        {canFeature && (
+          <div>
+            <label className="flex min-h-11 items-center gap-3 text-body text-ink">
+              <input
+                type="checkbox"
+                name="isFeatured"
+                checked={state.isFeatured}
+                onChange={(event) => update({ isFeatured: event.target.checked })}
+                aria-describedby="featured-hint"
+                className="size-5 accent-primary"
+              />
+              {t("featured")}
+            </label>
+            <p id="featured-hint" className="text-small text-ink-muted">
+              {t("featuredHint")}
+            </p>
+          </div>
+        )}
       </Section>
 
       {/* Spec 0018 AC-11: optional Arabic text for Arabic pages, typed right to left. */}
@@ -836,7 +861,9 @@ export function TripEditor({
       </Section>
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-ink-muted/20 bg-surface/95 px-4 py-3 shadow-card backdrop-blur-sm md:mx-0 md:rounded-card md:border">
-        {error && !errorField && !missing && <Notice tone="error">{message(error)}</Notice>}
+        {error && !errorField && !missing && (
+          <Notice tone="error">{message(error, { floor })}</Notice>
+        )}
         {errorField && error && <Notice tone="error">{message(error)}</Notice>}
         {missing && (
           <Notice tone="error">

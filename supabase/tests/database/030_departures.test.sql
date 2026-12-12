@@ -3,7 +3,7 @@
 -- Refusals caused by real held or confirmed seats need bookings and are tested with slice 04.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(70);
+select plan(72);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -299,14 +299,26 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
-select is_empty($$ select id from public.departures $$, 'an agency user reads no departures directly (spec 0007: through api.agency_departures)');
+-- Owner 2026-12-11: an agency reads and writes its own trips' departures only.
 select is_empty(
+  $$ select id from public.departures where trip_id <> all (array['c0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000002']::uuid[]) $$,
+  'an agency user reads no other agency''s departures'
+);
+select isnt_empty(
   $$ select id from api.admin_trip_departures('c0000000-0000-4000-8000-000000000001') $$,
-  'the admin seat view returns nothing to an agency user'
+  'the seat view returns the agency''s own trip'
+);
+select is_empty(
+  $$ select id from api.admin_trip_departures('c0000000-0000-4000-8000-000000000004') $$,
+  'the seat view returns nothing for another agency''s trip'
 );
 select throws_ok(
-  $$ select public.create_departures('c0000000-0000-4000-8000-000000000001', array[current_date + 9], '07:00', 5) $$,
-  '42501', null, 'an agency user cannot create departures'
+  $$ select public.create_departures('c0000000-0000-4000-8000-000000000004', array[current_date + 9], '07:00', 5) $$,
+  '42501', null, 'an agency user cannot create departures for another agency''s trip'
+);
+select lives_ok(
+  $$ select public.create_departures('c0000000-0000-4000-8000-000000000002', array[current_date + 9], '07:00', 5) $$,
+  'an agency user creates departures for its own draft trip'
 );
 
 -- ---------------------------------------------------------------- public read (AC-7)

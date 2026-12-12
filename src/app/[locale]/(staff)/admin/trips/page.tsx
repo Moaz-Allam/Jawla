@@ -160,6 +160,9 @@ export default async function TripsPage({ searchParams }: Props) {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
                         <TripStatusBadge status={trip.status} label={t(`status.${trip.status}`)} />
+                        {trip.hiddenByAdmin && (
+                          <StatusBadge tone="danger">{t("status.hidden")}</StatusBadge>
+                        )}
                         {trip.status === "published" && trip.agency.disabledAt && (
                           <StatusBadge tone="danger">{t("hiddenAgencyDisabled")}</StatusBadge>
                         )}

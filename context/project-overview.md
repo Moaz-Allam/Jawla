@@ -56,7 +56,9 @@ Refer to them by number everywhere else.
    Creating a hold, confirming a hold, and reducing allocation are each one atomic DB operation
    (DB function with row locking or conditional update), never check-then-write in app code.
    Allocation can never drop below `confirmed + active_holds`. The number shown in the UI is never
-   trusted. *Why:* brief §10–13; two buyers of the last seat must not both succeed.
+   trusted. Exception (owner, 2026-12-11): a trip with unlimited seats has no cap on its departures
+   (`available` is reported as 100000 and pages say "Unlimited"); seats sold are still counted, and
+   switching it off is refused while any upcoming departure holds more than its allocation. *Why:* brief §10–13; two buyers of the last seat must not both succeed.
 2. **Nothing sold is invented.** Price, availability, and totals are computed server-side from DB data
    (`listed price × travelers`, EGP) and snapshotted onto the booking; client-sent values are ignored.
    Availability messages ("Only 3 seats left") come only from real numbers; no artificial urgency.

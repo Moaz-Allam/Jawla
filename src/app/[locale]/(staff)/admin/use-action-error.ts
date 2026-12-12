@@ -1,6 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { brand } from "@/config/brand";
+import type { AppLocale } from "@/i18n/routing";
 
 /**
  * Message for an admin action's result code (admin.errors.*), falling back to a generic one. Some
@@ -8,6 +10,7 @@ import { useTranslations } from "next-intl";
  */
 export function useActionError() {
   const t = useTranslations("admin.errors");
+  const locale = useLocale() as AppLocale;
   return (code: string, values?: Record<string, string | number>) =>
-    t.has(code) ? t(code, values) : t("unexpected");
+    t.has(code) ? t(code, { brand: brand.name[locale], ...values }) : t("unexpected");
 }

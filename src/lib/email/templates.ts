@@ -101,7 +101,9 @@ export type OpsAlertReason =
   // spec 0019 AC-15: a tourist asked to cancel; an admin confirms or declines in Admin
   | "cancellation_requested"
   // spec 0022: a new review, shown at once; the detail is its stars (never its text or name)
-  | "review_posted";
+  | "review_posted"
+  // owner 2026-12-11: a departure with this confirmed booking was cancelled; an admin refunds it
+  | "departure_cancelled";
 
 export type OpsAlertEmailData = {
   reason: OpsAlertReason;
