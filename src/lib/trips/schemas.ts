@@ -342,8 +342,8 @@ export const MEDIA_RULES = {
   poster: { contentType: "image/jpeg", maxBytes: 1024 * 1024 },
 } as const;
 
-/** Per trip limits, also enforced by the database (media_limit). */
-export const MEDIA_LIMITS = { photo: 12, video: 2 } as const;
+/** Per trip limits (15 and 3 since 2026-12-12, owner), also enforced by the database (media_limit). */
+export const MEDIA_LIMITS = { photo: 15, video: 3 } as const;
 
 export type MediaKind = "photo" | "video";
 
