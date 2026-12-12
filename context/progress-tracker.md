@@ -1006,6 +1006,20 @@ in `project-overview.md` §6).*
   notice email after each confirmation email sign in. CI: the e2e job pinned to `ubuntu-24.04`
   (owner yes): the ubuntu-latest image 20261207 lists only Microsoft's apt repository, so
   `playwright install --with-deps` failed.
+- **2026-12-11, spec 0022** (owner: "create with me another spec for customer reviews and comments
+  on trips and agencies"; decisions in two rounds, spec accepted the same day). Completed bookings
+  review (1 to 5 stars and a comment, one per booking) from the booking page however it opens; shown
+  at once, an admin hides with a reason; one agency reply each; "Mona H."; one request email after
+  the trip; ratings on the trip and agency pages, trip cards, the comparison, and Google stars
+  (`aggregateRating` on offer trips); edit or delete for 30 days. Rule 9 and the SEO rule amended.
+  Branch `feat/customer-reviews`: migration `customer_reviews` (`reviews`, `review_replies`,
+  `review_requests`, the `reviews_enabled` switch, off by default; `api` functions only; pg_cron
+  `send-review-requests` at minute 40, URL from `reconcile_url`, so no owner step before the merge),
+  pgTAP `170` (101 assertions), the actions, the cron route and email, the pages, unit tests, and
+  the e2e journey `e2e/customer-reviews.spec.ts` (reviews on for the whole e2e run, set in global
+  setup, since journeys run in parallel). The
+  owner turns reviews on after G3 (`docs/launch-checklist.md` §7 step 5). Build notes in the spec;
+  the Terms (§29) and Privacy (§11) reviews paragraphs are in, wording owner approved 2026-12-11.
 - **2026-12-11, agency self service** (owner: "give them all access" plus "an option to make seat
   count inf"; no spec, "just edit merge and deploy right away"; then "ignore CI just deploy"):
   agency logins edit their profile text, create and publish their trips live at once, upload trip
@@ -1117,6 +1131,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-11 | **Spec 0022 (customer reviews):** completed bookings review once (1 to 5 stars, 10 to 1000 characters, no contact details) from the booking page by link, checkout cookie, or account (rule 9 amended); shown at once, admins hide with a reason, never for being negative; one agency reply; first name and last initial; one request email; ratings on trip and agency pages, cards, comparison, and `aggregateRating` on offer trips (SEO rule amended); edit or delete for 30 days, written until 90 days after the trip; a reviews switch, off until after G3 | Owner (chat) | [0022](../docs/specs/0022-customer-reviews.md) |
 | 2026-12-10 | **Spec 0020:** the confirmation email's "Sign in and save my details" button signs the booking's email in once, within 1 hour (`platform.touristSignIn.bookingLinkHours`), saves the booking's name, phone, and nationality, and lands on the homepage; no sign in from a typed email without proof (rule 9); the usual sign in unchanged. "Explore destinations" on My bookings and Settings with no trip confirmed and ahead | Owner (chat) | [0020](../docs/specs/0020-sign-in-from-confirmation-email.md) |
 | 2026-12-10 | **Spec 0019 (customer feedback round):** no flowers in the home hero; the tagline under the logo; destinations right after the hero as box cards; trip cards without the summary; **no seat counts anywhere a customer looks** (cards, trip page, compare; overrides brief §5 "View live availability" as a number; sold out still shows); the gallery collage back at the top of the trip page; a light blue Reserve box with the total and Reserve Now at the top of the booking card; signed in tourists book with the account email, and their name, phone, and nationality are saved after each booking (name and nationality read only once saved, phone editable; Settings "Your details"); customers ask to cancel with a reason from the email link, the booking browser, or the account, an admin confirms (the existing cancel; the refund line counted from the request's arrival, as Terms 16.5 says) or declines with a note, with WhatsApp support beside it; a request sent with the booking link emails the booking's address (security review guardrail, owner "yes build it"); **rule 9: the link token and the account view and ask to cancel**. Second round the same day: a 3 word header slogan, destinations in one scrolling row, no flowers anywhere, the trip title beside the booking card with the prices in it (no price card), "More trips" at full width | Owner (chat) | [0019](../docs/specs/0019-customer-feedback-cancellation-requests.md), project-overview §4 rule 9 |
 | 2026-12-08 | Showcase listings on production for demos: 2 fictional agencies (Coral & Dune Expeditions, Nile Lantern Travel) and 2 trips per destination, real and bookable while XPay is in test mode ("forget about Google indexing"), seeded and erased by `scripts/showcase/`. **Owner's exception to rule 2** (the agencies and trips are samples, not real offers) until the erase, which must run before live XPay keys (`docs/launch-checklist.md` §5 step 0). Kept: no Verified Provider mark, no reviews or ratings, honest content (no "best", no invented statistics, wildlife and balloon caveats) | Owner | `scripts/showcase/`, launch checklist §5 |

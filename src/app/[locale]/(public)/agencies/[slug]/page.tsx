@@ -13,6 +13,8 @@ import type { GalleryItemView } from "@/components/media/media-gallery";
 import { PublicFooter } from "@/components/public/public-footer";
 import { DetailHero } from "@/components/public/detail-hero";
 import { PublicHeader } from "@/components/public/public-header";
+import { ReviewList } from "@/components/reviews/review-list";
+import { RatingSummary } from "@/components/reviews/stars";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ChevronEndIcon } from "@/components/ui/icons";
 import { standIn } from "@/config/stand-in-media";
@@ -29,6 +31,16 @@ import { loadCardDepartures, loadVisibleTrips } from "@/lib/discovery/queries";
 import { pageMetadata, publicPath } from "@/lib/discovery/seo";
 import { displayContext } from "@/lib/fx/display";
 import { priceFilter } from "@/lib/fx/filter";
+import { logger } from "@/lib/observability/logger";
+import { formatRating } from "@/lib/reviews/format";
+import {
+  AGENCY_REVIEWS_PAGE,
+  type AgencyPageReview,
+  agencyRatings,
+  agencyReviews,
+  type Rating,
+  reviewsEnabled,
+} from "@/lib/reviews/queries";
 import { agencyJsonLd, breadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { localePath, siteUrl } from "@/lib/site";
 import { paragraphs } from "@/lib/trips/content";
@@ -74,6 +86,32 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
+/**
+ * Spec 0022 AC-7: the agency's rating and its newest reviews, or null while reviews are off. A failed
+ * read leaves them out rather than failing the page.
+ */
+async function loadAgencyReviews(
+  agencyId: string,
+): Promise<{ rating: Rating | null; first: AgencyPageReview[]; more: boolean } | null> {
+  try {
+    if (!(await reviewsEnabled())) return null;
+    const [ratings, rows] = await Promise.all([
+      agencyRatings([agencyId]),
+      agencyReviews(agencyId, { limit: AGENCY_REVIEWS_PAGE + 1, offset: 0 }),
+    ]);
+    return {
+      rating: ratings.get(agencyId) ?? null,
+      first: rows.slice(0, AGENCY_REVIEWS_PAGE),
+      more: rows.length > AGENCY_REVIEWS_PAGE,
+    };
+  } catch (error) {
+    logger.warn("agency.reviews_read_failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
+}
+
 export default async function AgencyPage({ params, searchParams }: Props) {
   await connection();
   const { locale, slug } = await params;
@@ -96,7 +134,11 @@ export default async function AgencyPage({ params, searchParams }: Props) {
   if (page.outOfRange) {
     redirect(`${localePath(locale, basePath)}${listingQuery({ ...state, page: page.lastPage })}`);
   }
-  const next = await loadCardDepartures(page.items.map((trip) => trip.id));
+  const [next, reviews] = await Promise.all([
+    loadCardDepartures(page.items.map((trip) => trip.id)),
+    loadAgencyReviews(agency.id),
+  ]);
+  const tReviews = await getTranslations({ locale, namespace: "reviews" });
 
   const name = agencyDisplayName(agency, locale);
   const nameLang = locale === "ar" && agency.nameAr ? "ar" : "en";
@@ -195,6 +237,19 @@ export default async function AgencyPage({ params, searchParams }: Props) {
               ? [[tDesign("rows.since"), String(agency.foundedYear)] as const]
               : []),
             [tDesign("rows.trips"), formatNumber(inScope.length, locale)],
+            // Spec 0022 AC-7: the published average and count over all its trips.
+            ...(reviews?.rating
+              ? [
+                  [
+                    tDesign("rows.rating"),
+                    tReviews("summary", {
+                      average: formatRating(reviews.rating.average, locale),
+                      count: reviews.rating.count,
+                      number: formatNumber(reviews.rating.count, locale),
+                    }),
+                  ] as const,
+                ]
+              : []),
           ]}
           action={{ href: "#agency-trips", label: tDesign("explore") }}
         />
@@ -257,6 +312,32 @@ export default async function AgencyPage({ params, searchParams }: Props) {
           }}
           cardHeadingLevel="h3"
         />
+
+        {reviews?.rating && reviews.first.length > 0 && (
+          // Spec 0022 AC-7: its 6 newest published reviews, each naming its trip (a link while the
+          // trip is visible), and "Show more reviews".
+          <div className="mx-auto w-full max-w-[91.25rem] px-5 pb-16 md:px-7.5">
+            <section aria-labelledby="agency-reviews" className="flex flex-col gap-5">
+              <h2
+                id="agency-reviews"
+                className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md"
+              >
+                {tReviews("title")}
+              </h2>
+              <RatingSummary rating={reviews.rating} locale={locale} />
+              <div className="max-w-prose">
+                <ReviewList
+                  kind="agency"
+                  agencyId={agency.id}
+                  locale={locale}
+                  agencyName={{ text: name, lang: nameLang }}
+                  reviews={reviews.first}
+                  more={reviews.more}
+                />
+              </div>
+            </section>
+          </div>
+        )}
       </main>
       <PublicFooter locale={locale} />
       {/* Spec 0008 AC-3: the comparison bar, after the footer so its spacer keeps the end reachable. */}

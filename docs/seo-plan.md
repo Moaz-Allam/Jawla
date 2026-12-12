@@ -103,7 +103,8 @@ points at the page's text (the guide) or at links, not at the markup.
 ## 5. What position 15 built (spec 0018)
 
 - Structured data (JSON-LD) on the home, trip, destination, and agency pages, from the same read as
-  the page; no ratings or reviews until real reviews exist.
+  the page. Since spec 0022, a trip page with an offer carries `aggregateRating` from its published
+  reviews (the page's numbers, only while reviews are on); never `review` nodes or agency ratings.
 - Optional Arabic trip title, summary, description, and destination name, shown on `/ar` pages.
 - IndexNow pings (Bing, Yandex) when a trip is published, edited, or hidden, or an agency is disabled
   or enabled; production only, with `INDEXNOW_KEY`.

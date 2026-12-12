@@ -3435,6 +3435,18 @@
         ]
       },
       {
+        "type": "p",
+        "runs": [
+          {
+            "text": "Reviews.",
+            "bold": true
+          },
+          {
+            "text": " After a completed trip booked on Leal, the traveller, or anyone with the booking's link or access to the account it was booked with, may post one review with 1 to 5 stars and a comment. Reviews show at once on the trip page with the traveller's first name, last initial, and month of travel, and count toward the agency's rating. A review must be about the trip and must not contain contact details, links, abuse, or other people's private information. Leal may hide a review, or an agency's reply, that breaks these rules, and tells its writer why; Leal never hides a review for being negative. A review can be edited or deleted for 30 days after it is posted. Each agency may post one public reply to each review."
+          }
+        ]
+      },
+      {
         "type": "h2",
         "runs": [
           {
@@ -7977,6 +7989,18 @@
         "runs": [
           {
             "text": "وتظل ملكية المحتوى الأصلي للعميل."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "التقييمات.",
+            "bold": true
+          },
+          {
+            "text": " بعد انتهاء رحلة محجوزة عبر Leal، يمكن للمسافر، أو لمن لديه رابط الحجز أو إمكانية الدخول إلى الحساب الذي حُجزت به الرحلة، نشر تقييم واحد من نجمة إلى 5 نجوم مع تعليق. تظهر التقييمات فورًا في صفحة الرحلة مع الاسم الأول للمسافر والحرف الأول من اسم عائلته وشهر السفر، وتُحتسب ضمن تقييم الوكالة. يجب أن يتعلق التقييم بالرحلة وألا يحتوي على بيانات تواصل أو روابط أو إساءة أو معلومات خاصة بأشخاص آخرين. يجوز لـ Leal إخفاء تقييم أو رد وكالة يخالف هذه القواعد مع إبلاغ كاتبه بالسبب، ولا تخفي Leal أي تقييم لكونه سلبيًا. يمكن تعديل التقييم أو حذفه خلال 30 يومًا من نشره. ويجوز لكل وكالة نشر رد علني واحد على كل تقييم."
           }
         ]
       },

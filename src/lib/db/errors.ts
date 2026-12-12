@@ -72,6 +72,17 @@ const GUARD_CODES = new Set([
   "not_allowed",
   "request_pending",
   "too_many_requests",
+  // spec 0022 (customer reviews)
+  "reviews_off",
+  "booking_not_reviewable",
+  "review_window_closed",
+  "invalid_rating",
+  "invalid_comment",
+  "contact_details",
+  "review_final",
+  "review_hidden",
+  "invalid_reply",
+  "reply_hidden",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

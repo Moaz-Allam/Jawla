@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/admin/bookings", key: "bookings" },
   { href: "/admin/payments", key: "payments" },
   { href: "/admin/settlements", key: "settlements" },
+  { href: "/admin/reviews", key: "reviews" },
   { href: "/admin/agencies", key: "agencies" },
   { href: "/admin/trips", key: "trips" },
   { href: "/admin/destinations", key: "destinations" },

@@ -343,7 +343,8 @@
         "area": "Office",
         "since": "Operating since",
         "trips": "Trips",
-        "status": "Status"
+        "status": "Status",
+        "rating": "Rating"
       }
     }
   },
@@ -480,7 +481,8 @@
       "dashboard": "Dashboard",
       "trips": "Trips",
       "bookings": "Bookings",
-      "profile": "Agency"
+      "profile": "Agency",
+      "reviews": "Reviews"
     },
     "egyptTime": "Egypt time",
     "seats": {
@@ -644,6 +646,44 @@
         "invalid_display_name": "Enter your name (up to 80 characters).",
         "invalid_phone": "Enter a phone number using 8 to 20 digits and spaces, optionally starting with +."
       }
+    },
+    "reviews": {
+      "metaTitle": "Reviews",
+      "title": "Reviews",
+      "intro": "Reviews from travellers who completed your trips. You can reply once, publicly, under each review. {brand} may hide a review or a reply that breaks the rules, never for being negative.",
+      "off": "Reviews are not open yet.",
+      "unreplied": "Reviews without your reply: {number}",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "unreplied": "Without your reply"
+      },
+      "none": "No reviews yet.",
+      "noneUnreplied": "Every review has your reply.",
+      "count": "{count, plural, one {{number} review} other {{number} reviews}}",
+      "reply": "Reply",
+      "yourReply": "Your reply",
+      "edit": "Edit reply",
+      "delete": "Delete reply",
+      "deleteTitle": "Delete your reply?",
+      "deleteBody": "It disappears from the trip page. You can write a new one.",
+      "deleteConfirm": "Delete",
+      "cancel": "Cancel",
+      "replyLabel": "Your public reply",
+      "replyHint": "Up to 1000 characters. Please leave out links, emails, and phone numbers.",
+      "save": "Save reply",
+      "saving": "Saving…",
+      "replyHidden": "{brand} hid your reply because it broke the rules:",
+      "errors": {
+        "invalid_reply": "Write 1 to 1000 characters of plain text.",
+        "contact_details": "Please leave out links, emails, and phone numbers.",
+        "review_hidden": "{brand} removed this review, so it can't get a reply.",
+        "reply_hidden": "{brand} hid this reply, so it can't be changed.",
+        "reviews_off": "Reviews are not open right now.",
+        "not_found": "We couldn't find this review. Reload the page.",
+        "forbidden": "Your login can't do this.",
+        "unavailable": "Something went wrong. Please try again."
+      }
     }
   },
   "admin": {
@@ -660,7 +700,8 @@
       "label": "Admin",
       "bookings": "Bookings",
       "payments": "Payments",
-      "settlements": "Settlements"
+      "settlements": "Settlements",
+      "reviews": "Reviews"
     },
     "pagination": {
       "label": "Pages",
@@ -1040,6 +1081,9 @@
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
       "name_ar_taken": "Another destination already has that Arabic name.",
       "invalid_state": "That has already changed. Reload the page.",
+      "reviews_off": "Reviews are switched off.",
+      "review_hidden": "The review is hidden.",
+      "reply_hidden": "The reply is hidden.",
       "trip_hidden_by_admin": "{brand} hid this trip, so only {brand} can publish it again.",
       "too_many_drafts": "You have 20 drafts. Publish or delete one before starting another.",
       "refund_review_pending": "Its departure was cancelled: cancel and refund the booking first."
@@ -1392,6 +1436,7 @@
         "paid_without_amount": "paid without an amount",
         "refunded_after_payout": "refunded after payout",
         "cancellation_requested": "cancellation requested",
+        "review_posted": "new review ({detail} stars)",
         "departure_cancelled": "departure cancelled"
       },
       "alertBody": {
@@ -1401,6 +1446,7 @@
         "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
         "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand.",
         "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see.",
+        "review_posted": "Booking {reference} got a {detail} star review. It shows on the trip page now. Open the booking in Admin to read it, and hide it only if it breaks the review rules.",
         "departure_cancelled": "The departure of {reference} was cancelled by {detail, select, agency {the agency} other {an admin}}, and this booking is still confirmed. Open the booking in Admin and cancel it with \"The agency\" as who cancels, so the tourist gets the full refund and the cancellation email."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
@@ -1536,7 +1582,8 @@
         "moneyTitle": "Payments and refunds",
         "payments": "Payments",
         "refunds": "Refunds",
-        "auditLink": "Audit history"
+        "auditLink": "Audit history",
+        "review": "Review"
       },
       "settlement": {
         "title": "Settlement",
@@ -1697,6 +1744,56 @@
         "agency": "Agency",
         "departure": "Departure"
       }
+    },
+    "reviews": {
+      "metaTitle": "Reviews · Admin",
+      "title": "Reviews",
+      "intro": "Every review travellers wrote after a completed trip, newest first. Reviews and agency replies show at once; hide one only when it breaks the rules (contact details, abuse, someone else's private details, or not about the trip), never for being negative. The traveller sees your reason.",
+      "switch": {
+        "title": "Reviews switch",
+        "body": "While reviews are off, nothing is written, shown, or emailed, and trip pages carry no rating markup. Turn them on after the launch wipe (G3), so no test booking can review.",
+        "on": "Reviews are on.",
+        "off": "Reviews are off.",
+        "turnOn": "Turn reviews on",
+        "turnOff": "Turn reviews off"
+      },
+      "listTitle": "All reviews",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "published": "Published",
+        "hidden": "Hidden",
+        "replied": "With a reply"
+      },
+      "none": "No reviews here.",
+      "statuses": {
+        "PUBLISHED": "Published",
+        "HIDDEN": "Hidden"
+      },
+      "editedAt": "edited {date}",
+      "name": "Name",
+      "trip": "Trip",
+      "agency": "Agency",
+      "booking": "Booking",
+      "written": "Written with",
+      "via": {
+        "link": "the booking email link",
+        "browser": "the browser that booked",
+        "account": "the traveller's account"
+      },
+      "linkCaution": "Written with the booking email link: anyone the email was forwarded to can use it.",
+      "hiddenReason": "Reason hidden",
+      "reply": "Agency reply",
+      "hide": "Hide review",
+      "hideReply": "Hide reply",
+      "restore": "Restore review",
+      "restoreReply": "Restore reply",
+      "reason": "Reason",
+      "reasonHint": "The traveller sees this on their booking page. Up to 300 characters.",
+      "reasonHintReply": "The agency sees this in its portal. Up to 300 characters.",
+      "cancel": "Cancel",
+      "hidden": "Hidden.",
+      "restored": "Restored."
     }
   },
   "trip": {
@@ -1747,7 +1844,8 @@
       "extraCosts": "Extra costs",
       "pickup": "Pickup",
       "cancellation": "Cancellation policy",
-      "tripDetails": "Trip details"
+      "tripDetails": "Trip details",
+      "reviews": "Reviews"
     },
     "dates": {
       "hint": "Booking opens soon",
@@ -2051,6 +2149,13 @@
       "ifYou": "If you sent it, there's nothing else to do.",
       "ifNot": "If you didn't, message us on WhatsApp so we can keep your booking: {url}",
       "ifNotNoSupport": "If you didn't, contact our support team as soon as you can so we can keep your booking."
+    },
+    "reviewRequest": {
+      "subject": "How was {trip}?",
+      "title": "How was your trip?",
+      "body": "Thank you for travelling with {brand}. If you have a minute, tell other travellers how it went: your stars and a few words help them choose.",
+      "button": "Review your trip",
+      "onlyOnce": "This is the only email we'll send you about reviewing this trip."
     }
   },
   "booking": {
@@ -2126,7 +2231,46 @@
         "unavailable": "Something went wrong. Please try again."
       }
     },
-    "allBookings": "See all your bookings"
+    "allBookings": "See all your bookings",
+    "review": {
+      "title": "Review your trip",
+      "yours": "Your review",
+      "intro": "How was it? Your stars and a few words help other travellers choose.",
+      "rating": "Your rating",
+      "stars": "{count, plural, one {{number} star} other {{number} stars}}",
+      "chosen": "{number} out of 5",
+      "choose": "Choose 1 to 5 stars.",
+      "comment": "Your review",
+      "commentHint": "10 to 1000 characters. Please leave out links, emails, and phone numbers.",
+      "publicNote": "Your first name and last initial, the month you travelled, and your review will be public on the trip page.",
+      "post": "Post review",
+      "posting": "Saving…",
+      "save": "Save changes",
+      "cancel": "Cancel",
+      "posted": "Thank you. Your review is on the trip page.",
+      "saved": "Your changes are saved.",
+      "edit": "Edit",
+      "delete": "Delete review",
+      "deleteTitle": "Delete your review?",
+      "deleteBody": "It disappears from the trip page. You can write a new one while reviews for this trip are open.",
+      "deleteConfirm": "Delete",
+      "deleteFailed": "We couldn't delete your review. Please try again.",
+      "editableUntil": "You can edit or delete it until {date}.",
+      "final": "Your review is final and shows on the trip page.",
+      "hidden": "{brand} removed your review because it broke the review rules:",
+      "errors": {
+        "invalid_rating": "Choose 1 to 5 stars.",
+        "invalid_comment": "Write 10 to 1000 characters of plain text.",
+        "contact_details": "Please leave out links, emails, and phone numbers.",
+        "reviews_off": "Reviews are not open right now.",
+        "booking_not_reviewable": "Only a completed trip can be reviewed.",
+        "review_window_closed": "Reviews can be written until 90 days after the trip.",
+        "review_final": "Reviews are final 30 days after they're written, so this one can no longer change.",
+        "review_hidden": "This review was removed, so it can't be changed.",
+        "not_found": "We couldn't open this booking. Open it again from your booking email.",
+        "unavailable": "Something went wrong. Please try again."
+      }
+    }
   },
   "compare": {
     "metaTitle": "Compare trips",
@@ -2150,7 +2294,8 @@
       "pickup": "Pickup",
       "inclusions": "Key inclusions",
       "cancellation": "Cancellation policy",
-      "dates": "Available dates"
+      "dates": "Available dates",
+      "rating": "Rating"
     },
     "included": "Included",
     "notIncluded": "Not included",
@@ -2339,7 +2484,8 @@
       "signIn": "Sign in with your email"
     },
     "explore": "Explore destinations",
-    "noUpcoming": "You have no upcoming trips."
+    "noUpcoming": "You have no upcoming trips.",
+    "reviewYourTrip": "Review your trip"
   },
   "signIn": {
     "metaTitle": "Sign in · {brand}",
@@ -2405,5 +2551,20 @@
       "tripsNone": "No upcoming confirmed trips yet.",
       "explore": "Explore destinations"
     }
+  },
+  "reviews": {
+    "title": "Reviews",
+    "outOf": "{rating} out of 5",
+    "summary": "{average} out of 5 · {count, plural, one {{number} review} other {{number} reviews}}",
+    "none": "No reviews yet. Only travellers who booked this trip on {brand} can review it.",
+    "noneShort": "No reviews yet",
+    "verifiedTraveller": "Verified traveller",
+    "verified": "Verified booking · Travelled {month}",
+    "edited": "Edited",
+    "replyFrom": "Reply from <agency></agency>",
+    "tripLabel": "Trip:",
+    "showMore": "Show more reviews",
+    "loading": "Loading…",
+    "moreFailed": "We couldn't load more reviews. Please try again."
   }
 }
