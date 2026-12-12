@@ -34,8 +34,10 @@ Supabase Storage. Same day, also asked: indexes for the two unindexed foreign ke
 - Public address: `https://pub-c0ef702e6d6e4d5ab6185508ecdc6856.r2.dev` (the token sees no zone:
   `leal.world` is not on Cloudflare DNS, so a custom domain is a later owner step; Cloudflare rate
   limits `r2.dev`, fine at pilot traffic).
-- CORS: `PUT` from `https://leal.world` and `https://www.leal.world`, headers `content-type` and
-  `cache-control`. Previews cannot upload (staff never sign in on a preview anyway).
+- CORS: `PUT` from `https://leal.world` and `https://www.leal.world`, headers `content-type`,
+  `cache-control`, and `if-none-match` (added after the security review). Checked with a real
+  preflight to R2: the site's origin gets the three headers, any other origin a 403. Previews cannot
+  upload (staff never sign in on a preview anyway).
 
 ## Design (built)
 
@@ -52,33 +54,55 @@ Supabase Storage. Same day, also asked: indexes for the two unindexed foreign ke
 3. **Uploads** (`src/lib/media/server.ts`): the prepare action reserves each key in the caller's own
    session (`api.reserve_media_upload`: folder and ownership, per kind type and size, name not taken
    or in use, an agency login's 4 unused files; advisory lock per agency), then returns a PUT signed
-   for 10 minutes with `content-type`, `content-length`, and `cache-control`, so R2 refuses any other
-   type or size. A video's poster is reserved with it (`posterBytes`). The browser PUTs straight to
-   R2 (`src/lib/media/upload.ts`).
+   for 5 minutes with `content-type`, `content-length`, `cache-control`, and `if-none-match: *`, so
+   R2 refuses any other type or size and writes only when no object has the key (R2 evaluates it
+   atomically, per its S3 compatibility page): the URL can never replace a stored file. A video's
+   poster is reserved with it (`posterBytes`) and uploaded first. The browser PUTs straight to R2
+   (`src/lib/media/upload.ts`).
 4. **Confirmation**: the add or set action HEADs each file in R2 and records the stored type and
    size through the service role (`api.confirm_media_upload`, refused when they differ from the
-   reservation); only then does it insert, and the guard checks the confirmed ledger row.
+   reservation); a file R2 stores with a `Content-Encoding` or `Content-Disposition` (headers the
+   site never sets, which an uploader could add unsigned) is never confirmed. Each file is checked
+   on its own. Only then does the action insert, and the guard checks the confirmed ledger row,
+   locked for share until the insert commits.
 5. **Deletes**: the database decides (`api.release_media_files`: an agency only in its own folders,
-   never a file in use; `api.release_stale_media_uploads`: an agency's unused files over an hour old;
-   `api.release_media_folder`: a deleted trip's folder, service role, only once the trip row is gone),
-   returns the released keys, and the server deletes them in R2. A failed R2 delete leaves a harmless
-   orphan. A browser that cannot finish an upload hands the paths back (`discardUploads`).
+   never a file in use; `api.release_stale_media_uploads`: unused files reserved over 30 minutes ago,
+   an agency login in its agency's and its trips' folders and the folders of deleted trips it
+   reserved in, an admin in every folder; `api.release_media_folder`: a deleted trip's folder,
+   service role, only once the trip row is gone), returns the released keys, and the server deletes
+   them in R2. **No release removes a row reserved under 30 minutes ago**
+   (`private.media_release_hold`, longer than the URL's 5 minutes plus a slow upload): such a row
+   keeps counting toward the 4 unused uploads and goes with a later sweep, so no file can land in R2
+   after its record is gone. Each release locks its rows, then re-checks "in use" in a new statement,
+   so a release and a registration of the same file never both succeed (checked by hand in two
+   sessions, both orders). A failed R2 delete leaves a harmless orphan. A browser that cannot finish
+   an upload hands the paths back (`discardUploads`).
 6. **Reads**: `mediaUrl` = `NEXT_PUBLIC_MEDIA_BASE_URL/<key>`; `mediaImagesConfig` and the CSP
    (`img-src`, `media-src`) take the media address, and `connect-src` the R2 upload origin. A Vercel
-   production build without `NEXT_PUBLIC_MEDIA_BASE_URL` fails rather than point photos at the old
-   bucket.
+   production build without `NEXT_PUBLIC_MEDIA_BASE_URL` or a valid `R2_ACCOUNT_ID` fails rather
+   than point photos at the old bucket or block every upload. Signed R2 addresses never reach Sentry,
+   PostHog, or a replay with their signature (`X-Amz-Signature`, `X-Amz-Credential` in
+   `SENSITIVE_PARAMS`).
 7. **Local, CI, and e2e**: local Supabase Storage's S3 endpoint (`STORAGE_S3_URL`, region `local`,
    bucket `media`) stands in for R2: `db:env` and `scripts/e2e.mjs` write `R2_ENDPOINT`,
    `R2_REGION`, `R2_BUCKET=media`, its local keys, and the bucket's public path as the media address.
-   No new CI service.
+   No new CI service. The stand-in accepts `if-none-match` but does not enforce it, and does not
+   store `Content-Encoding`; those two checks rest on R2 itself.
 8. **Scripts**: `showcase:seed/erase` upload and delete through `scripts/lib/r2.mjs` (its own SigV4
    signer, tested against the same AWS example) and keep the ledger in step; `--production` reads
    the R2 settings from `--env <file>`. G3: `2-wipe.sql` clears the ledger's `trips/` and
    `agencies/` rows; the files go in the Cloudflare dashboard (`docs/launch-checklist.md`).
 
-Known limits, accepted: within its 10 minutes a signed upload can be repeated by its own uploader
-with a file of the same type and size (their own file); a PUT repeated after the file was released
-leaves an orphan in R2. An admin's abandoned reservations are not swept (agencies' are).
+Security review 2026-12-12 (`docs/reviews/2026-12-12-0021-security-review.md`): one Medium
+(a discard released a reservation while its URL still worked, so an agency could place unlimited
+files R2 had no record of) and four Lows (a URL could overwrite a confirmed file; unsigned served
+headers; a release racing a registration; a backfill that could stop the migration), all fixed as
+described above, with pgTAP for each rule. Slice review the same day
+(`docs/reviews/2026-12-12-0021-slice-review.md`): its findings are fixed too.
+
+Known limits, accepted: an upload that is still arriving 30 minutes after its URL was signed (a
+deliberately slow one) could land after the sweep removed its record. Nothing lists the bucket to
+find such orphans yet; the count of stored files is on the Cloudflare dashboard.
 
 ## Owner steps
 
@@ -103,10 +127,12 @@ leaves an orphan in R2. An admin's abandoned reservations are not swept (agencie
 - AC-2: every public image and video loads from the media address; the CSP and image resizing allow
   it. **Done** (unit; e2e on the local stand-in).
 - AC-3: an upload of the wrong type or size, to another agency's folder, of a taken or in-use name,
-  or over the quota is refused. **Done** (pgTAP 020, 082, 083, 175, 177; unit).
+  or over the quota is refused; a release never removes another agency's file or a row within the
+  hold. **Done** (pgTAP 020, 082, 083, 175, 177; unit).
 - AC-4: a media row cannot be registered for a file that is not confirmed in storage with the
   expected size and type. **Done** (pgTAP 082, 177).
 - AC-5: all 64 existing objects are in R2 under the same keys; no database path changed. **Done**
   (checked by size, type, and MD5).
-- AC-6: no file in use can be deleted through the release functions, even by an admin. **Done**
-  (pgTAP 177).
+- AC-6: no file in use can be deleted through the release functions, even by an admin: a media
+  row's file or poster, a logo, a destination image, the hero image. **Done** (pgTAP 177; the race
+  with a registration checked in two sessions).

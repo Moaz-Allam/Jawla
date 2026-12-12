@@ -96,7 +96,8 @@ describe("prepareMediaUpload", () => {
       { path, contentType: "video/mp4", byteSize: 2000 },
       { path: path.replace(/\.mp4$/, "-poster.jpg"), contentType: "image/jpeg", byteSize: 300 },
     ]);
-    expect(staleRemoved).not.toHaveBeenCalled();
+    // Spec 0021 security review: an admin sweeps too (every folder, only rows past the hold).
+    expect(staleRemoved).toHaveBeenCalledOnce();
   });
 
   it("checks the limit before reserving, and clears an agency's stale uploads first", async () => {

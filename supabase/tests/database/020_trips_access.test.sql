@@ -3,7 +3,7 @@
 -- asserted directly, so a later grant that widens anon's access fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(53);
+select plan(54);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -321,6 +321,14 @@ select ok(
   not has_table_privilege('authenticated', 'private.media_objects', 'select'),
   'no signed in user reads the record of media files directly'
 );
+select is_empty(
+  $$ select api.release_media_files(array['trips/c0000000-0000-4000-8000-0000000000aa/x.jpg']) $$,
+  'a file reserved under 30 minutes ago stays (its upload URL may still work)'
+);
+reset role;
+update private.media_objects set reserved_at = now() - interval '31 minutes'
+where name = 'trips/c0000000-0000-4000-8000-0000000000aa/x.jpg';
+set local role authenticated;
 select results_eq(
   $$ select api.release_media_files(array['trips/c0000000-0000-4000-8000-0000000000aa/x.jpg']) $$,
   $$ values ('trips/c0000000-0000-4000-8000-0000000000aa/x.jpg') $$,

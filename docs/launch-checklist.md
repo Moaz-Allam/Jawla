@@ -61,7 +61,9 @@ Don't create staff or agencies while it runs.
    media ledger.) If the old Supabase Storage bucket `media` still holds files, empty it too.
 4. [ ] Storage → bucket `verification`: select everything and delete it.
 5. [ ] SQL editor: run `scripts/g3/1-count.sql` again. Every "wiped" and "files" row should be 0.
-   **Send** it. Run it once more just before step 7: until then the site is still in XPay test mode
+   **Send** it. The media rows count the database's records, which step 2 already cleared, so they
+   read 0 either way: in the Cloudflare dashboard, check that bucket `leal-media` shows no `trips` or
+   `agencies` folder any more (spec 0021 slice review). Run it once more just before step 7: until then the site is still in XPay test mode
    and anyone can sign up, so any new row is test data to remove.
 6. [ ] Open https://leal.world and sign in to `/login` as admin (with your authenticator): the site
    shows no trips, the admin works.

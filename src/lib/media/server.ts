@@ -95,7 +95,9 @@ function mediaType(value: string | null): string | null {
 /**
  * Confirms uploaded files: each is looked up in R2, and its type and size as R2 stores them are
  * recorded through the service role (the database refuses any that differ from the reservation).
- * A file that is missing or different stays unconfirmed, so the guard refuses its registration.
+ * A file that is missing or different stays unconfirmed, so the guard refuses its registration;
+ * the sweep removes it once its hold is over. Each file is checked on its own, so one failed lookup
+ * never leaves the next file (a video's poster) unchecked.
  */
 export async function confirmUploads(
   paths: string[],
@@ -104,13 +106,21 @@ export async function confirmUploads(
   if (paths.length === 0) return;
   const settings = storageSettings(context);
   if (!settings) return;
-  try {
-    const admin = createAdminClient();
-    for (const path of paths) {
+  const admin = createAdminClient();
+  for (const path of paths) {
+    try {
       const found = await headR2Object(path, settings);
       const contentType = mediaType(found?.contentType ?? null);
       if (!found || !contentType || found.size < 1) {
         logger.warn("media: an upload is not in storage", { ...context });
+        continue;
+      }
+      // Security review 2026-12-12: only Content-Type, Cache-Control, and Content-Length are
+      // signed, so an uploader could add headers R2 stores and serves to every visitor. A file
+      // stored with an encoding (a compressed "bomb" labelled as a photo) or a download disposition
+      // is never confirmed.
+      if (found.contentEncoding || found.contentDisposition) {
+        logger.warn("media: an upload carries a header the site never sets", { ...context });
         continue;
       }
       const { error } = await admin.schema("api").rpc("confirm_media_upload", {
@@ -124,12 +134,12 @@ export async function confirmUploads(
           code: dbErrorCode(error) ?? error.code ?? "unknown",
         });
       }
+    } catch (error) {
+      logger.error("media: confirming an upload failed", {
+        ...context,
+        error: error instanceof Error ? error.message : "unknown",
+      });
     }
-  } catch (error) {
-    logger.error("media: confirming uploads failed", {
-      ...context,
-      error: error instanceof Error ? error.message : "unknown",
-    });
   }
 }
 
@@ -167,9 +177,11 @@ export async function removeMediaFiles(
 }
 
 /**
- * Spec 0014 security review: removes the calling agency's unused uploads older than an hour, across
- * its own folder and its trips' folders. Called before every agency upload, since the database lets
- * an agency login hold only 4 unused files. Best effort: never blocks the upload.
+ * Spec 0014 security review: removes unused uploads reserved more than 30 minutes ago (spec 0021
+ * security review: no release takes a younger one). An agency login sweeps its own folder, its
+ * trips' folders, and deleted trips' folders it reserved in; an admin every folder. Called before
+ * every upload, since the database lets an agency login hold only 4 unused files. Best effort:
+ * never blocks the upload.
  */
 export async function removeStaleUploads(supabase: Client): Promise<void> {
   try {

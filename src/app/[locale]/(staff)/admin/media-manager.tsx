@@ -191,7 +191,8 @@ export function MediaManager({
       await discard([video.path]);
       return { tone: "error", text: message("unexpected") };
     }
-    if (!(await putUpload(video, file)) || !(await putUpload(poster, read.poster))) {
+    // The small poster first, so both uploads start well within the 5 minutes their URLs live.
+    if (!(await putUpload(poster, read.poster)) || !(await putUpload(video, file))) {
       await discard([video.path, poster.path]);
       return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
     }

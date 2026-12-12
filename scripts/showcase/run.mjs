@@ -55,9 +55,13 @@ console.log(`Target: ${local ? "local Supabase" : `production project ${PROJECT_
 
 // Spec 0021: checked before anything changes. Never printed.
 const envIndex = flags.indexOf("--env");
-const r2 = local
-  ? localR2Settings(readLocalSupabase())
-  : cloudR2Settings(envIndex >= 0 ? flags[envIndex + 1] : undefined);
+const envFile = envIndex >= 0 ? flags[envIndex + 1] : undefined;
+if (envIndex >= 0 && (!envFile || envFile.startsWith("--"))) {
+  // Never fall back to the shell's settings when a file was meant.
+  console.error("Refusing: --env needs a file name.");
+  process.exit(2);
+}
+const r2 = local ? localR2Settings(readLocalSupabase()) : cloudR2Settings(envFile);
 
 // ------------------------------------------------------------------------------------- the CLI
 

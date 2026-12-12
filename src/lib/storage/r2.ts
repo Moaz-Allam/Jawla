@@ -166,14 +166,19 @@ export function presignR2Url(input: PresignInput, settings: R2Settings = r2Setti
 /** Files are never replaced (keys are never reused), so they may be cached for a year. */
 export const MEDIA_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
-/** How long a browser has to start an upload after the server signed it. */
-export const UPLOAD_URL_SECONDS = 10 * 60;
+/**
+ * How long a browser has to start an upload after the server signed it (it starts at once). The
+ * database keeps every reservation for 30 minutes (private.media_release_hold), well past this.
+ */
+export const UPLOAD_URL_SECONDS = 5 * 60;
 
 export type SignedUpload = { url: string; headers: Record<string, string> };
 
 /**
  * A PUT the browser can send once, for exactly this key, type, and size. The browser sends the
- * returned headers as they are; it sets Content-Length itself from the body.
+ * returned headers as they are; it sets Content-Length itself from the body. `If-None-Match: *` is
+ * signed too: R2 writes only when no object has the key (atomically), so the URL can never replace
+ * a file once it is stored (security review 2026-12-12).
  */
 export function signUpload(
   key: string,
@@ -183,7 +188,11 @@ export function signUpload(
   now: Date = new Date(),
 ): SignedUpload {
   if (!Number.isSafeInteger(byteSize) || byteSize < 1) throw new Error("Refused an empty upload.");
-  const headers = { "content-type": contentType, "cache-control": MEDIA_CACHE_CONTROL };
+  const headers = {
+    "content-type": contentType,
+    "cache-control": MEDIA_CACHE_CONTROL,
+    "if-none-match": "*",
+  };
   const url = presignR2Url(
     {
       method: "PUT",
@@ -197,11 +206,19 @@ export function signUpload(
   return { url, headers };
 }
 
-/** Size and type of an object, or null when it does not exist. */
+export type StoredObject = {
+  size: number;
+  contentType: string | null;
+  /** Set only when the uploader added the header; the site never does. */
+  contentEncoding: string | null;
+  contentDisposition: string | null;
+};
+
+/** Size, type, and the served headers the site never sets, or null when it does not exist. */
 export async function headR2Object(
   key: string,
   settings: R2Settings = r2Settings(),
-): Promise<{ size: number; contentType: string | null } | null> {
+): Promise<StoredObject | null> {
   const response = await fetch(
     presignR2Url({ method: "HEAD", key, expiresSeconds: 60 }, settings),
     { method: "HEAD", cache: "no-store" },
@@ -212,6 +229,8 @@ export async function headR2Object(
   return {
     size: Number.isSafeInteger(size) ? size : -1,
     contentType: response.headers.get("content-type"),
+    contentEncoding: response.headers.get("content-encoding"),
+    contentDisposition: response.headers.get("content-disposition"),
   };
 }
 

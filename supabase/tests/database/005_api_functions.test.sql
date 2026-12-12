@@ -51,7 +51,7 @@ select is(
     'record_two_step_reset(p_user_id uuid, p_factors_removed integer, p_sessions_ended integer): service_role',
     'refund_request_failed(p_refund_id uuid): service_role',
     'refund_requested(p_refund_id uuid, p_provider_refund_id text): service_role',
-    'release_media_files(p_names text[]): authenticated,service_role',
+    'release_media_files(p_names text[]): authenticated',
     'release_media_folder(p_trip_id uuid): service_role',
     'release_stale_media_uploads(): authenticated',
     'request_cancellation_by_account(p_user_id uuid, p_reference text, p_reason text): service_role',

@@ -146,6 +146,46 @@ describe("confirmUploads", () => {
       code: "upload_missing",
     });
   });
+
+  it("never confirms a file stored with an encoding or a download disposition (security review)", async () => {
+    headR2Object
+      .mockResolvedValueOnce({
+        size: 1000,
+        contentType: "image/jpeg",
+        contentEncoding: "gzip",
+        contentDisposition: null,
+      })
+      .mockResolvedValueOnce({
+        size: 500,
+        contentType: "image/jpeg",
+        contentEncoding: null,
+        contentDisposition: "attachment",
+      });
+    await confirmUploads([photo.path, poster.path], {});
+    expect(adminRpc).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith("media: an upload carries a header the site never sets", {});
+  });
+
+  it("still checks the poster when the video's lookup fails (slice review)", async () => {
+    headR2Object.mockRejectedValueOnce(new Error("R2 HEAD failed (500).")).mockResolvedValueOnce({
+      size: 500,
+      contentType: "image/jpeg",
+      contentEncoding: null,
+      contentDisposition: null,
+    });
+    adminRpc.mockResolvedValue({ error: null });
+    await confirmUploads([photo.path, poster.path], {});
+    expect(error).toHaveBeenCalledWith("media: confirming an upload failed", {
+      error: "R2 HEAD failed (500).",
+    });
+    expect(adminRpc).toHaveBeenCalledTimes(1);
+    expect(adminRpc).toHaveBeenCalledWith("confirm_media_upload", {
+      p_name: poster.path,
+      p_content_type: "image/jpeg",
+      p_byte_size: 500,
+    });
+  });
 });
 
 describe("removing files", () => {

@@ -4,7 +4,7 @@
 -- size, and a disabled agency against media rows and the logo.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(20);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -107,6 +107,20 @@ select is_empty(
   $$ select api.release_media_files(array['agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg']) $$,
   'the agency cannot delete a file a media row uses'
 );
+select is_empty(
+  $$ select api.release_media_files(array['agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg']) $$,
+  'security review 2026-12-12: an unused file reserved under 30 minutes ago stays (its upload URL may still work)'
+);
+reset role;
+select ok(
+  exists (select 1 from private.media_objects o
+          where o.name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg')
+  and private.agency_unused_file_count('a0000000-0000-4000-8000-000000000831') >= 1,
+  'a file kept back stays on record and still counts toward the 4 unused uploads'
+);
+update private.media_objects set reserved_at = now() - interval '31 minutes'
+where name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg';
+set local role authenticated;
 select results_eq(
   $$ select api.release_media_files(array['agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg']) $$,
   $$ values ('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg') $$,

@@ -140,6 +140,10 @@ select results_eq(
      select count(*)::int from removed $$,
   'values (1)', 'an agency deletes its own photo'
 );
+reset role;
+update private.media_objects set reserved_at = now() - interval '31 minutes'
+where name = 'agencies/a0000000-0000-4000-8000-000000000821/e0000000-0000-4000-8000-000000000001.jpg';
+set local role authenticated;
 select results_eq(
   $$ select api.release_media_files(array['agencies/a0000000-0000-4000-8000-000000000821/e0000000-0000-4000-8000-000000000001.jpg']) $$,
   $$ values ('agencies/a0000000-0000-4000-8000-000000000821/e0000000-0000-4000-8000-000000000001.jpg') $$,

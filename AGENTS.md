@@ -111,7 +111,7 @@ Canonical text and reasons: `context/project-overview.md` §4 (it wins if this s
 1. **Never oversell.** `available = allocated − confirmed − active_holds`; hold/confirm/allocation change are atomic DB operations; allocation ≥ confirmed + active holds (except a trip with unlimited seats, owner 2026-12-11).
 2. **Nothing sold is invented.** Server computes price/total/availability from DB and snapshots them; no artificial urgency; no hidden mandatory costs; comparison is factual, never "best".
 3. **Private data stays private via RLS + private storage.** Agency contacts and verification documents never public; agencies see only their own data; minimal tourist PII to agencies.
-4. **One door per risky system.** Payments → `src/lib/payments/` (adapter); service-role key → `src/lib/supabase/admin.ts`; email → `src/lib/email/`. Lint-enforced.
+4. **One door per risky system.** Payments → `src/lib/payments/` (adapter); service-role key → `src/lib/supabase/admin.ts`; email → `src/lib/email/`; R2 keys → `src/lib/storage/r2.ts`. Lint-enforced.
 5. **Booking, payment, refund, settlement are separate records with the brief's state sets only.**
 6. **No automatic payouts; commission is config**, never a literal `0`.
 7. **Consequential operations are audit-logged** (who, when, old, new) in the same transaction.

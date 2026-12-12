@@ -18,6 +18,7 @@ let insertError: { code: string; message: string } | null = null;
 const written: { op: "insert" | "update"; row: Record<string, unknown> }[] = [];
 const removed = vi.fn<(paths: string[]) => void>();
 const confirmed = vi.fn<(paths: string[]) => void>();
+const staleRemoved = vi.fn();
 vi.mock("@/lib/media/server", () => ({
   reserveUploads: async (_supabase: unknown, files: { path: string }[]) => ({
     ok: true,
@@ -25,6 +26,7 @@ vi.mock("@/lib/media/server", () => ({
   }),
   confirmUploads: async (paths: string[]) => confirmed(paths),
   removeMediaFiles: async (_supabase: unknown, paths: string[]) => removed(paths),
+  removeStaleUploads: async () => staleRemoved(),
 }));
 
 const supabase = {
@@ -77,6 +79,7 @@ beforeEach(() => {
   written.length = 0;
   removed.mockClear();
   confirmed.mockClear();
+  staleRemoved.mockClear();
 });
 
 function form(values: Record<string, string>) {
@@ -235,6 +238,8 @@ describe("prepareContentImageUpload", () => {
     expect(isHeroImagePath(first.data.path)).toBe(true);
     expect(first.data.path).not.toBe(second.data.path);
     expect(first.data.url).toBe("https://r2.test/signed");
+    // Spec 0021 security review: replaced or abandoned images past the hold are swept first.
+    expect(staleRemoved).toHaveBeenCalledTimes(2);
   });
 
   it("reserves a destination image in the destination's own folder", async () => {

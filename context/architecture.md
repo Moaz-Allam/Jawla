@@ -44,6 +44,7 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 | Payment provider (EGP) | `src/lib/payments/` (adapter interface + XPay impl; fake provider for tests) | **XPay** (owner 2026-10-09; test mode first, Individual track live); Paymob possible later behind the same adapter |
 | Supabase service role | `src/lib/supabase/admin.ts` | Position 00 |
 | Email provider | `src/lib/email/` | Resend REST API through `fetch` (no SDK) with `Idempotency-Key`; `outbox` mode (JSON files under `.outbox/`) on local machines and CI only (spec 0004 slice 05) |
+| Media storage (Cloudflare R2) | `src/lib/storage/r2.ts` (server-only: the token's keys, SigV4 signing, HEAD, DELETE) and `src/lib/storage/r2-location.ts` (account, bucket, local endpoint; read by `next.config.ts` for the CSP) | Spec 0021. Lint allows `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` only in `r2.ts` and the location names only in `r2-location.ts`; the scripts' own signer (`scripts/lib/r2.mjs`) is the one documented exception |
 
 **Other services:** Sentry (errors, EU), PostHog (US cloud; analytics events + masked session replay via `posthog-js` through a `/ingest` proxy; server logs via OpenTelemetry from `instrumentation.ts`), Cloudflare
 Turnstile (bot check on start-checkout), uptime monitor.

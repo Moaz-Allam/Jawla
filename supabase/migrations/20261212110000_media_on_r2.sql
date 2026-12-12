@@ -15,8 +15,16 @@
 --   api.release_media_files  removes rows the caller may delete (the storage delete policies:
 --                               an agency its own folders; nobody a file still in use) and returns
 --                               their keys; the server then deletes those objects from R2.
---   api.release_stale_media_uploads   an agency login's unused files older than an hour.
+--   api.release_stale_media_uploads   unused files reserved more than 30 minutes ago: an agency
+--                               login's own folders, an admin's any folder.
 --   api.release_media_folder service role only: the folder of a trip that no longer exists.
+--
+-- Security review (2026-12-12): no release removes a row reserved less than 30 minutes ago
+-- (private.media_release_hold). The upload URL signed for it lives 5 minutes, so a row could
+-- otherwise go while its URL still works, and the file put after that would be in R2 with no record
+-- and outside every count. A row held back keeps counting toward the 4 unused uploads and goes with
+-- the next sweep. The guards lock the row they check and the releases lock before they re-check, so
+-- a file cannot be released while a registration that uses it commits.
 --
 -- The media storage policies are dropped: nothing uploads to the Supabase bucket any more. Its files
 -- stay for a week as a rollback (owner step in spec 0021). The verification bucket is unchanged.
@@ -47,11 +55,35 @@ alter table private.media_objects enable row level security;
 revoke all on private.media_objects from public, anon, authenticated, service_role;
 
 -- The files already in the bucket (copied to R2 with the same keys on 2026-12-12) are confirmed.
+-- Only objects that pass the table's checks: anything else (a folder placeholder, an unknown type)
+-- is left out with a warning rather than stopping the migration.
 insert into private.media_objects (name, content_type, byte_size, reserved_by, reserved_at, confirmed_at)
-select o.name, o.metadata ->> 'mimetype', (o.metadata ->> 'size')::bigint,
+select o.name, o.metadata ->> 'mimetype',
+  case when (o.metadata ->> 'size') ~ '^[0-9]{1,12}$' then (o.metadata ->> 'size')::bigint end,
   (select u.id from auth.users u where u.id = o.owner), o.created_at, o.created_at
 from storage.objects o
-where o.bucket_id = 'media';
+where o.bucket_id = 'media'
+  and (
+    o.name ~ '^(trips|agencies|destinations)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$'
+    or o.name ~ '^site/hero-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+  )
+  and o.metadata ->> 'mimetype' in ('image/jpeg', 'image/png', 'image/webp', 'video/mp4')
+  and case when (o.metadata ->> 'size') ~ '^[0-9]{1,12}$' then (o.metadata ->> 'size')::bigint end
+    between 1 and 26214400;
+
+do $$
+declare
+  v_skipped integer;
+begin
+  select count(*) into v_skipped
+  from storage.objects o
+  where o.bucket_id = 'media'
+    and not exists (select 1 from private.media_objects m where m.name = o.name);
+  if v_skipped > 0 then
+    raise warning 'media_on_r2: % object(s) in the media bucket were not recorded (wrong name, type, or size).', v_skipped;
+  end if;
+end;
+$$;
 
 -- ============================================================================ rules per file
 -- The type and the largest size each kind of file may have, from its key. Null for any other key.
@@ -90,7 +122,20 @@ as $$
     or exists (select 1 from public.site_settings s where s.hero_image_path = p_name)
 $$;
 
-revoke all on function private.media_file_rule(text), private.media_file_in_use(text)
+-- How long a reserved row is kept before any release may remove it: longer than the 5 minutes an
+-- upload URL lives (UPLOAD_URL_SECONDS in src/lib/storage/r2.ts) plus a slow upload of the largest
+-- file, so no row goes while an upload signed for it can still land.
+create function private.media_release_hold()
+returns interval
+language sql
+immutable
+set search_path = ''
+as $$
+  select interval '30 minutes'
+$$;
+
+revoke all on function private.media_file_rule(text), private.media_file_in_use(text),
+  private.media_release_hold()
   from public, anon, authenticated, service_role;
 
 -- ============================================================================ counts (same rules)
@@ -114,12 +159,17 @@ stable
 security definer
 set search_path = ''
 as $$
+  -- The agency's own trips' folders, and the folders of deleted trips this login reserved in (a
+  -- release keeps those rows for the hold, so they count until the sweep takes them).
   select count(*)::integer
   from private.media_objects o
-  join public.trips t on t.id::text = split_part(o.name, '/', 2)
+  left join public.trips t on t.id::text = split_part(o.name, '/', 2)
   where o.name like 'trips/%'
-    and t.agency_id = (select private.my_agency_id())
     and not private.trip_file_in_use(o.name)
+    and (
+      t.agency_id = (select private.my_agency_id())
+      or (t.id is null and o.reserved_by = (select auth.uid()))
+    )
 $$;
 
 -- ============================================================================ reserve (caller's session)
@@ -225,6 +275,9 @@ revoke all on function api.confirm_media_upload(text, text, bigint) from public,
 grant execute on function api.confirm_media_upload(text, text, bigint) to service_role;
 
 -- ============================================================================ release
+-- Each release locks the rows it may remove, then re-checks "in use" in a new statement: a guard
+-- registering one of them holds it for share until its insert commits, so the re-check sees that
+-- row, and a guard that comes second finds the file gone. Rows reserved within the hold stay.
 create function api.release_media_files(p_names text[])
 returns setof text
 language plpgsql
@@ -234,27 +287,39 @@ as $$
 declare
   v_any boolean := private.caller_kind() in ('admin', 'system');
   v_agency uuid := (select private.my_agency_id());
+  v_names text[];
 begin
   if not v_any and v_agency is null then
     return;
   end if;
-  return query
-    delete from private.media_objects o
+  select coalesce(array_agg(l.name), '{}') into v_names
+  from (
+    select o.name
+    from private.media_objects o
     where o.name = any (p_names)
-      and not private.media_file_in_use(o.name)
+      and o.reserved_at < now() - private.media_release_hold()
       and (
         v_any
         or (o.name like ('agencies/' || v_agency::text || '/%'))
         or (o.name like 'trips/%' and private.owns_trip_folder(o.name))
       )
+    order by o.name
+    for update
+  ) l;
+  return query
+    delete from private.media_objects o
+    where o.name = any (v_names)
+      and not private.media_file_in_use(o.name)
     returning o.name;
 end;
 $$;
 
 revoke all on function api.release_media_files(text[]) from public, anon, authenticated, service_role;
-grant execute on function api.release_media_files(text[]) to authenticated, service_role;
+grant execute on function api.release_media_files(text[]) to authenticated;
 
--- Spec 0014 security review: an upload abandoned halfway must not keep its place for long.
+-- Spec 0014 security review: an upload abandoned halfway must not keep its place for long. An agency
+-- login sweeps its agency's folders, its trips' folders, and the folders of deleted trips it reserved
+-- in; an admin sweeps every folder (destinations, the hero image, and their own uploads included).
 create function api.release_stale_media_uploads()
 returns setof text
 language plpgsql
@@ -262,19 +327,32 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_admin boolean := (select private.is_admin());
   v_agency uuid := (select private.my_agency_id());
+  v_names text[];
 begin
-  if v_agency is null then
+  if not v_admin and v_agency is null then
     return;
   end if;
+  select coalesce(array_agg(l.name), '{}') into v_names
+  from (
+    select o.name
+    from private.media_objects o
+    left join public.trips t on o.name like 'trips/%' and t.id::text = split_part(o.name, '/', 2)
+    where o.reserved_at < now() - private.media_release_hold()
+      and (
+        v_admin
+        or (o.name like ('agencies/' || v_agency::text || '/%'))
+        or (o.name like 'trips/%' and t.agency_id = v_agency)
+        or (o.name like 'trips/%' and t.id is null and o.reserved_by = (select auth.uid()))
+      )
+    order by o.name
+    for update of o
+  ) l;
   return query
     delete from private.media_objects o
-    where o.reserved_at < now() - interval '1 hour'
+    where o.name = any (v_names)
       and not private.media_file_in_use(o.name)
-      and (
-        (o.name like ('agencies/' || v_agency::text || '/%'))
-        or (o.name like 'trips/%' and private.owns_trip_folder(o.name))
-      )
     returning o.name;
 end;
 $$;
@@ -283,7 +361,8 @@ revoke all on function api.release_stale_media_uploads() from public, anon, auth
 grant execute on function api.release_stale_media_uploads() to authenticated;
 
 -- A deleted trip's folder (its media rows went with it). Service role: the caller's own delete
--- proved the trip was theirs, and an agency can no longer prove it once the row is gone.
+-- proved the trip was theirs, and an agency can no longer prove it once the row is gone. Rows
+-- reserved within the hold stay: they count for the login that reserved them until a sweep.
 create function api.release_media_folder(p_trip_id uuid)
 returns setof text
 language plpgsql
@@ -297,6 +376,7 @@ begin
   return query
     delete from private.media_objects o
     where o.name like ('trips/' || p_trip_id::text || '/%')
+      and o.reserved_at < now() - private.media_release_hold()
     returning o.name;
 end;
 $$;
@@ -306,7 +386,8 @@ grant execute on function api.release_media_folder(uuid) to service_role;
 
 -- ============================================================================ guards
 -- Unchanged but for where they look: a confirmed row of private.media_objects with the same type and
--- size limits that storage.objects had to show.
+-- size limits that storage.objects had to show, locked for share so no release removes it before the
+-- registration commits (security review 2026-12-12).
 
 -- private.guard_trip_media(): 2 lookup(s) moved from storage.objects to private.media_objects.
 CREATE OR REPLACE FUNCTION private.guard_trip_media()
@@ -369,7 +450,8 @@ begin
   where o.confirmed_at is not null and o.name = new.storage_path
     and o.content_type = case new.kind when 'photo' then 'image/jpeg' else 'video/mp4' end
     and o.byte_size between 1
-      and case new.kind when 'photo' then 5242880 else 26214400 end;
+      and case new.kind when 'photo' then 5242880 else 26214400 end
+  for share;
   if file_size is null then
     raise exception using message = 'upload_missing', detail = 'The file is missing or has the wrong type or size.';
   end if;
@@ -380,6 +462,7 @@ begin
     where o.confirmed_at is not null and o.name = new.poster_path
       and o.content_type = 'image/jpeg'
       and o.byte_size between 1 and 1048576
+    for share
   ) then
     raise exception using message = 'upload_missing', detail = 'The video poster is missing or has the wrong type or size.';
   end if;
@@ -417,6 +500,7 @@ begin
       where o.confirmed_at is not null and o.name = new.image_path
         and o.content_type = 'image/jpeg'
         and o.byte_size between 1 and 5242880
+      for share
     ) then
     raise exception using message = 'upload_missing', detail = 'The image file is missing or has the wrong type or size.';
   end if;
@@ -461,6 +545,7 @@ begin
       where o.confirmed_at is not null and o.name = new.hero_image_path
         and o.content_type = 'image/jpeg'
         and o.byte_size between 1 and 5242880
+      for share
     ) then
     raise exception using message = 'upload_missing', detail = 'The hero image file is missing or has the wrong type or size.';
   end if;
@@ -523,7 +608,8 @@ begin
   where o.confirmed_at is not null and o.name = new.storage_path
     and o.content_type = case new.kind when 'photo' then 'image/jpeg' else 'video/mp4' end
     and o.byte_size between 1
-      and case new.kind when 'photo' then 5242880 else 26214400 end;
+      and case new.kind when 'photo' then 5242880 else 26214400 end
+  for share;
   if file_size is null then
     raise exception using message = 'upload_missing', detail = 'The file is missing or has the wrong type or size.';
   end if;
@@ -534,6 +620,7 @@ begin
     where o.confirmed_at is not null and o.name = new.poster_path
       and o.content_type = 'image/jpeg'
       and o.byte_size between 1 and 1048576
+    for share
   ) then
     raise exception using message = 'upload_missing', detail = 'The video poster is missing or has the wrong type or size.';
   end if;
@@ -578,6 +665,7 @@ begin
       where o.confirmed_at is not null and o.name = new.logo_path
         and o.content_type in ('image/jpeg', 'image/png', 'image/webp')
         and o.byte_size between 1 and 1048576
+      for share
     ) then
     raise exception using message = 'upload_missing', detail = 'The logo file is missing or has the wrong type or size.';
   end if;

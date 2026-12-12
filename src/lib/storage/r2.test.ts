@@ -102,16 +102,18 @@ describe("presignR2Url", () => {
 });
 
 describe("signUpload", () => {
-  it("signs the type, the exact size, and the cache header, and returns the headers to send", () => {
+  it("signs the type, the exact size, the cache header, and create-only, and returns the headers to send", () => {
     const upload = signUpload("trips/t/p.jpg", "image/jpeg", 1234, settings, now);
     const url = new URL(upload.url);
+    // Security review 2026-12-12: if-none-match is signed, so the URL never replaces a stored file.
     expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe(
-      "cache-control;content-length;content-type;host",
+      "cache-control;content-length;content-type;host;if-none-match",
     );
-    expect(url.searchParams.get("X-Amz-Expires")).toBe("600");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
     expect(upload.headers).toEqual({
       "content-type": "image/jpeg",
       "cache-control": MEDIA_CACHE_CONTROL,
+      "if-none-match": "*",
     });
     const other = new URL(signUpload("trips/t/p.jpg", "image/jpeg", 1235, settings, now).url);
     expect(other.searchParams.get("X-Amz-Signature")).not.toBe(

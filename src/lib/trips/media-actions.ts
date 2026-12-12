@@ -66,7 +66,8 @@ export async function prepareMediaUpload(input: unknown): Promise<ActionResult<P
     .eq("kind", kind);
   if (error) return refusal(error, "prepareMediaUpload count");
   if ((count ?? 0) >= MEDIA_LIMITS[kind]) return fail("media_limit");
-  if (guard.staff.role !== "admin") await removeStaleUploads(guard.supabase);
+  // Every editor sweeps first (an admin every folder): rows held back 30 minutes go here.
+  await removeStaleUploads(guard.supabase);
 
   const name = crypto.randomUUID();
   const rule = MEDIA_RULES[kind];

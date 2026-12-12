@@ -187,8 +187,9 @@ describe("logo uploads (AC-7)", () => {
     expect(reserved).toHaveBeenCalledWith([
       { path: png.ok ? png.data.path : "", contentType: "image/png", byteSize: 4000 },
     ]);
-    // An admin's call leaves the agency's own pending uploads alone.
-    expect(staleRemoved).not.toHaveBeenCalled();
+    // Spec 0021 security review: an admin sweeps too; the database takes only rows past the
+    // 30 minute hold, so the agency's own pending uploads stay.
+    expect(staleRemoved).toHaveBeenCalledOnce();
     const webp = await prepareAgencyLogoUpload({
       agencyId: AGENCY,
       contentType: "image/webp",
@@ -341,7 +342,7 @@ describe("an agency login's own logo and media (spec 0014)", () => {
       byteSize: 1000,
     });
     expect(logo.ok).toBe(true);
-    // Its own unused uploads older than an hour go first (the database allows 4).
+    // Its own unused uploads past the 30 minute hold go first (the database allows 4).
     expect(staleRemoved).toHaveBeenCalledTimes(2);
   });
 

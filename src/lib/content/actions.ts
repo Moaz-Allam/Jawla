@@ -5,7 +5,12 @@ import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
-import { confirmUploads, removeMediaFiles, reserveUploads } from "@/lib/media/server";
+import {
+  confirmUploads,
+  removeMediaFiles,
+  removeStaleUploads,
+  reserveUploads,
+} from "@/lib/media/server";
 import type { UploadTicket } from "@/lib/media/types";
 import {
   createDestinationSchema,
@@ -61,6 +66,8 @@ export async function prepareContentImageUpload(
     path = `destinations/${data.id}/${name}.jpg`;
   }
 
+  // Spec 0021 security review: replaced or abandoned images are held 30 minutes, then swept here.
+  await removeStaleUploads(guard.supabase);
   const reserved = await reserveUploads(
     guard.supabase,
     [{ path, contentType: "image/jpeg", byteSize: parsed.data.byteSize }],

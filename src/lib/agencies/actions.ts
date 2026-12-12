@@ -139,7 +139,8 @@ export async function prepareAgencyLogoUpload(input: unknown): Promise<ActionRes
     .maybeSingle();
   if (error) return refusal(error, "prepareAgencyLogoUpload");
   if (!data) return fail("not_found");
-  if (guard.staff.role !== "admin") await removeStaleUploads(guard.supabase);
+  // Every editor sweeps first (an admin every folder): rows held back 30 minutes go here.
+  await removeStaleUploads(guard.supabase);
   const extension = LOGO_EXTENSIONS[parsed.data.contentType];
   const reserved = await reserveUploads(
     guard.supabase,
@@ -227,7 +228,8 @@ export async function prepareAgencyMediaUpload(
     .eq("kind", kind);
   if (error) return refusal(error, "prepareAgencyMediaUpload count");
   if ((count ?? 0) >= AGENCY_MEDIA_LIMITS[kind]) return fail("media_limit");
-  if (guard.staff.role !== "admin") await removeStaleUploads(guard.supabase);
+  // Every editor sweeps first (an admin every folder): rows held back 30 minutes go here.
+  await removeStaleUploads(guard.supabase);
 
   const name = crypto.randomUUID();
   const rule = MEDIA_RULES[kind];

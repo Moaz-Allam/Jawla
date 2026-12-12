@@ -13,6 +13,11 @@ const withNextIntl = createNextIntlPlugin();
 if (process.env.VERCEL_ENV === "production" && !process.env.NEXT_PUBLIC_MEDIA_BASE_URL) {
   throw new Error("NEXT_PUBLIC_MEDIA_BASE_URL is not set. See .env.example (spec 0021).");
 }
+// The upload address goes into connect-src, which is fixed at build: without the account id every
+// upload would be blocked by the browser while the server kept signing them (slice review).
+if (process.env.VERCEL_ENV === "production" && !r2UploadOrigin(process.env)) {
+  throw new Error("R2_ACCOUNT_ID is missing or invalid. See .env.example (spec 0021).");
+}
 const mediaBaseUrl = mediaBase(
   process.env.NEXT_PUBLIC_MEDIA_BASE_URL,
   process.env.NEXT_PUBLIC_SUPABASE_URL,
