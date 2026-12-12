@@ -408,7 +408,7 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "help": "Forgot your password or never received one? Ask the {brand} team to issue a new temporary password.",
+    "help": "Never received a password? Ask the {brand} team for a temporary one.",
     "asideTitle": "One place to run your trips",
     "asidePoints": {
       "trips": "Keep your trips and departures up to date.",
@@ -420,8 +420,11 @@
       "access_disabled": "Access to this account is disabled. Contact the {brand} team if you think this is a mistake.",
       "rate_limited": "Too many sign in attempts. Wait a few minutes, then try again.",
       "unreachable": "We can't reach the sign in service right now. Check your connection and try again in a moment.",
-      "unexpected": "We couldn't sign you in just now. Please try again."
-    }
+      "unexpected": "We couldn't sign you in just now. Please try again.",
+      "locked": "{count, plural, one {Too many wrong passwords for this email. Sign in is paused for {minutes} minute, or reset your password now.} other {Too many wrong passwords for this email. Sign in is paused for {minutes} minutes, or reset your password now.}}",
+      "rate_limited_for": "{count, plural, one {Too many sign in attempts from this network. Try again in {minutes} minute.} other {Too many sign in attempts from this network. Try again in {minutes} minutes.}}"
+    },
+    "forgot": "Forgot password?"
   },
   "twoStep": {
     "metaTitle": "Two step sign in",
@@ -445,8 +448,18 @@
       "rate_limited": "Too many attempts. Please wait a few minutes.",
       "replaced": "This setup was replaced in another tab. Start again.",
       "signed_out": "This sign in has ended, for example because you finished signing in on another device. Sign in again.",
-      "unexpected": "Something went wrong. Please try again."
-    }
+      "unexpected": "Something went wrong. Please try again.",
+      "recovery_wrong": "That recovery code didn't work. Check it, or use another one.",
+      "recovery_rate_limited": "Too many tries with recovery codes. Wait 15 minutes, then try again."
+    },
+    "agencySetupIntro": "Two step sign in asks for a code from an authenticator app on your phone after your password, so a stolen password alone can't open your account.",
+    "notNow": "Not now",
+    "useRecovery": "Use a recovery code instead",
+    "useCode": "Use a code from my app",
+    "recoveryCode": "Recovery code",
+    "recoveryHint": "One of the 10 codes you saved, like abcde-fghjk. Each works once.",
+    "recoverySubmit": "Use recovery code",
+    "recoveryAdminNote": "Using a recovery code removes your authenticator. You'll set up a new one right after."
   },
   "accessDisabled": {
     "metaTitle": "Access disabled",
@@ -2575,5 +2588,117 @@
     "showMore": "Show more reviews",
     "loading": "Loading…",
     "moreFailed": "We couldn't load more reviews. Please try again."
+  },
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
+  "staffReset": {
+    "forgot": {
+      "metaTitle": "Reset your password",
+      "title": "Reset your password",
+      "intro": "Enter the email you sign in with. If it belongs to a staff account, we'll send a link to set a new password.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "sending": "Sending…",
+      "sent": "If this email belongs to a staff account, we've sent a link to it. It works for {minutes} minutes. Check your spam folder too.",
+      "back": "Back to sign in",
+      "errors": {
+        "invalid_email": "Enter a valid email address.",
+        "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again.",
+        "rate_limited": "{count, plural, one {Too many requests. Try again in {minutes} minute.} other {Too many requests. Try again in {minutes} minutes.}}",
+        "unavailable": "We couldn't send the link just now. Please try again in a moment."
+      }
+    },
+    "reset": {
+      "metaTitle": "Set a new password",
+      "title": "Set a new password",
+      "intro": "Use 12 to 72 characters. A short phrase is easier to remember than random symbols.",
+      "password": "New password",
+      "confirm": "New password again",
+      "submit": "Save new password",
+      "saving": "Saving…",
+      "done": "Your new password is saved, and every device was signed out. Sign in with your new password.",
+      "signIn": "Sign in",
+      "missing": "This page needs the link from your reset email. Open the link from the email again.",
+      "askAgain": "Ask for a new link",
+      "errors": {
+        "weak_password": "Use 12 to 72 characters for your new password.",
+        "mismatch": "The two passwords don't match. Type the same password twice.",
+        "expired": "This link has expired or was already used. Ask for a new link.",
+        "rate_limited": "{count, plural, one {Too many attempts. Try again in {minutes} minute.} other {Too many attempts. Try again in {minutes} minutes.}}",
+        "unavailable": "We couldn't save your new password just now. Please try again in a moment."
+      }
+    }
+  },
+  "recoveryCodes": {
+    "metaTitle": "Recovery codes",
+    "title": "Save your recovery codes",
+    "intro": "If you lose your phone, a recovery code lets you sign in once without the authenticator app. Keep them somewhere safe, like a password manager.",
+    "create": "Show my recovery codes",
+    "creating": "Creating…",
+    "warning": "These codes are shown only once. Each works once. Creating new codes stops these from working.",
+    "copy": "Copy codes",
+    "copied": "Copied.",
+    "download": "Download as a text file",
+    "fileName": "recovery-codes.txt",
+    "continue": "I saved them, continue",
+    "later": "Do this later",
+    "errors": {
+      "two_step_required": "Turn on two step sign in and enter your code first.",
+      "unexpected": "We couldn't create recovery codes just now. Please try again."
+    }
+  },
+  "security": {
+    "title": "Sign in and security",
+    "twoStepTitle": "Two step sign in",
+    "twoStepOn": "On. You enter a code from your authenticator app after your password.",
+    "twoStepOff": "Off. Turn it on so a stolen password alone can't open your account.",
+    "twoStepAdmin": "On, and required for admins.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "turnOffConfirm": "Turn off two step sign in? Your authenticator and recovery codes will stop working.",
+    "turnedOff": "Two step sign in is off.",
+    "recoveryTitle": "Recovery codes",
+    "recoveryLeft": "{count, plural, =0 {You have no recovery codes left.} one {You have # recovery code left.} other {You have # recovery codes left.}}",
+    "recoveryCreate": "Create new recovery codes",
+    "sessionsTitle": "Other sessions",
+    "sessionsIntro": "Signed in on a shared or lost device? Sign out everywhere except here.",
+    "signOutOthers": "Sign out of all other sessions",
+    "signedOutOthers": "{count, plural, =0 {No other sessions were open.} one {# other session was signed out.} other {# other sessions were signed out.}}",
+    "recoveryUsedOff": "You used a recovery code, so two step sign in is now off. Turn it on again to protect your account.",
+    "errors": {
+      "two_step_required": "Enter the code from your authenticator app first.",
+      "unexpected": "That didn't go through. Please try again in a moment."
+    }
+  },
+  "staffEmail": {
+    "footer": "You get this email because it is the sign in email of a {brand} staff account.",
+    "reset": {
+      "subject": "Reset your {brand} password",
+      "title": "Reset your password",
+      "intro": "Someone asked to reset the password of your {brand} staff account. Use this button to set a new one:",
+      "button": "Set a new password",
+      "validity": "{minutes, plural, one {The link works for # minute and only once.} other {The link works for # minutes and only once.}} You'll still enter your authenticator code when you sign in.",
+      "ignore": "If you didn't ask for this, ignore this email: your password stays the same."
+    },
+    "newDevice": {
+      "subject": "New sign in to your {brand} account",
+      "title": "New sign in",
+      "intro": "Your {brand} staff account was just signed in to from a device it hasn't used before.",
+      "detail": "When: {when} (Cairo time). Device: {device}.",
+      "browserOn": "{browser} on {system}",
+      "unknownDevice": "An unknown browser",
+      "yours": "If this was you, there's nothing to do.",
+      "notYours": "If it wasn't you, reset your password now, then use \"Sign out of all other sessions\" on your profile page.",
+      "button": "Reset my password"
+    },
+    "locked": {
+      "subject": "Sign in to your {brand} account was paused",
+      "title": "Sign in paused",
+      "intro": "{minutes, plural, one {Someone entered a wrong password for your staff account several times, so sign in with this email is paused for # minute.} other {Someone entered a wrong password for your staff account several times, so sign in with this email is paused for # minutes.}}",
+      "notYours": "If it wasn't you, reset your password to be safe.",
+      "button": "Reset my password"
+    }
   }
 }

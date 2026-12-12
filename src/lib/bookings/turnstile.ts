@@ -15,6 +15,8 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 export const TURNSTILE_ACTION = "reserve";
 /** Spec 0012 AC-3: the tourist sign in widget's action (same hostname checks as Reserve Now). */
 export const TOURIST_SIGN_IN_ACTION = "tourist_sign_in";
+/** Spec 0023 AC-4: the staff "Forgot password?" form. */
+export const STAFF_PASSWORD_RESET_ACTION = "staff_password_reset";
 /** Cloudflare's published test site key: always passes, visible widget. */
 export const TEST_SITE_KEY = "1x00000000000000000000AA";
 /** Cloudflare's published test secret key: always passes. */

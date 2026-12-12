@@ -63,6 +63,27 @@ export const platform = {
     answerMs: 1500,
     bookingLinkHours: 1,
   },
+  /**
+   * Staff sign in (spec 0023 AC-3): failed attempts per email before its sign in locks for the rest
+   * of the window, and attempts per network address. The authenticator protects admins elsewhere.
+   */
+  staffSignIn: {
+    failuresPerEmail: 5,
+    perAddress: 30,
+    windowMinutes: 15,
+  },
+  /**
+   * "Forgot password?" for staff (spec 0023 AC-4, AC-5): requests per address and per email in an
+   * hour, the fixed time every accepted request is answered after, and how long the emailed link
+   * works (Supabase Auth's email link expiry, `otp_expiry` = 600 seconds, also on the cloud project).
+   */
+  staffPasswordReset: {
+    perAddress: 10,
+    perEmail: 3,
+    windowMinutes: 60,
+    answerMs: 1500,
+    linkMinutes: 10,
+  },
   /** Trips per listing page (spec 0005 AC-1). */
   listingPageSize: 12,
   /**

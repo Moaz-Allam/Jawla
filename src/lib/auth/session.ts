@@ -20,7 +20,8 @@ import {
 // database through RLS, so a disabled user or agency is cut off on the very next request, whatever
 // their access token says. Spec 0011 AC-2: the session also carries the token's assurance level and,
 // for admins, whether a verified authenticator exists (asked of Supabase Auth with the user's own
-// session); the database refuses admin rights below `aal2` on its own (private.is_admin()).
+// session); the database refuses admin rights below `aal2` on its own (private.is_admin()), and,
+// since spec 0023, any staff rights below `aal2` to a login with an authenticator.
 
 const STAFF_COLUMNS =
   "user_id, role, email, display_name, phone, must_change_password, agency:agencies(id, slug, name, name_ar)";
@@ -48,24 +49,22 @@ export const getStaffSession = cache(async (): Promise<StaffSession> => {
   if (error) throw new Error(`Reading the staff session failed (${error.code}).`);
   if (!row) return { status: "inactive" };
 
-  // Asked of Supabase Auth on every admin request, aal2 included: it also confirms the session still
-  // exists, so a token whose session was ended (owner reset, sign out elsewhere) goes back to sign in
-  // at once instead of waiting for it to expire (G2 security review C1; the database checks too).
-  let hasVerifiedFactor = false;
-  if (row.role === "admin") {
-    const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
-    // A session Supabase Auth already ended (finished in another browser, or an owner reset) is
-    // treated as signed out: fail closed, back to the login page.
-    if (factorsError && factorsError.status !== undefined && factorsError.status < 500) {
-      return { status: "anonymous" };
-    }
-    if (factorsError) {
-      throw new Error(
-        `Reading the authenticator list failed (${factorsError.code ?? factorsError.status ?? "unknown"}).`,
-      );
-    }
-    hasVerifiedFactor = factors.totp.some((factor) => factor.status === "verified");
+  // Asked of Supabase Auth on every staff request, aal2 included: it also confirms the session still
+  // exists, so a token whose session was ended (owner reset, sign out elsewhere, spec 0023 AC-10)
+  // goes back to sign in at once instead of waiting for it to expire (G2 security review C1; the
+  // database checks admins too). Spec 0023 AC-7: agencies can have an authenticator as well.
+  const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+  // A session Supabase Auth already ended (finished in another browser, or an owner reset) is
+  // treated as signed out: fail closed, back to the login page.
+  if (factorsError && factorsError.status !== undefined && factorsError.status < 500) {
+    return { status: "anonymous" };
   }
+  if (factorsError) {
+    throw new Error(
+      `Reading the authenticator list failed (${factorsError.code ?? factorsError.status ?? "unknown"}).`,
+    );
+  }
+  const hasVerifiedFactor = factors.totp.some((factor) => factor.status === "verified");
 
   const staff: Staff = {
     userId: row.user_id,

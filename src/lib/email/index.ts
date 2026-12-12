@@ -25,6 +25,14 @@ export {
   type ReviewRequestEmailData,
   type TouristSignInEmailData,
 } from "./templates";
+export {
+  staffLockedEmail,
+  staffNewDeviceEmail,
+  staffResetEmail,
+  type StaffLockedEmailData,
+  type StaffNewDeviceEmailData,
+  type StaffResetEmailData,
+} from "./staff-templates";
 export { EmailSendError } from "./transport";
 
 export type SendResult = { status: "sent" } | { status: "skipped"; reason: string };
