@@ -50,9 +50,9 @@ describe("error messages", () => {
   });
 
   it("every customer and agency error is in Arabic", () => {
-    // Admin screens and the admin two step page are English only (spec 0002 AC-14); admin.errors
-    // in Arabic covers the agency portal, which reuses them, and falls back to English otherwise.
-    const englishOnly = /^(admin\.|twoStep\.)/;
+    // Admin screens and the admin two step page are English only (spec 0002 AC-14), but the agency
+    // portal reuses admin.errors, so every one of them is in Arabic too.
+    const englishOnly = /^(admin\.(?!errors\.)|twoStep\.)/;
     const arKeys = new Set(arErrors.map(([key]) => key));
     expect(enErrors.filter(([key]) => !englishOnly.test(key) && !arKeys.has(key))).toEqual([]);
   });

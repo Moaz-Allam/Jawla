@@ -1061,7 +1061,7 @@
       "allocation_below_floor": "Seats can't go below {floor}: that many are already booked or held.",
       "departure_has_bookings": "This departure has booked or held seats, so it can't be moved or cancelled.",
       "departure_departed": "This departure has already left.",
-      "contact_in_text": "Remove contact details: email addresses, websites, social media handles, and phone numbers (9 or more digits close together count as a phone number, even with spaces or dashes between them). Contact details stay private.",
+      "contact_in_text": "Remove contact details: email addresses, websites, social media handles, and phone numbers (9 or more digits close together count as a phone number, even with spaces, dots, dashes, or brackets between them). Contact details stay private.",
       "invalid_about": "About can be at most 2,000 characters.",
       "invalid_office_area": "The office area can be at most 120 characters.",
       "invalid_founded_year": "Enter a year from 1900 to this year, or leave it empty.",
@@ -1088,7 +1088,7 @@
       "invalid_description_ar": "Keep the Arabic text to 5,000 characters.",
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
       "name_ar_taken": "Another destination already has that Arabic name.",
-      "invalid_state": "Someone already changed this. Reload the page to see the latest.",
+      "invalid_state": "This has already changed. Reload the page to see the latest.",
       "reviews_off": "Reviews are switched off.",
       "review_hidden": "This review is hidden, so it can't get a reply.",
       "reply_hidden": "This reply is hidden, so it can't be changed.",
@@ -2069,7 +2069,8 @@
       "unexpected": "We couldn't continue your booking just now. Please try again in a moment.",
       "payment_window_too_short": "Your seat reservation is about to expire, so there isn't enough time left to pay. Please check availability and start again.",
       "payment_attempts_exhausted": "The payment didn't go through after {max} tries. Please contact support for help with this booking.",
-      "payment_unavailable": "We couldn't open the payment page. Your card was not charged. Please try again."
+      "payment_unavailable": "We couldn't open the payment page just now. Please try again in a moment.",
+      "cancel_failed": "We couldn't cancel your reservation just now. Please try again."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {
