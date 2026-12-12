@@ -28,9 +28,13 @@ from public.destinations d,
           ('c0000000-0000-4000-8000-000000000112'::uuid, 'a0000000-0000-4000-8000-000000000112'::uuid, 'ops-trip-two', 'Ops trip two')) t(id, agency, slug, title)
 where d.slug = 'dahab';
 
-insert into storage.objects (bucket_id, name, metadata) values
-  ('media', 'trips/c0000000-0000-4000-8000-000000000111/e0000000-0000-4000-8000-000000000111.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000112/e0000000-0000-4000-8000-000000000112.jpg', '{"mimetype": "image/jpeg", "size": 2000}');
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    ('media', 'trips/c0000000-0000-4000-8000-000000000111/e0000000-0000-4000-8000-000000000111.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000112/e0000000-0000-4000-8000-000000000112.jpg', '{"mimetype": "image/jpeg", "size": 2000}')
+) as f(bucket_id, name, metadata);
 insert into public.trip_media (trip_id, kind, storage_path, width, height) values
   ('c0000000-0000-4000-8000-000000000111', 'photo', 'trips/c0000000-0000-4000-8000-000000000111/e0000000-0000-4000-8000-000000000111.jpg', 1600, 1200),
   ('c0000000-0000-4000-8000-000000000112', 'photo', 'trips/c0000000-0000-4000-8000-000000000112/e0000000-0000-4000-8000-000000000112.jpg', 1600, 1200);

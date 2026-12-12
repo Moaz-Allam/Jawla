@@ -12,11 +12,15 @@ insert into public.staff_members (user_id, role, email, display_name, must_chang
   ('00000000-0000-4000-8000-0000000000a1', 'admin', 'admin.a@test.local', 'Admin A', false);
 insert into public.agencies (id, slug, name) values
   ('a0000000-0000-4000-8000-000000000001', 'agency-one', 'Agency One');
-insert into storage.objects (bucket_id, name, metadata) values
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000002.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000002/e0000000-0000-4000-8000-000000000003.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000002/e0000000-0000-4000-8000-000000000004.jpg', '{"mimetype": "image/jpeg", "size": 2000}');
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000002.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000002/e0000000-0000-4000-8000-000000000003.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000002/e0000000-0000-4000-8000-000000000004.jpg', '{"mimetype": "image/jpeg", "size": 2000}')
+) as f(bucket_id, name, metadata);
 
 select results_eq(
   $$ select count(*)::int from public.audit_log

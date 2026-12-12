@@ -1,14 +1,26 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { withSentryConfig } from "@sentry/nextjs/config";
-import { mediaImagesConfig } from "./src/lib/media/image-config";
+import { mediaBase, mediaImagesConfig } from "./src/lib/media/image-config";
 import { securityHeaders } from "./src/lib/security/headers";
+import { r2UploadOrigin } from "./src/lib/storage/r2-location";
 
 const withNextIntl = createNextIntlPlugin();
 
+// Spec 0021: media files are served from Cloudflare R2's public address. A production build without
+// it would point every photo at the old Supabase bucket, so it fails instead. (A preview without it
+// still reads the old bucket, which keeps its copies for a week after the move.)
+if (process.env.VERCEL_ENV === "production" && !process.env.NEXT_PUBLIC_MEDIA_BASE_URL) {
+  throw new Error("NEXT_PUBLIC_MEDIA_BASE_URL is not set. See .env.example (spec 0021).");
+}
+const mediaBaseUrl = mediaBase(
+  process.env.NEXT_PUBLIC_MEDIA_BASE_URL,
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+);
+
 const nextConfig: NextConfig = {
-  // Trip photos: resized from the public `media` bucket only (spec 0003 AC-17).
-  images: mediaImagesConfig(process.env.NEXT_PUBLIC_SUPABASE_URL),
+  // Trip photos: resized from the media address only (spec 0003 AC-17, spec 0021).
+  images: mediaImagesConfig(mediaBaseUrl),
   // A full Content Security Policy and hardening headers on every response (security review 02a
   // #6, G1 review 2026-10-11; see src/lib/security/headers.ts).
   async headers() {
@@ -17,6 +29,8 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders({
           supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          mediaBaseUrl,
+          uploadOrigin: r2UploadOrigin(process.env),
           dev: process.env.NODE_ENV !== "production",
         }),
       },

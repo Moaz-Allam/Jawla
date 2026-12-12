@@ -6,7 +6,8 @@
 -- admin  = each admin login the wipe keeps: check every one is yours
 -- kept   = stays through the wipe
 -- wiped  = removed by 2-wipe.sql: every row reads 0 afterwards
--- files  = removed by hand in the dashboard (Storage), see docs/launch-checklist.md: 0 afterwards
+-- files  = removed by 2-wipe.sql (media ledger) and by hand in the dashboards (Cloudflare R2 for
+--          media, Supabase Storage for verification), see docs/launch-checklist.md: 0 afterwards
 --
 -- Each "is not true" below counts a row as "not about an admin" even when a field is missing.
 
@@ -37,9 +38,9 @@ select kind, name, rows from (
   union all select 'kept', 'fx_rates', (select count(*) from public.fx_rates)
   union all select 'kept', 'database jobs (cron.job)', (select count(*) from cron.job)
   union all select 'kept', 'vault secrets', (select count(*) from vault.secrets)
-  union all select 'kept', 'media/destinations and media/site files',
-    (select count(*) from storage.objects
-     where bucket_id = 'media' and (name like 'destinations/%' or name like 'site/%'))
+  union all select 'kept', 'media/destinations and media/site files (R2, media ledger)',
+    (select count(*) from private.media_objects
+     where name like 'destinations/%' or name like 'site/%')
   union all select 'wiped', 'other auth users (agency logins, tourists)',
     (select count(*) from auth.users u where u.id not in (select user_id from admins))
   union all select 'wiped', 'their sessions',
@@ -86,14 +87,12 @@ select kind, name, rows from (
      where (
        e.payload ->> 'actor_id' in (select id from admin_ids)
        or e.payload -> 'traits' ->> 'user_id' in (select id from admin_ids)) is not true)
-  union all select 'files', 'media/trips/...',
-    (select count(*) from storage.objects where bucket_id = 'media' and name like 'trips/%')
-  union all select 'files', 'media/agencies/...',
-    (select count(*) from storage.objects where bucket_id = 'media' and name like 'agencies/%')
-  union all select 'files', 'media files in any other folder',
-    (select count(*) from storage.objects
-     where bucket_id = 'media'
-       and not (name like 'trips/%' or name like 'agencies/%' or name like 'destinations/%' or name like 'site/%'))
+  union all select 'files', 'media/trips/... (R2, media ledger)',
+    (select count(*) from private.media_objects where name like 'trips/%')
+  union all select 'files', 'media/agencies/... (R2, media ledger)',
+    (select count(*) from private.media_objects where name like 'agencies/%')
+  union all select 'files', 'old copies in the Supabase media bucket (empty it after the move, spec 0021)',
+    (select count(*) from storage.objects where bucket_id = 'media')
   union all select 'files', 'verification (whole bucket)',
     (select count(*) from storage.objects where bucket_id = 'verification')
 ) counts

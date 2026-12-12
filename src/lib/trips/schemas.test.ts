@@ -411,6 +411,38 @@ describe("media inputs (AC-5)", () => {
           kind: "video",
           contentType: "video/mp4",
           byteSize: 25 * 1024 * 1024 + 1,
+          posterBytes: 10,
+        }),
+      ),
+    ).toBe("too_large");
+    // Spec 0021: a video's poster is signed for its size too, and stays within 1 MB.
+    expect(
+      prepareMediaUploadSchema.safeParse({
+        ...base,
+        kind: "video",
+        contentType: "video/mp4",
+        byteSize: 25 * 1024 * 1024,
+        posterBytes: 1024 * 1024,
+      }).success,
+    ).toBe(true);
+    expect(
+      code(
+        prepareMediaUploadSchema.safeParse({
+          ...base,
+          kind: "video",
+          contentType: "video/mp4",
+          byteSize: 10,
+        }),
+      ),
+    ).toBe("invalid_input");
+    expect(
+      code(
+        prepareMediaUploadSchema.safeParse({
+          ...base,
+          kind: "video",
+          contentType: "video/mp4",
+          byteSize: 10,
+          posterBytes: 1024 * 1024 + 1,
         }),
       ),
     ).toBe("too_large");

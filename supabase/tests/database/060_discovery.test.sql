@@ -41,10 +41,13 @@ from (values
 ) as v(id, agency, slug, title, destination)
 join public.destinations d on d.slug = v.destination;
 
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('trips/c0000000-0000-4000-8000-00000000000%s/e0000000-0000-4000-8000-00000000000%s.jpg', n, n),
-  '{"mimetype": "image/jpeg", "size": 2000}'
-from generate_series(1, 8) n;
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('trips/c0000000-0000-4000-8000-00000000000%s/e0000000-0000-4000-8000-00000000000%s.jpg', n, n),
+    '{"mimetype": "image/jpeg", "size": 2000}'
+  from generate_series(1, 8) n
+) as f(bucket_id, name, metadata);
 
 insert into public.trip_media (trip_id, kind, storage_path, width, height)
 select format('c0000000-0000-4000-8000-00000000000%s', n)::uuid, 'photo',
@@ -103,23 +106,35 @@ select pg_temp.fixture_booking('b0000000-0000-4000-8000-000000000002', 'BK-DSC00
 select pg_temp.fixture_booking('b0000000-0000-4000-8000-000000000003', 'BK-DSC003', 'f0000000-0000-4000-8000-000000000005', 'CONFIRMED', 1, now() - interval '1 hour');
 set local session_replication_role = origin;
 
--- Files for the image guards: good JPEGs, a PNG behind a .jpg name, and one over 5 MiB.
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', v.name, v.meta::jsonb
-from (values
-  ('site/hero-11111111-1111-4111-8111-111111111111.jpg', '{"mimetype": "image/jpeg", "size": 300000}'),
-  ('site/hero-22222222-2222-4222-8222-222222222222.jpg', '{"mimetype": "image/png", "size": 300000}'),
-  ('site/hero-33333333-3333-4333-8333-333333333333.jpg', '{"mimetype": "image/jpeg", "size": 6000000}'),
-  -- Real files at badly named paths, so the guard passes and the check constraint is what refuses.
-  ('site/other.jpg', '{"mimetype": "image/jpeg", "size": 300000}'),
-  ('destinations/elsewhere/44444444-4444-4444-8444-444444444444.jpg', '{"mimetype": "image/jpeg", "size": 200000}')
-) as v(name, meta);
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('destinations/%s/44444444-4444-4444-8444-444444444444.jpg', d.id), '{"mimetype": "image/jpeg", "size": 200000}'
-from public.destinations d where d.slug = 'dahab';
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('destinations/%s/55555555-5555-4555-8555-555555555555.jpg', d.id), '{"mimetype": "image/png", "size": 200000}'
-from public.destinations d where d.slug = 'dahab';
+-- Files for the image guards: good JPEGs, a PNG behind a .jpg name, and one over 5 MiB. The record
+-- of media files refuses badly named keys too (media_objects_name); that check is dropped inside this
+-- rolled back test, so the destination and hero tables' own path checks are what refuse them below.
+alter table private.media_objects drop constraint media_objects_name;
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', v.name, v.meta::jsonb
+  from (values
+    ('site/hero-11111111-1111-4111-8111-111111111111.jpg', '{"mimetype": "image/jpeg", "size": 300000}'),
+    ('site/hero-22222222-2222-4222-8222-222222222222.jpg', '{"mimetype": "image/png", "size": 300000}'),
+    ('site/hero-33333333-3333-4333-8333-333333333333.jpg', '{"mimetype": "image/jpeg", "size": 6000000}'),
+    -- Real files at badly named paths, so the guard passes and the check constraint is what refuses.
+    ('site/other.jpg', '{"mimetype": "image/jpeg", "size": 300000}'),
+    ('destinations/elsewhere/44444444-4444-4444-8444-444444444444.jpg', '{"mimetype": "image/jpeg", "size": 200000}')
+  ) as v(name, meta)
+) as f(bucket_id, name, metadata);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('destinations/%s/44444444-4444-4444-8444-444444444444.jpg', d.id), '{"mimetype": "image/jpeg", "size": 200000}'
+  from public.destinations d where d.slug = 'dahab'
+) as f(bucket_id, name, metadata);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('destinations/%s/55555555-5555-4555-8555-555555555555.jpg', d.id), '{"mimetype": "image/png", "size": 200000}'
+  from public.destinations d where d.slug = 'dahab'
+) as f(bucket_id, name, metadata);
 
 -- The DETAIL-free error message a statement raises, or null when it succeeds.
 create function pg_temp.error_message(q text) returns text language plpgsql as $$
@@ -277,27 +292,26 @@ select lives_ok(
   'an admin removes the hero image'
 );
 
--- Storage folders (AC-13): destinations/<uuid>/ and site/hero-<uuid>.jpg join trips and agencies.
+-- Media folders (AC-13; spec 0021 reservations): destinations/<uuid>/ and site/hero-<uuid>.jpg join
+-- trips and agencies.
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata)
-     values ('media', 'destinations/88888888-8888-4888-8888-888888888888/99999999-9999-4999-8999-999999999999.jpg', '{}') $$,
+  $$ select api.reserve_media_upload('destinations/88888888-8888-4888-8888-888888888888/99999999-9999-4999-8999-999999999999.jpg', 'image/jpeg', 1000) $$,
   'an admin uploads into a destination folder'
 );
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata)
-     values ('media', 'site/hero-99999999-9999-4999-8999-999999999999.jpg', '{}') $$,
+  $$ select api.reserve_media_upload('site/hero-99999999-9999-4999-8999-999999999999.jpg', 'image/jpeg', 1000) $$,
   'an admin uploads a hero image'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'site/logo.png', '{}') $$,
+  $$ select api.reserve_media_upload('site/logo.jpg', 'image/jpeg', 1000) $$,
   '42501', null, 'nothing else goes in the site folder'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'destinations/dahab/x.jpg', '{}') $$,
+  $$ select api.reserve_media_upload('destinations/dahab/x.jpg', 'image/jpeg', 1000) $$,
   '42501', null, 'a destination folder is a uuid'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'other/88888888-8888-4888-8888-888888888888/x.jpg', '{}') $$,
+  $$ select api.reserve_media_upload('other/88888888-8888-4888-8888-888888888888/x.jpg', 'image/jpeg', 1000) $$,
   '42501', null, 'no other top level folder is allowed'
 );
 
@@ -318,8 +332,7 @@ select throws_ok(
   'P0001', 'forbidden_column', 'an agency user cannot feature its own trip'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata)
-     values ('media', 'site/hero-12121212-1212-4121-8121-121212121212.jpg', '{}') $$,
+  $$ select api.reserve_media_upload('site/hero-12121212-1212-4121-8121-121212121212.jpg', 'image/jpeg', 1000) $$,
   '42501', null, 'an agency user cannot upload a hero image'
 );
 

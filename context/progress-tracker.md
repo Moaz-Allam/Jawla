@@ -1033,14 +1033,20 @@ in `project-overview.md` §6).*
 
 - **2026-12-12 (branch `claude/practical-darwin-o33jzr`, on `claude/modest-volta-g7bkpj`):**
   migration `cancellation_requests_fk_indexes` (Supabase performance advisor: indexes for
-  `requester_user_id` and `decided_by`; pgTAP plan 71 → 73; goes live with its merge). Media on
-  Cloudflare R2 (owner request): spec 0021 Proposed; slice 1 built (the R2 door
-  `src/lib/storage/r2.ts`, SigV4 presigning with node:crypto, lint rule for the R2 settings). The
-  app still reads and writes Supabase Storage. Blocked: no Cloudflare connector, and the session's
-  network reached neither Supabase Storage nor the Cloudflare API, so the bucket, token, domain, and
-  the copy of the 64 files are owner steps (spec 0021). The copy keeps the same keys, so no database
-  path changes. The upload rework (a ledger in place of the `storage.objects` checks) waits on
-  the spec's open decisions.
+  `requester_user_id` and `decided_by`; pgTAP plan 71 → 73; goes live with its merge). **Media on
+  Cloudflare R2** (owner request; spec 0021 In Progress): bucket `leal-media` created through the
+  Cloudflare API with the owner's token, all 64 files copied under the same keys (checked by size,
+  type, and MD5; no database path changed), public at
+  `https://pub-c0ef702e6d6e4d5ab6185508ecdc6856.r2.dev` (`leal.world` is not on Cloudflare DNS, so no
+  custom domain yet), CORS for `leal.world`. Code: migration `media_on_r2` (the ledger
+  `private.media_objects` replaces the `storage.objects` checks; reserve, confirm, release functions
+  in `api`; the nine media storage policies dropped), the R2 doors `src/lib/storage/r2-location.ts`
+  and `r2.ts`, signed browser uploads, `NEXT_PUBLIC_MEDIA_BASE_URL` for reads and the CSP, local
+  Supabase Storage's S3 endpoint as the stand-in for dev, CI, and e2e, `showcase` and G3 scripts on
+  R2. Checks: unit, pgTAP (1487), lint, typecheck; e2e locally. Not merged; nothing applied to the
+  cloud project. **Owner, before the merge:** an R2 API token (Object Read & Write, `leal-media`) and
+  the five Vercel variables (spec 0021 → Owner steps), then a fresh security review, and the copy
+  re-run for files uploaded since. The verification bucket stays in Supabase Storage.
 
 ## Blockers
 

@@ -5,7 +5,13 @@ import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireListingEditor } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
-import { removeMediaFiles, removeStaleTripUploads, unreferencedFiles } from "@/lib/media/server";
+import {
+  confirmUploads,
+  removeMediaFiles,
+  removeStaleUploads,
+  reserveUploads,
+} from "@/lib/media/server";
+import type { PreparedUpload } from "@/lib/media/types";
 import { moveInOrder } from "./content";
 import {
   addTripMediaSchema,
@@ -17,12 +23,13 @@ import {
   updateMediaCaptionSchema,
 } from "./schemas";
 
-// Trip media actions (spec 0003 AC-5, upload flow). prepareMediaUpload checks the limits and returns
-// a fresh server generated path; the browser uploads the file there with the admin's own session;
-// addTripMedia inserts the row, whose guard verifies the stored file (type, size, folder) under the
-// trip's row lock. Deletes remove the row first (audited), then the files. Owner 2026-12-11: an agency
-// login runs these for its own trips (row level security, the storage policies, and the guards check
-// again); the database lets it hold at most 4 unused uploads across its trip folders.
+// Trip media actions (spec 0003 AC-5, upload flow; spec 0021: files live in Cloudflare R2).
+// prepareMediaUpload checks the limits, reserves a fresh server generated path in the caller's
+// session, and returns an upload signed for exactly that type and size; the browser PUTs the file
+// there; addTripMedia confirms the stored file, then inserts the row, whose guard checks the confirmed
+// file (type, size, folder) under the trip's row lock. Deletes remove the row first (audited), then
+// the files. Owner 2026-12-11: an agency login runs these for its own trips (row level security, the
+// reservation, and the guards check again); the database lets it hold at most 4 unused uploads.
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -35,9 +42,7 @@ function revalidateAdmin() {
   revalidatePath("/portal", "layout");
 }
 
-export type PreparedUpload = { path: string; posterPath: string | null };
-
-/** A fresh path for one upload (plus one for a video's poster), after the limit check. */
+/** A fresh, signed upload (plus one for a video's poster), after the limit check. */
 export async function prepareMediaUpload(input: unknown): Promise<ActionResult<PreparedUpload>> {
   const guard = await requireListingEditor();
   if (!guard.ok) return guard;
@@ -61,16 +66,35 @@ export async function prepareMediaUpload(input: unknown): Promise<ActionResult<P
     .eq("kind", kind);
   if (error) return refusal(error, "prepareMediaUpload count");
   if ((count ?? 0) >= MEDIA_LIMITS[kind]) return fail("media_limit");
-  if (guard.staff.role !== "admin") await removeStaleTripUploads(guard.supabase);
+  if (guard.staff.role !== "admin") await removeStaleUploads(guard.supabase);
 
   const name = crypto.randomUUID();
-  return ok({
-    path: `trips/${tripId}/${name}.${MEDIA_RULES[kind].extension}`,
-    posterPath: kind === "video" ? `trips/${tripId}/${name}-poster.jpg` : null,
-  });
+  const rule = MEDIA_RULES[kind];
+  const files = [
+    {
+      path: `trips/${trip.id}/${name}.${rule.extension}`,
+      contentType: rule.contentType,
+      byteSize: parsed.data.byteSize,
+    },
+  ];
+  if (kind === "video" && parsed.data.posterBytes) {
+    files.push({
+      path: `trips/${trip.id}/${name}-poster.jpg`,
+      contentType: MEDIA_RULES.poster.contentType,
+      byteSize: parsed.data.posterBytes,
+    });
+  }
+  const reserved = await reserveUploads(guard.supabase, files, { tripId: trip.id });
+  if (!reserved.ok) return reserved;
+  const [file, poster] = reserved.data;
+  if (!file) throw new Error("prepareMediaUpload reserved no file.");
+  return ok({ file, poster: poster ?? null });
 }
 
-/** Records an uploaded file. On a refusal the uploaded file (and poster) is removed again. */
+/**
+ * Records an uploaded file once storage confirms it. On a refusal the uploaded file (and poster) is
+ * removed again, unless something already uses it.
+ */
 export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: string }>> {
   const guard = await requireListingEditor();
   if (!guard.ok) return guard;
@@ -79,6 +103,7 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
   const media = parsed.data;
   const files = [media.path, ...(media.posterPath ? [media.posterPath] : [])];
+  await confirmUploads(files, { tripId: media.tripId });
 
   const { data, error } = await guard.supabase
     .from("trip_media")
@@ -93,10 +118,8 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
     .select("id")
     .single();
   if (error) {
-    // A refused insert removes only files no media row uses (security review 02a #1).
-    await removeMediaFiles(guard.supabase, await unreferencedFiles(guard.supabase, files, "trip"), {
-      tripId: media.tripId,
-    });
+    // The database releases only files nothing uses (security review 02a #1).
+    await removeMediaFiles(guard.supabase, files, { tripId: media.tripId });
     return refusal(error, "addTripMedia");
   }
 

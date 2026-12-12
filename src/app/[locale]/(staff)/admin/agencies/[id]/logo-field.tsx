@@ -17,16 +17,16 @@ import {
   PHOTO_PICK_TYPES,
   shrinkLogo,
 } from "@/lib/media/browser";
-import { createClient } from "@/lib/supabase/client";
+import { discardUploads } from "@/lib/media/actions";
+import { putUpload } from "@/lib/media/upload";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { useActionError } from "../../use-action-error";
 
 // Spec 0006 AC-7: upload, replace, or remove the agency's logo. The browser shrinks it to 512
-// pixels (transparent logos stay PNG or WebP, opaque ones become JPEG), the server hands out a fresh
-// path, the browser uploads with the admin's own session, and the save lets the database guard check
-// the file. A refused save removes the new upload; a replaced logo's old file is removed after it.
-
-const ONE_YEAR_SECONDS = String(365 * 24 * 60 * 60);
+// pixels (transparent logos stay PNG or WebP, opaque ones become JPEG), the server reserves a fresh
+// path and signs an upload for it (spec 0021: straight to Cloudflare R2), and the save confirms the
+// file and lets the database guard check it. A refused save removes the new upload; a replaced
+// logo's old file is removed after it.
 
 const PROBLEM_KEYS: Record<LogoProblem, string> = {
   unsupported_logo: "agency.logoUnsupported",
@@ -75,14 +75,8 @@ export function AgencyLogoField({
         setFeedback({ tone: "error", text: message(prepared.code) });
         return;
       }
-      const { error } = await createClient()
-        .storage.from("media")
-        .upload(prepared.data.path, shrunk.blob, {
-          contentType: shrunk.contentType,
-          cacheControl: ONE_YEAR_SECONDS,
-          upsert: false,
-        });
-      if (error) {
+      if (!(await putUpload(prepared.data, shrunk.blob))) {
+        await discardUploads({ paths: [prepared.data.path] }).catch(() => undefined);
         setFeedback({ tone: "error", text: t("agency.logoUploadFailed") });
         return;
       }

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Spec 0005 AC-13: a refused save removes only the upload it just made, a replaced file is removed
-// after the new path is saved, and a path the row already uses is never removed.
+// after the new path is saved, and a path the row already uses is never removed. Spec 0021: a new
+// upload is confirmed in storage before it is saved, and removals go through the storage door (the
+// database releases only files nothing uses, pgTAP 177).
 
 const ID = "d0000000-0000-4000-8000-000000000001";
 const OLD_DESTINATION = `destinations/${ID}/e0000000-0000-4000-8000-000000000001.jpg`;
@@ -14,7 +16,16 @@ let updateError: { code: string; message: string } | null = null;
 let updatedRows: { id: string }[] = [];
 let insertError: { code: string; message: string } | null = null;
 const written: { op: "insert" | "update"; row: Record<string, unknown> }[] = [];
-const removed = vi.fn<(paths: string[]) => Promise<{ error: null }>>(async () => ({ error: null }));
+const removed = vi.fn<(paths: string[]) => void>();
+const confirmed = vi.fn<(paths: string[]) => void>();
+vi.mock("@/lib/media/server", () => ({
+  reserveUploads: async (_supabase: unknown, files: { path: string }[]) => ({
+    ok: true,
+    data: files.map((file) => ({ path: file.path, url: "https://r2.test/signed", headers: {} })),
+  }),
+  confirmUploads: async (paths: string[]) => confirmed(paths),
+  removeMediaFiles: async (_supabase: unknown, paths: string[]) => removed(paths),
+}));
 
 const supabase = {
   from: () => ({
@@ -39,7 +50,6 @@ const supabase = {
       };
     },
   }),
-  storage: { from: () => ({ remove: removed }) },
 };
 
 vi.mock("@/lib/auth/session", () => ({
@@ -66,6 +76,7 @@ beforeEach(() => {
   updatedRows = [{ id: ID }];
   written.length = 0;
   removed.mockClear();
+  confirmed.mockClear();
 });
 
 function form(values: Record<string, string>) {
@@ -134,17 +145,19 @@ describe("setDestinationImage cleanup", () => {
     expect(removed).not.toHaveBeenCalled();
   });
 
-  it("removes the replaced file after the new path is saved", async () => {
+  it("confirms the new upload, then removes the replaced file after the new path is saved", async () => {
     await expect(setDestinationImage({ id: ID, path: NEW_DESTINATION })).resolves.toEqual({
       ok: true,
       data: undefined,
     });
+    expect(confirmed).toHaveBeenCalledWith([NEW_DESTINATION]);
     expect(removed).toHaveBeenCalledWith([OLD_DESTINATION]);
   });
 
   it("keeps the file when the same path is saved again", async () => {
     await setDestinationImage({ id: ID, path: OLD_DESTINATION });
     expect(removed).not.toHaveBeenCalled();
+    expect(confirmed).not.toHaveBeenCalled();
   });
 
   it("removes the old file when the image is removed, and nothing when removal is refused", async () => {
@@ -214,13 +227,27 @@ describe("setHeroImage cleanup", () => {
 });
 
 describe("prepareContentImageUpload", () => {
-  it("hands out a fresh path in the hero's own name format", async () => {
+  it("reserves a fresh, signed path in the hero's own name format", async () => {
     const input = { target: "hero", contentType: "image/jpeg", byteSize: 1000 };
     const first = await prepareContentImageUpload(input);
     const second = await prepareContentImageUpload(input);
     if (!first.ok || !second.ok) throw new Error("expected paths");
     expect(isHeroImagePath(first.data.path)).toBe(true);
     expect(first.data.path).not.toBe(second.data.path);
+    expect(first.data.url).toBe("https://r2.test/signed");
+  });
+
+  it("reserves a destination image in the destination's own folder", async () => {
+    current = { id: ID };
+    const prepared = await prepareContentImageUpload({
+      target: "destination",
+      id: ID,
+      contentType: "image/jpeg",
+      byteSize: 1000,
+    });
+    expect(prepared.ok && prepared.data.path).toMatch(
+      new RegExp(`^destinations/${ID}/[0-9a-f-]{36}\\.jpg$`),
+    );
   });
 
   it("refuses a PNG before any path exists", async () => {

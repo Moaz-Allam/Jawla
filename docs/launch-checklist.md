@@ -56,8 +56,9 @@ Don't create staff or agencies while it runs.
    - Success: a table of before and after counts. **Send** it.
    - An error: run `rollback;` on its own, then `1-count.sql` to see nothing changed, and **send**
      the error. A "lock timeout" only means a table was busy: run it again a minute later.
-3. [ ] Storage → bucket `media`: delete the folders `trips` and `agencies`. Keep `destinations` and
-   `site`.
+3. [ ] Cloudflare dashboard → R2 → bucket `leal-media` (spec 0021): delete the folders `trips` and
+   `agencies`. Keep `destinations` and `site`. (2-wipe.sql already removed their records from the
+   media ledger.) If the old Supabase Storage bucket `media` still holds files, empty it too.
 4. [ ] Storage → bucket `verification`: select everything and delete it.
 5. [ ] SQL editor: run `scripts/g3/1-count.sql` again. Every "wiped" and "files" row should be 0.
    **Send** it. Run it once more just before step 7: until then the site is still in XPay test mode
@@ -70,8 +71,10 @@ Don't create staff or agencies while it runs.
 0. [ ] The showcase listings are gone (owner decision 2026-12-08: two sample agencies, Coral & Dune
    Expeditions and Nile Lantern Travel, with 12 bookable trips, for demos while XPay is in test
    mode). Step 4 removes them if it ran after 2026-12-08. Otherwise ask Claude, or run
-   `npm run showcase:erase -- --production` (add `--with-destinations` to clear the destination
-   photos too). It also removes any test bookings on those trips. Then https://leal.world/agencies
+   `npm run showcase:erase -- --production --env <file>` (the file holds `R2_ACCOUNT_ID`, `R2_BUCKET`,
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: the photos are in Cloudflare R2, spec 0021; add
+   `--with-destinations` to clear the destination photos too). It also removes any test bookings on
+   those trips. Then https://leal.world/agencies
    shows neither agency. **Never take live payments while they are listed.**
 1. [ ] XPay dashboard (live mode): register the webhook `https://leal.world/api/webhooks/xpay` with
    these 7 events: `checkout.session.completed`, `checkout.session.expired`,

@@ -28,11 +28,17 @@ const xpaySyntax = settingSyntax(
 const resendSyntax = settingSyntax(["RESEND_API_KEY"], "src/lib/email/");
 // Spec 0018: the IndexNow key is public by protocol, but read from env in one module (owner).
 const indexNowSyntax = settingSyntax(["INDEXNOW_KEY"], "src/lib/seo/indexnow.ts");
-// Spec 0021 (draft): the R2 settings are read only in the storage door.
-const r2Syntax = settingSyntax(
-  ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"],
+// Spec 0021: the R2 keys are read only in the storage door, where the bucket is only in its
+// location module (not secret; next.config.ts uses it for the upload origin in the CSP).
+const r2KeySyntax = settingSyntax(
+  ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"],
   "src/lib/storage/r2.ts",
 );
+const r2LocationSyntax = settingSyntax(
+  ["R2_ACCOUNT_ID", "R2_BUCKET", "R2_ENDPOINT", "R2_REGION"],
+  "src/lib/storage/r2-location.ts",
+);
+const r2Syntax = [...r2KeySyntax, ...r2LocationSyntax];
 // Rule 11 (spec 0018): raw HTML only in the JSON-LD component, which escapes every `<`. The JSX
 // attribute, the same key in an object (spread props, createElement), and DOM HTML writes.
 const rawHtmlMessage =
@@ -153,9 +159,40 @@ export default defineConfig([
       "no-restricted-syntax": ["error", ...secretKeySyntax, ...xpaySyntax, ...everywhereSyntax],
     },
   },
-  // The storage door (spec 0021, draft) reads the R2 settings; every other door rule stays.
+  // The storage door (spec 0021) reads the R2 keys, its location module the bucket's place; their
+  // test names both. Every other door rule stays.
   {
-    files: ["src/lib/storage/r2.ts", "src/lib/storage/r2.test.ts"],
+    files: ["src/lib/storage/r2.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...indexNowSyntax,
+        ...r2LocationSyntax,
+        ...rawHtmlSyntax,
+        doorImportSyntax,
+      ],
+    },
+  },
+  {
+    files: ["src/lib/storage/r2-location.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...indexNowSyntax,
+        ...r2KeySyntax,
+        ...rawHtmlSyntax,
+        doorImportSyntax,
+      ],
+    },
+  },
+  {
+    files: ["src/lib/storage/r2.test.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -184,6 +221,25 @@ export default defineConfig([
         ...secretKeySyntax,
         ...resendSyntax,
         ...everywhereSyntax,
+        doorImportSyntax,
+      ],
+      "no-restricted-imports": ["error", { patterns: doorImportPatterns }],
+    },
+  },
+  // Documented exception (spec 0021): owner scripts can't load the server-only R2 door, so the
+  // showcase script's R2 client reads the R2 settings from the env file the owner passes (or, for
+  // --local, writes the local stand-in's); local-supabase.mjs names the stand-in's settings for
+  // db:env and e2e. The Supabase, XPay, and Resend rules stay.
+  {
+    files: ["scripts/lib/r2.mjs", "scripts/lib/local-supabase.mjs", "scripts/r2-script.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...rawHtmlSyntax,
+        ...indexNowSyntax,
         doorImportSyntax,
       ],
       "no-restricted-imports": ["error", { patterns: doorImportPatterns }],

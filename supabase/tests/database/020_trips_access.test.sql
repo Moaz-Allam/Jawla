@@ -38,14 +38,17 @@ from (values
 ) as v(id, agency, slug, title)
 cross join (select id from public.destinations where slug = 'dahab') d;
 
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('trips/%s/e0000000-0000-4000-8000-00000000000%s.jpg', t, n), '{"mimetype": "image/jpeg", "size": 2000}'
-from (values
-  ('c0000000-0000-4000-8000-000000000001', '1'),
-  ('c0000000-0000-4000-8000-000000000002', '2'),
-  ('c0000000-0000-4000-8000-000000000003', '3'),
-  ('c0000000-0000-4000-8000-000000000004', '4')
-) as v(t, n);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('trips/%s/e0000000-0000-4000-8000-00000000000%s.jpg', t, n), '{"mimetype": "image/jpeg", "size": 2000}'
+  from (values
+    ('c0000000-0000-4000-8000-000000000001', '1'),
+    ('c0000000-0000-4000-8000-000000000002', '2'),
+    ('c0000000-0000-4000-8000-000000000003', '3'),
+    ('c0000000-0000-4000-8000-000000000004', '4')
+  ) as v(t, n)
+) as f(bucket_id, name, metadata);
 
 insert into public.trip_media (id, trip_id, kind, storage_path, width, height)
 select format('d0000000-0000-4000-8000-00000000000%s', n)::uuid, t::uuid, 'photo',
@@ -175,13 +178,13 @@ select throws_ok(
      values ('a0000000-0000-4000-8000-000000000001', (select id from public.destinations where slug = 'dahab'), 'anon-trip', 'Anon') $$,
   '42501', null, 'anon cannot create trips'
 );
-select is_empty(
-  $$ select 1 from storage.objects where bucket_id = 'media' $$,
-  'anon cannot list the media bucket'
+select throws_ok(
+  $$ select 1 from private.media_objects $$,
+  '42501', null, 'anon cannot read the record of media files'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'trips/anon/x.jpg', '{}') $$,
-  '42501', null, 'anon cannot upload to the media bucket'
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000a0.jpg', 'image/jpeg', 10) $$,
+  '42501', null, 'anon cannot upload media'
 );
 
 -- ---------------------------------------------------------------- agency user one
@@ -237,25 +240,25 @@ select throws_ok(
   $$ insert into public.destinations (slug, name) values ('rogue', 'Rogue') $$,
   '42501', null, 'agency user cannot create destinations'
 );
-select is_empty(
-  $$ select 1 from storage.objects where bucket_id = 'media' and name not like 'trips/c0000000-0000-4000-8000-00000000000_/%' $$,
-  'agency user lists nothing outside its trip folders'
-);
-select is_empty(
-  $$ select 1 from storage.objects where bucket_id = 'media' and name like 'trips/c0000000-0000-4000-8000-000000000004/%' $$,
-  'agency user cannot list another agency''s trip folder'
+select throws_ok(
+  $$ select 1 from private.media_objects $$,
+  '42501', null, 'agency user cannot read the record of media files'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'trips/agency/x.jpg', '{}') $$,
-  '42501', null, 'agency user cannot upload to the media bucket'
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000000004/e0000000-0000-4000-8000-0000000000a4.jpg', 'image/jpeg', 10) $$,
+  '42501', null, 'agency user cannot upload into another agency''s trip folder'
 );
-select set_config('storage.allow_delete_query', 'true', true);
+select throws_ok(
+  $$ select api.reserve_media_upload('trips/agency/x.jpg', 'image/jpeg', 10) $$,
+  '42501', null, 'agency user cannot upload outside a trip or agency folder'
+);
 select results_eq(
-  $$ with removed as (delete from storage.objects where bucket_id = 'media' returning 1) select count(*)::int from removed $$,
+  $$ select count(*)::int from api.release_media_files(array(
+       select format('trips/c0000000-0000-4000-8000-00000000000%s/e0000000-0000-4000-8000-00000000000%s.jpg', n, n)
+       from generate_series(1, 4) n)) $$,
   'values (0)',
-  'agency user cannot delete from the media bucket'
+  'agency user cannot delete files in use or in another agency''s folder'
 );
-select set_config('storage.allow_delete_query', 'false', true);
 
 -- ---------------------------------------------------------------- agency user two
 reset role;
@@ -303,32 +306,26 @@ select lives_ok(
   'admin creates destinations'
 );
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'trips/c0000000-0000-4000-8000-0000000000aa/x.jpg', '{"mimetype": "image/jpeg", "size": 10}') $$,
-  'admin uploads into a trip folder of the media bucket'
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-0000000000aa/x.jpg', 'image/jpeg', 10) $$,
+  'admin uploads into a trip folder'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values ('media', 'banner.jpg', '{"mimetype": "image/jpeg", "size": 10}') $$,
-  '42501', null, 'admin cannot upload outside the trips/ and agencies/ folders'
+  $$ select api.reserve_media_upload('banner.jpg', 'image/jpeg', 10) $$,
+  '42501', null, 'admin cannot upload outside the trips/, agencies/, destinations/, and site/ folders'
 );
-select results_eq(
-  $$ with replaced as (
-       update storage.objects set metadata = '{"mimetype": "image/png", "size": 99999999}'
-       where bucket_id = 'media' and name = 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.jpg'
-       returning 1)
-     select count(*)::int from replaced $$,
-  'values (0)', 'admin cannot replace a stored file (no update right on the bucket)'
+select throws_ok(
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.jpg', 'image/jpeg', 2000) $$,
+  'P0001', 'upload_refused', 'admin cannot replace a stored file (keys are never reused)'
 );
 select ok(
-  (select count(*) from storage.objects where bucket_id = 'media' and name like 'trips/c0000000-%' and name not like '%0000000000aa%') = 4,
-  'admin lists the media bucket'
+  not has_table_privilege('authenticated', 'private.media_objects', 'select'),
+  'no signed in user reads the record of media files directly'
 );
-select set_config('storage.allow_delete_query', 'true', true);
 select results_eq(
-  $$ with removed as (delete from storage.objects where bucket_id = 'media' and name = 'trips/c0000000-0000-4000-8000-0000000000aa/x.jpg' returning 1)
-     select count(*)::int from removed $$,
-  'values (1)', 'admin deletes from the media bucket'
+  $$ select api.release_media_files(array['trips/c0000000-0000-4000-8000-0000000000aa/x.jpg']) $$,
+  $$ values ('trips/c0000000-0000-4000-8000-0000000000aa/x.jpg') $$,
+  'admin deletes an unused file'
 );
-select set_config('storage.allow_delete_query', 'false', true);
 select results_eq(
   $$ with changed as (
        update public.trip_media set caption = 'Sunset', position = 3

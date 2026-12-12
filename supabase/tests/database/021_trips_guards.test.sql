@@ -19,31 +19,41 @@ update public.agencies set disabled_at = now(), disabled_reason = 'Test: disable
   where id = 'a0000000-0000-4000-8000-000000000003';
 
 -- Files "uploaded" to the bucket (the Storage API writes these rows).
-insert into storage.objects (bucket_id, name, metadata) values
-  -- trip c1: photos p1..p3, a video with its poster, and wrong files
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000002.jpg', '{"mimetype": "image/jpeg", "size": 3000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000003.jpg', '{"mimetype": "image/jpeg", "size": 4000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000b1.mp4', '{"mimetype": "video/mp4", "size": 900000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000b1-poster.jpg', '{"mimetype": "image/jpeg", "size": 900}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000f1.jpg', '{"mimetype": "image/png", "size": 2000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000f2.jpg', '{"mimetype": "image/jpeg", "size": 6000000}'),
-  ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000b2.mp4', '{"mimetype": "video/mp4", "size": 900000}'),
-  -- logos
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000001/logo-e0000000-0000-4000-8000-000000000001.png', '{"mimetype": "image/png", "size": 50000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000001/logo-e0000000-0000-4000-8000-000000000002.png', '{"mimetype": "image/png", "size": 2000000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000002/logo-e0000000-0000-4000-8000-000000000001.png', '{"mimetype": "image/png", "size": 50000}');
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    -- trip c1: photos p1..p3, a video with its poster, and wrong files
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000002.jpg', '{"mimetype": "image/jpeg", "size": 3000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000003.jpg', '{"mimetype": "image/jpeg", "size": 4000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000b1.mp4', '{"mimetype": "video/mp4", "size": 900000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000b1-poster.jpg', '{"mimetype": "image/jpeg", "size": 900}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000f1.jpg', '{"mimetype": "image/png", "size": 2000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000f2.jpg', '{"mimetype": "image/jpeg", "size": 6000000}'),
+    ('media', 'trips/c0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-0000000000b2.mp4', '{"mimetype": "video/mp4", "size": 900000}'),
+    -- logos
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000001/logo-e0000000-0000-4000-8000-000000000001.png', '{"mimetype": "image/png", "size": 50000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000001/logo-e0000000-0000-4000-8000-000000000002.png', '{"mimetype": "image/png", "size": 2000000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000002/logo-e0000000-0000-4000-8000-000000000001.png', '{"mimetype": "image/png", "size": 50000}')
+) as f(bucket_id, name, metadata);
 
 -- Trip c3: 12 photos and 2 videos uploaded, for the limits.
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
-  '{"mimetype": "image/jpeg", "size": 1000}'
-from generate_series(1, 13) n;
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s%s', lpad(n::text, 12, '9'), suffix),
-  format('{"mimetype": "%s", "size": 1000}', mime)::jsonb
-from generate_series(1, 3) n,
-  (values ('.mp4', 'video/mp4'), ('-poster.jpg', 'image/jpeg')) as v(suffix, mime);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
+    '{"mimetype": "image/jpeg", "size": 1000}'
+  from generate_series(1, 13) n
+) as f(bucket_id, name, metadata);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s%s', lpad(n::text, 12, '9'), suffix),
+    format('{"mimetype": "%s", "size": 1000}', mime)::jsonb
+  from generate_series(1, 3) n,
+    (values ('.mp4', 'video/mp4'), ('-poster.jpg', 'image/jpeg')) as v(suffix, mime)
+) as f(bucket_id, name, metadata);
 
 -- ---------------------------------------------------------------- admin session from here on
 -- Spec 0011: an admin session passed the authenticator (aal2) and still exists in auth.sessions.

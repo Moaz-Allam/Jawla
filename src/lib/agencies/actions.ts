@@ -5,7 +5,13 @@ import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireStaff } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
-import { removeMediaFiles, removeStaleAgencyUploads, unreferencedFiles } from "@/lib/media/server";
+import {
+  confirmUploads,
+  removeMediaFiles,
+  removeStaleUploads,
+  reserveUploads,
+} from "@/lib/media/server";
+import type { PreparedUpload, UploadTicket } from "@/lib/media/types";
 import { moveInOrder } from "@/lib/trips/content";
 import { MEDIA_RULES } from "@/lib/trips/schemas";
 import {
@@ -23,10 +29,12 @@ import {
 
 // Agency profile, logo, and media actions (spec 0006 API surface, AC-7, AC-8). Each checks the
 // caller first, writes with the caller's own session (RLS, the guards, and the audit log apply), and
-// returns expected refusals as codes. Files upload straight from the browser to a path prepared here;
-// the guard checks the stored file when the path is saved. No secret key is used.
+// returns expected refusals as codes. Files upload straight from the browser to Cloudflare R2 with an
+// upload signed here for a path reserved in the caller's session (spec 0021); the file is confirmed in
+// storage before the path is saved, and the guard checks the confirmed file. The service role is used
+// only to record what storage holds (confirmUploads).
 // Spec 0014: the logo and media actions also serve an agency login, for its own agency only (checked
-// here, and again by row level security, the storage policies, and the guards). Owner 2026-12-11: the
+// here, and again by row level security, the reservation, and the guards). Owner 2026-12-11: the
 // profile text too.
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
@@ -68,15 +76,13 @@ function inputAgencyId(input: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Removes the given files unless an agency media row or a logo still uses them. */
+/** Removes the given files unless something still uses them (the database decides). */
 async function removeUnused(
-  supabase: Parameters<typeof unreferencedFiles>[0],
+  supabase: Parameters<typeof removeMediaFiles>[0],
   files: string[],
   agencyId: string,
 ): Promise<void> {
-  await removeMediaFiles(supabase, await unreferencedFiles(supabase, files, "agency"), {
-    agencyId,
-  });
+  await removeMediaFiles(supabase, files, { agencyId });
 }
 
 // ------------------------------------------------------------------------------- profile (AC-7)
@@ -118,10 +124,8 @@ export async function updateAgencyProfile(
 
 // ------------------------------------------------------------------------------- logo (AC-7)
 
-/** A fresh, never reused logo path in the agency's folder, named after the encoded type. */
-export async function prepareAgencyLogoUpload(
-  input: unknown,
-): Promise<ActionResult<{ path: string }>> {
+/** A fresh, never reused logo path in the agency's folder, named after the encoded type, signed. */
+export async function prepareAgencyLogoUpload(input: unknown): Promise<ActionResult<UploadTicket>> {
   const guard = await requireMediaEditor(inputAgencyId(input));
   if (!guard.ok) return guard;
 
@@ -135,9 +139,23 @@ export async function prepareAgencyLogoUpload(
     .maybeSingle();
   if (error) return refusal(error, "prepareAgencyLogoUpload");
   if (!data) return fail("not_found");
-  await removeStaleAgencyUploads(guard.supabase, data.id);
+  if (guard.staff.role !== "admin") await removeStaleUploads(guard.supabase);
   const extension = LOGO_EXTENSIONS[parsed.data.contentType];
-  return ok({ path: `agencies/${data.id}/logo-${crypto.randomUUID()}.${extension}` });
+  const reserved = await reserveUploads(
+    guard.supabase,
+    [
+      {
+        path: `agencies/${data.id}/logo-${crypto.randomUUID()}.${extension}`,
+        contentType: parsed.data.contentType,
+        byteSize: parsed.data.byteSize,
+      },
+    ],
+    { agencyId: data.id },
+  );
+  if (!reserved.ok) return reserved;
+  const [ticket] = reserved.data;
+  if (!ticket) throw new Error("prepareAgencyLogoUpload reserved no file.");
+  return ok(ticket);
 }
 
 /**
@@ -162,6 +180,7 @@ export async function setAgencyLogo(input: unknown): Promise<ActionResult> {
     if (path) await removeUnused(guard.supabase, [path], agencyId);
     return fail("not_found");
   }
+  if (path && path !== current.logo_path) await confirmUploads([path], { agencyId });
 
   const { data, error } = await guard.supabase
     .from("agencies")
@@ -182,12 +201,10 @@ export async function setAgencyLogo(input: unknown): Promise<ActionResult> {
 
 // ------------------------------------------------------------------------------- media (AC-8)
 
-export type PreparedAgencyUpload = { path: string; posterPath: string | null };
-
-/** A fresh path for one upload (plus one for a video's poster), after the limit check. */
+/** A fresh, signed upload (plus one for a video's poster), after the limit check. */
 export async function prepareAgencyMediaUpload(
   input: unknown,
-): Promise<ActionResult<PreparedAgencyUpload>> {
+): Promise<ActionResult<PreparedUpload>> {
   const guard = await requireMediaEditor(inputAgencyId(input));
   if (!guard.ok) return guard;
 
@@ -210,17 +227,36 @@ export async function prepareAgencyMediaUpload(
     .eq("kind", kind);
   if (error) return refusal(error, "prepareAgencyMediaUpload count");
   if ((count ?? 0) >= AGENCY_MEDIA_LIMITS[kind]) return fail("media_limit");
-  await removeStaleAgencyUploads(guard.supabase, agency.id);
+  if (guard.staff.role !== "admin") await removeStaleUploads(guard.supabase);
 
   const name = crypto.randomUUID();
-  return ok({
-    // The database row id, never the caller spelling (an uppercase uuid would fail the folder rules).
-    path: `agencies/${agency.id}/${name}.${MEDIA_RULES[kind].extension}`,
-    posterPath: kind === "video" ? `agencies/${agency.id}/${name}-poster.jpg` : null,
-  });
+  const rule = MEDIA_RULES[kind];
+  // The database row id, never the caller spelling (an uppercase uuid would fail the folder rules).
+  const files = [
+    {
+      path: `agencies/${agency.id}/${name}.${rule.extension}`,
+      contentType: rule.contentType,
+      byteSize: parsed.data.byteSize,
+    },
+  ];
+  if (kind === "video" && parsed.data.posterBytes) {
+    files.push({
+      path: `agencies/${agency.id}/${name}-poster.jpg`,
+      contentType: MEDIA_RULES.poster.contentType,
+      byteSize: parsed.data.posterBytes,
+    });
+  }
+  const reserved = await reserveUploads(guard.supabase, files, { agencyId: agency.id });
+  if (!reserved.ok) return reserved;
+  const [file, poster] = reserved.data;
+  if (!file) throw new Error("prepareAgencyMediaUpload reserved no file.");
+  return ok({ file, poster: poster ?? null });
 }
 
-/** Records an uploaded file. On a refusal the uploaded files are removed unless something uses them. */
+/**
+ * Records an uploaded file once storage confirms it. On a refusal the uploaded files are removed
+ * unless something uses them.
+ */
 export async function addAgencyMedia(input: unknown): Promise<ActionResult<{ id: string }>> {
   const guard = await requireMediaEditor(inputAgencyId(input));
   if (!guard.ok) return guard;
@@ -228,6 +264,8 @@ export async function addAgencyMedia(input: unknown): Promise<ActionResult<{ id:
   const parsed = addAgencyMediaSchema.safeParse(input);
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
   const media = parsed.data;
+  const files = [media.path, ...(media.posterPath ? [media.posterPath] : [])];
+  await confirmUploads(files, { agencyId: media.agencyId });
 
   const { data, error } = await guard.supabase
     .from("agency_media")
@@ -242,7 +280,6 @@ export async function addAgencyMedia(input: unknown): Promise<ActionResult<{ id:
     .select("id")
     .single();
   if (error) {
-    const files = [media.path, ...(media.posterPath ? [media.posterPath] : [])];
     await removeUnused(guard.supabase, files, media.agencyId);
     return refusal(error, "addAgencyMedia");
   }

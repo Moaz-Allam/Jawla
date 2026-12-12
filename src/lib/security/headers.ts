@@ -3,16 +3,29 @@
 //
 // The Content Security Policy allows only what the app loads: its own origin (pages, Next's inline
 // bootstrap scripts, the /ingest PostHog proxy, the /monitoring Sentry tunnel, Vercel's /_vercel
-// scripts), Supabase (staff sign in, media uploads, trip photos and videos), Cloudflare Turnstile
+// scripts), Supabase (sign in and data), the media address (spec 0021: trip photos, videos, and
+// logos on Cloudflare R2's public address), R2's upload endpoint (signed uploads), Cloudflare Turnstile
 // (script and iframe), and Vercel's preview toolbar. Next's inline scripts need 'unsafe-inline'
 // without nonces; development also needs 'unsafe-eval' for fast refresh, and Vercel Analytics and Speed
 // Insights load their debug scripts from va.vercel-scripts.com there (deployments use /_vercel, our origin).
 
-type Options = { supabaseUrl?: string; dev: boolean };
+type Options = {
+  supabaseUrl?: string;
+  /** Where media files are served (`mediaBase`). */
+  mediaBaseUrl?: string;
+  /** The origin signed uploads are sent to (`r2UploadOrigin`). */
+  uploadOrigin?: string | null;
+  dev: boolean;
+};
 
 const TURNSTILE = "https://challenges.cloudflare.com";
 const VERCEL_TOOLBAR = "https://vercel.live";
 const VERCEL_DEV_SCRIPTS = "https://va.vercel-scripts.com";
+
+/** The sources once each (locally the media address and Supabase share an origin). */
+function unique(...sources: (string | null)[]): (string | null)[] {
+  return sources.filter((source, index) => source === null || sources.indexOf(source) === index);
+}
 
 function origin(url: string | undefined): string | null {
   if (!url) return null;
@@ -23,8 +36,15 @@ function origin(url: string | undefined): string | null {
   }
 }
 
-export function contentSecurityPolicy({ supabaseUrl, dev }: Options): string {
+export function contentSecurityPolicy({
+  supabaseUrl,
+  mediaBaseUrl,
+  uploadOrigin,
+  dev,
+}: Options): string {
   const supabase = origin(supabaseUrl);
+  const media = origin(mediaBaseUrl);
+  const uploads = origin(uploadOrigin ?? undefined);
   const list = (...sources: (string | null | false)[]) => sources.filter(Boolean).join(" ");
   return [
     `default-src 'self'`,
@@ -34,10 +54,10 @@ export function contentSecurityPolicy({ supabaseUrl, dev }: Options): string {
     `form-action 'self'`,
     `script-src ${list("'self'", "'unsafe-inline'", dev && "'unsafe-eval'", TURNSTILE, VERCEL_TOOLBAR, dev && VERCEL_DEV_SCRIPTS)}`,
     `style-src 'self' 'unsafe-inline'`,
-    `img-src ${list("'self'", "data:", "blob:", supabase)}`,
-    `media-src ${list("'self'", "blob:", supabase)}`,
+    `img-src ${list("'self'", "data:", "blob:", ...unique(supabase, media))}`,
+    `media-src ${list("'self'", "blob:", ...unique(supabase, media))}`,
     `font-src 'self' data:`,
-    `connect-src ${list("'self'", supabase, TURNSTILE, VERCEL_TOOLBAR)}`,
+    `connect-src ${list("'self'", ...unique(supabase, uploads), TURNSTILE, VERCEL_TOOLBAR)}`,
     `frame-src ${list(TURNSTILE, VERCEL_TOOLBAR)}`,
     `worker-src 'self' blob:`,
   ].join("; ");

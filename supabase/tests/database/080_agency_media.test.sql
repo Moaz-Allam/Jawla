@@ -26,25 +26,39 @@ insert into public.staff_members (user_id, role, agency_id, email, display_name,
 -- Files "uploaded" to the bucket (the Storage API writes these rows).
 -- Agency 801: photos 1 to 13 (size 1000 + n), wrong files, four videos (the fourth without a poster
 -- file), a file with a logo name, and a logo.
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
-  format('{"mimetype": "image/jpeg", "size": %s}', 1000 + n)::jsonb
-from generate_series(1, 13) n;
-insert into storage.objects (bucket_id, name, metadata) values
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000f1.jpg', '{"mimetype": "image/png", "size": 2000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000f2.jpg', '{"mimetype": "image/jpeg", "size": 6000000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b4.mp4', '{"mimetype": "video/mp4", "size": 900000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000801/logo-e0000000-0000-4000-8000-0000000000c1.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000801/logo-e0000000-0000-4000-8000-000000000001.png', '{"mimetype": "image/png", "size": 50000}');
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b%s%s', n, suffix),
-  format('{"mimetype": "%s", "size": %s}', mime, size)::jsonb
-from generate_series(1, 3) n,
-  (values ('.mp4', 'video/mp4', 900000), ('-poster.jpg', 'image/jpeg', 900)) as v(suffix, mime, size);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
+    format('{"mimetype": "image/jpeg", "size": %s}', 1000 + n)::jsonb
+  from generate_series(1, 13) n
+) as f(bucket_id, name, metadata);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000f1.jpg', '{"mimetype": "image/png", "size": 2000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000f2.jpg', '{"mimetype": "image/jpeg", "size": 6000000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b4.mp4', '{"mimetype": "video/mp4", "size": 900000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000801/logo-e0000000-0000-4000-8000-0000000000c1.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000801/logo-e0000000-0000-4000-8000-000000000001.png', '{"mimetype": "image/png", "size": 50000}')
+) as f(bucket_id, name, metadata);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b%s%s', n, suffix),
+    format('{"mimetype": "%s", "size": %s}', mime, size)::jsonb
+  from generate_series(1, 3) n,
+    (values ('.mp4', 'video/mp4', 900000), ('-poster.jpg', 'image/jpeg', 900)) as v(suffix, mime, size)
+) as f(bucket_id, name, metadata);
 -- One photo each for agencies 802 and 803.
-insert into storage.objects (bucket_id, name, metadata) values
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000802/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000803/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}');
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000802/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000803/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}')
+) as f(bucket_id, name, metadata);
 
 -- ---------------------------------------------------------------- privileges (AC-10)
 select is(

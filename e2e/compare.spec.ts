@@ -44,8 +44,9 @@ function seedTrips(): Seeded {
       update public.trips set description = summary where agency_id = v_agency;
       for v_trip in select id, slug from public.trips where agency_id = v_agency order by slug loop
         v_path := 'trips/' || v_trip.id || '/' || gen_random_uuid() || '.jpg';
-        insert into storage.objects (bucket_id, name, metadata)
-          values ('media', v_path, '{"size": 1000, "mimetype": "image/jpeg"}');
+        -- Spec 0021: the guard checks the confirmed media ledger (the file itself is never read).
+        insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+          values (v_path, 'image/jpeg', 1000, now());
         insert into public.trip_media (trip_id, kind, storage_path, width, height, position)
           values (v_trip.id, 'photo', v_path, 800, 600, 0);
         update public.trips set status = 'published' where id = v_trip.id;

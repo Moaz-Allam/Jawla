@@ -347,6 +347,23 @@ export const MEDIA_LIMITS = { photo: 12, video: 2 } as const;
 
 export type MediaKind = "photo" | "video";
 
+/** The type and size checks for one prepared photo or video upload (and a video's poster). */
+export function checkUploadSize(
+  value: { kind: MediaKind; contentType: string; byteSize: number; posterBytes?: number },
+  context: z.RefinementCtx,
+): void {
+  const rule = MEDIA_RULES[value.kind];
+  if (value.contentType !== rule.contentType) {
+    context.addIssue({ code: "custom", message: "invalid_type" });
+  } else if (value.byteSize > rule.maxBytes) {
+    context.addIssue({ code: "custom", message: "too_large" });
+  } else if (value.kind === "video" && value.posterBytes === undefined) {
+    context.addIssue({ code: "custom", message: "invalid_input" });
+  } else if ((value.posterBytes ?? 0) > MEDIA_RULES.poster.maxBytes) {
+    context.addIssue({ code: "custom", message: "too_large" });
+  }
+}
+
 export const prepareMediaUploadSchema = z
   .object({
     target: z.literal("trip", "invalid_input"),
@@ -354,15 +371,10 @@ export const prepareMediaUploadSchema = z
     kind: z.enum(["photo", "video"], { message: "invalid_type" }),
     contentType: z.string("invalid_type"),
     byteSize: z.number("too_large").int("too_large").min(1, "too_large"),
+    /** A video's poster (spec 0021: each upload is signed for its exact size). */
+    posterBytes: z.number("too_large").int("too_large").min(1, "too_large").optional(),
   })
-  .superRefine((value, context) => {
-    const rule = MEDIA_RULES[value.kind];
-    if (value.contentType !== rule.contentType) {
-      context.addIssue({ code: "custom", message: "invalid_type" });
-    } else if (value.byteSize > rule.maxBytes) {
-      context.addIssue({ code: "custom", message: "too_large" });
-    }
-  });
+  .superRefine(checkUploadSize);
 
 const UUID_PART = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
