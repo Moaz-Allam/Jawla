@@ -4,7 +4,7 @@
 -- numbers fails here. The app holds the same numbers in src/config/platform.ts.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 select is(private.media_limit('agency', 'photo'), 25, 'an agency holds at most 25 photos');
 select is(private.media_limit('agency', 'video'), 5, 'an agency holds at most 5 videos');
@@ -30,10 +30,17 @@ select ok(
   'neither guard holds its own numbers'
 );
 
-set local role anon;
+-- Signed in users have USAGE on schema private, so this checks the function's own revoke.
+select ok(
+  not has_function_privilege('anon', 'private.media_limit(text, text)', 'execute')
+  and not has_function_privilege('authenticated', 'private.media_limit(text, text)', 'execute')
+  and not has_function_privilege('service_role', 'private.media_limit(text, text)', 'execute'),
+  'no API role can execute the limit function'
+);
+set local role authenticated;
 select throws_ok(
   $$ select private.media_limit('trip', 'photo') $$,
-  '42501', null, 'visitors cannot call the limit function'
+  '42501', null, 'a signed in user cannot call the limit function'
 );
 reset role;
 

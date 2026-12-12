@@ -4,7 +4,9 @@
 --
 -- One place for the numbers: `private.media_limit(owner, kind)`. Both guards call it instead of
 -- holding literals, and pgTAP 178 fails if a guard holds its own numbers again, so a later migration
--- that replaces a guard (R2's `media_on_r2` does) must call it too. The app has the same numbers in
+-- that replaces a guard (R2's `media_on_r2` does) must call it too. Merge order: this migration
+-- first; R2's migration (now `20261212110000_media_on_r2`, which sorts earlier) must then be renamed
+-- to a timestamp after this one, so its guards replace these and not the other way round. The app has the same numbers in
 -- `src/config/platform.ts` (unit test `src/lib/media/limits.test.ts`).
 --
 -- Both guards are replaced whole, unchanged except for the limit check and its detail text; the

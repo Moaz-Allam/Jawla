@@ -1289,7 +1289,7 @@
       "media": {
         "title": "الصور والفيديوهات",
         "intro": "حتى 15 صورة و3 فيديوهات. الصور: JPEG أو PNG أو WebP حتى 15 ميجابايت؛ يُعاد تحجيمها إلى 2400 بكسل وتُحفظ بصيغة JPEG دون بيانات الموقع. الفيديوهات: MP4 حتى 25 ميجابايت ومدة أقصاها 60 ثانية؛ صدّرها بترميز H.264 لتعمل على كل الهواتف.",
-        "counts": "{photos} من {maxPhotos} صور · {videos} من {maxVideos} فيديو",
+        "counts": "{photos} من {maxPhotos} {maxPhotos, plural, two {صورتين} few {صور} other {صورة}} · {videos} من {maxVideos} {maxVideos, plural, two {فيديوهين} few {فيديوهات} other {فيديو}}",
         "addPhotos": "أضف صورًا",
         "addVideo": "أضف فيديو",
         "uploading": "جارٍ رفع {name}…",
