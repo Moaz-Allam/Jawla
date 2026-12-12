@@ -382,7 +382,8 @@
     "notFoundTitle": "We couldn't find that page.",
     "notFoundBody": "The link may be old or mistyped.",
     "backHome": "Back to home",
-    "somethingWentWrong": "Something went wrong.",
+    "somethingWentWrong": "This page didn't load.",
+    "somethingWentWrongBody": "Please try again. If it keeps happening, wait a few minutes or go back to the home page.",
     "tryAgain": "Try again"
   },
   "staff": {
@@ -397,7 +398,7 @@
       "must_change_password": "Set a new password before doing anything else.",
       "two_step_required": "Enter the code from your authenticator app first.",
       "forbidden": "You don't have permission to do that.",
-      "unexpected": "Something went wrong. Please try again."
+      "unexpected": "That didn't go through. Please try again in a moment."
     }
   },
   "login": {
@@ -442,10 +443,10 @@
     "errors": {
       "format": "Enter the 6 digit code from your authenticator app.",
       "invalid_code": "That code didn't work. Check the time on your phone and try again.",
-      "rate_limited": "Too many attempts. Please wait a few minutes.",
+      "rate_limited": "Too many attempts. Wait a few minutes, then try again.",
       "replaced": "This setup was replaced in another tab. Start again.",
       "signed_out": "This sign in has ended, for example because you finished signing in on another device. Sign in again.",
-      "unexpected": "Something went wrong. Please try again."
+      "unexpected": "We couldn't finish this step just now. Please try again."
     }
   },
   "accessDisabled": {
@@ -562,7 +563,7 @@
         "departure_cancelled": "This departure was cancelled.",
         "invalid_seats": "Enter a whole number from 0 to 500.",
         "not_found": "This departure is no longer available.",
-        "unexpected": "Something went wrong. Nothing was changed."
+        "unexpected": "We couldn't save the seats just now. Nothing was changed. Please try again."
       },
       "backToTrip": "Back to the trip",
       "liveNote": "Changes to a published trip show on the site as soon as you save."
@@ -675,14 +676,14 @@
       "saving": "Saving…",
       "replyHidden": "{brand} hid your reply because it broke the rules:",
       "errors": {
-        "invalid_reply": "Write 1 to 1000 characters of plain text.",
+        "invalid_reply": "Write a reply of 1 to 1,000 characters of plain text.",
         "contact_details": "Please leave out links, emails, and phone numbers.",
         "review_hidden": "{brand} removed this review, so it can't get a reply.",
         "reply_hidden": "{brand} hid this reply, so it can't be changed.",
         "reviews_off": "Reviews are not open right now.",
         "not_found": "We couldn't find this review. Reload the page.",
-        "forbidden": "Your login can't do this.",
-        "unavailable": "Something went wrong. Please try again."
+        "forbidden": "Your account can't reply to reviews.",
+        "unavailable": "We couldn't update the reply just now. Please try again."
       }
     }
   },
@@ -786,7 +787,7 @@
       "logoTooBig": "The file is over 2 MB. Pick a smaller image.",
       "logoUnreadable": "The file couldn't be read as an image.",
       "logoTooLarge": "Even resized, the logo is over 1 MB. Try a simpler image.",
-      "logoUploadFailed": "The upload didn't finish. Try again.",
+      "logoUploadFailed": "The upload didn't finish. Check your connection and try again.",
       "media": {
         "title": "Photos and videos",
         "intro": "Up to 25 photos and 5 videos, shown at the top of the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
@@ -833,7 +834,7 @@
       "unsupportedPhoto": "Use a JPEG, PNG, or WebP image. HEIC photos from iPhones need exporting first.",
       "photoTooBig": "That image is too large. Pick one under 15 MB.",
       "photoUnreadable": "That image can't be read. Try another file.",
-      "uploadFailed": "The upload failed. Try again."
+      "uploadFailed": "The upload didn't finish. Check your connection and try again."
     },
     "staff": {
       "title": "Staff",
@@ -995,10 +996,10 @@
       "invalid_display_name": "Enter a display name of up to 80 characters.",
       "invalid_phone": "Enter a phone number using 8 to 20 digits and spaces, optionally starting with +.",
       "slug_taken": "That web address is already in use.",
-      "not_found": "That record no longer exists.",
+      "not_found": "This item no longer exists. Reload the page to see the latest.",
       "reason_required": "Enter a reason before disabling.",
       "confirm_required": "Tick the box to confirm.",
-      "already_disabled": "It was already disabled. Its sign in block is now in sync.",
+      "already_disabled": "This was already disabled. Its sign in is now blocked as well.",
       "ban_sync_failed": "Saved, but blocking or unblocking sign in didn't finish. Use \"Retry the sign in block\" below to complete it.",
       "email_in_use": "That email already has an account.",
       "tourist_account": "This email already has a tourist account.",
@@ -1013,8 +1014,8 @@
       "access_disabled": "Your access is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
       "two_step_required": "Enter the code from your authenticator app first.",
-      "forbidden": "Only admins can do that.",
-      "unexpected": "Something went wrong. Please try again.",
+      "forbidden": "Your account can't make this change.",
+      "unexpected": "That didn't go through. Please try again in a moment.",
       "name_taken": "That name is already in use.",
       "tagline_too_long": "Use up to 80 characters for the title.",
       "invalid_agency": "Choose an active agency.",
@@ -1034,11 +1035,11 @@
       "invalid_pickup_area": "Keep the pickup area to 120 characters.",
       "invalid_pickup_instructions": "Keep the pickup instructions to 1,000 characters.",
       "invalid_caption": "Keep the caption to 160 characters.",
-      "invalid_type": "That file type can't be used.",
-      "too_large": "That file is too large.",
+      "invalid_type": "That file type isn't supported. Check the allowed types and pick another file.",
+      "too_large": "That file is too large. Check the size limit and pick a smaller file.",
       "slug_locked": "The web address is fixed because this trip has been published.",
-      "invalid_transition": "That status change isn't allowed.",
-      "trip_incomplete": "This trip is missing something it needs to be published.",
+      "invalid_transition": "That status change isn't allowed from the current status. Reload the page to see it.",
+      "trip_incomplete": "To publish, the trip needs a summary, a description, a price, a pickup area, a duration, and at least one photo.",
       "trip_was_published": "This trip has been published, so it can't be deleted. Unpublish it instead.",
       "media_limit": "This already holds the most it can: 15 photos and 3 videos for a trip, 25 photos and 5 videos for an agency.",
       "upload_missing": "The upload didn't arrive in full. Try again.",
@@ -1060,18 +1061,18 @@
       "allocation_below_floor": "Seats can't go below {floor}: that many are already booked or held.",
       "departure_has_bookings": "This departure has booked or held seats, so it can't be moved or cancelled.",
       "departure_departed": "This departure has already left.",
-      "contact_in_text": "Remove email addresses, web addresses, social handles, and phone numbers (9 or more digits close together, even with spaces, dots, dashes, slashes, or brackets between them). Contact details stay private.",
+      "contact_in_text": "Remove contact details: email addresses, websites, social media handles, and phone numbers (9 or more digits close together count as a phone number, even with spaces, dots, dashes, or brackets between them). Contact details stay private.",
       "invalid_about": "About can be at most 2,000 characters.",
       "invalid_office_area": "The office area can be at most 120 characters.",
       "invalid_founded_year": "Enter a year from 1900 to this year, or leave it empty.",
       "unchecked_items": "Every requirement must be checked before approving.",
       "verification_suspended": "Verification is Suspended. Change the verification status first, then enable access.",
       "unknown_requirement": "That requirement is not on the list any more. Reload the page.",
-      "invalid_notes": "Notes can be up to 2000 characters.",
+      "invalid_notes": "Notes can be up to 2,000 characters.",
       "invalid_value": "A value can be up to 300 characters.",
       "item_changed": "Someone else just saved this item. Reload the page and try again.",
       "verification_approved": "This agency is Approved, so its checked items are locked. Change the verification status first.",
-      "invalid_note": "Write a note of 1 to 1000 characters.",
+      "invalid_note": "Write a note of 1 to 1,000 characters.",
       "settlement_refunded": "Booking {reference} was refunded, so its settlement cannot be processed, settled, or released.",
       "invalid_reference": "Enter a payout reference of 1 to 120 characters.",
       "invalid_paid_on": "Pick a payout date between the booking date and today.",
@@ -1087,13 +1088,13 @@
       "invalid_description_ar": "Keep the Arabic text to 5,000 characters.",
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
       "name_ar_taken": "Another destination already has that Arabic name.",
-      "invalid_state": "That has already changed. Reload the page.",
+      "invalid_state": "This has already changed. Reload the page to see the latest.",
       "reviews_off": "Reviews are switched off.",
-      "review_hidden": "The review is hidden.",
-      "reply_hidden": "The reply is hidden.",
+      "review_hidden": "This review is hidden, so it can't get a reply.",
+      "reply_hidden": "This reply is hidden, so it can't be changed.",
       "trip_hidden_by_admin": "{brand} hid this trip, so only {brand} can publish it again.",
       "too_many_drafts": "You have 20 drafts. Publish or delete one before starting another.",
-      "refund_review_pending": "Its departure was cancelled: cancel and refund the booking first."
+      "refund_review_pending": "This booking's departure was cancelled, so its settlement can't move on. Cancel and refund the booking first."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1512,7 +1513,7 @@
       "documentUploading": "Uploading…",
       "documentSaved": "Document saved. Its check was cleared.",
       "documentRemoved": "Document removed.",
-      "documentUploadFailed": "The upload didn't finish. Try again.",
+      "documentUploadFailed": "The upload didn't finish. Check your connection and try again.",
       "documentWrongType": "Choose a PDF, JPEG, PNG, or WebP file.",
       "documentTooLarge": "That file is larger than {max} MB.",
       "banSyncFailed": "Saved, but blocking the agency login did not finish. Save the verification again to retry.",
@@ -2051,24 +2052,25 @@
       "message": "Hi, I need help with booking {reference}."
     },
     "errors": {
-      "bot_check_failed": "We couldn't verify your browser. Please try again.",
+      "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again.",
       "rate_limited": "{count, plural, one {Too many attempts. Please try again in {minutes} minute.} other {Too many attempts. Please try again in {minutes} minutes.}}",
       "too_many_holds": "You already have 2 reservations in progress. Finish or cancel one, or try again at {time}.",
       "too_many_holds_later": "You already have 2 reservations in progress. Finish or cancel one, or try again later.",
       "departure_closed": "This date is no longer available. Please pick another one.",
       "invalid_travelers": "Choose 1 to 10 travelers, with at least one adult.",
       "seats_unavailable": "There aren't enough seats left on this date for that many travelers. Choose fewer travelers or another date.",
-      "sold_out": "This date just sold out.",
+      "sold_out": "This date just sold out. Please pick another date.",
       "hold_expired": "Your seat reservation expired. Please check availability again.",
-      "invalid_state": "This reservation can't be changed anymore.",
+      "invalid_state": "This reservation can't be changed anymore. Please check availability to start again.",
       "invalid_name": "Enter the full name.",
       "invalid_email": "Enter a valid email address.",
       "invalid_phone": "Enter the number with + and the country code, for example +20 100 123 4567.",
       "invalid_nationality": "Choose a nationality.",
-      "unexpected": "Something went wrong. Please try again.",
-      "payment_window_too_short": "Not enough time left to pay safely. Please start again.",
-      "payment_attempts_exhausted": "Payment didn't go through {max} times. Please contact support.",
-      "payment_unavailable": "Something went wrong. Your card was not charged. Please try again."
+      "unexpected": "We couldn't continue your booking just now. Please try again in a moment.",
+      "payment_window_too_short": "Your seat reservation is about to expire, so there isn't enough time left to pay. Please check availability and start again.",
+      "payment_attempts_exhausted": "The payment didn't go through after {max} tries. Please contact support for help with this booking.",
+      "payment_unavailable": "We couldn't open the payment page just now. Please try again in a moment.",
+      "cancel_failed": "We couldn't cancel your reservation just now. Please try again."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {
@@ -2239,7 +2241,7 @@
         "request_pending": "You already have a request open. We're reviewing it.",
         "too_many_requests": "You've sent the most requests for this booking. Please contact support.",
         "not_found": "We couldn't open this booking. Open it again from the link in your email.",
-        "unavailable": "Something went wrong. Please try again."
+        "unavailable": "We couldn't send your request just now. Please try again."
       }
     },
     "allBookings": "See all your bookings",
@@ -2271,7 +2273,7 @@
       "hidden": "{brand} removed your review because it broke the review rules:",
       "errors": {
         "invalid_rating": "Choose 1 to 5 stars.",
-        "invalid_comment": "Write 10 to 1000 characters of plain text.",
+        "invalid_comment": "Write 10 to 1,000 characters of plain text.",
         "contact_details": "Please leave out links, emails, and phone numbers.",
         "reviews_off": "Reviews are not open right now.",
         "booking_not_reviewable": "Only a completed trip can be reviewed.",
@@ -2281,7 +2283,7 @@
         "rate_limited": "That's a lot of changes in a short time. Please try again in an hour.",
         "review_hidden": "This review was removed, so it can't be changed.",
         "not_found": "We couldn't open this booking. Open it again from your booking email.",
-        "unavailable": "Something went wrong. Please try again."
+        "unavailable": "We couldn't save your review just now. Please try again."
       }
     }
   },
@@ -2469,11 +2471,11 @@
     "errors": {
       "invalid_email": "Enter a valid email address.",
       "invalid_code": "That code is wrong or has expired. Request a new one.",
-      "bot_check_failed": "We couldn't verify your browser. Please try again.",
+      "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again.",
       "rate_limited": "{count, plural, one {Too many attempts. Please try again in {minutes} minute.} other {Too many attempts. Please try again in {minutes} minutes.}}",
       "busy": "Too many sign in requests right now. Please try again later. The link in your booking email still opens your booking.",
       "verify_limited": "Too many attempts. Please wait a few minutes, then try again.",
-      "unavailable": "Something went wrong. Please try again."
+      "unavailable": "We couldn't sign you in just now. Please try again in a moment."
     },
     "link": {
       "metaTitle": "Sign in · {brand}",
@@ -2489,7 +2491,7 @@
       "button": "Sign in and save my details",
       "expired": "This link has expired or was already used. You can still sign in with your email: we send you a code.",
       "otherAccount": "This device is signed in with another email. Sign out from the account menu first, then open the link in your email again.",
-      "unavailable": "Something went wrong. Sign in with your email instead: we send you a code.",
+      "unavailable": "That link didn't work just now. Sign in with your email instead: we send you a code.",
       "signIn": "Sign in with your email"
     },
     "explore": "Explore destinations",
@@ -2554,7 +2556,7 @@
       "deleteConfirm": "Delete my account",
       "errors": {
         "invalid": "Choose English or Arabic.",
-        "unavailable": "Something went wrong. Please try again."
+        "unavailable": "That didn't go through. Please try again in a moment."
       },
       "tripsHeading": "Your trips",
       "tripsNone": "No upcoming confirmed trips yet.",

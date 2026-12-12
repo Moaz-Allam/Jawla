@@ -867,7 +867,7 @@ export function TripEditor({
         {errorField && error && <Notice tone="error">{message(error)}</Notice>}
         {missing && (
           <Notice tone="error">
-            {message("trip_incomplete")} {missing.map((item) => tReady(`items.${item}`)).join(", ")}
+            {tReady("missingIntro")} {missing.map((item) => tReady(`items.${item}`)).join(", ")}
           </Notice>
         )}
         {result?.ok && <Notice tone="success">{t("saved")}</Notice>}

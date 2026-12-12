@@ -13,10 +13,10 @@ import "./globals.css";
 // the same message files directly and picks the locale from the URL.
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: Readonly<{
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }>) {
   useEffect(() => {
     Sentry.captureException(error);
@@ -26,25 +26,36 @@ export default function GlobalError({
   const isArabic = typeof window !== "undefined" && /^\/ar(\/|$)/.test(window.location.pathname);
   const t = (isArabic ? ar : en).errors;
 
-  const retry = () => {
+  const tryAgain = () => {
     if (posthog.__loaded) posthog.capture("error_recovery_attempted");
-    reset();
+    retry();
   };
 
   return (
     <html lang={isArabic ? "ar" : "en"} dir={isArabic ? "rtl" : "ltr"}>
       <body className="min-h-dvh font-sans text-body antialiased">
         <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-4 py-12">
-          <Logo label={brand.name.en} className="h-8 self-start text-primary" />
+          <Logo
+            label={brand.name[isArabic ? "ar" : "en"]}
+            className="h-8 self-start text-primary"
+          />
           <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t.somethingWentWrong}</h1>
-          <div>
+          <p className="text-body text-ink-muted">{t.somethingWentWrongBody}</p>
+          <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={retry}
+              onClick={tryAgain}
               className="inline-flex min-h-11 items-center rounded-control bg-primary px-5 text-body font-semibold text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               {t.tryAgain}
             </button>
+            {/* A full page load: this page replaces the root layout, so there is no router to use. */}
+            <a
+              href={isArabic ? "/ar" : "/"}
+              className="inline-flex min-h-11 items-center rounded-control border border-primary px-5 text-body font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {t.backHome}
+            </a>
           </div>
         </main>
       </body>
