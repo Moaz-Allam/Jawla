@@ -7,10 +7,11 @@ const handleI18nRouting = createIntlMiddleware(routing);
 // The admin area is English only (spec 0002 AC-14): never redirect it to /ar by cookie or browser
 // language, which would bounce against the /ar/admin → English redirect below. The two step page is
 // English for admins and in the agency's language for agencies (spec 0023 AC-7): it is never sent to
-// /ar by detection, and its page sends an admin on /ar/account/two-step to English.
+// /ar by detection, and its page sends an admin on /ar/account/two-step to English. The recovery
+// codes page works the same way.
 const handleAdminRouting = createIntlMiddleware({ ...routing, localeDetection: false });
 
-const ADMIN_PATH = /^\/(?:admin|account\/two-step)(\/|$)/;
+const ADMIN_PATH = /^\/(?:admin|account\/(?:two-step|recovery-codes))(\/|$)/;
 const ARABIC_ADMIN_PATH = /^\/ar\/admin(\/|$)/;
 
 // Public pages must keep working without auth config (tourists have no accounts); staff pages that

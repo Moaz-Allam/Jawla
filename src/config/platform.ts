@@ -74,13 +74,15 @@ export const platform = {
     windowMinutes: 15,
   },
   /**
-   * A cap on every staff email sent through Resend (spec 0023 review: the locked, reset, new device,
-   * and security change emails must never use up the free plan's 100 emails a day that booking
-   * emails need), and at most one "sign in paused" email a login a day.
+   * Caps on staff emails sent through Resend (spec 0023 AC-12). Resend's free plan sends 100 a day:
+   * the tourist sign in cap (`touristSignIn.cap.day`) plus these two must stay at or under 70, so 30
+   * are always left for booking emails (unit tested). Notices (sign in paused, new device, security
+   * change) and reset links count separately, so notices can never use up the reset links. At most
+   * one "sign in paused" email a login a day.
    */
   staffEmails: {
-    perHour: 20,
-    perDay: 60,
+    notices: { perHour: 4, perDay: 8 },
+    resetLinks: { perHour: 3, perDay: 8 },
     lockedPerDay: 1,
   },
   /**

@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
@@ -14,33 +15,43 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { appOrigin, localePath } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-// Spec 0023 review: every staff email (sign in paused, reset link, new device, security change)
-// goes out through here. Anyone can ask for a reset or type wrong passwords, so these emails are
-// capped across all staff per hour and per day: they must never use up the Resend quota the
-// booking emails need. The cap counts only where Resend sends (not the local outbox).
+// Spec 0023 AC-12: every staff email (sign in paused, reset link, new device, security change) goes
+// out through here. Anyone can ask for a reset or type wrong passwords, so these emails are capped
+// across all staff per hour and per day where Resend sends (not the local outbox): they must never
+// use up the Resend quota the booking emails need. Reset links have their own budget, so notices
+// can never use them up.
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-const { perHour, perDay } = platform.staffEmails;
+export type StaffEmailBudget = "notices" | "resetLinks";
 
-/** Sends a staff email unless the cap is reached; returns whether it was sent. */
+const BUDGET_KEY: Record<StaffEmailBudget, string> = { notices: "notice", resetLinks: "reset" };
+
+/** Sends a staff email unless its budget is used up; returns whether it was sent. */
 export async function sendStaffEmail(
   admin: AdminClient,
   input: { to: string; email: RenderedEmail; idempotencyKey: string; kind: string },
+  budget: StaffEmailBudget = "notices",
 ): Promise<boolean> {
   if (sendsWithResend()) {
-    const hour = await consumeRateLimit(admin, "smail:global:hour", {
-      attempts: perHour,
+    const caps = platform.staffEmails[budget];
+    const key = BUDGET_KEY[budget];
+    const hour = await consumeRateLimit(admin, `smail:${key}:hour`, {
+      attempts: caps.perHour,
       windowMinutes: 60,
     });
     const day = hour.ok
-      ? await consumeRateLimit(admin, "smail:global:day", {
-          attempts: perDay,
+      ? await consumeRateLimit(admin, `smail:${key}:day`, {
+          attempts: caps.perDay,
           windowMinutes: 24 * 60,
         })
       : hour;
     if (!hour.ok || !day.ok) {
-      raiseAlert("Staff email cap reached: an email was skipped", { kind: input.kind }, "warning");
+      raiseAlert(
+        "Staff email cap reached: an email was skipped",
+        { kind: input.kind, budget },
+        "warning",
+      );
       return false;
     }
   }
@@ -69,7 +80,8 @@ export function notifySecurityChange(input: {
           at,
           resetUrl: `${appOrigin()}${localePath(input.locale, "/login/forgot")}`,
         }),
-        idempotencyKey: `staff-changed:${input.userId}:${input.change}:${Math.floor(at.getTime() / 60_000)}`,
+        // One key per event: nothing retries this send, and a repeat of the same change is news.
+        idempotencyKey: `staff-changed:${input.userId}:${randomUUID()}`,
         kind: "staff_security_changed",
       });
     } catch (error) {

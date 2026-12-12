@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { StaffFrame } from "@/components/staff/staff-frame";
 import { brand } from "@/config/brand";
 import type { AppLocale } from "@/i18n/routing";
+import { STAFF_PASSWORD_SET_ACTION, turnstileSiteKey } from "@/lib/bookings/turnstile";
 import { ResetForm } from "./reset-form";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -26,7 +27,7 @@ export default async function ResetPasswordPage({ params }: Props) {
       <div className="mx-auto max-w-xl px-4 py-10 md:py-16">
         <section className="rounded-card bg-surface p-6 shadow-card md:p-8">
           <h1 className="text-h2 font-bold text-primary md:text-h2-lg">{t("title")}</h1>
-          <ResetForm />
+          <ResetForm siteKey={turnstileSiteKey()} turnstileAction={STAFF_PASSWORD_SET_ACTION} />
         </section>
       </div>
     </StaffFrame>

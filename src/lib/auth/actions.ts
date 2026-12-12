@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { verifyPassword } from "@/lib/supabase/verify-password";
 import { firstIssueCode, passwordChangeSchema, profileSchema } from "./schemas";
 import { requireStaff } from "./session";
+import { notifySecurityChange } from "./staff-mail";
 
 // Staff self service actions (spec 0002 API surface). Each checks the caller's active staff row in
 // the database first (AC-18).
@@ -72,6 +73,17 @@ export async function changeOwnPassword(
     .update({ must_change_password: false })
     .eq("user_id", guard.staff.userId);
   if (markError) throw new Error(`Clearing the password mark failed (${markError.code}).`);
+
+  // Spec 0023 AC-12 (security review): a chosen password replacing the current one is news to the
+  // login; replacing a temporary password the team issued is not.
+  if (!guard.staff.mustChangePassword) {
+    notifySecurityChange({
+      email: guard.staff.email,
+      userId: guard.staff.userId,
+      change: "password_changed",
+      locale: formData.get("locale") === "ar" ? "ar" : "en",
+    });
+  }
 
   revalidatePath("/", "layout");
   return ok({ wasForced: guard.staff.mustChangePassword });

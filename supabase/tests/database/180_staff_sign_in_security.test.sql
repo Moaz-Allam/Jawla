@@ -3,7 +3,7 @@
 -- codes, AC-9 known devices, AC-10 sign out of all other sessions, AC-11 grants.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(77);
+select plan(85);
 
 -- Fixtures, written as the database owner with no JWT (system context).
 insert into auth.users (id, email, aud, role) values
@@ -263,6 +263,42 @@ select is((select count(*)::int from auth.mfa_factors where user_id = '00000000-
 -- The owner's two step reset serves agency logins too.
 select lives_ok($$ select private.assert_admin_login('00000000-0000-4000-8000-0000000180c1') $$, 'an agency login can be reset by the owner');
 select throws_ok($$ select private.assert_admin_login('00000000-0000-4000-8000-0000000180e1') $$, 'not_found', 'a user without a staff login cannot');
+
+-- Security review: an agency token whose session row is gone (ended by a reset or "sign out of all
+-- other sessions") is refused by the two step functions at once, not only an admin's.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000180cf"}', true);
+set local role authenticated;
+select throws_ok('select api.create_recovery_codes()', '42501', 'forbidden', 'an agency token of an ended session is refused');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000180c1"}', true);
+set local role authenticated;
+select lives_ok('select api.create_recovery_codes()', 'the same agency with a live session creates codes');
+reset role;
+
+-- Security review: a known device is not held by the lock across every address.
+select ok(has_function_privilege('service_role', 'api.is_known_staff_device(text, text)', 'execute'), 'the secret key checks a device');
+select ok(not has_function_privilege('authenticated', 'api.is_known_staff_device(text, text)', 'execute'), 'signed in users cannot check devices');
+-- A device of its own (the 25 above share one timestamp, so which 20 are kept is arbitrary).
+insert into private.staff_known_devices (user_id, device_hash) values (
+  '00000000-0000-4000-8000-0000000180c1',
+  encode(sha256(convert_to('00000000-0000-4000-8000-0000000180c1:' || repeat('9', 32), 'UTF8')), 'hex'));
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local role service_role;
+select is(
+  api.is_known_staff_device(
+    (select upper(email) from public.staff_members where user_id = '00000000-0000-4000-8000-0000000180c1'),
+    repeat('9', 32)),
+  true, 'a device the login used is known (email in any case)'
+);
+select is(
+  api.is_known_staff_device(
+    (select email from public.staff_members where user_id = '00000000-0000-4000-8000-0000000180c1'),
+    repeat('f', 32)),
+  false, 'another device is not'
+);
+select is(api.is_known_staff_device('nobody@test.local', repeat('9', 32)), false, 'an unknown email has no devices');
+select is(api.is_known_staff_device('nobody@test.local', 'not a device'), false, 'a malformed id is never known');
+reset role;
 
 select * from finish();
 rollback;

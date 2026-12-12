@@ -53,6 +53,13 @@ async function submitLogin(page: Page, email: string, password: string) {
   await submitStaffLogin(page);
 }
 
+/** "Save new password" once the security check (Turnstile) has given its token. */
+async function saveNewPassword(page: Page) {
+  const save = page.getByRole("button", { name: "احفظ كلمة المرور الجديدة" });
+  await expect(save).toBeEnabled({ timeout: 20_000 });
+  await save.click();
+}
+
 /** The lock counts in fixed 15 minute windows: never start a lock journey right before one ends. */
 async function awayFromWindowEdge(page: Page) {
   const windowMs = 15 * 60_000;
@@ -131,7 +138,6 @@ test("forgot password sends a link that sets a new password and never signs in (
   );
 
   await expect.poll(() => outboxTo(agency.email, "staff_password_reset").length).toBe(1);
-  expect(outboxTo(nobodyEmail, "staff_password_reset")).toHaveLength(0);
   const email = outboxTo(agency.email, "staff_password_reset")[0]!;
   const link = /https?:\/\/[^\s"]+(\/ar\/login\/reset#token=[0-9a-f]+)/.exec(email.text)?.[1];
   expect(link).toBeTruthy();
@@ -143,10 +149,10 @@ test("forgot password sends a link that sets a new password and never signs in (
   const newPassword = `new-${Date.now()}-passphrase`;
   await reset.locator('input[name="password"]').fill(newPassword);
   await reset.locator('input[name="confirm"]').fill(`${newPassword}x`);
-  await reset.getByRole("button", { name: "احفظ كلمة المرور الجديدة" }).click();
+  await saveNewPassword(reset);
   await expect(reset.getByText("كلمتا المرور غير متطابقتين", { exact: false })).toBeVisible();
   await reset.locator('input[name="confirm"]').fill(newPassword);
-  await reset.getByRole("button", { name: "احفظ كلمة المرور الجديدة" }).click();
+  await saveNewPassword(reset);
   await expect(reset.getByRole("status")).toBeVisible();
   // Never signed in by the reset.
   await reset.goto("/ar/portal");
@@ -159,7 +165,7 @@ test("forgot password sends a link that sets a new password and never signs in (
   await again.goto(link!);
   await again.locator('input[name="password"]').fill(`${newPassword}2`);
   await again.locator('input[name="confirm"]').fill(`${newPassword}2`);
-  await again.getByRole("button", { name: "احفظ كلمة المرور الجديدة" }).click();
+  await saveNewPassword(again);
   await expect(pageAlert(again)).toBeVisible();
 
   // The old password stops working; the new one signs in.
@@ -168,6 +174,8 @@ test("forgot password sends a link that sets a new password and never signs in (
   await expect(pageAlert(signInPage)).toBeVisible();
   await signIn(signInPage, agency.email, newPassword);
   await expectPath(signInPage, "/portal");
+  // Long after its request settled, the email with no account still got nothing.
+  expect(outboxTo(nobodyEmail, "staff_password_reset")).toHaveLength(0);
 });
 
 test("an agency turns on two step sign in, uses a recovery code, and turns it off (AC-7 to AC-9)", async ({
@@ -208,6 +216,9 @@ test("an agency turns on two step sign in, uses a recovery code, and turns it of
   await second.goto("/portal");
   await expectPath(second, "/account/two-step");
   await expect.poll(() => outboxTo(agency.email, "staff_new_device").length).toBe(1);
+  // Exactly one: the first sign in (well before) sent none.
+  await second.waitForTimeout(1_000);
+  expect(outboxTo(agency.email, "staff_new_device")).toHaveLength(1);
 
   // A recovery code instead of the authenticator: a wrong one is refused, the right one turns two
   // step sign in off and says so.
@@ -236,8 +247,9 @@ test("an agency turns on two step sign in, uses a recovery code, and turns it of
   await second.getByRole("button", { name: "Turn off" }).click();
   await expect(second.getByText("Two step sign in is off.")).toBeVisible();
   await expect.poll(() => auditCount("staff.two_step_disabled", agency.userId)).toBe(1);
-  // The recovery code and turning it off each emailed the login.
-  await expect.poll(() => outboxTo(agency.email, "staff_security_changed").length).toBe(2);
+  // Each change emailed the login: turned on (twice), a recovery code used, turned off. The first
+  // recovery codes after setup send nothing more.
+  await expect.poll(() => outboxTo(agency.email, "staff_security_changed").length).toBe(4);
   await second.reload();
   await expect(second.getByTestId("two-step-status")).toHaveText(/^Off\./);
 });

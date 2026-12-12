@@ -52,6 +52,7 @@ select is(
     'due_review_requests(p_limit integer): service_role',
     'end_my_other_sessions(): authenticated',
     'end_user_sessions(p_user_id uuid): service_role',
+    'is_known_staff_device(p_email text, p_device text): service_role',
     'is_tourist_email(p_email text): service_role',
     'mark_review_request_sent(p_booking_id uuid): service_role',
     'my_agency_reviews(p_unreplied boolean, p_limit integer, p_offset integer): authenticated',

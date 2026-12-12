@@ -44,6 +44,9 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   or not, so the lock says nothing about whether an account exists. While locked, the form says so
   and how many minutes are left, and suggests "Forgot password?". One network address gets 30
   attempts per 15 minutes, which also bounds parallel attempts that pass the lock check together.
+  A browser the login signed in from before (its device cookie is a known device,
+  `api.is_known_staff_device`) is held only by its own address's lock, never by the lock across
+  addresses, so strangers on many networks cannot keep a staff member out of their own browser.
   A lock sends the account, if it is a staff login with access, a "sign in paused" email, at most
   once a day. Limits live in `platform.staffSignIn`.
   Supabase Auth's own endpoint still takes a password from anyone holding the public key, and
@@ -67,8 +70,10 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   writes `staff.password_reset` to the audit log. It **never signs the browser in**. The page then
   sends the staff member to sign in with the new password, and the two step code follows as usual.
   A spent, expired, or wrong token says "This link has expired or was already used" with a link to
-  ask again. Review amendment: ending the sessions and the audit entry get a second try; if both
-  fail, the page still says the password is set (it is) and an alert asks the team to end them. The
+  ask again. Review amendment: the new password form has its own Turnstile check (action
+  `staff_password_set`) before the token reaches Supabase Auth. Ending the sessions and the audit entry get a second try; if both
+  fail, the page still says the password is set (it is) and an alert (with the login's id, never its
+  email) asks the team to end them. The
   reset then clears the email's sign in lock (`api.clear_staff_sign_in_lock`).
 - **AC-7 (two step for agencies)**: the staff "Password and security" page (`/account/password`,
   linked from the portal and the admin area; review amendment: one page for both roles instead of the
@@ -101,17 +106,23 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   caller (their refresh tokens go with them) and writes `staff.other_sessions_ended`. Other admin
   sessions stop at once (`is_admin()` checks the session row). Other agency pages stop at once
   (`getStaffSession` now asks Supabase Auth for every staff login). A copied agency access token
-  still works against the Data API until it expires (at most an hour).
-- **AC-12 (staff email cap and security emails)** (review amendment): every staff email (sign in
-  paused, reset link, new device, security change) goes through `src/lib/auth/staff-mail.ts`, which
-  caps them across all staff at 20 an hour and 60 a day where Resend sends
-  (`platform.staffEmails`), so anyone asking for resets or typing wrong passwords can never use up
-  the free plan's 100 emails a day that booking emails need. A reset, two step login turned off, and
-  a recovery code used each send the login a "security setting changed" email.
+  still works against the Data API until it expires (at most an hour), except for the two step
+  functions (`private.two_step_staff()` checks the session row for every role; security review).
 - **AC-11 (no new leaks)**: no message, email, or log says whether an email has an account. Codes,
   tokens, recovery codes, and device ids are never logged or sent to analytics. Every new function
   revokes PUBLIC execute and is pgTAP tested. Every new string is in EN and AR (the admin area stays
   English only).
+- **AC-12 (staff email cap and security emails)** (review amendment): every staff email (sign in
+  paused, reset link, new device, security change) goes through `src/lib/auth/staff-mail.ts`, which
+  caps them across all staff where Resend sends (`platform.staffEmails`): notices (sign in paused,
+  new device, security change) at 4 an hour and 8 a day, reset links separately at 3 an hour and 8 a
+  day, so notices never use up the reset links. With the tourist sign in cap (50 a day) that is at
+  most 66 of the free plan's 100 emails a day, so at least 30 are always left for booking emails
+  (unit tested: the sum stays at or under 70). A reset, a password change (not the forced change of
+  a temporary password), two step login turned on or off, a recovery code used, and recovery codes
+  replaced (not the first ones after setup) each send the login a "security setting changed" email.
+  A skipped email raises an alert; when reset links are used up, the owner can still issue a
+  temporary password from Admin → Staff.
 
 ## Feature design
 
@@ -122,16 +133,21 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   - Tables `private.staff_recovery_codes` and `private.staff_known_devices`: hashes only, no grants.
   - Functions `api.create_recovery_codes()`, `api.recovery_codes_left()`, `api.use_recovery_code(text)`,
     `api.turn_off_two_step()`, `api.end_my_other_sessions()`, `api.note_staff_device(text)` (user
-    session) and `api.record_password_reset(uuid)` (service role).
+    session) and `api.record_password_reset(uuid)`, `api.clear_staff_sign_in_lock(text)`,
+    `api.is_known_staff_device(text, text)` (service role). Helpers `private.two_step_staff()`
+    (aal2, a verified factor, and a live session row for every role) and
+    `private.current_factor_since(uuid)` (recovery codes count only from the current authenticator).
 - **Server**: `src/lib/auth/sign-in-actions.ts` (sign in, lock, new device),
   `src/lib/auth/reset-actions.ts` (forgot, reset), `src/lib/auth/security-actions.ts` (recovery
-  codes, turn off, sign out others), `src/lib/auth/staff-mail.ts` (the email cap and the security
-  change email). Emails `staffResetEmail`, `staffNewDeviceEmail`, `staffLockedEmail`,
+  codes, turn off, sign out others), `src/lib/auth/staff-mail.ts` (the email caps and the security
+  change email), `src/lib/auth/staff-email.ts` (email normalising and hashing, the device cookie),
+  `src/lib/auth/device.ts` (device ids and the rough browser and system). Emails `staffResetEmail`, `staffNewDeviceEmail`, `staffLockedEmail`,
   `staffSecurityChangedEmail` in `src/lib/email/staff-templates.ts`.
 - **Session**: `getStaffSession` lists factors for every staff login. `needsTwoStep` becomes "below
   aal2 and (admin, or has an authenticator)".
 - **UI**: `PasswordField` (`src/components/ui/password-field.tsx`), the forgot and reset pages, the
-  security section (`src/components/staff/security-settings.tsx`) on `/account/password`, recovery code entry on the two step page. `proxy.ts` keeps `/ar/account/two-step`
+  security section (`src/components/staff/security-settings.tsx`) on `/account/password`, the
+  recovery codes page (`/account/recovery-codes`, English only for admins like the two step page), recovery code entry on the two step page. `proxy.ts` keeps `/ar/account/two-step`
   in Arabic (admins are sent to English by the page).
 
 ## Accepted limits (review, 2026-12-12)
@@ -142,6 +158,15 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   in AC-10.
 - Logins that signed in before this change get no new device email at their first sign in after
   it (no known device yet), as for any first sign in.
+- Someone who knows a staff email can use up its 3 reset requests an hour, or every staff
+  member's reset links for the day; the owner then issues a temporary password from Admin → Staff.
+- Supabase Auth's per address limits (sign in, token checks) count this server's address for
+  every caller. Turnstile on sign in and on the new password form keeps scripted calls off them;
+  an owner step can raise those limits in the Supabase dashboard if staff ever hit them.
+- A lost setup audit call (`staff.two_step_enrolled`) is written again by the admin layout
+  (admins) or the Password and security page (agencies), the spec 0011 exception.
+- Recovery codes count only when made after the current authenticator; both times come from the
+  same Supabase project (Auth and the database), so clock skew between them is negligible.
 - Recovery codes are stored as unsalted SHA-256 hashes of 50 random bits each, spent once and
   limited to 5 tries per 15 minutes.
 

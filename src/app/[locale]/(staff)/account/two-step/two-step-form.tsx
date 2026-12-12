@@ -102,8 +102,9 @@ export function TwoStepForm({
         for (const factor of left?.all ?? []) {
           if (factor.id !== factorId) await supabase.auth.mfa.unenroll({ factorId: factor.id });
         }
-        // The admin layout records the setup again if this call is lost.
-        await recordTwoStepSetup().catch(() => undefined);
+        // The admin layout and the password and security page record the setup again if this call
+        // is lost.
+        await recordTwoStepSetup(locale).catch(() => undefined);
         router.replace("/account/recovery-codes");
       } else {
         router.replace(role === "admin" ? "/admin" : "/portal");
@@ -284,7 +285,7 @@ function SwitchLink({ label, onClick }: { label: string; onClick: () => void }) 
     <button
       type="button"
       onClick={onClick}
-      className="w-fit text-small font-semibold text-primary underline underline-offset-2"
+      className="inline-flex min-h-11 w-fit items-center text-small font-semibold text-primary underline underline-offset-2"
     >
       {label}
     </button>

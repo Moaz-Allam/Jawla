@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormAction } from "@/components/ui/use-form-action";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -22,6 +22,7 @@ const ACCOUNT_CODES = new Set([
 export function PasswordForm({ email }: { email: string }) {
   const t = useTranslations("account");
   const tStaff = useTranslations("staff");
+  const locale = useLocale();
   const router = useRouter();
   const { state, pending, onSubmit, ready } = useFormAction<FormState<{ wasForced: boolean }>>(
     changeOwnPassword,
@@ -62,6 +63,7 @@ export function PasswordForm({ email }: { email: string }) {
       {message && <Notice tone="error">{message}</Notice>}
       {/* Lets password managers attach the new password to the right account. */}
       <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
+      <input type="hidden" name="locale" value={locale} />
       <PasswordField
         label={t("currentPassword")}
         hint={t("currentPasswordHint")}

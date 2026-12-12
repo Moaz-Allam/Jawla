@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { platform } from "@/config/platform";
@@ -101,8 +102,12 @@ export async function signInStaff(input: {
     }
 
     // AC-3: any email can be locked, so a lock says nothing about whether the email has an account.
+    // A browser this login used before is held only by its own address's lock, never by the lock
+    // that counts wrong passwords from every address (security review: strangers on many networks
+    // must not keep a staff member out of their own browser).
     const locks = lockKeys(email, address);
-    const locked = await lockedFor(admin, locks);
+    const knownDevice = await isKnownDevice(admin, email);
+    const locked = await lockedFor(admin, knownDevice ? locks.slice(0, 1) : locks);
     if (locked !== null) return { ok: false, code: "locked", minutes: locked };
 
     stage = "sign_in";
@@ -113,7 +118,7 @@ export async function signInStaff(input: {
       if (code !== "invalid_credentials") return { ok: false, code };
       stage = "count";
       for (const lock of locks) await consumeRateLimit(admin, lock.key, lock.limit);
-      const minutes = await lockedFor(admin, locks);
+      const minutes = await lockedFor(admin, knownDevice ? locks.slice(0, 1) : locks);
       if (minutes === null) return { ok: false, code: "invalid_credentials" };
       // This failure locked the email: tell the account, if it is an active staff login.
       after(() => sendLockedEmail(email, locale, minutes).catch((e) => report("locked_email", e)));
@@ -134,10 +139,21 @@ export async function signInStaff(input: {
 type AdminClient = ReturnType<typeof createAdminClient>;
 type UserClient = Awaited<ReturnType<typeof createClient>>;
 
-/** Minutes until sign in opens again, or null when neither counter is over its limit. */
+/** Whether this browser's device cookie is a known device of the login with this email. */
+async function isKnownDevice(admin: AdminClient, email: string): Promise<boolean> {
+  const device = (await cookies()).get(deviceCookieName())?.value;
+  if (!isDeviceId(device)) return false;
+  const { data, error } = await admin
+    .schema("api")
+    .rpc("is_known_staff_device", { p_email: email, p_device: device });
+  if (error) throw new Error(`Checking the device failed (${error.code ?? "unknown"}).`);
+  return data === true;
+}
+
+/** Minutes until sign in opens again, or null when no counter is over its limit. */
 async function lockedFor(
   admin: AdminClient,
-  locks: ReturnType<typeof lockKeys>,
+  locks: ReadonlyArray<{ key: string; limit: { attempts: number; windowMinutes: number } }>,
 ): Promise<number | null> {
   let seconds = 0;
   for (const lock of locks) {
@@ -186,7 +202,8 @@ async function checkDevice(supabase: UserClient, email: string, locale: AppLocal
           system,
           resetUrl: `${appOrigin()}${localePath(locale, "/login/forgot")}`,
         }),
-        idempotencyKey: `staff-new-device:${staffEmailHash(email)}:${deviceId.slice(0, 12)}`,
+        // A hash of the device id, never the id itself (AC-11): the key is sent to Resend.
+        idempotencyKey: `staff-new-device:${staffEmailHash(email)}:${createHash("sha256").update(deviceId).digest("hex").slice(0, 16)}`,
         kind: "staff_new_device",
       });
     } catch (e) {

@@ -144,6 +144,9 @@ export type Database = {
 "end_user_sessions":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"is_known_staff_device":
+{ Args: { "p_device": string,"p_email": string }; Returns: boolean
+                           },
 "is_tourist_email":
 { Args: { "p_email": string }; Returns: boolean
                            },

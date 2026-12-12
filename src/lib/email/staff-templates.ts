@@ -122,7 +122,13 @@ export function staffLockedEmail(data: StaffLockedEmailData): RenderedEmail {
   });
 }
 
-export type StaffSecurityChange = "password_reset" | "two_step_off" | "recovery_code_used";
+export type StaffSecurityChange =
+  | "password_reset"
+  | "password_changed"
+  | "two_step_on"
+  | "two_step_off"
+  | "recovery_code_used"
+  | "recovery_codes_replaced";
 
 export type StaffSecurityChangedEmailData = {
   locale: Locale;

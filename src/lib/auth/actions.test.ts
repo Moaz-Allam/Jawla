@@ -36,6 +36,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+const notifySecurityChange = vi.fn();
+vi.mock("./staff-mail", () => ({ notifySecurityChange }));
 
 const { changeOwnPassword } = await import("./actions");
 

@@ -21,6 +21,10 @@ export default async function RecoveryCodesPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const staff = await requireStaffPage("account", locale);
+  // AC-11: the admin area stays English only.
+  if (staff.role === "admin" && locale !== "en") {
+    redirect({ href: "/account/recovery-codes", locale: "en" });
+  }
   if (!staff.hasVerifiedFactor) redirect({ href: "/account/two-step", locale });
   const t = await getTranslations({ locale, namespace: "recoveryCodes" });
   const home = staff.role === "admin" ? "/admin" : "/portal";

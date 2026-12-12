@@ -64,7 +64,14 @@ describe("staff security emails", () => {
 
   it("the security change email names the change and when, in both languages", () => {
     for (const locale of ["en", "ar"] as const) {
-      for (const change of ["password_reset", "two_step_off", "recovery_code_used"] as const) {
+      for (const change of [
+        "password_reset",
+        "password_changed",
+        "two_step_on",
+        "two_step_off",
+        "recovery_code_used",
+        "recovery_codes_replaced",
+      ] as const) {
         const email = staffSecurityChangedEmail({
           locale,
           change,

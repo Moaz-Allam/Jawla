@@ -20,14 +20,27 @@ function refused(code: string | undefined): string {
 }
 
 /** AC-8: 10 new recovery codes, shown once; older ones stop working. */
-export async function createRecoveryCodes(): Promise<ActionResult<{ codes: string[] }>> {
+export async function createRecoveryCodes(
+  locale?: unknown,
+): Promise<ActionResult<{ codes: string[] }>> {
   const guard = await requireStaff();
   if (!guard.ok) return guard;
   if (!guard.staff.hasVerifiedFactor) return fail("two_step_required");
+  // AC-12 (security review): replacing codes that still work is news to the login; the first codes
+  // right after setup are not (the setup itself sent an email).
+  const { data: before } = await guard.supabase.schema("api").rpc("recovery_codes_left");
   const { data, error } = await guard.supabase.schema("api").rpc("create_recovery_codes");
   if (error) {
     logger.warn("Creating recovery codes failed", { code: error.code ?? "unknown" });
     return fail(refused(error.code));
+  }
+  if ((before ?? 0) > 0) {
+    notifySecurityChange({
+      email: guard.staff.email,
+      userId: guard.staff.userId,
+      change: "recovery_codes_replaced",
+      locale: pageLocale(locale),
+    });
   }
   return ok({ codes: (data ?? []).map(formatRecoveryCode) });
 }

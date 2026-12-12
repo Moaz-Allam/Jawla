@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
+import { TurnstileWidget } from "@/components/checkout/turnstile-widget";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { PasswordField } from "@/components/ui/password-field";
@@ -13,9 +14,18 @@ type Failure = Extract<ResetResult, { ok: false }>;
 
 // Spec 0023 AC-6: reads `#token=` once, then removes it from the address bar and history so it is
 // not left on screen or in a shared link.
-export function ResetForm() {
+export function ResetForm({
+  siteKey,
+  turnstileAction,
+}: {
+  siteKey: string | null;
+  /** From the server page: the Turnstile module is server only. */
+  turnstileAction: string;
+}) {
   const t = useTranslations("staffReset.reset");
   const locale = useLocale();
+  const [botToken, setBotToken] = useState("");
+  const [botKey, setBotKey] = useState(0);
   // undefined: not read yet; null: no token in the link.
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [pending, setPending] = useState(false);
@@ -49,12 +59,21 @@ export function ResetForm() {
     }
     setPending(true);
     try {
-      const result = await resetStaffPassword({ token, password, confirm, locale });
+      const result = await resetStaffPassword({
+        token,
+        password,
+        confirm,
+        turnstileToken: botToken,
+        locale,
+      });
       if (result.ok) setDone(true);
       else setError(result);
     } catch {
       setError({ ok: false, code: "unavailable" });
     } finally {
+      // A Turnstile token works once: the next try gets a fresh one.
+      setBotToken("");
+      setBotKey((key) => key + 1);
       setPending(false);
     }
   }
@@ -123,7 +142,21 @@ export function ResetForm() {
         className="ph-no-capture"
         error={error?.code === "mismatch" ? fieldError : undefined}
       />
-      <Button type="submit" pending={pending} pendingLabel={t("saving")}>
+      {siteKey && (
+        <TurnstileWidget
+          siteKey={siteKey}
+          action={turnstileAction}
+          locale={locale}
+          onToken={setBotToken}
+          resetKey={botKey}
+        />
+      )}
+      <Button
+        type="submit"
+        disabled={Boolean(siteKey) && botToken === ""}
+        pending={pending}
+        pendingLabel={t("saving")}
+      >
         {t("submit")}
       </Button>
     </form>

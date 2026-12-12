@@ -7,9 +7,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 let address = "198.51.100.1";
+let deviceCookie: string | undefined;
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "user-agent": "test" }),
-  cookies: async () => ({ get: () => undefined, set: vi.fn() }),
+  cookies: async () => ({
+    get: () => (deviceCookie ? { value: deviceCookie } : undefined),
+    set: vi.fn(),
+  }),
 }));
 const afterTasks: Promise<unknown>[] = [];
 vi.mock("next/server", () => ({
@@ -56,8 +60,10 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 let staffRow: Record<string, unknown> | null = null;
+let knownDevice = false;
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
+    schema: () => ({ rpc: async () => ({ data: knownDevice, error: null }) }),
     from: () => {
       const query = {
         select: () => query,
@@ -92,6 +98,8 @@ function attempt(password: string) {
 
 beforeEach(() => {
   address = "198.51.100.1";
+  deviceCookie = undefined;
+  knownDevice = false;
   botCheck = true;
   counts.clear();
   afterTasks.length = 0;
@@ -159,6 +167,20 @@ describe("signInStaff", () => {
       await attempt(`wrong-${i}`);
     }
     address = "203.0.113.200";
+    await expect(attempt(RIGHT)).resolves.toMatchObject({ ok: false, code: "locked" });
+  });
+
+  it("lets a browser the login used before past the lock across addresses, not its own", async () => {
+    for (let i = 0; i < 50; i++) {
+      address = `192.0.2.${i}`;
+      await attempt(`wrong-${i}`);
+    }
+    address = "203.0.113.200";
+    deviceCookie = "a".repeat(32);
+    knownDevice = true;
+    await expect(attempt(RIGHT)).resolves.toEqual({ ok: true });
+    // An unknown device id in the cookie gets no pass.
+    knownDevice = false;
     await expect(attempt(RIGHT)).resolves.toMatchObject({ ok: false, code: "locked" });
   });
 

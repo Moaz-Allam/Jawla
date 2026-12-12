@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -11,6 +11,7 @@ import { createRecoveryCodes } from "@/lib/auth/security-actions";
 // Spec 0023 AC-8: the codes live only in this component's state, never in storage or a URL.
 export function RecoveryCodes({ home }: { home: "/admin" | "/portal" }) {
   const t = useTranslations("recoveryCodes");
+  const locale = useLocale();
   const hydrated = useHydrated();
   const [codes, setCodes] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
@@ -21,7 +22,7 @@ export function RecoveryCodes({ home }: { home: "/admin" | "/portal" }) {
     setPending(true);
     setError(null);
     try {
-      const result = await createRecoveryCodes();
+      const result = await createRecoveryCodes(locale);
       if (result.ok) setCodes(result.data.codes);
       else setError(result.code === "two_step_required" ? "two_step_required" : "unexpected");
     } catch {

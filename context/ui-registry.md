@@ -13,6 +13,9 @@ near-duplicate of a listed component is a bug.*
 | `useHydrated` | `src/components/ui/use-hydrated.ts` | False until React hydrates; keep submit buttons disabled until then | — | 01 |
 | `LocaleSwitch` | `src/components/locale-switch.tsx` | EN ⇄ AR link for the current page, labelled in the other language; `className` carries its colour (default navy; the customer header and footer pass pills); keeps only the listing parameters (`q`, `min`, `max`, `cur`, `dur`, `sort`, `page`), never tokens | — | 01, 06a |
 | `StaffFrame` | `src/components/staff/staff-frame.tsx` | Header (logo, "Staff area", language) + footer for login, access disabled, password pages | — | 01 |
+| `PasswordField` | `src/components/ui/password-field.tsx` | Password input with a "Show password" button (`aria-pressed`, label says what it does); the wrapper takes the input's `dir` so the button and the padding sit on the same side | — | 0023 |
+| `SecuritySettings` | `src/components/staff/security-settings.tsx` | Staff "Password and security" section: two step sign in status, Turn on / Turn off (agencies), recovery codes left, sign out of all other sessions | — | 0023 |
+| `RecoveryCodes` | `src/app/[locale]/(staff)/account/recovery-codes/recovery-codes.tsx` | Creates and shows 10 recovery codes once, with Copy and Download | — | 0023 |
 | `SignOutButton` | `src/components/staff/sign-out-button.tsx` | Sign out form, returns to the login page in the given language | Button variants | 01 |
 | `StaffPrivacy` | `src/components/staff/staff-privacy.tsx` | Stops PostHog and Sentry recording on staff pages (AC-16) | — | 01 |
 | `Pagination` | `src/components/admin/pagination.tsx` | Numbered admin list pages (50 per page) with range summary | — | 01 |

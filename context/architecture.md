@@ -132,10 +132,13 @@ commission rate at time of booking.
   (`ssign:ip:`) and locked per email and address after `platform.staffSignIn.failuresPerEmail`
   wrong passwords in the window (`ssign:fail:<email HMAC>:<address HMAC>`), and per email
   everywhere after `failuresAllAddresses` (`ssign:failall:<email HMAC>`); a password reset clears
-  both (`api.clear_staff_sign_in_lock`). The lock emails the staff login itself, at most once a day.
-  Every staff email goes through `src/lib/auth/staff-mail.ts`, capped across all staff
-  (`platform.staffEmails`, `smail:global:hour` and `smail:global:day`) where Resend sends; a reset,
-  two step turned off, or a recovery code used sends a "security setting changed" email. Supabase's
+  both (`api.clear_staff_sign_in_lock`); a known device (`api.is_known_staff_device`) is held only
+  by its own address's lock. The lock emails the staff login itself, at most once a day. Every
+  staff email goes through `src/lib/auth/staff-mail.ts`, capped across all staff where Resend sends
+  (`platform.staffEmails`: notices `smail:notice:*`, reset links `smail:reset:*`; with the tourist
+  sign in cap at most 66 a day, so 30 stay for booking emails); password, two step, and recovery
+  code changes send a "security setting changed" email. The new password form has its own
+  Turnstile action (`staff_password_set`). Supabase's
   own Auth endpoint is still reachable directly and is not counted; the authenticator protects
   admins. "Forgot password?" (`reset-actions.ts`): Turnstile, limits per
   address and per email, a fixed answer time, and the link (`/login/reset#token=`, Supabase

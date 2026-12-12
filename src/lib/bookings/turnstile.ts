@@ -17,6 +17,8 @@ export const TURNSTILE_ACTION = "reserve";
 export const TOURIST_SIGN_IN_ACTION = "tourist_sign_in";
 /** Spec 0023 AC-4: the staff "Forgot password?" form. */
 export const STAFF_PASSWORD_RESET_ACTION = "staff_password_reset";
+/** Spec 0023 review: the new password form behind a reset link (keeps random tokens off Auth). */
+export const STAFF_PASSWORD_SET_ACTION = "staff_password_set";
 /** Spec 0023 review: the staff sign in form (keeps scripted guessing off the shared Auth limits). */
 export const STAFF_SIGN_IN_ACTION = "staff_sign_in";
 /** Cloudflare's published test site key: always passes, visible widget. */

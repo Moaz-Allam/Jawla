@@ -6,6 +6,7 @@ import { StaffFrame } from "@/components/staff/staff-frame";
 import { brand } from "@/config/brand";
 import type { AppLocale } from "@/i18n/routing";
 import { requireStaffPage } from "@/lib/auth/session";
+import { recordTwoStepEnrolled } from "@/lib/auth/two-step-audit";
 import { createClient } from "@/lib/supabase/server";
 import { PasswordForm } from "./password-form";
 
@@ -34,6 +35,9 @@ export default async function PasswordPage({ params, searchParams }: Props) {
   let recoveryLeft: number | null = null;
   if (showSecurity && twoStepOn) {
     const supabase = await createClient();
+    // Spec 0023 AC-7: the setup audit entry again (idempotent), so an agency whose tab closed
+    // between the verify and the setup page's own call still gets it (admins: the admin layout).
+    if (staff.role === "agency") await recordTwoStepEnrolled(supabase);
     const { data } = await supabase.schema("api").rpc("recovery_codes_left");
     recoveryLeft = typeof data === "number" ? data : null;
   }

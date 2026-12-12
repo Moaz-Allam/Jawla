@@ -24,6 +24,8 @@
 --                                    lock (review fix).
 --   private.current_factor_since()   recovery codes count only when made after the current
 --                                    authenticator (review fix).
+--   api.is_known_staff_device(text, text) service role: a known device is not held by the lock
+--                                    that counts wrong passwords from every address (review fix).
 --   private.assert_admin_login()     the owner's two step reset script serves agency logins too.
 --
 -- Factors and sessions live in Supabase Auth's own tables (auth.mfa_factors, auth.sessions). Deleting
@@ -75,7 +77,9 @@ $$;
 
 -- ============================================================================ helpers
 -- The caller's staff row once they passed the authenticator: current_staff() at aal2 with a verified
--- factor. Admins also need is_admin() (a live aal2 session row, spec 0011 C1).
+-- factor and a live session row (an agency token whose session was ended by a reset or "sign out of
+-- all other sessions" is refused at once; security review). Admins also need is_admin() (a live
+-- aal2 session row, spec 0011 C1).
 create function private.two_step_staff()
 returns public.staff_members
 language plpgsql
@@ -92,6 +96,12 @@ begin
     or not exists (
       select 1 from auth.mfa_factors f
       where f.user_id = v_staff.user_id and f.factor_type::text = 'totp' and f.status::text = 'verified'
+    )
+    or not exists (
+      select 1 from auth.sessions se
+      where se.id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
+        and se.user_id = v_staff.user_id
+        and (se.not_after is null or se.not_after > now())
     )
     or (v_staff.role = 'admin' and not private.is_admin()) then
     raise exception using message = 'forbidden', errcode = '42501',
@@ -394,6 +404,35 @@ begin
 end;
 $$;
 
+-- Security review: whether this browser's device id is a known device of the staff login with this
+-- email (service role, before the password is checked). A known device is not held by the lock that
+-- counts wrong passwords from every address, so strangers cannot keep a staff member out of their
+-- own browser. False for an unknown email or device, so it says nothing to the caller.
+create function api.is_known_staff_device(p_email text, p_device text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid;
+begin
+  if p_email is null or p_device is null or p_device !~ '^[0-9a-f]{32,128}$' then
+    return false;
+  end if;
+  select s.user_id into v_user from public.staff_members s where s.email = lower(trim(p_email));
+  if v_user is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from private.staff_known_devices d
+    where d.user_id = v_user
+      and d.device_hash = encode(sha256(convert_to(v_user::text || ':' || p_device, 'UTF8')), 'hex')
+  );
+end;
+$$;
+
 -- ============================================================================ password reset (AC-6)
 -- Called by the reset action with the secret key, right after Supabase Auth set the new password (a
 -- separate call, so not in this transaction: the same documented exception as spec 0011's setup
@@ -455,7 +494,8 @@ end;
 $$;
 
 -- The owner's two step reset (`npm run admin:reset-two-step`, spec 0011 AC-8) now serves agency
--- logins too (spec 0023 AC-7: an agency whose authenticator someone else set up gets it back).
+-- logins too (spec 0023 AC-7: an agency whose authenticator someone else set up gets it back). The
+-- name is kept from spec 0011 (its callers stay the same); it now checks for any staff login.
 create or replace function private.assert_admin_login(p_user_id uuid)
 returns void
 language plpgsql
@@ -477,6 +517,7 @@ $$;
 revoke all on function
   private.current_factor_since(uuid),
   api.clear_staff_sign_in_lock(text),
+  api.is_known_staff_device(text, text),
   private.two_step_staff(),
   private.recovery_code_hash(uuid, text),
   private.new_recovery_code(),
@@ -497,5 +538,8 @@ grant execute on function
   api.end_my_other_sessions(),
   api.note_staff_device(text)
   to authenticated;
-grant execute on function api.record_password_reset(uuid), api.clear_staff_sign_in_lock(text)
+grant execute on function
+  api.record_password_reset(uuid),
+  api.clear_staff_sign_in_lock(text),
+  api.is_known_staff_device(text, text)
   to service_role;

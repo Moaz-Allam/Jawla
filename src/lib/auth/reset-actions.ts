@@ -7,7 +7,11 @@ import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { addressKey, clientHash, rawClientAddress } from "@/lib/bookings/client-address";
 import { consumeRateLimit, retryMinutes } from "@/lib/bookings/rate-limit";
-import { STAFF_PASSWORD_RESET_ACTION, verifyTurnstile } from "@/lib/bookings/turnstile";
+import {
+  STAFF_PASSWORD_RESET_ACTION,
+  STAFF_PASSWORD_SET_ACTION,
+  verifyTurnstile,
+} from "@/lib/bookings/turnstile";
 import { staffResetEmail } from "@/lib/email";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { appOrigin, localePath } from "@/lib/site";
@@ -35,7 +39,13 @@ export type ResetResult =
   | { ok: true }
   | {
       ok: false;
-      code: "weak_password" | "mismatch" | "expired" | "rate_limited" | "unavailable";
+      code:
+        | "weak_password"
+        | "mismatch"
+        | "expired"
+        | "bot_check_failed"
+        | "rate_limited"
+        | "unavailable";
       minutes?: number;
     };
 
@@ -132,12 +142,16 @@ async function sendResetLink(email: string, locale: AppLocale) {
   const digest = createHash("sha256").update(hashed).digest("hex").slice(0, 16);
   // The token rides in the fragment: it never reaches a server log (AC-5).
   const resetUrl = `${appOrigin()}${localePath(locale, "/login/reset")}#token=${hashed}`;
-  await sendStaffEmail(admin, {
-    to: email,
-    email: staffResetEmail({ locale, resetUrl, minutes: LIMITS.linkMinutes }),
-    idempotencyKey: `staff-reset:${staff.user_id}:${digest}`,
-    kind: "staff_password_reset",
-  });
+  await sendStaffEmail(
+    admin,
+    {
+      to: email,
+      email: staffResetEmail({ locale, resetUrl, minutes: LIMITS.linkMinutes }),
+      idempotencyKey: `staff-reset:${staff.user_id}:${digest}`,
+      kind: "staff_password_reset",
+    },
+    "resetLinks",
+  );
 }
 
 const TOKEN_PATTERN = /^[0-9a-f]{20,128}$/i;
@@ -146,6 +160,7 @@ export async function resetStaffPassword(input: {
   token: unknown;
   password: unknown;
   confirm: unknown;
+  turnstileToken?: unknown;
   locale?: unknown;
 }): Promise<ResetResult> {
   let stage = "check";
@@ -158,8 +173,23 @@ export async function resetStaffPassword(input: {
     const token = typeof input?.token === "string" ? input.token.trim() : "";
     if (!TOKEN_PATTERN.test(token)) return { ok: false, code: "expired" };
 
-    const admin = createAdminClient();
     const address = rawClientAddress(await headers());
+    // Security review: a bot check before any token reaches Supabase Auth, whose per address
+    // limit on checking tokens is shared through this server with every other caller.
+    stage = "bot_check";
+    const botToken = typeof input?.turnstileToken === "string" ? input.turnstileToken : "";
+    if (
+      !(await verifyTurnstile({
+        token: botToken,
+        remoteIp: address,
+        action: STAFF_PASSWORD_SET_ACTION,
+      }))
+    ) {
+      return { ok: false, code: "bot_check_failed" };
+    }
+
+    stage = "check";
+    const admin = createAdminClient();
     const byAddress = await consumeRateLimit(
       admin,
       `sreset:use:${clientHash(addressKey(address))}`,
@@ -214,7 +244,8 @@ export async function resetStaffPassword(input: {
     if (recordError) {
       raiseAlert(
         "Staff password reset: sessions not ended, audit entry missing",
-        { stage, error: recordError.code ?? "unknown" },
+        // The login's id (never its email) so the team can end its sessions by hand.
+        { stage, userId, error: recordError.code ?? "unknown" },
         "error",
       );
     }

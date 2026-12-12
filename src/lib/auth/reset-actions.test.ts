@@ -24,10 +24,17 @@ vi.mock("./staff-email", () => ({
 let botCheck = true;
 vi.mock("@/lib/bookings/turnstile", () => ({
   STAFF_PASSWORD_RESET_ACTION: "staff_password_reset",
+  STAFF_PASSWORD_SET_ACTION: "staff_password_set",
   verifyTurnstile: vi.fn(async () => botCheck),
 }));
+// The fixed window counters, in memory.
+const counts = new Map<string, number>();
 vi.mock("@/lib/bookings/rate-limit", () => ({
-  consumeRateLimit: vi.fn(async () => ({ ok: true })),
+  consumeRateLimit: vi.fn(async (_: unknown, key: string, limit: { attempts: number }) => {
+    const next = (counts.get(key) ?? 0) + 1;
+    counts.set(key, next);
+    return next <= limit.attempts ? { ok: true } : { ok: false, retryAfterSeconds: 600 };
+  }),
   retryMinutes: (seconds: number) => Math.max(1, Math.ceil(seconds / 60)),
 }));
 
@@ -77,6 +84,7 @@ const TOKEN = "0123456789abcdef0123456789abcdef";
 
 beforeEach(() => {
   botCheck = true;
+  counts.clear();
   afterTasks.length = 0;
   staffRow = { user_id: "s1", role: "agency", disabled_at: null, agency: { disabled_at: null } };
   verified = { data: { user: { id: "s1", email: "Staff@Example.com" } }, error: null };
@@ -87,6 +95,23 @@ beforeEach(() => {
 });
 
 describe("requestStaffReset", () => {
+  it("limits requests per email (3 an hour), whatever the address", async () => {
+    for (let i = 0; i < 3; i++) {
+      await expect(
+        requestStaffReset({ email: "staff@example.com", turnstileToken: "t", locale: "en" }),
+      ).resolves.toEqual({ ok: true });
+    }
+    await expect(
+      requestStaffReset({ email: "staff@example.com", turnstileToken: "t", locale: "en" }),
+    ).resolves.toMatchObject({ ok: false, code: "rate_limited" });
+  });
+
+  it("sends the link from the reset link budget", async () => {
+    await requestStaffReset({ email: "staff@example.com", turnstileToken: "t", locale: "en" });
+    await Promise.all(afterTasks);
+    expect(sendStaffEmail).toHaveBeenCalledWith(expect.anything(), expect.anything(), "resetLinks");
+  });
+
   it("refuses a failed security check", async () => {
     botCheck = false;
     await expect(
@@ -114,7 +139,36 @@ describe("requestStaffReset", () => {
 
 describe("resetStaffPassword", () => {
   const reset = () =>
-    resetStaffPassword({ token: TOKEN, password: PASSWORD, confirm: PASSWORD, locale: "ar" });
+    resetStaffPassword({
+      token: TOKEN,
+      password: PASSWORD,
+      confirm: PASSWORD,
+      turnstileToken: "t",
+      locale: "ar",
+    });
+
+  it("refuses a failed security check before the token is checked", async () => {
+    botCheck = false;
+    await expect(reset()).resolves.toEqual({ ok: false, code: "bot_check_failed" });
+    expect(updateUserById).not.toHaveBeenCalled();
+  });
+
+  it("refuses a disabled login and a login of a disabled agency", async () => {
+    for (const row of [
+      { user_id: "s1", role: "agency", disabled_at: "x", agency: { disabled_at: null } },
+      { user_id: "s1", role: "agency", disabled_at: null, agency: { disabled_at: "x" } },
+    ]) {
+      staffRow = row;
+      await expect(reset()).resolves.toEqual({ ok: false, code: "expired" });
+    }
+    expect(updateUserById).not.toHaveBeenCalled();
+  });
+
+  it("limits tries per address", async () => {
+    verified = { data: { user: null }, error: { code: "otp_expired" } };
+    for (let i = 0; i < 10; i++) await reset();
+    await expect(reset()).resolves.toEqual({ ok: false, code: "rate_limited", minutes: 10 });
+  });
 
   it("refuses a short password, a mismatch, and a malformed token before any call", async () => {
     await expect(
@@ -164,7 +218,7 @@ describe("resetStaffPassword", () => {
     expect(rpc.mock.calls.filter(([name]) => name === "record_password_reset")).toHaveLength(2);
     expect(raiseAlert).toHaveBeenCalledWith(
       "Staff password reset: sessions not ended, audit entry missing",
-      expect.anything(),
+      expect.objectContaining({ userId: "s1" }),
       "error",
     );
   });

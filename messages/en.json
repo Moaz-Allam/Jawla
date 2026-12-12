@@ -2630,7 +2630,8 @@
         "mismatch": "The two passwords don't match. Type the same password twice.",
         "expired": "This link has expired or was already used. Ask for a new link.",
         "rate_limited": "{count, plural, one {Too many attempts. Try again in {minutes} minute.} other {Too many attempts. Try again in {minutes} minutes.}}",
-        "unavailable": "We couldn't save your new password just now. Please try again in a moment."
+        "unavailable": "We couldn't save your new password just now. Please try again in a moment.",
+        "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again."
       }
     }
   },
@@ -2699,7 +2700,7 @@
     "locked": {
       "subject": "Sign in to your {brand} account was paused",
       "title": "Sign in paused",
-      "intro": "{minutes, plural, one {Someone entered a wrong password for your staff account several times, so we paused sign in from where they tried for # minute.} other {Someone entered a wrong password for your staff account several times, so we paused sign in from where they tried for # minutes.}}",
+      "intro": "{minutes, plural, one {Someone entered a wrong password for your staff account several times, so we paused sign in for # minute.} other {Someone entered a wrong password for your staff account several times, so we paused sign in for # minutes.}} Your own browser can still sign in if you used it before.",
       "notYours": "If it wasn't you, reset your password to be safe.",
       "button": "Reset my password"
     },
@@ -2712,7 +2713,10 @@
       "detail": "When: {when} (Cairo time).",
       "yours": "If this was you, there's nothing to do.",
       "notYours": "If it wasn't you, reset your password now and tell the {brand} team.",
-      "button": "Reset my password"
+      "button": "Reset my password",
+      "password_changed": "The password of your {brand} staff account was changed from the Password and security page.",
+      "two_step_on": "Two step sign in was turned on for your {brand} staff account: an authenticator app now gives its sign in codes.",
+      "recovery_codes_replaced": "New recovery codes were made for your {brand} staff account, so the old ones stopped working."
     }
   }
 }
