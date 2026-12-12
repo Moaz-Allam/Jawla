@@ -30,7 +30,12 @@ const pingIndexNow = vi.fn<(paths: readonly string[]) => void>();
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({
-  requireAdmin: async () => ({ ok: true, staff: { userId: "a1" }, supabase }),
+  requireAdmin: async () => ({ ok: true, staff: { userId: "a1", role: "admin" }, supabase }),
+  requireListingEditor: async () => ({
+    ok: true,
+    staff: { userId: "a1", role: "admin" },
+    supabase,
+  }),
 }));
 vi.mock("@/lib/observability/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -87,6 +92,7 @@ const editorInput: UpdateTripInput = {
   pickupArea: "Lighthouse",
   pickupInstructions: "",
   isFeatured: false,
+  unlimitedSeats: false,
 };
 
 beforeEach(() => {
@@ -122,6 +128,16 @@ describe("setTripStatus", () => {
     expect(await setTripStatus(null, form({ id: TRIP, status: "published" }))).toEqual({
       ok: false,
       code: "not_found",
+    });
+    expect(pingIndexNow).not.toHaveBeenCalled();
+  });
+
+  it("announces nothing when the trip already had that status (security review 2026-12-11)", async () => {
+    results["trips:read"] = { data: { status: "published" }, error: null };
+    results["trips:update"] = { data: [pages("published")], error: null };
+    expect(await setTripStatus(null, form({ id: TRIP, status: "published" }))).toEqual({
+      ok: true,
+      data: { status: "published" },
     });
     expect(pingIndexNow).not.toHaveBeenCalled();
   });

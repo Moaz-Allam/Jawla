@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/portal", key: "dashboard", exact: true },
   { href: "/portal/trips", key: "trips", exact: false },
   { href: "/portal/bookings", key: "bookings", exact: false },
+  { href: "/portal/reviews", key: "reviews", exact: false },
   { href: "/portal/profile", key: "profile", exact: false },
 ] as const;
 

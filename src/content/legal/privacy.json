@@ -291,6 +291,18 @@
         ]
       },
       {
+        "type": "p",
+        "runs": [
+          {
+            "text": "Reviews.",
+            "bold": true
+          },
+          {
+            "text": " If you post a review, your first name and last initial, the month you travelled, your stars, and your comment are public on the trip page and the agency's page. We keep which booking it belongs to and how it was posted; only Leal's admins see that. Agencies see the same public review and nothing more about you. You can delete your review for 30 days after posting it; after that, ask us and we will hide it."
+          }
+        ]
+      },
+      {
         "type": "h2",
         "runs": [
           {
@@ -716,6 +728,18 @@
         "runs": [
           {
             "text": "إذا طلبت إلغاء حجز عبر الموقع، نحتفظ بطلبك وبالسبب الذي تكتبه مع سجلات الحجز، ولا يطّلع على السبب إلا فريق Leal."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "التقييمات.",
+            "bold": true
+          },
+          {
+            "text": " إذا نشرت تقييمًا، فإن اسمك الأول والحرف الأول من اسم عائلتك وشهر سفرك وعدد النجوم وتعليقك تظهر للجميع في صفحة الرحلة وصفحة الوكالة. ونحتفظ بالحجز الذي يخصه التقييم وطريقة نشره، ولا يطّلع على ذلك إلا مشرفو Leal. ولا ترى الوكالات سوى التقييم العلني نفسه دون أي معلومات أخرى عنك. يمكنك حذف تقييمك خلال 30 يومًا من نشره، وبعد ذلك يمكنك أن تطلب منا إخفاءه."
           }
         ]
       },

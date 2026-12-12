@@ -117,7 +117,7 @@ test("admin adds a destination with an image and features a trip; tourists find 
 
   // Unpublishing removes the trip from every list on the very next request (AC-17).
   await page.goto(trip.editorUrl);
-  await page.getByRole("button", { name: "Unpublish" }).click();
+  await page.getByRole("button", { name: "Hide from the site" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Unpublished." })).toBeVisible();
   // `/en/...`: the visitor's last page was Arabic, and the locale cookie would send `/trips` there.
   await visitor.goto(`/en/trips?q=${encodeURIComponent(trip.title)}`);

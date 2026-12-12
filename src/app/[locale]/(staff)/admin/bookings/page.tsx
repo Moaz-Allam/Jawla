@@ -5,7 +5,7 @@ import { Field, SelectField } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
-import { pendingRequests } from "@/lib/admin/cancellation-requests";
+import { bookingsOnCancelledDepartures, pendingRequests } from "@/lib/admin/cancellation-requests";
 import {
   BOOKING_FILTER_STATUSES,
   hasBookingFilters,
@@ -29,11 +29,16 @@ export default async function AdminBookingsPage({ searchParams }: Props) {
   await requireStaffPage("admin", "en");
   const search = parseBookingSearch(await searchParams);
   const supabase = await createClient();
-  const [{ rows, total }, options, requests] = await Promise.all([
+  const [{ rows, total }, options, requests, waiting] = await Promise.all([
     searchBookings(supabase, search),
     filterOptions(supabase),
     pendingRequests(supabase),
+    bookingsOnCancelledDepartures(supabase),
   ]);
+  const tWaiting = await getTranslations({
+    locale: "en",
+    namespace: "admin.ops.cancelledDepartures",
+  });
   const tRequests = await getTranslations({ locale: "en", namespace: "admin.ops.requests" });
   const t = await getTranslations({ locale: "en", namespace: "admin.ops.bookings" });
   const tStatus = await getTranslations({ locale: "en", namespace: "admin.departure.bookings" });
@@ -61,6 +66,55 @@ export default async function AdminBookingsPage({ searchParams }: Props) {
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("title")}</h1>
         <p className="mt-2 max-w-2xl text-body text-ink-muted">{t("intro")}</p>
       </header>
+
+      {/* Owner 2026-12-11: confirmed bookings on cancelled departures wait here for a refund. */}
+      {waiting.length > 0 && (
+        <section
+          aria-labelledby="cancelled-departures"
+          className="flex flex-col gap-3 rounded-card border border-danger/40 bg-surface p-5 shadow-card"
+        >
+          <h2 id="cancelled-departures" className="text-h2 font-bold text-ink md:text-h2-lg">
+            {tWaiting("title", { count: waiting.length })}
+          </h2>
+          <p className="text-small text-ink-muted">{tWaiting("intro")}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-start text-small">
+              <thead className="border-b border-ink-muted/20 text-ink-muted">
+                <tr>
+                  {(["reference", "trip", "agency", "departure"] as const).map((column) => (
+                    <th key={column} scope="col" className="px-4 py-3 text-start font-semibold">
+                      {tWaiting(column)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {waiting.map((booking) => (
+                  <tr key={booking.id} className="border-b border-ink-muted/10 last:border-b-0">
+                    <td className={`${cell} whitespace-nowrap`}>
+                      <Link
+                        href={`/admin/bookings/${booking.reference}`}
+                        className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        {booking.reference}
+                      </Link>
+                    </td>
+                    <td className={cell} lang="en" dir="auto">
+                      {booking.tripTitle}
+                    </td>
+                    <td className={cell} lang="en" dir="auto">
+                      {booking.agencyName}
+                    </td>
+                    <td className={`${cell} whitespace-nowrap`}>
+                      {formatDepartureDateTime(booking.departsAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Spec 0019 AC-14: open cancellation requests, the one waiting longest first. */}
       {requests.length > 0 && (

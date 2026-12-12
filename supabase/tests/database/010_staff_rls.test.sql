@@ -129,12 +129,13 @@ select results_eq(
   'values (0)',
   'agency user cannot change another staff row'
 );
--- Spec 0014: the agency's own row is now updatable for its logo only; the guard refuses the rest.
+-- Spec 0014, owner 2026-12-11: the agency's own row is updatable for its logo and public profile
+-- text only; the guard refuses the rest (slug, disabled state, Verified mark).
 select throws_ok(
-  $$ update public.agencies set name = 'Hijacked'
+  $$ update public.agencies set slug = 'hijacked'
      where id = 'a0000000-0000-4000-8000-000000000001' $$,
   '42501', null,
-  'agency user cannot change their agency row (only its logo, spec 0014)'
+  'agency user cannot change their agency slug'
 );
 select throws_ok(
   $$ insert into public.agencies (slug, name) values ('rogue', 'Rogue') $$,

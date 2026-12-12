@@ -56,7 +56,9 @@ Refer to them by number everywhere else.
    Creating a hold, confirming a hold, and reducing allocation are each one atomic DB operation
    (DB function with row locking or conditional update), never check-then-write in app code.
    Allocation can never drop below `confirmed + active_holds`. The number shown in the UI is never
-   trusted. *Why:* brief §10–13; two buyers of the last seat must not both succeed.
+   trusted. Exception (owner, 2026-12-11): a trip with unlimited seats has no cap on its departures
+   (`available` is reported as 100000 and pages say "Unlimited"); seats sold are still counted, and
+   switching it off is refused while any upcoming departure holds more than its allocation. *Why:* brief §10–13; two buyers of the last seat must not both succeed.
 2. **Nothing sold is invented.** Price, availability, and totals are computed server-side from DB data
    (`listed price × travelers`, EGP) and snapshotted onto the booking; client-sent values are ignored.
    Availability messages ("Only 3 seats left") come only from real numbers; no artificial urgency.
@@ -93,10 +95,11 @@ Rules 8 to 11 were candidates until the owner approved them on 2026-10-09 (Q2, s
 9. **Tourist booking access needs an unguessable token.** An HMAC token (checkout cookie to act, link
    token to view), or a signed in tourist account whose confirmed email is the booking's email
    (decided in Postgres; spec 0012, owner 2026-11-30), or later a booking reference **plus** the
-   booking's email or phone; never a reference alone. The link token and the account only view, and
-   ask to cancel: a request an admin confirms or declines, which changes nothing on the booking by
-   itself (spec 0019, owner 2026-12-10). Failed checks are rate limited. *Why:* brief §21, Q7;
-   references are short.
+   booking's email or phone; never a reference alone. The link token and the account only view, ask
+   to cancel (a request an admin confirms or declines, which changes nothing on the booking by
+   itself; spec 0019, owner 2026-12-10), and write, edit, or delete the one review of a completed
+   booking (spec 0022, owner 2026-12-11; the checkout cookie too). Failed checks are rate limited.
+   *Why:* brief §21, Q7; references are short.
 10. **Secrets never reach the client.** Only publishable values use `NEXT_PUBLIC_`; provider keys are
     read only inside their door (rule 4, lint enforced). *Why:* one leaked key is everyone's data.
 11. **Content is rendered escaped.** Agency, admin, and tourist written text is never raw HTML,

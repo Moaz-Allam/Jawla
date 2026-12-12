@@ -10,6 +10,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { cache } from "react";
 import { PublicHeader } from "@/components/public/public-header";
 import { JsonLd } from "@/components/seo/json-ld";
+import { TripReviews } from "@/components/reviews/trip-reviews";
 import { TripPageView } from "@/components/trips/trip-page-view";
 import { TripViewed } from "@/components/trips/trip-viewed";
 import { brand } from "@/config/brand";
@@ -18,6 +19,14 @@ import { type PublicDeparture, publicTripDepartures } from "@/lib/departures/que
 import { type AppLocale, routing } from "@/i18n/routing";
 import { destinationName, tripText } from "@/lib/discovery/localized";
 import { publicPath } from "@/lib/discovery/seo";
+import {
+  type PublicReview,
+  type Rating,
+  reviewsEnabled,
+  TRIP_REVIEWS_PAGE,
+  tripRatings,
+  tripReviews,
+} from "@/lib/reviews/queries";
 import { breadcrumbJsonLd, tripJsonLd } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
@@ -25,6 +34,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { galleryOrder } from "@/lib/trips/content";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { firstSrcSetUrl, tripMetadata, tripPath } from "@/lib/trips/metadata";
+import { logger } from "@/lib/observability/logger";
 import { loadTripPage, type TripPage as TripPageData } from "@/lib/trips/queries";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -74,6 +84,7 @@ async function tripStructuredData(
   trip: TripPageData,
   departures: readonly PublicDeparture[],
   locale: AppLocale,
+  rating: Rating | null,
 ) {
   const base = siteUrl();
   const t = await getTranslations({ locale, namespace: "trip" });
@@ -85,6 +96,7 @@ async function tripStructuredData(
       toUrl: mediaUrl,
       trip,
       departures,
+      rating,
     }),
     breadcrumbJsonLd(base, [
       { name: t("breadcrumb.home"), path: publicPath(locale, "/") },
@@ -97,6 +109,32 @@ async function tripStructuredData(
   ];
 }
 
+/**
+ * Spec 0022 AC-6, AC-9: the rating and the first page of reviews, or null while reviews are off (no
+ * section, no markup). A failed read leaves the section out rather than failing the trip page.
+ */
+async function loadTripReviews(
+  tripId: string,
+): Promise<{ rating: Rating | null; first: PublicReview[]; more: boolean } | null> {
+  try {
+    if (!(await reviewsEnabled())) return null;
+    const [ratings, rows] = await Promise.all([
+      tripRatings([tripId]),
+      tripReviews(tripId, { limit: TRIP_REVIEWS_PAGE + 1, offset: 0 }),
+    ]);
+    return {
+      rating: ratings.get(tripId) ?? null,
+      first: rows.slice(0, TRIP_REVIEWS_PAGE),
+      more: rows.length > TRIP_REVIEWS_PAGE,
+    };
+  } catch (error) {
+    logger.warn("trip.reviews_read_failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
+}
+
 export default async function TripPage({ params }: Props) {
   await connection();
   const { locale, slug } = await params;
@@ -107,7 +145,14 @@ export default async function TripPage({ params }: Props) {
   const departures = await publicTripDepartures(trip.id);
   // A deployment without Turnstile keys keeps Reserve Now closed (spec 0004 AC-35, owner step S10).
   const siteKey = turnstileSiteKey();
-  const structuredData = await tripStructuredData(trip, departures, locale);
+  const reviews = await loadTripReviews(trip.id);
+  const structuredData = await tripStructuredData(
+    trip,
+    departures,
+    locale,
+    reviews?.rating ?? null,
+  );
+  const useArabicName = locale === "ar" && trip.agency.name_ar !== null;
 
   return (
     <>
@@ -119,6 +164,21 @@ export default async function TripPage({ params }: Props) {
           locale={locale}
           departures={departures}
           checkout={siteKey ? { siteKey } : null}
+          reviews={
+            reviews && (
+              <TripReviews
+                tripId={trip.id}
+                locale={locale}
+                agencyName={{
+                  text: useArabicName ? trip.agency.name_ar! : trip.agency.name,
+                  lang: useArabicName ? "ar" : "en",
+                }}
+                rating={reviews.rating}
+                reviews={reviews.first}
+                more={reviews.more}
+              />
+            )
+          }
         />
         <RelatedTrips locale={locale} tripId={trip.id} destination={trip.destination} />
       </main>

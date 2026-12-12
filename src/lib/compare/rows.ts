@@ -4,6 +4,8 @@ import type { PublicDeparture } from "@/lib/departures/queries";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { type ContentLang, destinationName, tripText } from "@/lib/discovery/localized";
+import { formatRating } from "@/lib/reviews/format";
+import type { Rating } from "@/lib/reviews/queries";
 import { galleryOrder, groupItinerary, inclusionsWith } from "@/lib/trips/content";
 import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
 import { durationMessage, formatNumber } from "@/lib/trips/format";
@@ -93,6 +95,8 @@ export function buildCompareRows(
   locale: AppLocale,
   t: Translate,
   estimates: readonly (string | null)[] = [],
+  /** Spec 0022 AC-8: published ratings by trip id; null while reviews are off (no row). */
+  ratings: ReadonlyMap<string, Rating> | null = null,
 ): CompareRow[] {
   const tripHref = (trip: CompareTrip) => `/trips/${trip.slug}`;
   const hours = platform.freeCancellationHoursBeforeDeparture;
@@ -117,6 +121,28 @@ export function buildCompareRows(
       })),
     };
   });
+
+  // Spec 0022 AC-8: the published average and count, written the same way for every trip, never
+  // highlighted or used to order the columns (rule 2).
+  const ratingRow: CompareRow[] = ratings
+    ? [
+        {
+          id: "rating",
+          label: t("compare.rows.rating"),
+          cells: trips.map((trip) => {
+            const rating = ratings.get(trip.id);
+            if (!rating) return text(t("reviews.noneShort"));
+            return text(
+              t("reviews.summary", {
+                average: formatRating(rating.average, locale),
+                count: rating.count,
+                number: formatNumber(rating.count, locale),
+              }),
+            );
+          }),
+        },
+      ]
+    : [];
 
   return [
     {
@@ -157,6 +183,7 @@ export function buildCompareRows(
         return text(name.text, name.lang === "en");
       }),
     },
+    ...ratingRow,
     {
       id: "price",
       label: t("compare.rows.price"),

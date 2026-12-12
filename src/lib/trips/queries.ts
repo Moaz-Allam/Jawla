@@ -109,6 +109,8 @@ export type AdminTripRow = {
   title: string;
   slug: string;
   status: TripStatus;
+  /** Owner 2026-12-11: an admin hid it; its agency cannot publish it again. */
+  hiddenByAdmin: boolean;
   updatedAt: string;
   agency: { id: string; name: string; disabledAt: string | null };
   destination: { name: string };
@@ -122,7 +124,7 @@ export async function listTrips(supabase: Client, page: number, filters: TripFil
   let query = supabase
     .from("trips")
     .select(
-      "id, title, slug, status, updated_at, agency:agencies!inner(id, name, disabled_at), destination:destinations!inner(name)",
+      "id, title, slug, status, hidden_by_admin, updated_at, agency:agencies!inner(id, name, disabled_at), destination:destinations!inner(name)",
       { count: "exact" },
     )
     .order("updated_at", { ascending: false })
@@ -137,6 +139,7 @@ export async function listTrips(supabase: Client, page: number, filters: TripFil
     title: row.title,
     slug: row.slug,
     status: row.status as TripStatus,
+    hiddenByAdmin: row.hidden_by_admin,
     updatedAt: row.updated_at,
     agency: { id: row.agency.id, name: row.agency.name, disabledAt: row.agency.disabled_at },
     destination: { name: row.destination.name },
@@ -149,9 +152,12 @@ export type TripEditorData = TripPage & {
   agency_disabled_at: string | null;
   /** Spec 0005 AC-10. */
   is_featured: boolean;
+  /** Owner 2026-12-11. */
+  unlimited_seats: boolean;
+  hidden_by_admin: boolean;
 };
 
-/** Everything the editor needs, read with the admin's session. */
+/** Everything the editor needs, read with the caller's session (an admin, or the trip's agency). */
 export async function getTripForEditor(
   supabase: Client,
   id: string,
@@ -159,7 +165,7 @@ export async function getTripForEditor(
   const { data, error } = await supabase
     .from("trips")
     .select(
-      `${TRIP_PAGE_COLUMNS}, first_published_at, is_featured, agency_state:agencies!inner(disabled_at)`,
+      `${TRIP_PAGE_COLUMNS}, first_published_at, is_featured, unlimited_seats, hidden_by_admin, agency_state:agencies!inner(disabled_at)`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -168,6 +174,8 @@ export async function getTripForEditor(
   const row = data as unknown as TripPage & {
     first_published_at: string | null;
     is_featured: boolean;
+    unlimited_seats: boolean;
+    hidden_by_admin: boolean;
     agency_state: { disabled_at: string | null };
   };
   const { agency_state: agencyState, ...trip } = row;

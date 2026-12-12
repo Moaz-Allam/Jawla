@@ -121,7 +121,7 @@ test("a trip page's structured data matches the page in both languages, the agen
 
   // Unpublished: the 404 carries no structured data (AC-7).
   await page.goto(trip.editorUrl);
-  await page.getByRole("button", { name: "Unpublish" }).click();
+  await page.getByRole("button", { name: "Hide from the site" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Unpublished." })).toBeVisible();
   expect((await visitor.goto(`/trips/${trip.slug}`))?.status()).toBe(404);
   await expect(visitor.locator('script[type="application/ld+json"]')).toHaveCount(0);

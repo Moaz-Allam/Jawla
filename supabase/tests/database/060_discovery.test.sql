@@ -312,11 +312,10 @@ select results_eq(
   'values (0)',
   'an agency user cannot change the hero image'
 );
-select results_eq(
-  $$ with u as (update public.trips set is_featured = true where id = 'c0000000-0000-4000-8000-000000000001' returning 1)
-     select count(*)::int from u $$,
-  'values (0)',
-  'an agency user cannot feature a trip'
+-- Owner 2026-12-11: the agency edits its own trips, but never the featured flag.
+select throws_ok(
+  $$ update public.trips set is_featured = true where id = 'c0000000-0000-4000-8000-000000000001' $$,
+  'P0001', 'forbidden_column', 'an agency user cannot feature its own trip'
 );
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name, metadata)

@@ -127,6 +127,35 @@ describe("shared trip wording (build plan 1)", () => {
   });
 });
 
+describe("the rating row (spec 0022 AC-8)", () => {
+  const twoTrips = [trip(), trip({ id: "t2", slug: "siwa", title: "Siwa" })];
+  const noDates = [
+    { failed: false, rows: [] },
+    { failed: false, rows: [] },
+  ];
+
+  it("is left out while reviews are off", () => {
+    const rows = buildCompareRows(twoTrips, noDates, "en", t, [], null);
+    expect(rows.some((r) => r.id === "rating")).toBe(false);
+  });
+
+  it("writes every trip's average and count the same way after the destination, never ranked", () => {
+    const rows = buildCompareRows(
+      twoTrips,
+      noDates,
+      "en",
+      t,
+      [],
+      new Map([["t2", { average: 4.666, count: 3 }]]),
+    );
+    expect(rows.map((r) => r.id).slice(2, 5)).toEqual(["destination", "rating", "price"]);
+    expect(row(rows, "rating").cells.map(lines)).toEqual([
+      ["reviews.noneShort"],
+      [`reviews.summary ${JSON.stringify({ average: "4.7", count: 3, number: "3" })}`],
+    ]);
+  });
+});
+
 describe("buildCompareRows (AC-5, AC-6)", () => {
   it("has every row in the spec's order, one cell per trip in the given order", () => {
     const rows = buildCompareRows(

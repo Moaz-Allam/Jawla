@@ -367,7 +367,8 @@ commission rate at time of booking.
 
 ## Agency portal (position 07, spec 0007)
 
-- **Five definer functions are the agency's only door** (migration `agency_portal`): `api.agency_profile()` (public columns and private contacts, never `notes`), `api.agency_trips()` (published and unpublished, never drafts, with the next scheduled date), `api.agency_departures(...)` (live counts from `private.departure_seat_counts`, available clamped at 0, upcoming or past and cancelled, one departure by id, `total_count` as a window count), `api.agency_bookings(...)` (only bookings ever confirmed; views `upcoming`, `past`, `recent`), and `api.agency_set_departure_seats(id, seats)`. Each scopes to `private.my_agency_id()`, so an admin, a temporary password login, and a disabled agency get nothing. Page size (1 to 100), seats (0 to 500), and the contact window live in SQL; `authenticated` is the only grantee (pgTAP `005`). The agency still reads no table directly, and `agency_contacts` select is now admin only.
+- **Agency self service (owner 2026-12-11, migrations `agency_self_service` and `agency_self_service_fixes`; no spec, owner's choice):** an agency login now also writes, through row level security and the guards, its own agency's public text (`guard_agencies`: name, Arabic name, about, tagline, office area, founding year, logo; never `verified_at`, disabled state, or slug), its own trips (`trips_*_own`; created as drafts, published live at once, never featured; `hidden_by_admin`, set by an admin's unpublish or hide, keeps the agency from publishing; at most 20 drafts), their media (`trip_media_*_own` and storage `media_agency_trip_*`, at most 4 unused files), and their departures (`departures_*_own`; cancelling with bookings is allowed for everyone, moving one with bookings is not). Trip text follows the contact rule for every caller (`trips_text_guard`, changed strings only). `trips.unlimited_seats` lifts the cap in `private.departure_seat_counts` (100000 available). A confirmed booking on a cancelled departure never completes and its settlement is never processed or paid (`operations_tick`, `settlements_refund_review_guard`); an admin may cancel and refund it at any time, the admin bookings page lists them (`api.admin_bookings_on_cancelled_departures`), and the cancel action also emails the team once per booking. Reviews: `docs/reviews/2026-12-11-agency-self-service-*.md`.
+- **Five definer functions were the agency's first door** (migration `agency_portal`; `agency_trips` and `agency_departures` include drafts since `agency_self_service`): `api.agency_profile()` (public columns and private contacts, never `notes`), `api.agency_trips()` (published and unpublished, never drafts, with the next scheduled date), `api.agency_departures(...)` (live counts from `private.departure_seat_counts`, available clamped at 0, upcoming or past and cancelled, one departure by id, `total_count` as a window count), `api.agency_bookings(...)` (only bookings ever confirmed; views `upcoming`, `past`, `recent`), and `api.agency_set_departure_seats(id, seats)`. Each scopes to `private.my_agency_id()`, so an admin, a temporary password login, and a disabled agency get nothing. Page size (1 to 100), seats (0 to 500), and the contact window live in SQL; `authenticated` is the only grantee (pgTAP `005`). The agency still reads no table directly, and `agency_contacts` select is now admin only.
 - **Lead traveler contact window** (owner, 2026-10-14): the lead's name (traveler 1) and phone come back only for `CONFIRMED` or `COMPLETED` bookings whose departure is later than now minus 168 hours, and never in the `recent` view (dashboard). `platform.agencyContactDays` (7) is display text only. Email, nationality, other travelers, and payments never reach the agency. Reads are not audited (noted for G2); cells are masked from recordings.
 - **The seat write** locks the departure (`for update`; checkout and payments take it after their own locks, so no new deadlock path), refuses in order `not_found`, `departure_cancelled`, `departure_departed` (`clock_timestamp()`), `invalid_seats`, `allocation_below_floor` with `{floor, confirmed, held}` read under the lock, and writes nothing for an unchanged value. `private.guard_departures` lets a non admin through only for an UPDATE by the trip's agency on a scheduled, future departure of a published or unpublished trip that changes nothing but `allocated_seats`; its seat checks then run again. The audit trigger records `departure.updated` with the agency user and role. pgTAP `071` races a cut against a hold and against a late confirmation, both orders.
 - **Pages** (`src/app/[locale]/(staff)/portal/`): `layout.tsx` (header, `PortalNav`, `requireStaffPage("portal")`, which each page repeats), dashboard, trips, trip departures with `PortalSeatEditor`, bookings (plain GET filters `when`, `trip`, `ref`, `departure`, `page`; foreign or invalid values dropped; a malformed reference matches nothing; a valid one ignores `when` and `trip`, like `departure`), profile (read only, then the own login form), and a portal `not-found.tsx`. Data in `src/lib/portal/` (`queries.ts` calls the functions with the user's session, never `{ get: true }`; `params.ts`, `labels.ts`, `schemas.ts`, `actions.ts`). Lists page 25 at a time; a page past the last redirects (307). Tables are one markup: below 640 pixels each row is a card whose cells show their `data-label`. `ref` is a sensitive parameter (`stripSensitiveParams`). No analytics events.
@@ -441,6 +442,69 @@ commission rate at time of booking.
   the new table; `tourist_details` goes with the auth users.
 - **Seat counts** stay in `/api/trips/<id>/departures` (the picker's "Sold out" and travellers
   limit, and e2e's `expectSeats`); no customer page prints them since spec 0019.
+
+## Customer reviews (spec 0022)
+
+- **Tables** (migration `customer_reviews`): `public.reviews` (one per `COMPLETED` booking, unique
+  `booking_id`; trip, agency, and `trip_month` (the departure month, Egypt time) copied from the
+  booking; 1 to 5 stars; a comment of 10 to 1000 characters, plain text (`plain_request_text`,
+  `has_hidden_characters`) without contact details (`private.has_contact_details`: links, `www.`, a
+  domain with a common ending, an email, or 8 or more digits, Western or Arabic Indic, spaces and
+  dashes ignored); `reviewer_name` from traveller 1 (`private.reviewer_name`: "Mona H.", one word as
+  is); `locale`; `via` `link`, `browser`, or `account` (kept from the first writing); PUBLISHED or
+  HIDDEN with the admin's reason), `public.review_replies` (one per review, the agency's), and
+  `public.review_requests` (bookings whose one request email went out; a separate table so the
+  bookings guard stays untouched). **No table grants and RLS on all three**: every read and write is
+  an `api` function (security definer, `search_path = ''`).
+- **The switch**: `site_settings.reviews_enabled` (default false; anon reads the column, admins
+  update it through RLS and the guard; audited as `site_settings.updated` with old and new values).
+  While off nothing is written, read, or emailed, the pages show no rating, and trip pages carry no
+  markup. The owner turns it on after the G3 wipe (`docs/launch-checklist.md` §7).
+- **Traveller writes** (rule 9 as amended): `saveReview` and `deleteReview`
+  (`src/lib/reviews/actions.ts`) check access exactly as the booking page does (`openBookingPage`
+  with the link and checkout cookies, failed checks counted, then `touristBookingAccess`) and call
+  the service role only writers `api.save_review_by_token(booking, via, rating, comment)` /
+  `api.save_review_by_account(user, reference, rating, comment)` (the account writer checks the
+  proved email against the booking's lead email again) or the matching delete. One writer
+  (`private.save_review`) locks the booking and decides: the switch, COMPLETED, the 90 day write
+  window from departure, the 30 day edit window from the first posting, a hidden review final for
+  the traveller (`review_hidden`), the text rules; a deleted review can be written again inside the
+  90 days. Any access that opens the booking page may edit or delete inside the 30 days.
+- **Agency replies**: `api.save_review_reply` / `api.delete_review_reply` under the agency login's
+  session (`private.my_agency_id()`; its own agency's published reviews only; 1 to 1000 characters,
+  the same text rules; a hidden reply cannot change). Agencies get no email: the portal dashboard
+  shows "Reviews without your reply: N" and `/portal/reviews` lists the published reviews.
+- **Admins**: `api.admin_reviews(filter, booking)`, `api.admin_hide_review(id, reason)`,
+  `api.admin_restore_review(id)`, and the same pair for replies (`private.is_admin()`, aal2). The
+  reason (1 to 300 characters) shows to the traveller on the booking page (or to the agency for a
+  reply). `/admin/reviews` (switch, filters all, published, hidden, with a reply; a caution on `link`
+  reviews) and the admin booking page's Review section.
+- **Public reads**: `api.trip_ratings(ids)`, `api.ratings_of_agencies(ids)` (average to one decimal and
+  count of published reviews; an agency's counts every trip of its, hidden trips too),
+  `api.trip_reviews(trip, limit, offset)` and `api.reviews_of_agency(agency, limit, offset)` (newest
+  first, with the published reply; the agency's names each trip and whether it is public). Pages:
+  the trip page Reviews section and tab (10 at a time, "Show more reviews" through
+  `loadMoreReviews`), the agency page's Rating row and 6 newest reviews, trip cards' "★ 4.7 (3)"
+  (`TripGrid` reads the cards' ratings once), and the comparison's Rating row (never ranked, rule 2).
+  The traveller's booking page card reads `api.review_for_booking` with the service role after the
+  page opened the booking; My bookings marks completed bookings waiting for a review
+  (`api.my_reviewable_bookings`).
+- **The request email**: pg_cron `send-review-requests` (hourly at minute 40) runs
+  `private.review_requests_tick()`, which does nothing while reviews are off and otherwise posts
+  `/api/cron/review-requests` with the `CRON_SECRET` bearer; the URL is Vault's `reconcile_url` with
+  its path swapped (no new secret). `runReviewRequests` (`src/lib/reviews/requests.ts`) emails each
+  `api.due_review_requests` row (completed, inside 90 days, an email, details not erased, no review,
+  never asked) in its language (`reviewRequestEmail`, the Arabic title where set, one button to the
+  booking link at `#review`) under `<booking id>:review_request`, then
+  `api.mark_review_request_sent`; email off marks nothing.
+- **Notifications and audit**: a new review sends the team an ops alert (`review_posted`, the stars
+  and the admin booking link, never the text or name; key `<review id>:review_posted`). PostHog:
+  `review_posted`, `review_edited`, `review_deleted` (stars, via, locale), `review_hidden` and
+  `review_reply_posted` (the review id as the distinct id, no person profile). Audit actions
+  `review.created`, `review.edited`, `review.deleted`, `review.hidden`, `review.restored`,
+  `review_reply.saved`, `review_reply.deleted`, `review_reply.hidden`, `review_reply.restored`, never
+  with review or reply text. The G3 wipe and the showcase erase include the three tables; the
+  showcase never seeds a review.
 
 ## Sign in from the confirmation email (spec 0020)
 
@@ -516,8 +580,9 @@ commission rate at time of booking.
   its breadcrumb; agency: its breadcrumb (now visible too, in `DetailHero`) and an `Organization`
   with name, alternate name, URL, logo, description (the meta description's text), and founding
   year, never contacts, address, staff, or verification records (rule 3; builder inputs are narrow
-  picks). No rating or review markup until real reviews exist. Hidden trips are the 404, which has
-  no block.
+  picks). Ratings: only `aggregateRating` on a trip with an offer, from its published reviews while
+  reviews are on (spec 0022 AC-9); no `review` nodes, no agency ratings. Hidden trips are the 404,
+  which has no block.
 - **Arabic text**: migration `arabic_content` adds optional `trips.title_ar`, `summary_ar`,
   `description_ar` and `destinations.name_ar` (unique), null or non blank, the English limits; anon
   reads them (column grants), admins write them (existing guards). `title_ar` joins the trip audit

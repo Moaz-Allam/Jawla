@@ -1,16 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useFormAction } from "@/components/ui/use-form-action";
-import { useRouter } from "@/i18n/navigation";
 import type { FormState } from "@/lib/actions/result";
 import { deleteTrip } from "@/lib/trips/actions";
 import { useActionError } from "../../use-action-error";
 
-// AC-7: only a never published draft can be deleted, with its media and files.
+// AC-7: only a never published draft can be deleted, with its media and files. Once it is gone the
+// action itself sends the caller to their trip list (a client navigation here cut the action's
+// response off: Sentry JAWLA-5).
 export function DeleteTripPanel({
   tripId,
   wasPublished,
@@ -21,12 +21,7 @@ export function DeleteTripPanel({
   const t = useTranslations("admin.trips.danger");
   const tStaff = useTranslations("staff");
   const message = useActionError();
-  const router = useRouter();
   const { state, pending, onSubmit, ready } = useFormAction<FormState>(deleteTrip, null);
-
-  useEffect(() => {
-    if (state?.ok) router.push("/admin/trips");
-  }, [state, router]);
 
   return (
     <section

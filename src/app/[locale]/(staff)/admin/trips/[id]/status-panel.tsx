@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { CheckIcon, CrossCircleIcon } from "@/components/ui/icons";
@@ -10,6 +10,8 @@ import { useRouter } from "@/i18n/navigation";
 import { setTripStatus, type TripActionResult } from "@/lib/trips/actions";
 import type { TripStatus } from "@/lib/trips/queries";
 import { READINESS_ITEMS, type ReadinessItem } from "@/lib/trips/readiness";
+import { brand } from "@/config/brand";
+import type { AppLocale } from "@/i18n/routing";
 import { useActionError } from "../../use-action-error";
 import { useEditorDirty } from "./editor-dirty";
 
@@ -22,13 +24,19 @@ export function StatusPanel({
   status,
   missing,
   firstPublished,
+  hiddenByAdmin = false,
+  viewer = "admin",
 }: {
   tripId: string;
   status: TripStatus;
   missing: ReadinessItem[];
   firstPublished: string | null;
+  /** Owner 2026-12-11: an admin hid the trip; only an admin publishes it again. */
+  hiddenByAdmin?: boolean;
+  viewer?: "admin" | "agency";
 }) {
   const t = useTranslations("admin.trips.readiness");
+  const brandName = brand.name[useLocale() as AppLocale];
   const tStaff = useTranslations("staff");
   const message = useActionError();
   const router = useRouter();
@@ -41,14 +49,19 @@ export function StatusPanel({
 
   const refusedMissing = state && !state.ok && "missing" in state ? state.missing : null;
   const shownMissing = refusedMissing ?? missing;
+  // Owner 2026-12-11: an admin also hides an unpublished trip, so the agency cannot publish it.
+  const canHide = viewer === "admin" && status === "unpublished" && !hiddenByAdmin;
   const target = status === "published" ? "unpublished" : "published";
   const label =
     status === "published"
-      ? t("unpublish")
+      ? viewer === "admin"
+        ? t("hide")
+        : t("unpublish")
       : status === "unpublished"
         ? t("republish")
         : t("publish");
-  const blocked = target === "published" && (shownMissing.length > 0 || dirty);
+  const lockedByAdmin = viewer === "agency" && hiddenByAdmin;
+  const blocked = target === "published" && (shownMissing.length > 0 || dirty || lockedByAdmin);
 
   return (
     <section
@@ -62,6 +75,14 @@ export function StatusPanel({
         <p className="text-small text-ink-muted">{t("firstPublished", { date: firstPublished })}</p>
       )}
       {status === "published" && <p className="text-small text-ink">{t("liveNote")}</p>}
+      {status === "published" && viewer === "admin" && (
+        <p className="text-small text-ink-muted">{t("hideNote")}</p>
+      )}
+      {hiddenByAdmin && (
+        <Notice tone="error">
+          {viewer === "admin" ? t("hiddenAdmin") : t("hiddenAgency", { brand: brandName })}
+        </Notice>
+      )}
 
       {shownMissing.length === 0 ? (
         <p className="flex items-center gap-2 text-small font-semibold text-success">
@@ -114,6 +135,23 @@ export function StatusPanel({
           {label}
         </Button>
       </form>
+      {canHide && (
+        <form method="post" onSubmit={onSubmit} className="flex flex-col gap-2">
+          <input type="hidden" name="id" value={tripId} />
+          <input type="hidden" name="status" value="unpublished" />
+          <p className="text-small text-ink-muted">{t("hideNote")}</p>
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={!ready}
+            pending={pending}
+            pendingLabel={tStaff("saving")}
+            className="w-full"
+          >
+            {t("hide")}
+          </Button>
+        </form>
+      )}
     </section>
   );
 }

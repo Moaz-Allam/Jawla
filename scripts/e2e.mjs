@@ -48,6 +48,8 @@ const env = {
   SENTRY_AUTH_TOKEN: "",
   E2E_ADMIN_PASSWORD: randomBytes(18).toString("base64url"),
   E2E_AGENCY_PASSWORD: randomBytes(18).toString("base64url"),
+  // Spec 0022: the review request route answers this bearer only (random per run, never a file).
+  CRON_SECRET: randomBytes(24).toString("base64url"),
   // Spec 0004 slice 05: the fake payment provider and the email outbox (never XPay or Resend from a
   // test run, whatever a developer's env files say), and return URLs on the test server's own host so
   // the checkout cookie travels (cookies are per host).

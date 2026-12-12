@@ -343,7 +343,8 @@
         "area": "Office",
         "since": "Operating since",
         "trips": "Trips",
-        "status": "Status"
+        "status": "Status",
+        "rating": "Rating"
       }
     }
   },
@@ -480,7 +481,8 @@
       "dashboard": "Dashboard",
       "trips": "Trips",
       "bookings": "Bookings",
-      "profile": "Agency"
+      "profile": "Agency",
+      "reviews": "Reviews"
     },
     "egyptTime": "Egypt time",
     "seats": {
@@ -488,7 +490,8 @@
       "confirmed": "Confirmed",
       "held": "Held",
       "available": "Available",
-      "heldNote": "Held seats are reserved during checkout right now."
+      "heldNote": "Held seats are reserved during checkout right now.",
+      "unlimited": "Unlimited"
     },
     "welcome": "Welcome, {name}",
     "dashboard": {
@@ -517,10 +520,11 @@
     "trips": {
       "metaTitle": "Trips",
       "heading": "Your trips",
-      "intro": "Our team writes and publishes your trips. You control the seats on each date.",
+      "intro": "Create, edit, and publish your trips. Published trips go live at once.",
       "status": {
         "published": "Published",
-        "unpublished": "Unpublished"
+        "unpublished": "Unpublished",
+        "draft": "Draft"
       },
       "perPerson": "{price} per person",
       "perAdult": "{price} per adult",
@@ -529,7 +533,9 @@
       "noUpcoming": "No upcoming dates",
       "departures": "Departures and seats",
       "viewOnSite": "View on site",
-      "empty": "Our team is preparing your trips. They appear here once published."
+      "empty": "No trips yet. Create your first trip.",
+      "new": "New trip",
+      "edit": "Edit trip"
     },
     "trip": {
       "back": "All trips",
@@ -539,7 +545,7 @@
       "cancelled": "Cancelled",
       "departed": "Departed",
       "bookingsCount": "{count, plural, =0 {0 bookings} one {{countText} booking} other {{countText} bookings}}",
-      "noUpcoming": "No upcoming departures for this trip. Our team adds new dates.",
+      "noUpcoming": "No upcoming departures for this trip. Add dates from Edit trip.",
       "noPast": "No past or cancelled departures yet."
     },
     "editor": {
@@ -557,7 +563,9 @@
         "invalid_seats": "Enter a whole number from 0 to 500.",
         "not_found": "This departure is no longer available.",
         "unexpected": "Something went wrong. Nothing was changed."
-      }
+      },
+      "backToTrip": "Back to the trip",
+      "liveNote": "Changes to a published trip show on the site as soon as you save."
     },
     "bookings": {
       "metaTitle": "Bookings",
@@ -609,7 +617,9 @@
       "notSet": "Not set",
       "changeNote": "To change these, message the {brand} team. You can change your logo, photos, and videos yourself below.",
       "logoTitle": "Your logo",
-      "mediaRule": "Your logo, photos, videos, and captions go live at once. They must not show a phone number, an email address, a web address, a social media handle, or a QR code: the {brand} team removes media that does."
+      "mediaRule": "Your logo, photos, videos, and captions go live at once. They must not show a phone number, an email address, a web address, a social media handle, or a QR code: the {brand} team removes media that does.",
+      "editTitle": "Edit your agency details",
+      "editIntro": "Shown on your agency page. No email addresses, web addresses, or phone numbers."
     },
     "pagination": {
       "label": "Pages",
@@ -636,6 +646,44 @@
         "invalid_display_name": "Enter your name (up to 80 characters).",
         "invalid_phone": "Enter a phone number using 8 to 20 digits and spaces, optionally starting with +."
       }
+    },
+    "reviews": {
+      "metaTitle": "Reviews",
+      "title": "Reviews",
+      "intro": "Reviews from travellers who completed your trips. You can reply once, publicly, under each review. {brand} may hide a review or a reply that breaks the rules, never for being negative.",
+      "off": "Reviews are not open yet.",
+      "unreplied": "Reviews without your reply: {number}",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "unreplied": "Without your reply"
+      },
+      "none": "No reviews yet.",
+      "noneUnreplied": "Every review has your reply.",
+      "count": "{count, plural, one {{number} review} other {{number} reviews}}",
+      "reply": "Reply",
+      "yourReply": "Your reply",
+      "edit": "Edit reply",
+      "delete": "Delete reply",
+      "deleteTitle": "Delete your reply?",
+      "deleteBody": "It disappears from the trip page. You can write a new one.",
+      "deleteConfirm": "Delete",
+      "cancel": "Cancel",
+      "replyLabel": "Your public reply",
+      "replyHint": "Up to 1000 characters. Please leave out links, emails, and phone numbers.",
+      "save": "Save reply",
+      "saving": "Saving…",
+      "replyHidden": "{brand} hid your reply because it broke the rules:",
+      "errors": {
+        "invalid_reply": "Write 1 to 1000 characters of plain text.",
+        "contact_details": "Please leave out links, emails, and phone numbers.",
+        "review_hidden": "{brand} removed this review, so it can't get a reply.",
+        "reply_hidden": "{brand} hid this reply, so it can't be changed.",
+        "reviews_off": "Reviews are not open right now.",
+        "not_found": "We couldn't find this review. Reload the page.",
+        "forbidden": "Your login can't do this.",
+        "unavailable": "Something went wrong. Please try again."
+      }
     }
   },
   "admin": {
@@ -652,7 +700,8 @@
       "label": "Admin",
       "bookings": "Bookings",
       "payments": "Payments",
-      "settlements": "Settlements"
+      "settlements": "Settlements",
+      "reviews": "Reviews"
     },
     "pagination": {
       "label": "Pages",
@@ -849,7 +898,9 @@
         "agency_verification": "Agency verification",
         "agency_verification_item": "Verification items",
         "settlement": "Settlements",
-        "tourist": "Tourist accounts"
+        "tourist": "Tourist accounts",
+        "review": "Reviews",
+        "review_reply": "Review replies"
       },
       "entity": {
         "agency": "Agency",
@@ -927,7 +978,12 @@
         "payout_reference": "Payout reference",
         "paid_on": "Paid on",
         "booking_refunded_at": "Booking refunded",
-        "booking_id": "Booking"
+        "booking_id": "Booking",
+        "rating": "Stars",
+        "via": "Written with",
+        "reviews_enabled": "Reviews on",
+        "with_review": "Removed with its review",
+        "edited": "Edited"
       },
       "bookingFilter": "Showing every change to booking {reference}, its payments, refunds, and settlement."
     },
@@ -952,7 +1008,7 @@
       "cannot_disable_self": "You can't disable your own account.",
       "last_admin": "At least one active admin must remain.",
       "immutable_column": "That detail can't be changed after creation.",
-      "forbidden_column": "That change isn't allowed.",
+      "forbidden_column": "That change is for {brand} admins only.",
       "unauthenticated": "Your session ended. Sign in again to continue.",
       "access_disabled": "Your access is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
@@ -1031,7 +1087,13 @@
       "invalid_description_ar": "Keep the Arabic text to 5,000 characters.",
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
       "name_ar_taken": "Another destination already has that Arabic name.",
-      "invalid_state": "That has already changed. Reload the page."
+      "invalid_state": "That has already changed. Reload the page.",
+      "reviews_off": "Reviews are switched off.",
+      "review_hidden": "The review is hidden.",
+      "reply_hidden": "The reply is hidden.",
+      "trip_hidden_by_admin": "{brand} hid this trip, so only {brand} can publish it again.",
+      "too_many_drafts": "You have 20 drafts. Publish or delete one before starting another.",
+      "refund_review_pending": "Its departure was cancelled: cancel and refund the booking first."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1050,7 +1112,8 @@
       "status": {
         "draft": "Draft",
         "published": "Published",
-        "unpublished": "Unpublished"
+        "unpublished": "Unpublished",
+        "hidden": "Hidden by admin"
       },
       "hiddenAgencyDisabled": "Hidden: agency disabled",
       "columns": {
@@ -1160,7 +1223,9 @@
         "arabicIntro": "Shown on Arabic pages instead of the English text. Each empty field shows the English one. Never needed to publish. Plain text only.",
         "titleArLabel": "Arabic title",
         "summaryArLabel": "Arabic summary",
-        "descriptionArLabel": "Arabic “What to expect”"
+        "descriptionArLabel": "Arabic “What to expect”",
+        "unlimitedSeats": "Unlimited seats",
+        "unlimitedSeatsHint": "Every departure of this trip sells without a seat limit; booked seats are still counted. To switch it off, each upcoming departure needs at least as many seats as are booked or held."
       },
       "readiness": {
         "title": "Publishing",
@@ -1181,7 +1246,11 @@
         "unpublished": "Unpublished. The public page now shows \"not found\".",
         "firstPublished": "First published {date} (Cairo time)",
         "liveNote": "Live: tourists see each save immediately.",
-        "saveFirst": "Save your changes before publishing."
+        "saveFirst": "Save your changes before publishing.",
+        "hide": "Hide from the site",
+        "hideNote": "Hiding takes the page down and stops the agency from publishing it again until you publish it.",
+        "hiddenAdmin": "Hidden by an admin. The agency cannot publish it until you publish it again.",
+        "hiddenAgency": "{brand} hid this trip. Contact {brand} to publish it again; you can still edit it."
       },
       "media": {
         "title": "Photos and videos",
@@ -1227,7 +1296,7 @@
       },
       "departures": {
         "title": "Departures",
-        "intro": "Dates tourists can book, in Egypt time (Cairo). Online sales close {hours} hours before each departure. Seats never go below what is booked or held.",
+        "intro": "Dates tourists can book, in Egypt time (Cairo). Online sales close {hours} hours before each departure. Seats never go below what is booked or held, unless the trip has unlimited seats.",
         "columns": {
           "when": "Departure (Egypt time)",
           "status": "Status",
@@ -1277,9 +1346,11 @@
           "yes": "Yes, cancel it",
           "keep": "Keep it",
           "done": "Departure cancelled.",
-          "lockedHint": "A departure with booked or held seats can't be cancelled yet."
+          "withBookings": "{confirmed, plural, =0 {No booked seats} one {# booked seat} other {# booked seats}} and {held, plural, =0 {no held seats} one {# held seat} other {# held seats}}. Holds end with the cancel. {brand} is alerted to refund every confirmed booking in full and email the tourist.",
+          "doneWithBookings": "Departure cancelled. {brand} was alerted to refund its confirmed bookings."
         },
-        "thisDate": "This date"
+        "thisDate": "This date",
+        "unlimited": "Unlimited"
       }
     },
     "departure": {
@@ -1349,7 +1420,8 @@
           "duplicate_payment": "second payment for a confirmed booking",
           "booking_cancelled": "cancelled by an admin"
         }
-      }
+      },
+      "unlimited": "Unlimited"
     },
     "emails": {
       "bookingSubject": "New booking {reference}: {trip}, {date}",
@@ -1370,7 +1442,11 @@
         "refund_stuck": "refund needs a manual refund",
         "paid_without_amount": "paid without an amount",
         "refunded_after_payout": "refunded after payout",
-        "cancellation_requested": "cancellation requested"
+        "cancellation_requested": "cancellation requested",
+        "review_posted": "new review ({detail})",
+        "review_edited": "review edited",
+        "review_reply_saved": "agency reply to a review",
+        "departure_cancelled": "departure cancelled"
       },
       "alertBody": {
         "refund_started": "A payment for {reference} could not be confirmed ({detail}). An automatic full refund of {amount} was requested from XPay. The tourist was told by email.",
@@ -1378,7 +1454,11 @@
         "refund_stuck": "The refund of {amount} for {reference} could not be requested for 24 hours. Refund it by hand in the XPay dashboard; the payment is recognized when XPay reports it.",
         "paid_without_amount": "XPay reported the session of {reference} as paid without showing the amount, so it was not confirmed. Check the payment in the XPay dashboard.",
         "refunded_after_payout": "{reference} was cancelled and refunded ({amount}) after its agency payout was marked settled. Recover the money from the agency by hand.",
-        "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see."
+        "cancellation_requested": "The tourist of {reference} asked to cancel. Open the booking in Admin: to accept, cancel it with \"The tourist\" as who cancels (the refund rule is shown there); otherwise decline it with a note the tourist will see.",
+        "review_posted": "Booking {reference} got a new review ({detail}). It shows on the trip page now. Open the booking in Admin to read it, and hide it only if it breaks the review rules.",
+        "review_edited": "The traveller of {reference} edited their review. The change shows on the trip page now. Open the booking in Admin to read it, and hide it only if it breaks the review rules.",
+        "review_reply_saved": "The agency replied to the review of {reference}, or changed its reply. It shows on the trip page now. Open the booking in Admin to read it, and hide the reply if it breaks the rules (for example, the agency's phone number, WhatsApp, or a link).",
+        "departure_cancelled": "The departure of {reference} was cancelled by {detail, select, agency {the agency} other {an admin}}, and this booking is still confirmed. Open the booking in Admin and cancel it with \"The agency\" as who cancels, so the tourist gets the full refund and the cancellation email."
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",
@@ -1513,7 +1593,8 @@
         "moneyTitle": "Payments and refunds",
         "payments": "Payments",
         "refunds": "Refunds",
-        "auditLink": "Audit history"
+        "auditLink": "Audit history",
+        "review": "Review"
       },
       "settlement": {
         "title": "Settlement",
@@ -1665,7 +1746,65 @@
         "confirmHint": "To confirm, cancel the booking below with \"The tourist\" as who cancels; the refund counts from when the request arrived, and the request closes with it.",
         "linkCaution": "Asked with the booking link, which works for anyone the booking email was forwarded to. If anything looks off, contact the lead traveler before confirming.",
         "inTimeNote": "Asked before the free cancellation line ({deadline}, Egypt time): confirming it refunds in full, because the Terms count the time the request arrived."
+      },
+      "cancelledDepartures": {
+        "title": "{count, plural, one {# booking needs a refund} other {# bookings need a refund}}: departure cancelled",
+        "intro": "These bookings are still confirmed on a departure that was cancelled. Open each one and cancel it with \"The agency\" as who cancels: the tourist gets a full refund and an email. Until then the booking never completes and its agency is never paid for it.",
+        "reference": "Booking",
+        "trip": "Trip",
+        "agency": "Agency",
+        "departure": "Departure"
       }
+    },
+    "reviews": {
+      "metaTitle": "Reviews · Admin",
+      "title": "Reviews",
+      "intro": "Every review travellers wrote after a completed trip. A new review, an edit, or an agency reply brings it to the top. Reviews and agency replies show at once; hide one only when it breaks the rules (contact details, abuse, someone else's private details, or not about the trip), never for being negative. The traveller sees your reason.",
+      "switch": {
+        "title": "Reviews switch",
+        "body": "While reviews are off, nothing is written, shown, or emailed, and trip pages carry no rating markup. Turn them on after the launch wipe (G3), so no test booking can review.",
+        "on": "Reviews are on.",
+        "off": "Reviews are off.",
+        "turnOn": "Turn reviews on",
+        "turnOff": "Turn reviews off"
+      },
+      "listTitle": "All reviews",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "published": "Published",
+        "hidden": "Hidden",
+        "replied": "With a reply"
+      },
+      "none": "No reviews here.",
+      "statuses": {
+        "PUBLISHED": "Published",
+        "HIDDEN": "Hidden"
+      },
+      "editedAt": "edited {date}",
+      "name": "Name",
+      "trip": "Trip",
+      "agency": "Agency",
+      "booking": "Booking",
+      "written": "Written with",
+      "via": {
+        "link": "the booking email link",
+        "browser": "the browser that booked",
+        "account": "the traveller's account"
+      },
+      "linkCaution": "Written with the booking email link: anyone the email was forwarded to can use it.",
+      "hiddenReason": "Reason hidden",
+      "reply": "Agency reply",
+      "hide": "Hide review",
+      "hideReply": "Hide reply",
+      "restore": "Restore review",
+      "restoreReply": "Restore reply",
+      "reason": "Reason",
+      "reasonHint": "The traveller sees this on their booking page. Up to 300 characters.",
+      "reasonHintReply": "The agency sees this in its portal. Up to 300 characters.",
+      "cancel": "Cancel",
+      "hidden": "Hidden.",
+      "restored": "Restored."
     }
   },
   "trip": {
@@ -1716,7 +1855,8 @@
       "extraCosts": "Extra costs",
       "pickup": "Pickup",
       "cancellation": "Cancellation policy",
-      "tripDetails": "Trip details"
+      "tripDetails": "Trip details",
+      "reviews": "Reviews"
     },
     "dates": {
       "hint": "Booking opens soon",
@@ -2020,6 +2160,13 @@
       "ifYou": "If you sent it, there's nothing else to do.",
       "ifNot": "If you didn't, message us on WhatsApp so we can keep your booking: {url}",
       "ifNotNoSupport": "If you didn't, contact our support team as soon as you can so we can keep your booking."
+    },
+    "reviewRequest": {
+      "subject": "How was {trip}?",
+      "title": "How was your trip?",
+      "body": "Thank you for travelling with {brand}. If you have a minute, tell other travellers how it went: your stars and a few words help them choose.",
+      "button": "Review your trip",
+      "onlyOnce": "This is the only email we'll send you about reviewing this trip."
     }
   },
   "booking": {
@@ -2095,7 +2242,48 @@
         "unavailable": "Something went wrong. Please try again."
       }
     },
-    "allBookings": "See all your bookings"
+    "allBookings": "See all your bookings",
+    "review": {
+      "title": "Review your trip",
+      "yours": "Your review",
+      "intro": "How was it? Your stars and a few words help other travellers choose.",
+      "rating": "Your rating",
+      "stars": "{count, plural, one {{number} star} other {{number} stars}}",
+      "chosen": "{number} out of 5",
+      "choose": "Choose 1 to 5 stars.",
+      "comment": "Your review",
+      "commentHint": "10 to 1000 characters. Please leave out links, emails, and phone numbers.",
+      "publicNote": "Your first name and last initial, the month you travelled, and your review will be public on the trip page.",
+      "post": "Post review",
+      "posting": "Saving…",
+      "save": "Save changes",
+      "cancel": "Cancel",
+      "posted": "Thank you. Your review is on the trip page.",
+      "saved": "Your changes are saved.",
+      "edit": "Edit",
+      "delete": "Delete review",
+      "deleteTitle": "Delete your review?",
+      "deleteBody": "It disappears from the trip page. You can write a new one while reviews for this trip are open.",
+      "deleteConfirm": "Delete",
+      "deleteFailed": "We couldn't delete your review. Please try again.",
+      "editableUntil": "You can edit or delete it until {date}.",
+      "final": "Your review is final and shows on the trip page.",
+      "hidden": "{brand} removed your review because it broke the review rules:",
+      "errors": {
+        "invalid_rating": "Choose 1 to 5 stars.",
+        "invalid_comment": "Write 10 to 1000 characters of plain text.",
+        "contact_details": "Please leave out links, emails, and phone numbers.",
+        "reviews_off": "Reviews are not open right now.",
+        "booking_not_reviewable": "Only a completed trip can be reviewed.",
+        "review_window_closed": "Reviews can be written until 90 days after the trip.",
+        "review_final": "Reviews are final 30 days after they're written, so this one can no longer change.",
+        "review_limit": "A booking can have at most 3 reviews in all, deleted ones included, so a new one can't be written.",
+        "rate_limited": "That's a lot of changes in a short time. Please try again in an hour.",
+        "review_hidden": "This review was removed, so it can't be changed.",
+        "not_found": "We couldn't open this booking. Open it again from your booking email.",
+        "unavailable": "Something went wrong. Please try again."
+      }
+    }
   },
   "compare": {
     "metaTitle": "Compare trips",
@@ -2119,7 +2307,8 @@
       "pickup": "Pickup",
       "inclusions": "Key inclusions",
       "cancellation": "Cancellation policy",
-      "dates": "Available dates"
+      "dates": "Available dates",
+      "rating": "Rating"
     },
     "included": "Included",
     "notIncluded": "Not included",
@@ -2304,7 +2493,8 @@
       "signIn": "Sign in with your email"
     },
     "explore": "Explore destinations",
-    "noUpcoming": "You have no upcoming trips."
+    "noUpcoming": "You have no upcoming trips.",
+    "reviewYourTrip": "Review your trip"
   },
   "signIn": {
     "metaTitle": "Sign in · {brand}",
@@ -2370,5 +2560,20 @@
       "tripsNone": "No upcoming confirmed trips yet.",
       "explore": "Explore destinations"
     }
+  },
+  "reviews": {
+    "title": "Reviews",
+    "outOf": "{rating} out of 5",
+    "summary": "{average} out of 5 · {count, plural, one {{number} review} other {{number} reviews}}",
+    "none": "No reviews yet. Only travellers who booked this trip on {brand} can review it.",
+    "noneShort": "No reviews yet",
+    "verifiedTraveller": "Verified traveller",
+    "verified": "Verified booking · Travelled {month}",
+    "edited": "Edited",
+    "replyFrom": "Reply from <agency></agency>",
+    "tripLabel": "Trip:",
+    "showMore": "Show more reviews",
+    "loading": "Loading…",
+    "moreFailed": "We couldn't load more reviews. Please try again."
   }
 }

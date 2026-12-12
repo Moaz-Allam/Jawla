@@ -5,6 +5,10 @@ import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { brand } from "@/config/brand";
 import type { AppLocale } from "@/i18n/routing";
 import { AgencyLogoField } from "@/app/[locale]/(staff)/admin/agencies/[id]/logo-field";
+import { AgencyProfileForm } from "@/app/[locale]/(staff)/admin/agencies/[id]/profile-form";
+import { RenameAgencyForm } from "@/app/[locale]/(staff)/admin/agencies/[id]/rename-form";
+import { AgencyTaglineForm } from "@/app/[locale]/(staff)/admin/agencies/[id]/tagline-form";
+import { foundedYearMax } from "@/lib/agencies/schemas";
 import { MediaManager } from "@/app/[locale]/(staff)/admin/media-manager";
 import { listAgencyMedia } from "@/lib/admin/queries";
 import { requireStaffPage } from "@/lib/auth/session";
@@ -23,7 +27,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // Spec 0007 AC-10: the agency's public profile and private contacts, read only (from
 // api.agency_profile(), never our internal notes), then the signed in user's own details form.
 // Spec 0014: the agency manages its own logo, photos, and videos here (the admin tools, with the
-// agency's own session; row level security and the guards limit them to this agency).
+// agency's own session; row level security and the guards limit them to this agency). Owner
+// 2026-12-11: it edits its own names, tagline, about, office area, and founding year too (audited;
+// the Verified mark stays, verification stays with admins).
 export default async function PortalProfile({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -31,7 +37,12 @@ export default async function PortalProfile({ params }: Props) {
   const t = await getTranslations({ locale, namespace: "portal" });
   const profile = await loadPortalProfile();
   const agencyId = staff.agency?.id ?? null;
-  const media = agencyId ? await listAgencyMedia(await createClient(), agencyId) : [];
+  const supabase = await createClient();
+  const media = agencyId ? await listAgencyMedia(supabase, agencyId) : [];
+  const about = agencyId
+    ? ((await supabase.from("agencies").select("about").eq("id", agencyId).maybeSingle()).data
+        ?.about ?? null)
+    : null;
   const brandName = brand.name[locale];
   const shownName = (locale === "ar" ? profile?.nameAr : null) ?? profile?.name ?? "";
 
@@ -123,6 +134,26 @@ export default async function PortalProfile({ params }: Props) {
 
       {profile && agencyId && (
         <>
+          <section
+            aria-labelledby="portal-edit"
+            className="flex flex-col gap-6 rounded-card bg-surface p-6 shadow-card"
+          >
+            <div>
+              <h2 id="portal-edit" className="text-h2 font-bold text-ink">
+                {t("profile.editTitle")}
+              </h2>
+              <p className="text-small text-ink-muted">{t("profile.editIntro")}</p>
+            </div>
+            <RenameAgencyForm id={agencyId} name={profile.name} nameAr={profile.nameAr} />
+            <AgencyTaglineForm id={agencyId} tagline={profile.tagline} />
+            <AgencyProfileForm
+              id={agencyId}
+              about={about}
+              officeArea={profile.officeArea}
+              foundedYear={profile.foundedYear}
+              maxYear={foundedYearMax()}
+            />
+          </section>
           <section
             aria-labelledby="portal-logo"
             className="rounded-card bg-surface p-6 shadow-card"

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { SENSITIVE_PARAMS } from "./src/lib/observability/pii";
-import { scrubBreadcrumb, scrubEvent, scrubSpan, sentryDataCollection } from "./sentry.shared";
+import {
+  scrubBreadcrumb,
+  scrubEvent,
+  scrubSpan,
+  sentryDataCollection,
+  sentryIgnoreErrors,
+} from "./sentry.shared";
 
 // Rule 3: tourist PII never reaches Sentry.
 describe("sentryDataCollection", () => {
@@ -107,5 +113,22 @@ describe("scrubSpan", () => {
   it("leaves a span without sensitive values unchanged", () => {
     const span = { name: "/trips/[slug]", attributes: { "url.full": "https://leal.world/trips" } };
     expect(scrubSpan(structuredClone(span))).toEqual(span);
+  });
+});
+
+// Sentry JAWLA-3: only Turbopack's development hot reload message is dropped, nothing of the app's.
+describe("sentryIgnoreErrors", () => {
+  const ignored = (message: string) => sentryIgnoreErrors.some((pattern) => pattern.test(message));
+
+  it("drops the hot reload CSS chunk rejection", () => {
+    expect(
+      ignored("No link element found for chunk /_next/static/chunks/src_app_globals_162hn9o.css"),
+    ).toBe(true);
+  });
+
+  it("keeps every other error", () => {
+    expect(ignored("ReferenceError: reserveButton is not defined")).toBe(false);
+    expect(ignored("Loading chunk /_next/static/chunks/app.js failed")).toBe(false);
+    expect(ignored("No link element found for chunk /_next/static/chunks/app.js")).toBe(false);
   });
 });

@@ -9,6 +9,11 @@ export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 export const sentryEnvironment =
   process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? process.env.NODE_ENV;
 
+// Messages that are never the app's own errors, so Sentry drops them (client `ignoreErrors`).
+// Sentry JAWLA-3: Turbopack's development hot reload client rejects when it reloads a CSS chunk
+// whose <link> the page no longer has. Only `next dev` runs that client; a full reload fixes it.
+export const sentryIgnoreErrors = [/^No link element found for chunk \/_next\/static\/.+\.css$/];
+
 const denyIdentifying = ["forwarded", "-ip", "remote-", "via", "-user"];
 
 // The previous page's address, search text included, travels in the Referer header: a GET form is a

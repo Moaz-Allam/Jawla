@@ -46,6 +46,10 @@ const GUARD_CODES = new Set([
   "contact_in_text",
   // spec 0007 (agency portal seat write; the floor refusal carries floor, confirmed, held)
   "departure_cancelled",
+  // owner 2026-12-11 (agency self service): an admin hid the trip; only an admin publishes it again
+  "trip_hidden_by_admin",
+  "too_many_drafts",
+  "refund_review_pending",
   // spec 0006 slice 08b (verification): Enable is refused while the status is Suspended
   "verification_suspended",
   // amended 2026-11-20: Approved needs every requirement checked, and locks checked items
@@ -68,6 +72,18 @@ const GUARD_CODES = new Set([
   "not_allowed",
   "request_pending",
   "too_many_requests",
+  // spec 0022 (customer reviews)
+  "reviews_off",
+  "booking_not_reviewable",
+  "review_window_closed",
+  "review_limit",
+  "invalid_rating",
+  "invalid_comment",
+  "contact_details",
+  "review_final",
+  "review_hidden",
+  "invalid_reply",
+  "reply_hidden",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

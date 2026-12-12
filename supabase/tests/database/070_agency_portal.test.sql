@@ -140,8 +140,9 @@ select throws_ok('select notes from api.agency_profile()', '42703', null, 'our i
 select results_eq(
   $$ select id, status, destination_name, child_max_age from api.agency_trips() $$,
   $$ values ('c0000000-0000-4000-8000-000000000701'::uuid, 'published'::text, 'Dahab'::text, 11::smallint),
-            ('c0000000-0000-4000-8000-000000000702'::uuid, 'unpublished'::text, 'Dahab'::text, null::smallint) $$,
-  'its published and unpublished trips by title: no draft, no other agency''s trip'
+            ('c0000000-0000-4000-8000-000000000702'::uuid, 'unpublished'::text, 'Dahab'::text, null::smallint),
+            ('c0000000-0000-4000-8000-000000000703'::uuid, 'draft'::text, 'Dahab'::text, null::smallint) $$,
+  'its trips by title, drafts included (owner 2026-12-11), never another agency''s trip'
 );
 -- The owner (with the agency's claims) can read the departure to compare; the agency itself cannot.
 reset role;
@@ -175,13 +176,12 @@ select results_eq(
 select results_eq(
   $$ select id from api.agency_departures() $$,
   $$ values ('f0000000-0000-4000-8000-000000000701'::uuid), ('f0000000-0000-4000-8000-000000000702'::uuid),
-            ('f0000000-0000-4000-8000-000000000705'::uuid) $$,
-  'all upcoming departures of its trips: never the draft''s or another agency''s'
+            ('f0000000-0000-4000-8000-000000000705'::uuid), ('f0000000-0000-4000-8000-000000000706'::uuid) $$,
+  'all upcoming departures of its trips, its draft''s included, never another agency''s'
 );
 select is_empty(
-  $$ select 1 from api.agency_departures(p_departure_id => 'f0000000-0000-4000-8000-000000000707')
-     union all select 1 from api.agency_departures(p_departure_id => 'f0000000-0000-4000-8000-000000000706') $$,
-  'one departure by id: another agency''s and the draft''s are invisible'
+  $$ select 1 from api.agency_departures(p_departure_id => 'f0000000-0000-4000-8000-000000000707') $$,
+  'one departure by id: another agency''s is invisible'
 );
 select results_eq(
   $$ select id, trip_title from api.agency_departures(p_trip_id => 'c0000000-0000-4000-8000-000000000702', p_past => true,
@@ -191,12 +191,12 @@ select results_eq(
 );
 select results_eq(
   $$ select count(*)::int, max(total_count)::int from api.agency_departures(p_limit => 0) $$,
-  'values (1, 3)',
+  'values (1, 4)',
   'the page size is clamped to at least 1 and the total still counts every row'
 );
 select results_eq(
   $$ select count(*)::int from api.agency_departures(p_limit => 100000, p_offset => -5) $$,
-  'values (3)',
+  'values (4)',
   'a huge page size and a negative offset are clamped'
 );
 select results_eq(
@@ -344,9 +344,9 @@ select throws_ok(
   $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000707', 9) $$,
   'P0001', 'not_found', 'another agency''s departure is not found'
 );
-select throws_ok(
-  $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000706', 9) $$,
-  'P0001', 'not_found', 'a departure on its own draft is not found'
+select results_eq(
+  $$ select allocated from api.agency_set_departure_seats('f0000000-0000-4000-8000-000000000706', 9) $$,
+  'values (9)', 'a departure on its own draft takes a seat change'
 );
 select throws_ok(
   $$ select * from api.agency_set_departure_seats('f0000000-0000-4000-8000-0000000007ff', 9) $$,
@@ -358,37 +358,45 @@ select throws_ok(
 );
 
 -- ---------------------------------------------------------------- direct table access (AC-11)
+-- Owner 2026-12-11: its own trips and their departures are readable; nothing else is.
 select results_eq(
-  $$ select (select count(*) from public.trips)::int, (select count(*) from public.departures)::int,
+  $$ select (select count(*) from public.trips)::int,
+            (select count(*) from public.departures where trip_id <> all (array[
+               'c0000000-0000-4000-8000-000000000701', 'c0000000-0000-4000-8000-000000000702',
+               'c0000000-0000-4000-8000-000000000703']::uuid[]))::int,
             (select count(*) from public.bookings)::int, (select count(*) from public.booking_travelers)::int,
             (select count(*) from public.payments)::int, (select count(*) from public.refunds)::int,
             (select count(*) from public.agency_contacts)::int $$,
-  'values (0, 0, 0, 0, 0, 0, 0)',
-  'an agency reads no rows from the tables directly, contacts included'
+  'values (3, 0, 0, 0, 0, 0, 0)',
+  'an agency reads its own trips and departures only, and no bookings, payments, or contacts'
 );
 select results_eq(
   $$ with changed as (update public.departures set allocated_seats = 99
-       where id = 'f0000000-0000-4000-8000-000000000701' returning 1)
+       where id = 'f0000000-0000-4000-8000-000000000707' returning 1)
      select count(*)::int from changed $$,
   'values (0)',
-  'a direct update of a departure changes nothing (no agency policy)'
+  'a direct update of another agency''s departure changes nothing'
 );
 
 -- ---------------------------------------------------------------- the guard's agency path (AC-12)
 -- The database owner with the agency's claims reaches the guard as that agency user, past RLS.
 reset role;
+-- Owner 2026-12-11: an agency moves, cancels, and adds its own departures under the admin rules.
 select throws_ok(
-  $$ update public.departures set departs_at = departs_at + interval '1 hour' where id = 'f0000000-0000-4000-8000-000000000701' $$,
-  '42501', null, 'an agency cannot move a departure'
+  $$ update public.departures set departs_at = departs_at + interval '1 hour' where id = 'f0000000-0000-4000-8000-000000000702' $$,
+  'P0001', 'departure_has_bookings', 'an agency cannot move a departure that has bookings'
 );
 select throws_ok(
-  $$ update public.departures set allocated_seats = 20, status = 'cancelled' where id = 'f0000000-0000-4000-8000-000000000701' $$,
-  '42501', null, 'an agency cannot cancel a departure, even with a seat change'
+  $$ do $b$ begin
+       update public.departures set allocated_seats = 20, status = 'cancelled' where id = 'f0000000-0000-4000-8000-000000000702';
+       raise exception 'rolled_back';
+     end $b$ $$,
+  'P0001', 'rolled_back', 'an agency cancels its own departure, bookings and all'
 );
-select throws_ok(
+select lives_ok(
   $$ insert into public.departures (trip_id, departs_at, allocated_seats)
      values ('c0000000-0000-4000-8000-000000000701', now() + interval '9 days', 5) $$,
-  '42501', null, 'an agency cannot add a departure'
+  'an agency adds a departure to its own trip'
 );
 select throws_ok(
   $$ delete from public.departures where id = 'f0000000-0000-4000-8000-000000000701' $$,
@@ -398,29 +406,32 @@ select throws_ok(
   $$ update public.departures set allocated_seats = 9 where id = 'f0000000-0000-4000-8000-000000000707' $$,
   '42501', null, 'an agency cannot change another agency''s seats'
 );
-select throws_ok(
+select lives_ok(
   $$ update public.departures set allocated_seats = 9 where id = 'f0000000-0000-4000-8000-000000000706' $$,
-  '42501', null, 'an agency cannot change seats on its draft'
+  'an agency changes seats on its draft''s departure'
 );
 select throws_ok(
   $$ update public.departures set allocated_seats = 9 where id = 'f0000000-0000-4000-8000-000000000703' $$,
-  '42501', null, 'an agency cannot change seats once the departure left'
+  'P0001', 'departure_departed', 'an agency cannot change seats once the departure left'
 );
 select lives_ok(
-  $$ update public.departures set allocated_seats = 16 where id = 'f0000000-0000-4000-8000-000000000701' $$,
-  'the guard lets the agency change only the seats of its own upcoming departure'
+  $$ update public.departures set allocated_seats = 16, departs_at = departs_at + interval '1 hour'
+     where id = 'f0000000-0000-4000-8000-000000000701' $$,
+  'an agency moves and resizes its own upcoming departure that has no bookings'
 );
-select throws_ok(
-  $$ update public.departures set cancelled_at = now() where id = 'f0000000-0000-4000-8000-000000000701' $$,
-  '42501', null, 'an agency cannot set the cancellation time'
+update public.departures set cancelled_at = now() where id = 'f0000000-0000-4000-8000-000000000701';
+select is(
+  (select cancelled_at from public.departures where id = 'f0000000-0000-4000-8000-000000000701'),
+  null,
+  'the cancellation time is never set without cancelling'
 );
 select throws_ok(
   $$ update public.departures set trip_id = 'c0000000-0000-4000-8000-000000000702' where id = 'f0000000-0000-4000-8000-000000000701' $$,
-  '42501', null, 'an agency cannot move a departure to another of its own trips'
+  'P0001', 'immutable_column', 'an agency cannot move a departure to another of its own trips'
 );
 select throws_ok(
   $$ update public.departures set allocated_seats = 9 where id = 'f0000000-0000-4000-8000-000000000704' $$,
-  '42501', null, 'an agency cannot change seats on its own cancelled departure'
+  'P0001', 'invalid_transition', 'an agency cannot change seats on its own cancelled departure'
 );
 
 -- ---------------------------------------------------------------- other callers get nothing (AC-11)

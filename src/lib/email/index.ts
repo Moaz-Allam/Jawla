@@ -12,6 +12,7 @@ export {
   opsBookingEmail,
   opsRecheckEmail,
   refundEmail,
+  reviewRequestEmail,
   touristSignInEmail,
   type CancellationEmailData,
   type CancellationRequestEmailData,
@@ -21,6 +22,7 @@ export {
   type OpsBookingEmailData,
   type RefundEmailData,
   type RenderedEmail,
+  type ReviewRequestEmailData,
   type TouristSignInEmailData,
 } from "./templates";
 export { EmailSendError } from "./transport";

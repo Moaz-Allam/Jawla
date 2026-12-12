@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
-import { requireAdmin, requireStaff } from "@/lib/auth/session";
+import { requireStaff } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { removeMediaFiles, removeStaleAgencyUploads, unreferencedFiles } from "@/lib/media/server";
 import { moveInOrder } from "@/lib/trips/content";
@@ -26,8 +26,8 @@ import {
 // returns expected refusals as codes. Files upload straight from the browser to a path prepared here;
 // the guard checks the stored file when the path is saved. No secret key is used.
 // Spec 0014: the logo and media actions also serve an agency login, for its own agency only (checked
-// here, and again by row level security, the storage policies, and the guards). The profile text
-// stays admin only.
+// here, and again by row level security, the storage policies, and the guards). Owner 2026-12-11: the
+// profile text too.
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -81,12 +81,15 @@ async function removeUnused(
 
 // ------------------------------------------------------------------------------- profile (AC-7)
 
-/** About, office area, and founding year; one `agency.updated` audit entry per change. */
+/**
+ * About, office area, and founding year; one `agency.updated` audit entry per change. Owner
+ * 2026-12-11: also an agency login, for its own agency.
+ */
 export async function updateAgencyProfile(
   _previous: unknown,
   formData: FormData,
 ): Promise<ActionResult> {
-  const guard = await requireAdmin();
+  const guard = await requireMediaEditor(field(formData, "id"));
   if (!guard.ok) return guard;
 
   const parsed = agencyProfileSchema().safeParse({

@@ -20,8 +20,9 @@ import type { ExtraCost } from "@/lib/trips/schemas";
 // value comes from the caller's server read, the same objects the page renders (rule 2), and every
 // URL is built on `base`, which callers take from `siteUrl()` (`leal.world` on production). Inputs
 // are narrow picks of public fields and outputs list their keys one by one, so no private field
-// (agency contacts, tourist data) can pass through (rule 3). No rating or review markup exists
-// until real reviews do. `serializeJsonLd` is the only way the output reaches a page (rule 11).
+// (agency contacts, tourist data) can pass through (rule 3). Ratings: only `aggregateRating` on a
+// trip with an offer, from its published reviews (spec 0022 AC-9); no `review` nodes, no agency
+// ratings. `serializeJsonLd` is the only way the output reaches a page (rule 11).
 
 /** One node of a JSON-LD graph, as written into the page. */
 export type JsonLdNode = { "@type": string | readonly string[]; [key: string]: unknown };
@@ -116,6 +117,11 @@ export type TripJsonLdInput = {
   };
   /** The page's own `publicTripDepartures` read (booking cutoff applied). */
   departures: readonly { available: number }[];
+  /**
+   * Spec 0022 AC-9: the trip's published reviews, the same numbers the page shows; null when it has
+   * none or reviews are off. Only a trip with an offer (a `Product`) carries `aggregateRating`.
+   */
+  rating?: { average: number; count: number } | null;
 };
 
 /** Pounds with two decimals from integer piasters: 185000 → "1850.00". */
@@ -185,7 +191,24 @@ export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
       return node(video);
     });
 
-  const main = offer ? { ...tripNode, "@type": ["Product", "TouristTrip"] } : tripNode;
+  const rating = input.rating && input.rating.count > 0 ? input.rating : null;
+  const main = offer
+    ? {
+        ...tripNode,
+        "@type": ["Product", "TouristTrip"],
+        ...(rating
+          ? {
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: rating.average,
+                reviewCount: rating.count,
+                bestRating: 5,
+                worstRating: 1,
+              },
+            }
+          : {}),
+      }
+    : tripNode;
   const seller: Organization = {
     "@type": "Organization",
     "@id": organizationId(base),
