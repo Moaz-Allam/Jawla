@@ -1031,6 +1031,17 @@ in `project-overview.md` §6).*
   page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
   preview branch needs its hostname on the Turnstile widget (free plan: 10).
 
+- **2026-12-12 (branch `claude/practical-darwin-o33jzr`, on `claude/modest-volta-g7bkpj`):**
+  migration `cancellation_requests_fk_indexes` (Supabase performance advisor: indexes for
+  `requester_user_id` and `decided_by`; pgTAP plan 71 → 73; goes live with its merge). Media on
+  Cloudflare R2 (owner request): spec 0021 Proposed; slice 1 built (the R2 door
+  `src/lib/storage/r2.ts`, SigV4 presigning with node:crypto, lint rule for the R2 settings). The
+  app still reads and writes Supabase Storage. Blocked: no Cloudflare connector, and the session's
+  network reached neither Supabase Storage nor the Cloudflare API, so the bucket, token, domain, and
+  the copy of the 64 files are owner steps (spec 0021). The copy keeps the same keys, so no database
+  path changes. The upload rework (a ledger in place of the `storage.objects` checks) waits on
+  the spec's open decisions.
+
 ## Blockers
 
 - ✅ **GitHub Actions** runs again since 2026-11-29: the repository is public (owner), so Actions is free.

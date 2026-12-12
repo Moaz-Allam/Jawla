@@ -28,6 +28,11 @@ const xpaySyntax = settingSyntax(
 const resendSyntax = settingSyntax(["RESEND_API_KEY"], "src/lib/email/");
 // Spec 0018: the IndexNow key is public by protocol, but read from env in one module (owner).
 const indexNowSyntax = settingSyntax(["INDEXNOW_KEY"], "src/lib/seo/indexnow.ts");
+// Spec 0021 (draft): the R2 settings are read only in the storage door.
+const r2Syntax = settingSyntax(
+  ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"],
+  "src/lib/storage/r2.ts",
+);
 // Rule 11 (spec 0018): raw HTML only in the JSON-LD component, which escapes every `<`. The JSX
 // attribute, the same key in an object (spread props, createElement), and DOM HTML writes.
 const rawHtmlMessage =
@@ -41,7 +46,7 @@ const rawHtmlSyntax = [
 ].map((selector) => ({ selector, message: rawHtmlMessage }));
 // Flat config replaces `no-restricted-syntax` in each later block, so every door block below spreads
 // these back in (security review 0018).
-const everywhereSyntax = [...rawHtmlSyntax, ...indexNowSyntax];
+const everywhereSyntax = [...rawHtmlSyntax, ...indexNowSyntax, ...r2Syntax];
 
 // Door internals: anything under payments/ or email/ except the door itself (index).
 const doorInternals = String.raw`(^|/)(payments|email)/(?!index$)[^/]+$`;
@@ -75,6 +80,7 @@ export default defineConfig([
         ...xpaySyntax,
         ...resendSyntax,
         ...indexNowSyntax,
+        ...r2Syntax,
         ...rawHtmlSyntax,
         doorImportSyntax,
       ],
@@ -93,6 +99,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...r2Syntax,
         ...rawHtmlSyntax,
         doorImportSyntax,
       ],
@@ -108,6 +115,7 @@ export default defineConfig([
         ...xpaySyntax,
         ...resendSyntax,
         ...indexNowSyntax,
+        ...r2Syntax,
         doorImportSyntax,
       ],
     },
@@ -143,6 +151,21 @@ export default defineConfig([
     rules: {
       "no-restricted-imports": ["error", { paths: [supabaseClientPath] }],
       "no-restricted-syntax": ["error", ...secretKeySyntax, ...xpaySyntax, ...everywhereSyntax],
+    },
+  },
+  // The storage door (spec 0021, draft) reads the R2 settings; every other door rule stays.
+  {
+    files: ["src/lib/storage/r2.ts", "src/lib/storage/r2.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...indexNowSyntax,
+        ...rawHtmlSyntax,
+        doorImportSyntax,
+      ],
     },
   },
   // Files that name the keys without reading them: this config, the local-env generator. The raw
