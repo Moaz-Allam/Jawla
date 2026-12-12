@@ -187,7 +187,7 @@ test("travellers review a completed trip; the rating shows everywhere; the agenc
 
   // AC-6, AC-9: the trip page section and its markup carry the same numbers: (5 + 3) / 2.
   await visitor.goto(`/trips/${trip.slug}`);
-  const reviews = visitor.getByRole("region", { name: "Reviews" });
+  const reviews = visitor.getByRole("region", { name: "Reviews", exact: true });
   await expect(reviews).toContainText("4.0 out of 5 · 2 reviews");
   await expect(reviews).toContainText("Mona H.");
   await expect(reviews).toContainText(/Verified booking · Travelled \w+ \d{4}/);
@@ -212,7 +212,7 @@ test("travellers review a completed trip; the rating shows everywhere; the agenc
   await expect(
     visitor.getByRole("article").filter({ hasText: trip.title, hasNotText: "Trip:" }),
   ).toContainText("4.0 (2)");
-  const agencyReviews = visitor.getByRole("region", { name: "Reviews" });
+  const agencyReviews = visitor.getByRole("region", { name: "Reviews", exact: true });
   await expect(agencyReviews).toContainText("4.0 out of 5 · 2 reviews");
   await expect(agencyReviews.getByRole("link", { name: trip.title }).first()).toBeVisible();
   await visitor.goto(`/compare?trips=${trip.slug}`);
@@ -237,7 +237,7 @@ test("travellers review a completed trip; the rating shows everywhere; the agenc
   await portal.goto("/portal");
   await expect(portal.getByRole("link", { name: "Reviews without your reply: 1" })).toBeVisible();
   await visitor.goto(`/trips/${trip.slug}`);
-  await expect(visitor.getByRole("region", { name: "Reviews" })).toContainText(
+  await expect(visitor.getByRole("region", { name: "Reviews", exact: true })).toContainText(
     `Reply from ${agency.name}`,
   );
 
@@ -257,7 +257,7 @@ test("travellers review a completed trip; the rating shows everywhere; the agenc
   );
 
   await visitor.goto(`/trips/${trip.slug}`);
-  await expect(visitor.getByRole("region", { name: "Reviews" })).toContainText(
+  await expect(visitor.getByRole("region", { name: "Reviews", exact: true })).toContainText(
     "5.0 out of 5 · 1 review",
   );
   await expect(visitor.getByText("كان المرشد رائعًا")).toHaveCount(0);
