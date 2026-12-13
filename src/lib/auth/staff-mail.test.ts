@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { platform } from "@/config/platform";
 
 // Spec 0023 AC-12: staff emails are capped where Resend sends, so they never use up the free plan's
-// 100 emails a day that booking emails need; reset links have their own budget.
+// 100 emails a day that booking emails need; reset links and admins' notices have their own budgets.
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: vi.fn() }));
@@ -34,7 +34,21 @@ const email = {
   idempotencyKey: "k",
   kind: "staff_new_device",
 };
-const admin = {} as Parameters<typeof sendStaffEmail>[0];
+/** Logins that are admins; every other login reads as an agency. */
+const admins = new Set<string>();
+let roleReadFails = false;
+const admin = {
+  from: () => ({
+    select: () => ({
+      eq: (_column: string, userId: string) => ({
+        maybeSingle: async () =>
+          roleReadFails
+            ? { data: null, error: { message: "down" } }
+            : { data: { role: admins.has(userId) ? "admin" : "agency" }, error: null },
+      }),
+    }),
+  }),
+} as unknown as Parameters<typeof sendStaffEmail>[0];
 let userCounter = 0;
 /** A different login each time, so only the shared budget counts. */
 const nextUser = () => `u${++userCounter}`;
@@ -42,16 +56,18 @@ const nextUser = () => `u${++userCounter}`;
 beforeEach(() => {
   resend = true;
   counts.clear();
+  admins.clear();
+  roleReadFails = false;
   sendEmail.mockClear();
   raiseAlert.mockClear();
 });
 
 describe("sendStaffEmail", () => {
   it("keeps 30 of Resend's 100 a day for booking emails", () => {
-    const { notices, resetLinks } = platform.staffEmails;
-    expect(platform.touristSignIn.cap.day + notices.perDay + resetLinks.perDay).toBeLessThanOrEqual(
-      70,
-    );
+    const { notices, adminNotices, resetLinks } = platform.staffEmails;
+    expect(
+      platform.touristSignIn.cap.day + notices.perDay + adminNotices.perDay + resetLinks.perDay,
+    ).toBeLessThanOrEqual(70);
   });
 
   it("skips notices past the hourly cap, with an alert", async () => {
@@ -92,6 +108,47 @@ describe("sendStaffEmail", () => {
     counts.set("smail:notice:hour", 1000);
     counts.set("smail:notice:day", 1000);
     await expect(sendStaffEmail(admin, email, "resetLinks")).resolves.toBe(true);
+  });
+
+  it("an admin's notice has its own budget: used up shared notices never drop it", async () => {
+    counts.set("smail:notice:hour", 1000);
+    counts.set("smail:notice:day", 1000);
+    admins.add("boss");
+    await expect(sendStaffEmail(admin, email, "notices", "boss")).resolves.toBe(true);
+    expect(counts.get("smail:admin:day")).toBe(1);
+    // An agency login still meets the used up shared budget.
+    await expect(sendStaffEmail(admin, email, "notices", nextUser())).resolves.toBe(false);
+  });
+
+  it("agency notices never count against the admins' budget", async () => {
+    const { perHour } = platform.staffEmails.notices;
+    for (let i = 0; i < perHour + 2; i++) await sendStaffEmail(admin, email, "notices", nextUser());
+    expect(counts.has("smail:admin:hour")).toBe(false);
+  });
+
+  it("caps the admins' budget too, with an alert", async () => {
+    const { perHour } = platform.staffEmails.adminNotices;
+    for (let i = 0; i < perHour; i++) {
+      const id = nextUser();
+      admins.add(id);
+      await expect(sendStaffEmail(admin, email, "notices", id)).resolves.toBe(true);
+    }
+    const last = nextUser();
+    admins.add(last);
+    await expect(sendStaffEmail(admin, email, "notices", last)).resolves.toBe(false);
+    expect(raiseAlert).toHaveBeenCalledWith(
+      "Staff email cap reached: an email was skipped",
+      { kind: "staff_new_device", budget: "adminNotices" },
+      "warning",
+    );
+  });
+
+  it("a failed role read counts the notice against the shared budget", async () => {
+    roleReadFails = true;
+    admins.add("boss");
+    await expect(sendStaffEmail(admin, email, "notices", "boss")).resolves.toBe(true);
+    expect(counts.get("smail:notice:day")).toBe(1);
+    expect(counts.has("smail:admin:day")).toBe(false);
   });
 
   it("counts nothing where Resend does not send (the local outbox)", async () => {
