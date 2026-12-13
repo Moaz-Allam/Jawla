@@ -21,7 +21,7 @@ export type Staff = {
   agency: StaffAgency | null;
   /** Spec 0011 AC-2: from the signed access token's `aal` claim; missing counts as `aal1`. */
   aal: AssuranceLevel;
-  /** Spec 0011 AC-2: admins only (always false for agency logins): a verified authenticator exists. */
+  /** Spec 0011 AC-2, spec 0023 AC-7: a verified authenticator exists (any staff login). */
   hasVerifiedFactor: boolean;
 };
 
@@ -55,9 +55,12 @@ export type AccessNeed = {
   allowBeforeTwoStepSetup?: boolean;
 };
 
-/** An admin whose session has not passed the authenticator step (spec 0011). */
+/**
+ * A session that has not passed the authenticator step but must: every admin (spec 0011) and any
+ * agency login that turned two step login on (spec 0023 AC-7).
+ */
 export function needsTwoStep(staff: Staff): boolean {
-  return staff.role === "admin" && staff.aal !== "aal2";
+  return staff.aal !== "aal2" && (staff.role === "admin" || staff.hasVerifiedFactor);
 }
 
 /**
@@ -88,9 +91,12 @@ export function checkAccess(session: StaffSession, need: AccessNeed = {}): Acces
 export type StaffPage =
   "login" | "staff" | "access-disabled" | "account" | "two-step" | "admin" | "portal";
 
-const TWO_STEP: PageRedirect = { href: "/account/two-step", locale: "en" };
-
 export type PageRedirect = { href: string; locale: AppLocale };
+
+/** The two step page: English for admins (AC-14), the visitor's language for agencies (spec 0023). */
+function twoStepPage(staff: Staff, locale: AppLocale): PageRedirect {
+  return { href: "/account/two-step", locale: staff.role === "admin" ? "en" : locale };
+}
 
 /** Where a role lands after sign in. The admin area is English only (AC-14). */
 export function homeFor(role: StaffRole, locale: AppLocale): PageRedirect {
@@ -108,7 +114,9 @@ export function staffPageRedirect(
   page: StaffPage,
   requestedLocale: AppLocale,
 ): PageRedirect | null {
-  const locale: AppLocale = page === "admin" || page === "two-step" ? "en" : requestedLocale;
+  const adminTwoStep =
+    page === "two-step" && session.status === "active" && session.staff.role === "admin";
+  const locale: AppLocale = page === "admin" || adminTwoStep ? "en" : requestedLocale;
 
   if (page === "login") {
     return session.status === "active" ? { href: "/staff", locale } : null;
@@ -124,18 +132,21 @@ export function staffPageRedirect(
 
   const { staff } = session;
   if (page === "two-step") {
-    if (staff.role !== "admin") return homeFor(staff.role, requestedLocale);
-    if (!needsTwoStep(staff)) return { href: "/admin", locale: "en" };
     if (staff.mustChangePassword && !staff.hasVerifiedFactor) {
       return { href: "/account/password", locale };
     }
+    if (staff.role === "admin")
+      return needsTwoStep(staff) ? null : { href: "/admin", locale: "en" };
+    // Spec 0023 AC-7: an agency enters its code here, or sets up an authenticator by choice (no
+    // authenticator yet); once past the code it goes home.
+    if (staff.hasVerifiedFactor && staff.aal === "aal2") return homeFor(staff.role, locale);
     return null;
   }
-  // The code comes first for an admin who already has an authenticator (spec 0011 AC-2).
-  if (needsTwoStep(staff) && staff.hasVerifiedFactor) return TWO_STEP;
+  // The code comes first for a login that already has an authenticator (spec 0011 AC-2).
+  if (needsTwoStep(staff) && staff.hasVerifiedFactor) return twoStepPage(staff, locale);
   if (page === "account") return null;
   if (staff.mustChangePassword) return { href: "/account/password", locale };
-  if (needsTwoStep(staff)) return TWO_STEP;
+  if (needsTwoStep(staff)) return twoStepPage(staff, locale);
   if (page === "staff") return homeFor(staff.role, locale);
   if (page === "admin" && staff.role !== "admin") return homeFor(staff.role, locale);
   if (page === "portal" && staff.role !== "agency") return homeFor(staff.role, locale);

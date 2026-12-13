@@ -62,18 +62,24 @@ describe("admin:reset-two-step command line", () => {
 });
 
 describe("resetTwoStep", () => {
-  it("refuses an unknown email and a non admin before touching anything", async () => {
+  it("refuses an unknown email before touching anything", async () => {
     const unknown = fakeSupabase({ staff: null });
     await expect(resetTwoStep(unknown.client, "x@y.co")).rejects.toMatchObject({
       code: "not_found",
     });
     expect(unknown.calls).toEqual(["lookup"]);
+  });
 
-    const agency = fakeSupabase({ staff: { user_id: "b1", role: "agency" } });
-    await expect(resetTwoStep(agency.client, "x@y.co")).rejects.toMatchObject({
-      code: "not_admin",
+  it("resets an agency login too (spec 0023 AC-7)", async () => {
+    const agency = fakeSupabase({
+      staff: { user_id: "b1", role: "agency" },
+      factors: [{ id: "f1" }],
     });
-    expect(agency.calls).toEqual(["lookup"]);
+    await expect(resetTwoStep(agency.client, "x@y.co")).resolves.toMatchObject({
+      userId: "b1",
+      factors: 1,
+    });
+    expect(agency.calls[0]).toBe("lookup");
   });
 
   it("deletes every factor, ends the sessions, then writes the audit entry", async () => {

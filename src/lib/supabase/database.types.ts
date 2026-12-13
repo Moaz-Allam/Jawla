@@ -112,8 +112,14 @@ export type Database = {
               "amount_piasters": number,"currency": string,"hold_expires_at": string,"payment_id": string
             }[]
                            },
+"clear_staff_sign_in_lock":
+{ Args: { "p_email_hash": string }; Returns: number
+                           },
 "consume_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
+                           },
+"create_recovery_codes":
+{ Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -132,8 +138,14 @@ export type Database = {
               "booking_id": string,"lead_email": string,"locale": string,"reference": string,"token_version": number,"trip_title": string,"trip_title_ar": string
             }[]
                            },
+"end_my_other_sessions":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "end_user_sessions":
 { Args: { "p_user_id": string }; Returns: number
+                           },
+"is_known_staff_device":
+{ Args: { "p_device": string,"p_email": string }; Returns: boolean
                            },
 "is_tourist_email":
 { Args: { "p_email": string }; Returns: boolean
@@ -170,6 +182,9 @@ export type Database = {
 "my_tourist_email":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"note_staff_device":
+{ Args: { "p_device": string }; Returns: boolean
+                           },
 "rate_limit_retry_after":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },
@@ -178,11 +193,17 @@ export type Database = {
               "agency_id": string,"average": number,"review_count": number
             }[]
                            },
+"record_password_reset":
+{ Args: { "p_user_id": string }; Returns: number
+                           },
 "record_two_step_enrolled":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "record_two_step_reset":
 { Args: { "p_factors_removed": number,"p_sessions_ended": number,"p_user_id": string }; Returns: undefined
+                           },
+"recovery_codes_left":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "refund_request_failed":
 { Args: { "p_refund_id": string }; Returns: string
@@ -249,8 +270,14 @@ export type Database = {
               "available_seats": number,"departs_at": string,"departure_id": string,"has_open_dates": boolean,"trip_id": string
             }[]
                            },
+"turn_off_two_step":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "use_booking_sign_in_link":
 { Args: { "p_booking_id": string,"p_expires_at": string }; Returns: boolean
+                           },
+"use_recovery_code":
+{ Args: { "p_code": string }; Returns: string
                            }
           }
           Enums: {

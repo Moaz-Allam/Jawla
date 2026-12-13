@@ -62,6 +62,7 @@ const portalActions = await import("@/lib/portal/actions");
 const verificationActions = await import("@/lib/verification/actions");
 const operationsActions = await import("@/lib/admin/operations-actions");
 const twoStepActions = await import("@/lib/auth/two-step-actions");
+const securityActions = await import("@/lib/auth/security-actions");
 
 type Action = (previous: unknown, formData: FormData) => Promise<unknown>;
 const exported = (module: Record<string, unknown>) =>
@@ -77,7 +78,6 @@ const admin = [
   ...exported(agencyActions),
   ...exported(verificationActions),
   ...exported(operationsActions),
-  ...exported(twoStepActions),
 ];
 // Spec 0014: the logo and media actions serve admins and agency logins (own agency only).
 const SELF_MEDIA_BY_AGENCY = [
@@ -110,11 +110,24 @@ const selfMedia = admin.filter(([name]) =>
   [...SELF_MEDIA_BY_AGENCY, ...SELF_MEDIA_BY_ID, ...SELF_PROFILE_BY_FORM].includes(name),
 );
 const adminOnly = admin.filter(([name]) => !selfMedia.some(([other]) => other === name));
-// Spec 0007: the agency portal action is for agency logins, so admins are the ones refused.
-const agencyOnly = exported(portalActions);
-const staffActions = [...admin, ...agencyOnly, ...exported(authActions)].filter(
-  ([name]) => name !== "signOut",
-);
+// Spec 0023: the security settings. spendRecoveryCode is the documented exception: it runs at aal1
+// on the code page, with the caller's own session only (the database checks the code and the
+// staff row; no secret key), so it cannot check for a full staff session first.
+const security = exported(securityActions).filter(([name]) => name !== "spendRecoveryCode");
+// Spec 0007: the agency portal action is for agency logins, so admins are the ones refused. Spec
+// 0023 AC-7: so is turning two step sign in off (admins keep it on).
+const agencyOnly = [
+  ...exported(portalActions),
+  ...security.filter(([name]) => name === "turnOffTwoStep"),
+];
+// Spec 0023 AC-7: recording a two step setup serves every staff role.
+const staffActions = [
+  ...admin,
+  ...agencyOnly,
+  ...exported(authActions),
+  ...exported(twoStepActions),
+  ...security.filter(([name]) => name !== "turnOffTwoStep"),
+].filter(([name]) => name !== "signOut");
 
 const agencyUser = {
   user_id: "b1",
@@ -146,6 +159,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "createAgency",
       "createDepartures",
       "createDestination",
+      "createRecoveryCodes",
       "createStaffUser",
       "createTrip",
       "declineCancellationRequest",
@@ -175,6 +189,8 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "setStaffDisabled",
       "setTripStatus",
       "setVerificationDocument",
+      "signOutOtherSessions",
+      "turnOffTwoStep",
       "updateAgency",
       "updateAgencyMediaCaption",
       "updateAgencyProfile",

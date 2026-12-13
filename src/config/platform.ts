@@ -63,6 +63,41 @@ export const platform = {
     answerMs: 1500,
     bookingLinkHours: 1,
   },
+  /**
+   * Staff sign in (spec 0023 AC-3): failed attempts per email before its sign in locks for the rest
+   * of the window, and attempts per network address. The authenticator protects admins elsewhere.
+   */
+  staffSignIn: {
+    failuresPerEmail: 5,
+    failuresAllAddresses: 50,
+    perAddress: 30,
+    windowMinutes: 15,
+  },
+  /**
+   * Caps on staff emails sent through Resend (spec 0023 AC-12). Resend's free plan sends 100 a day:
+   * the tourist sign in cap (`touristSignIn.cap.day`) plus these two must stay at or under 70, so 30
+   * are always left for booking emails (unit tested). Notices (sign in paused, new device, security
+   * change) and reset links count separately, so notices can never use up the reset links. One
+   * login gets at most 3 notices a day, so no single login can use up everyone's notices. At most
+   * one "sign in paused" email a login a day.
+   */
+  staffEmails: {
+    notices: { perHour: 4, perDay: 8, perLoginPerDay: 3 },
+    resetLinks: { perHour: 3, perDay: 8 },
+    lockedPerDay: 1,
+  },
+  /**
+   * "Forgot password?" for staff (spec 0023 AC-4, AC-5): requests per address and per email in an
+   * hour, the fixed time every accepted request is answered after, and how long the emailed link
+   * works (Supabase Auth's email link expiry, `otp_expiry` = 600 seconds, also on the cloud project).
+   */
+  staffPasswordReset: {
+    perAddress: 10,
+    perEmail: 3,
+    windowMinutes: 60,
+    answerMs: 1500,
+    linkMinutes: 10,
+  },
   /** Trips per listing page (spec 0005 AC-1). */
   listingPageSize: 12,
   /**

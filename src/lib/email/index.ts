@@ -25,6 +25,17 @@ export {
   type ReviewRequestEmailData,
   type TouristSignInEmailData,
 } from "./templates";
+export {
+  staffLockedEmail,
+  staffNewDeviceEmail,
+  staffResetEmail,
+  staffSecurityChangedEmail,
+  type StaffLockedEmailData,
+  type StaffSecurityChange,
+  type StaffSecurityChangedEmailData,
+  type StaffNewDeviceEmailData,
+  type StaffResetEmailData,
+} from "./staff-templates";
 export { EmailSendError } from "./transport";
 
 export type SendResult = { status: "sent" } | { status: "skipped"; reason: string };
@@ -53,6 +64,11 @@ export async function sendEmail(input: {
   if (settings.mode === "outbox") await writeToOutbox(settings, input);
   else await sendWithResend(settings, input);
   return { status: "sent" };
+}
+
+/** Whether emails go out through Resend here (not the local outbox, not off): its quota applies. */
+export function sendsWithResend(): boolean {
+  return resolveEmailSettings(process.env).mode === "resend";
 }
 
 /** Whether emails can go out here and whether the team's address is set; raises no warning. */
