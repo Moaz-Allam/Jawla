@@ -3,7 +3,7 @@
 -- codes, AC-9 known devices, AC-10 sign out of all other sessions, AC-11 grants.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(85);
+select plan(86);
 
 -- Fixtures, written as the database owner with no JWT (system context).
 insert into auth.users (id, email, aud, role) values
@@ -273,6 +273,12 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000180c1"}', true);
 set local role authenticated;
 select lives_ok('select api.create_recovery_codes()', 'the same agency with a live session creates codes');
+reset role;
+
+-- A copied token of an ended session cannot end the owner's fresh sessions in turn.
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000180cf"}', true);
+set local role authenticated;
+select throws_ok('select api.end_my_other_sessions()', '42501', 'forbidden', 'an ended session cannot sign out the others');
 reset role;
 
 -- Security review: a known device is not held by the lock across every address.

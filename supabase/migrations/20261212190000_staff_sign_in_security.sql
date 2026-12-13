@@ -333,7 +333,15 @@ declare
   v_count integer;
 begin
   select * into v_staff from private.current_staff();
+  -- A live session row for every role (security review): a copied token whose session was already
+  -- ended must not end the owner's fresh sessions in turn.
   if v_staff.user_id is null or v_session is null
+    or not exists (
+      select 1 from auth.sessions se
+      where se.id = v_session
+        and se.user_id = v_staff.user_id
+        and (se.not_after is null or se.not_after > now())
+    )
     or (v_staff.role = 'admin' and not private.is_admin()) then
     raise exception using message = 'forbidden', errcode = '42501',
       detail = 'Only an active staff session can sign out its other sessions.';

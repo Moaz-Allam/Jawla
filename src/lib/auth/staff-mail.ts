@@ -27,13 +27,33 @@ export type StaffEmailBudget = "notices" | "resetLinks";
 
 const BUDGET_KEY: Record<StaffEmailBudget, string> = { notices: "notice", resetLinks: "reset" };
 
-/** Sends a staff email unless its budget is used up; returns whether it was sent. */
+/**
+ * Sends a staff email unless its budget is used up; returns whether it was sent. A notice names its
+ * login (`userId`): one login gets at most `perLoginPerDay` notices, counted before the shared
+ * budget, so no single login can use up everyone's notices.
+ */
 export async function sendStaffEmail(
   admin: AdminClient,
   input: { to: string; email: RenderedEmail; idempotencyKey: string; kind: string },
   budget: StaffEmailBudget = "notices",
+  userId?: string,
 ): Promise<boolean> {
   if (sendsWithResend()) {
+    if (budget === "notices") {
+      if (!userId) throw new Error("A staff notice needs its login.");
+      const own = await consumeRateLimit(admin, `smail:notice:user:${userId}`, {
+        attempts: platform.staffEmails.notices.perLoginPerDay,
+        windowMinutes: 24 * 60,
+      });
+      if (!own.ok) {
+        raiseAlert(
+          "Staff email cap reached: an email was skipped",
+          { kind: input.kind, budget: "login" },
+          "warning",
+        );
+        return false;
+      }
+    }
     const caps = platform.staffEmails[budget];
     const key = BUDGET_KEY[budget];
     const hour = await consumeRateLimit(admin, `smail:${key}:hour`, {
@@ -72,18 +92,23 @@ export function notifySecurityChange(input: {
   const at = new Date();
   after(async () => {
     try {
-      await sendStaffEmail(createAdminClient(), {
-        to: input.email,
-        email: staffSecurityChangedEmail({
-          locale: input.locale,
-          change: input.change,
-          at,
-          resetUrl: `${appOrigin()}${localePath(input.locale, "/login/forgot")}`,
-        }),
-        // One key per event: nothing retries this send, and a repeat of the same change is news.
-        idempotencyKey: `staff-changed:${input.userId}:${randomUUID()}`,
-        kind: "staff_security_changed",
-      });
+      await sendStaffEmail(
+        createAdminClient(),
+        {
+          to: input.email,
+          email: staffSecurityChangedEmail({
+            locale: input.locale,
+            change: input.change,
+            at,
+            resetUrl: `${appOrigin()}${localePath(input.locale, "/login/forgot")}`,
+          }),
+          // One key per event: nothing retries this send, and a repeat of the same change is news.
+          idempotencyKey: `staff-changed:${input.userId}:${randomUUID()}`,
+          kind: "staff_security_changed",
+        },
+        "notices",
+        input.userId,
+      );
     } catch (error) {
       raiseAlert(
         "Staff security change email failed",

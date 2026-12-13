@@ -116,13 +116,16 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   paused, reset link, new device, security change) goes through `src/lib/auth/staff-mail.ts`, which
   caps them across all staff where Resend sends (`platform.staffEmails`): notices (sign in paused,
   new device, security change) at 4 an hour and 8 a day, reset links separately at 3 an hour and 8 a
-  day, so notices never use up the reset links. With the tourist sign in cap (50 a day) that is at
+  day, so notices never use up the reset links; one login gets at most 3 notices a day, counted
+  first, so no single login can use up everyone's. With the tourist sign in cap (50 a day) that is at
   most 66 of the free plan's 100 emails a day, so at least 30 are always left for booking emails
   (unit tested: the sum stays at or under 70). A reset, a password change (not the forced change of
   a temporary password), two step login turned on or off, a recovery code used, and recovery codes
   replaced (not the first ones after setup) each send the login a "security setting changed" email.
   A skipped email raises an alert; when reset links are used up, the owner can still issue a
-  temporary password from Admin → Staff.
+  temporary password from Admin → Staff. Supabase Auth's own emails (its recovery and sign in code
+  endpoints, through the same Resend account) are bounded only by Supabase's email rate limit, not
+  by these caps.
 
 ## Feature design
 
@@ -158,6 +161,11 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   in AC-10.
 - Logins that signed in before this change get no new device email at their first sign in after
   it (no known device yet), as for any first sign in.
+- A browser the login used before is held only by its own address's lock (5 wrong passwords per
+  15 minutes), not by the cap across addresses; whoever holds such a browser (a shared office
+  computer, a former employee's) still faces Turnstile, and the authenticator where it is on.
+- `api.end_my_other_sessions()` and the two step functions need a live session row, so a copied
+  token of an ended session cannot end the owner's fresh sessions.
 - Someone who knows a staff email can use up its 3 reset requests an hour, or every staff
   member's reset links for the day; the owner then issues a temporary password from Admin → Staff.
 - Supabase Auth's per address limits (sign in, token checks) count this server's address for

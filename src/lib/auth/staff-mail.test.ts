@@ -35,6 +35,9 @@ const email = {
   kind: "staff_new_device",
 };
 const admin = {} as Parameters<typeof sendStaffEmail>[0];
+let userCounter = 0;
+/** A different login each time, so only the shared budget counts. */
+const nextUser = () => `u${++userCounter}`;
 
 beforeEach(() => {
   resend = true;
@@ -54,8 +57,8 @@ describe("sendStaffEmail", () => {
   it("skips notices past the hourly cap, with an alert", async () => {
     const { perHour } = platform.staffEmails.notices;
     for (let i = 0; i < perHour; i++)
-      await expect(sendStaffEmail(admin, email)).resolves.toBe(true);
-    await expect(sendStaffEmail(admin, email)).resolves.toBe(false);
+      await expect(sendStaffEmail(admin, email, "notices", nextUser())).resolves.toBe(true);
+    await expect(sendStaffEmail(admin, email, "notices", nextUser())).resolves.toBe(false);
     expect(sendEmail).toHaveBeenCalledTimes(perHour);
     expect(raiseAlert).toHaveBeenCalledWith(
       "Staff email cap reached: an email was skipped",
@@ -67,8 +70,22 @@ describe("sendStaffEmail", () => {
   it("skips notices past the daily cap", async () => {
     const { perDay } = platform.staffEmails.notices;
     counts.set("smail:notice:day", perDay);
-    await expect(sendStaffEmail(admin, email)).resolves.toBe(false);
+    await expect(sendStaffEmail(admin, email, "notices", nextUser())).resolves.toBe(false);
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("one login gets at most 3 notices a day, so it cannot use up everyone's", async () => {
+    const { perLoginPerDay } = platform.staffEmails.notices;
+    for (let i = 0; i < perLoginPerDay; i++) {
+      await expect(sendStaffEmail(admin, email, "notices", "same")).resolves.toBe(true);
+    }
+    await expect(sendStaffEmail(admin, email, "notices", "same")).resolves.toBe(false);
+    // Another login still gets its notice.
+    await expect(sendStaffEmail(admin, email, "notices", "other")).resolves.toBe(true);
+  });
+
+  it("refuses a notice that names no login", async () => {
+    await expect(sendStaffEmail(admin, email)).rejects.toThrow();
   });
 
   it("reset links have their own budget: used up notices never block them", async () => {
@@ -79,7 +96,7 @@ describe("sendStaffEmail", () => {
 
   it("counts nothing where Resend does not send (the local outbox)", async () => {
     resend = false;
-    for (let i = 0; i < 50; i++) await sendStaffEmail(admin, email);
+    for (let i = 0; i < 50; i++) await sendStaffEmail(admin, email, "notices", nextUser());
     expect(sendEmail).toHaveBeenCalledTimes(50);
     expect(counts.size).toBe(0);
   });

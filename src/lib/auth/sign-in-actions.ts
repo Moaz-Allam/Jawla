@@ -126,7 +126,7 @@ export async function signInStaff(input: {
     }
 
     stage = "device";
-    await checkDevice(supabase, data.user?.email ?? email, locale).catch((e) =>
+    await checkDevice(supabase, data.user?.email ?? email, data.user?.id ?? "", locale).catch((e) =>
       report("device", e),
     );
     return { ok: true };
@@ -164,7 +164,7 @@ async function lockedFor(
 }
 
 /** AC-9: remembers this browser for the login, and emails the login when it is a new one. */
-async function checkDevice(supabase: UserClient, email: string, locale: AppLocale) {
+async function checkDevice(supabase: UserClient, email: string, userId: string, locale: AppLocale) {
   const jar = await cookies();
   const name = deviceCookieName();
   const existing = jar.get(name)?.value;
@@ -193,19 +193,24 @@ async function checkDevice(supabase: UserClient, email: string, locale: AppLocal
   after(async () => {
     try {
       const { browser, system } = describeDevice(userAgent);
-      await sendStaffEmail(createAdminClient(), {
-        to: email,
-        email: staffNewDeviceEmail({
-          locale,
-          at: new Date(),
-          browser,
-          system,
-          resetUrl: `${appOrigin()}${localePath(locale, "/login/forgot")}`,
-        }),
-        // A hash of the device id, never the id itself (AC-11): the key is sent to Resend.
-        idempotencyKey: `staff-new-device:${staffEmailHash(email)}:${createHash("sha256").update(deviceId).digest("hex").slice(0, 16)}`,
-        kind: "staff_new_device",
-      });
+      await sendStaffEmail(
+        createAdminClient(),
+        {
+          to: email,
+          email: staffNewDeviceEmail({
+            locale,
+            at: new Date(),
+            browser,
+            system,
+            resetUrl: `${appOrigin()}${localePath(locale, "/login/forgot")}`,
+          }),
+          // A hash of the device id, never the id itself (AC-11): the key is sent to Resend.
+          idempotencyKey: `staff-new-device:${staffEmailHash(email)}:${createHash("sha256").update(deviceId).digest("hex").slice(0, 16)}`,
+          kind: "staff_new_device",
+        },
+        "notices",
+        userId,
+      );
     } catch (e) {
       report("new_device_email", e);
     }
@@ -228,14 +233,19 @@ async function sendLockedEmail(email: string, locale: AppLocale, minutes: number
   });
   if (!once.ok) return;
   const day = new Date().toISOString().slice(0, 10);
-  await sendStaffEmail(admin, {
-    to: email,
-    email: staffLockedEmail({
-      locale,
-      minutes,
-      resetUrl: `${appOrigin()}${localePath(locale, "/login/forgot")}`,
-    }),
-    idempotencyKey: `staff-locked:${staff.user_id}:${day}`,
-    kind: "staff_locked",
-  });
+  await sendStaffEmail(
+    admin,
+    {
+      to: email,
+      email: staffLockedEmail({
+        locale,
+        minutes,
+        resetUrl: `${appOrigin()}${localePath(locale, "/login/forgot")}`,
+      }),
+      idempotencyKey: `staff-locked:${staff.user_id}:${day}`,
+      kind: "staff_locked",
+    },
+    "notices",
+    staff.user_id,
+  );
 }
