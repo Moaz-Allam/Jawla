@@ -19,18 +19,36 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // out through here. Anyone can ask for a reset or type wrong passwords, so these emails are capped
 // across all staff per hour and per day where Resend sends (not the local outbox): they must never
 // use up the Resend quota the booking emails need. Reset links have their own budget, so notices
-// can never use them up.
+// can never use them up, and so do admins' notices: strangers and agency logins can use up the shared
+// notices, but never drop an admin's new device warning (security review, 2026-12-13).
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 export type StaffEmailBudget = "notices" | "resetLinks";
 
-const BUDGET_KEY: Record<StaffEmailBudget, string> = { notices: "notice", resetLinks: "reset" };
+type SharedBudget = StaffEmailBudget | "adminNotices";
+
+const BUDGET_KEY: Record<SharedBudget, string> = {
+  notices: "notice",
+  resetLinks: "reset",
+  adminNotices: "admin",
+};
+
+/** Whether the login is an admin. On a failed read the notice counts against the shared budget. */
+async function isAdminLogin(admin: AdminClient, userId: string): Promise<boolean> {
+  const { data, error } = await admin
+    .from("staff_members")
+    .select("role")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return !error && data?.role === "admin";
+}
 
 /**
  * Sends a staff email unless its budget is used up; returns whether it was sent. A notice names its
  * login (`userId`): one login gets at most `perLoginPerDay` notices, counted before the shared
- * budget, so no single login can use up everyone's notices.
+ * budget, so no single login can use up everyone's notices. An admin's notices count against the
+ * admins' own budget instead of the shared one.
  */
 export async function sendStaffEmail(
   admin: AdminClient,
@@ -39,6 +57,7 @@ export async function sendStaffEmail(
   userId?: string,
 ): Promise<boolean> {
   if (sendsWithResend()) {
+    let shared: SharedBudget = budget;
     if (budget === "notices") {
       if (!userId) throw new Error("A staff notice needs its login.");
       const own = await consumeRateLimit(admin, `smail:notice:user:${userId}`, {
@@ -53,9 +72,10 @@ export async function sendStaffEmail(
         );
         return false;
       }
+      if (await isAdminLogin(admin, userId)) shared = "adminNotices";
     }
-    const caps = platform.staffEmails[budget];
-    const key = BUDGET_KEY[budget];
+    const caps = platform.staffEmails[shared];
+    const key = BUDGET_KEY[shared];
     const hour = await consumeRateLimit(admin, `smail:${key}:hour`, {
       attempts: caps.perHour,
       windowMinutes: 60,
@@ -69,7 +89,7 @@ export async function sendStaffEmail(
     if (!hour.ok || !day.ok) {
       raiseAlert(
         "Staff email cap reached: an email was skipped",
-        { kind: input.kind, budget },
+        { kind: input.kind, budget: shared },
         "warning",
       );
       return false;

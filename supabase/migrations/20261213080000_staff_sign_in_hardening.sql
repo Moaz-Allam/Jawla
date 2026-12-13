@@ -1,0 +1,137 @@
+-- Spec 0023 follow up (owner, 2026-12-13, after the final security review): the staff login functions
+-- any signed in user can call. Each already acts only on the caller's own login (none takes another
+-- login's id); these close the gaps the check found.
+--
+--   private.has_live_session(uuid)   the caller's token belongs to a session that still exists and has
+--                                    not expired. A token stays valid up to an hour after its session
+--                                    was ended (a reset, "sign out of all other sessions", a recovery
+--                                    code); such a token is refused.
+--   api.use_recovery_code(text)      also needs a live session, and works only at aal1 (the code page,
+--                                    before the authenticator), as designed: at aal2 a session could
+--                                    otherwise create codes and spend one to remove the authenticator,
+--                                    an admin's included.
+--   api.note_staff_device(text)      also needs a live session.
+--
+-- Unchanged after the check: api.record_two_step_enrolled, api.create_recovery_codes,
+-- api.recovery_codes_left, api.turn_off_two_step (private.two_step_staff(): aal2, a verified
+-- authenticator, a live session, is_admin() for admins; turn off is agencies only) and
+-- api.end_my_other_sessions (current_staff(), a live session, is_admin() for admins).
+
+-- ============================================================================ helpers
+create function private.has_live_session(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_user_id is not null and exists (
+    select 1 from auth.sessions se
+    where se.id = nullif((select auth.jwt() ->> 'session_id'), '')::uuid
+      and se.user_id = p_user_id
+      and (se.not_after is null or se.not_after > now())
+  )
+$$;
+comment on function private.has_live_session(uuid) is
+  'Whether the caller''s token belongs to a live session of this user (spec 0023 follow up).';
+
+-- ============================================================================ recovery code (AC-8)
+create or replace function api.use_recovery_code(p_code text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_staff public.staff_members;
+  v_code text := lower(regexp_replace(coalesce(p_code, ''), '[^a-zA-Z0-9]', '', 'g'));
+  v_session uuid := nullif((select auth.jwt() ->> 'session_id'), '')::uuid;
+  v_factors integer;
+  v_sessions integer;
+begin
+  select * into v_staff from private.current_login();
+  if v_staff.user_id is null
+    or not private.has_live_session(v_staff.user_id)
+    or coalesce((select auth.jwt() ->> 'aal'), 'aal1') <> 'aal1'
+    or not exists (
+      select 1 from auth.mfa_factors f
+      where f.user_id = v_staff.user_id and f.status::text = 'verified'
+    ) then
+    raise exception using message = 'forbidden', errcode = '42501',
+      detail = 'Recovery codes are for the code step of a live staff session with two step login on.';
+  end if;
+
+  if api.consume_rate_limit('staff-recovery:' || v_staff.user_id::text, 5, 900) > 0 then
+    return 'rate_limited';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('staff.recovery_codes:' || v_staff.user_id::text, 0));
+  update private.staff_recovery_codes c set used_at = now()
+    where c.user_id = v_staff.user_id
+      and c.used_at is null
+      and c.created_at >= private.current_factor_since(v_staff.user_id)
+      and c.code_hash = private.recovery_code_hash(v_staff.user_id, v_code);
+  if not found then
+    return 'wrong';
+  end if;
+
+  delete from auth.mfa_factors f where f.user_id = v_staff.user_id;
+  get diagnostics v_factors = row_count;
+  delete from private.staff_recovery_codes c where c.user_id = v_staff.user_id;
+  delete from auth.sessions s where s.user_id = v_staff.user_id and s.id <> v_session;
+  get diagnostics v_sessions = row_count;
+
+  insert into public.audit_log (actor_user_id, actor_role, action, entity_type, entity_id, old_value, new_value)
+  values (v_staff.user_id, v_staff.role, 'staff.recovery_code_used', 'staff', v_staff.user_id::text,
+          jsonb_build_object('factors', v_factors),
+          jsonb_build_object('factors', 0, 'other_sessions_ended', v_sessions));
+  return 'ok';
+end;
+$$;
+
+-- ============================================================================ known devices (AC-9)
+create or replace function api.note_staff_device(p_device text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_staff public.staff_members;
+  v_hash text;
+  v_known_before boolean;
+  v_inserted boolean;
+begin
+  select * into v_staff from private.current_login();
+  if v_staff.user_id is null or not private.has_live_session(v_staff.user_id) then
+    raise exception using message = 'forbidden', errcode = '42501',
+      detail = 'Only a live staff session records its devices.';
+  end if;
+  if p_device is null or p_device !~ '^[0-9a-f]{32,128}$' then
+    raise exception using message = 'invalid_device', detail = 'A device id is 32 to 128 hex characters.';
+  end if;
+
+  v_hash := encode(sha256(convert_to(v_staff.user_id::text || ':' || p_device, 'UTF8')), 'hex');
+  perform pg_advisory_xact_lock(hashtextextended('staff.devices:' || v_staff.user_id::text, 0));
+  v_known_before := exists (select 1 from private.staff_known_devices d where d.user_id = v_staff.user_id);
+
+  insert into private.staff_known_devices as d (user_id, device_hash)
+    values (v_staff.user_id, v_hash)
+    on conflict (user_id, device_hash) do update set last_seen_at = now()
+    returning (xmax = 0) into v_inserted;
+
+  delete from private.staff_known_devices d
+  where d.user_id = v_staff.user_id
+    and d.device_hash not in (
+      select k.device_hash from private.staff_known_devices k
+      where k.user_id = v_staff.user_id
+      order by k.last_seen_at desc, k.first_seen_at desc
+      limit 20
+    );
+  return v_inserted and v_known_before;
+end;
+$$;
+
+-- ============================================================================ function privileges
+-- The helper is called only from the functions above (security definer, as their owner).
+revoke all on function private.has_live_session(uuid) from public, anon, authenticated, service_role;

@@ -1,8 +1,8 @@
 # 0023. Staff sign in security
 
 **Date**: 2026-12-12
-**Status**: In Progress (owner: "yes add all of them add everything", 2026-12-12)
-**Branch**: `claude/staff-login-1797096649`
+**Status**: Accepted (owner: "yes add all of them add everything", 2026-12-12; merged 2026-12-13 in PR #56; follow up in PR #57)
+**Branch**: `claude/staff-login-1797096649`, follow up `claude/staff-lock-fixes-17971459857878`
 **Amends**: [spec 0002](0002-staff-auth-roles-agencies-audit.md) (sign in runs on the server),
 [spec 0011](0011-admin-two-step-login.md) (two step login also for agencies, recovery codes)
 
@@ -40,7 +40,8 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
 - **AC-3 (lock)**: 5 failed sign ins for one email from one network address within 15 minutes lock
   that email's sign in from that address until the window ends (review amendment: so a stranger
   cannot lock a staff member out of their own network); 50 failed sign ins for one email from all
-  addresses lock it everywhere. A password reset (AC-6) clears both. Any email can be locked, staff
+  addresses lock it everywhere. A password reset (AC-6) clears both, and so does a temporary password
+  from Admin → Staff (follow up, 2026-12-13). Any email can be locked, staff
   or not, so the lock says nothing about whether an account exists. While locked, the form says so
   and how many minutes are left, and suggests "Forgot password?". One network address gets 30
   attempts per 15 minutes, which also bounds parallel attempts that pass the lock check together.
@@ -91,7 +92,8 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   security page, staff at `aal2` can create 10 recovery codes (`api.create_recovery_codes()`, which
   replaces older ones and is audited as `staff.recovery_codes_created`). They are shown once, with
   Copy and Download. Only a hash is stored. On the code page, "Use a recovery code" takes one code
-  (`api.use_recovery_code(code)`, 5 tries per 15 minutes per login). A right code is spent, and in
+  (`api.use_recovery_code(code)`, 5 tries per 15 minutes per login, only at `aal1` and from a live
+  session). A right code is spent, and in
   the same transaction it removes the login's authenticators and remaining codes, ends the login's
   other sessions, and writes `staff.recovery_code_used`. An admin then sets up a new authenticator
   at once (required). An agency is told two step login is now off and can turn it on again.
@@ -115,11 +117,13 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
 - **AC-12 (staff email cap and security emails)** (review amendment): every staff email (sign in
   paused, reset link, new device, security change) goes through `src/lib/auth/staff-mail.ts`, which
   caps them across all staff where Resend sends (`platform.staffEmails`): notices (sign in paused,
-  new device, security change) at 4 an hour and 8 a day, reset links separately at 3 an hour and 8 a
+  new device, security change) at 4 an hour and 8 a day, reset links separately at 3 an hour and 6 a
   day, so notices never use up the reset links; one login gets at most 3 notices a day, counted
-  first, so no single login can use up everyone's. With the tourist sign in cap (50 a day) that is at
-  most 66 of the free plan's 100 emails a day, so at least 30 are always left for booking emails
-  (unit tested: the sum stays at or under 70). A reset, a password change (not the forced change of
+  first, so no single login can use up everyone's. Admins' notices have their own budget (3 an hour,
+  6 a day; follow up, 2026-12-13), so strangers and agency logins can never drop an admin's new
+  device warning. With the tourist sign in cap (50 a day) that is at most 70 of the free plan's 100
+  emails a day, so at least 30 are always left for booking emails (unit tested: the sum stays at or
+  under 70). A reset, a password change (not the forced change of
   a temporary password), two step login turned on or off, a recovery code used, and recovery codes
   replaced (not the first ones after setup) each send the login a "security setting changed" email.
   A skipped email raises an alert; when reset links are used up, the owner can still issue a
@@ -140,6 +144,12 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
     `api.is_known_staff_device(text, text)` (service role). Helpers `private.two_step_staff()`
     (aal2, a verified factor, and a live session row for every role) and
     `private.current_factor_since(uuid)` (recovery codes count only from the current authenticator).
+- **Migration `staff_sign_in_hardening`** (follow up, 2026-12-13, after the final security review):
+  each user callable function above acts only on the caller's own login (none takes another login's
+  id). `api.use_recovery_code(text)` and `api.note_staff_device(text)` also need a live session
+  (`private.has_live_session(uuid)`), and a recovery code works only at `aal1` (the code step): at
+  `aal2` a session could otherwise create codes and spend one to remove the authenticator, an
+  admin's included. pgTAP: `181`.
 - **Server**: `src/lib/auth/sign-in-actions.ts` (sign in, lock, new device),
   `src/lib/auth/reset-actions.ts` (forgot, reset), `src/lib/auth/security-actions.ts` (recovery
   codes, turn off, sign out others), `src/lib/auth/staff-mail.ts` (the email caps and the security
@@ -167,7 +177,18 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
 - `api.end_my_other_sessions()` and the two step functions need a live session row, so a copied
   token of an ended session cannot end the owner's fresh sessions.
 - Someone who knows a staff email can use up its 3 reset requests an hour, or every staff
-  member's reset links for the day; the owner then issues a temporary password from Admin → Staff.
+  member's reset links for the day; the owner then issues a temporary password from Admin → Staff,
+  which also clears the lock. If the only admin is locked out of every browser it used before, the
+  lock still ends with its 15 minute window once the wrong passwords stop.
+- Whoever holds an agency session that passed the authenticator (`aal2`) can turn two step sign
+  in off: from the Password and security page (audited, and the login is emailed) or through
+  Supabase Auth's own factor removal endpoint, which Supabase allows at `aal2` (not audited, no
+  email). Asking for a fresh code on the page would not stop the second; refusing it needs a trigger
+  on Supabase Auth's own table (review, 2026-12-13: not done). Such a session already has the
+  account; "Sign out of all other sessions" and a password reset end it.
+- An agency without two step login whose password is stolen can have an authenticator turned on
+  by whoever holds the password (a Supabase Auth rule: any session may set up its first factor); the
+  login is emailed, and the owner's reset script removes it.
 - Supabase Auth's per address limits (sign in, token checks) count this server's address for
   every caller. Turnstile on sign in and on the new password form keeps scripted calls off them;
   an owner step can raise those limits in the Supabase dashboard if staff ever hit them.

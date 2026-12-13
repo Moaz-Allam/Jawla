@@ -182,7 +182,7 @@ select is((select count(*)::int from auth.mfa_factors where user_id = '00000000-
 select is((select count(*)::int from public.audit_log where action = 'staff.two_step_disabled' and entity_id = '00000000-0000-4000-8000-0000000180c1'), 1, 'turning it off is audited');
 
 -- ---------------------------------------------------------------- AC-9: known devices (agency C, any aal)
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1","session_id":"e0000000-0000-4000-8000-0000000180c1"}', true);
 set local role authenticated;
 select is(api.note_staff_device(repeat('a', 32)), false, 'the first device of a login is not news');
 select is(api.note_staff_device(repeat('a', 32)), false, 'a known device is not news');
