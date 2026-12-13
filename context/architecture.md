@@ -138,9 +138,9 @@ commission rate at time of booking.
   staff email goes through `src/lib/auth/staff-mail.ts`, capped across all staff where Resend sends
   (`platform.staffEmails`: notices `smail:notice:*`, admins' notices `smail:admin:*` so others can
   never drop an admin's warning, reset links `smail:reset:*`; with the tourist sign in cap at most
-  70 a day, so 30 stay for booking emails); turning two step sign in off needs a code entered in the
-  last 5 minutes (`private.fresh_two_step_code()`), and recording a device or spending a recovery
-  code a live session (`private.has_live_session()`, migration `staff_sign_in_hardening`); password, two step, and recovery
+  70 a day, so 30 stay for booking emails); recording a device or spending a recovery code needs a
+  live session (`private.has_live_session()`, migration `staff_sign_in_hardening`), and a recovery
+  code works only at `aal1`; password, two step, and recovery
   code changes send a "security setting changed" email. The new password form has its own
   Turnstile action (`staff_password_set`). Supabase's
   own Auth endpoint is still reachable directly and is not counted; the authenticator protects

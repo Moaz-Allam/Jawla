@@ -6,7 +6,6 @@ import { logger } from "@/lib/observability/logger";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff } from "./session";
 import { notifySecurityChange } from "./staff-mail";
-import { isSixDigitCode, mapTwoStepError, normalizeCode } from "./two-step";
 
 function pageLocale(value: unknown): AppLocale {
   return value === "ar" ? "ar" : "en";
@@ -84,28 +83,10 @@ export async function spendRecoveryCode(
   return { ok: false, code: "wrong" };
 }
 
-/**
- * AC-7: agencies only (admins keep two step login). It takes a code from the authenticator (spec 0023
- * follow up, 2026-12-13): verifying it gives the session a fresh code time, and the database refuses
- * to turn two step sign in off without a code entered in the last 5 minutes, so a session left open
- * on a shared or stolen device cannot do it.
- */
-export async function turnOffTwoStep(code: unknown, locale?: unknown): Promise<ActionResult> {
+/** AC-7: agencies only (admins keep two step login). */
+export async function turnOffTwoStep(locale?: unknown): Promise<ActionResult> {
   const guard = await requireStaff({ role: "agency" });
   if (!guard.ok) return guard;
-  const typed = normalizeCode(typeof code === "string" ? code.slice(0, 32) : "");
-  if (!isSixDigitCode(typed)) return fail("invalid_code");
-
-  const { data: factors, error: listError } = await guard.supabase.auth.mfa.listFactors();
-  if (listError) return fail(codeProblem(listError));
-  const factorId = factors.totp.find((factor) => factor.status === "verified")?.id;
-  if (!factorId) return fail("two_step_required");
-  const { error: verifyError } = await guard.supabase.auth.mfa.challengeAndVerify({
-    factorId,
-    code: typed,
-  });
-  if (verifyError) return fail(codeProblem(verifyError));
-
   const { error } = await guard.supabase.schema("api").rpc("turn_off_two_step");
   if (error) {
     logger.warn("Turning two step login off failed", { code: error.code ?? "unknown" });
@@ -118,14 +99,6 @@ export async function turnOffTwoStep(code: unknown, locale?: unknown): Promise<A
     locale: pageLocale(locale),
   });
   return ok(undefined);
-}
-
-/** A refused authenticator code, as the settings page words it. */
-function codeProblem(error: { code?: string; status?: number; name?: string }): string {
-  const problem = mapTwoStepError(error, "code");
-  return problem === "invalid_code" || problem === "rate_limited" || problem === "signed_out"
-    ? problem
-    : "unexpected";
 }
 
 /** AC-10: ends every other session of the caller. */

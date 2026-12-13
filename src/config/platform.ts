@@ -79,8 +79,8 @@ export const platform = {
    * 30 are always left for booking emails (unit tested). Notices (sign in paused, new device, security
    * change) and reset links count separately, so notices can never use up the reset links. Admins'
    * notices have their own budget, so strangers and agency logins can never drop an admin's new
-   * device warning (security review, 2026-12-13); one admin gets at most 3 a day too, so 6 covers two
-   * admins. One login gets at most 3 notices a day, so no single login can use up everyone's
+   * device warning (security review, 2026-12-13); one admin gets at most 3 a day too, so 6 a day
+   * covers two admins. One login gets at most 3 notices a day, so no single login can use up everyone's
    * notices. At most one "sign in paused" email a login a day.
    */
   staffEmails: {

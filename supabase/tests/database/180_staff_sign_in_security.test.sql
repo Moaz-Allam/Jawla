@@ -174,8 +174,7 @@ reset role;
 select is((select count(*)::int from auth.mfa_factors where user_id = '00000000-0000-4000-8000-0000000180d1'), 1, 'the admin keeps the authenticator');
 
 -- ---------------------------------------------------------------- AC-7: turning it off (agency C)
--- With an authenticator code just entered (spec 0023 follow up; 181 covers the refusals).
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800},{"method":"totp","timestamp":' || extract(epoch from now())::bigint || '}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000180c1"}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000180c1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"e0000000-0000-4000-8000-0000000180c1"}', true);
 set local role authenticated;
 select lives_ok('select api.turn_off_two_step()', 'an agency at aal2 turns two step login off');
 reset role;

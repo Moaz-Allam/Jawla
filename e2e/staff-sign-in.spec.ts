@@ -10,7 +10,6 @@ import {
   signIn,
   submitStaffLogin,
 } from "./support/staff";
-import { msUntilNextStep, totp } from "./support/totp";
 import { visitorAddress } from "./support/trips";
 
 // Spec 0023 journeys at 390px: show password, the lock (per email and address), forgot and reset password, two
@@ -182,8 +181,7 @@ test("forgot password sends a link that sets a new password and never signs in (
 test("an agency turns on two step sign in, uses a recovery code, and turns it off (AC-7 to AC-9)", async ({
   browser,
 }) => {
-  // Three authenticator codes, each may wait for a new 30 second step.
-  test.setTimeout(240_000);
+  test.setTimeout(180_000);
   const agency = await freshAgencyLogin("totp");
   const page = await newPhone(browser);
   await signIn(page, agency.email, agency.password);
@@ -245,20 +243,8 @@ test("an agency turns on two step sign in, uses a recovery code, and turns it of
   await second.getByRole("link", { name: "Do this later" }).click();
   await expectPath(second, "/portal");
   await second.goto("/account/password");
-  // Turning it off takes a code from the authenticator (spec 0023 follow up): a wrong one is
-  // refused and keeps it on; the next step's code (never the one setup just used) turns it off.
-  const offCode = second.getByLabel("Code from your authenticator app");
-  const offButton = second.getByRole("button", { name: "Turn off" });
-  await expect(offButton).toBeEnabled();
-  await offCode.fill(totp(secondKey) === "000000" ? "111111" : "000000");
-  await offButton.click();
-  await expect(
-    second.getByText("That code didn't work. Check the time on your phone"),
-  ).toBeVisible();
-  expect(auditCount("staff.two_step_disabled", agency.userId)).toBe(0);
-  await second.waitForTimeout(msUntilNextStep() + 300);
-  await offCode.fill(totp(secondKey));
-  await offButton.click();
+  second.once("dialog", (dialog) => void dialog.accept());
+  await second.getByRole("button", { name: "Turn off" }).click();
   await expect(second.getByText("Two step sign in is off.")).toBeVisible();
   await expect.poll(() => auditCount("staff.two_step_disabled", agency.userId)).toBe(1);
   // Each change emailed the login: turned on (twice), a recovery code used, turned off. The first

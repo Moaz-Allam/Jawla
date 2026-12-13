@@ -2661,8 +2661,7 @@
     "twoStepAdmin": "On, and required for admins.",
     "turnOn": "Turn on",
     "turnOff": "Turn off",
-    "turnOffIntro": "To turn it off, enter the 6 digit code from your authenticator app. Your authenticator and recovery codes then stop working.",
-    "turnOffCode": "Code from your authenticator app",
+    "turnOffConfirm": "Turn off two step sign in? Your authenticator and recovery codes will stop working.",
     "turnedOff": "Two step sign in is off.",
     "recoveryTitle": "Recovery codes",
     "recoveryLeft": "{count, plural, =0 {You have no recovery codes left.} one {You have # recovery code left.} other {You have # recovery codes left.}}",
@@ -2674,10 +2673,6 @@
     "recoveryUsedOff": "You used a recovery code, so two step sign in is now off. Turn it on again to protect your account.",
     "errors": {
       "two_step_required": "Enter the code from your authenticator app first.",
-      "format": "Enter the 6 digit code from your authenticator app.",
-      "invalid_code": "That code didn't work. Check the time on your phone and try again.",
-      "rate_limited": "Too many attempts. Wait a few minutes, then try again.",
-      "signed_out": "This sign in has ended, for example because you finished signing in on another device. Sign in again.",
       "unexpected": "That didn't go through. Please try again in a moment."
     }
   },

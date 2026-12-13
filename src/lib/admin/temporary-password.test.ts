@@ -65,6 +65,16 @@ describe("issueTemporaryPassword", () => {
     expect(rpc).toHaveBeenCalledWith("clear_staff_sign_in_lock", {
       p_email_hash: "hash(agency@example.com)",
     });
+    // Only once the password is set.
+    expect(updateUserById.mock.invocationCallOrder[0]).toBeLessThan(
+      rpc.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("clears nothing when setting the password fails", async () => {
+    updateUserById.mockResolvedValueOnce({ error: { code: "unexpected_failure" } });
+    await expect(issueTemporaryPassword(null, form())).rejects.toThrow();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("still shows the password once when the unlock fails, and logs it", async () => {
