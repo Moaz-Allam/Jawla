@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireListingEditor } from "@/lib/auth/session";
@@ -31,6 +32,7 @@ function refusal(error: DbError, operation: string): { ok: false; code: string }
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
   revalidatePath("/portal", "layout");
 }

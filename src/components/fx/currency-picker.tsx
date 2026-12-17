@@ -2,10 +2,9 @@ import { getTranslations } from "next-intl/server";
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import type { ChosenCurrency } from "@/lib/fx/convert";
-import { displayContext } from "@/lib/fx/display";
 import { localeTag } from "@/lib/trips/format";
 import { type CurrencyOption, CurrencyWindow } from "./currency-window";
-import { RatesCredit, ratesDate } from "./price-estimate";
+import { CurrencyWindowNote } from "./display-currency";
 
 // Spec 0005 slice 06b, AC-20, AC-23, AC-25; spec 0016 AC-10, AC-11: the currency picker. The header
 // button shows the chosen code and opens the currency window: Popular (EGP, then
@@ -51,39 +50,29 @@ export async function CurrencyPicker({
   place?: "header" | "settings";
 }) {
   const t = await getTranslations({ locale, namespace: "fx" });
-  const { chosen, estimate, unavailable, fresh } = await displayContext();
-  const anyFresh = Object.values(fresh)[0];
-  const updatedAt = estimate?.updatedAt ?? anyFresh?.updatedAt ?? null;
   const { popular, rest } = currencyOptions(locale);
 
+  // The chosen code, the button's name, and the footer note are drawn in the browser from the
+  // visitor's cookie (`display-currency.tsx`), so pages with this header can be cached.
   return (
     <CurrencyWindow
       locale={locale}
-      chosen={chosen}
       popular={popular}
       rest={rest}
       labels={{
-        button: t("window.button", { code: chosen }),
         title: t("window.title"),
         close: t("window.close"),
         popular: t("window.popular"),
         all: t("window.all"),
       }}
-      trigger={place === "settings" ? t("window.change") : chosen}
+      changeLabel={place === "settings" ? t("window.change") : null}
       triggerClassName={
         place === "settings"
           ? "inline-flex min-h-11 items-center justify-center rounded-control border border-primary bg-surface px-5 text-body font-semibold text-primary transition-colors hover:bg-primary hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           : `inline-flex min-h-11 cursor-pointer items-center rounded-control px-3 text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${HEADER_TONES[tone]}`
       }
     >
-      {unavailable ? (
-        <p>{t("unavailable")}</p>
-      ) : (
-        <p>
-          {updatedAt ? t("note", { date: ratesDate(updatedAt, locale) }) : t("window.payInEgp")}{" "}
-          {updatedAt && <RatesCredit locale={locale} />}
-        </p>
-      )}
+      <CurrencyWindowNote />
     </CurrencyWindow>
   );
 }

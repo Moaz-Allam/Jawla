@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { platform } from "@/config/platform";
 import { raiseAlert } from "@/lib/observability/alerts";
+import { buildWithoutDatabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/public";
 import { hasMandatoryCosts } from "@/lib/trips/content";
 import type { ExtraCost } from "@/lib/trips/schemas";
@@ -101,6 +102,7 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
  * Stops at `platform.listingLoadCap` and alerts there: past it the listing must move into SQL.
  */
 export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
+  if (buildWithoutDatabase()) return [];
   const { data, error } = await createPublicClient()
     .from("trips")
     .select(VISIBLE_TRIP_COLUMNS)
@@ -148,6 +150,7 @@ export const loadDestinations = cache(async (): Promise<DestinationRecord[]> => 
 
 /** AC-9: the admin's hero image, or null for the plain brand colour hero. */
 export const loadHeroImagePath = cache(async (): Promise<string | null> => {
+  if (buildWithoutDatabase()) return null;
   const { data, error } = await createPublicClient()
     .from("site_settings")
     .select("hero_image_path")

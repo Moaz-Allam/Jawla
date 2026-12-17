@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { cookies, headers } from "next/headers";
 import { platform } from "@/config/platform";
 import { openBookingPage } from "@/lib/bookings/booking-page";
@@ -155,9 +155,9 @@ async function withinWriteLimit(reference: string): Promise<boolean> {
 }
 
 function revalidateReviews() {
-  // Ratings show on listings, trip, agency, and comparison pages, all rendered per request; the
-  // portal and admin layouts hold the counts.
-  revalidatePath("/[locale]", "layout");
+  // Ratings show on listings, trip, agency, and comparison pages (trip pages are cached since
+  // 2026-12-17); the portal and admin layouts hold the counts.
+  revalidatePublicPages();
 }
 
 /**

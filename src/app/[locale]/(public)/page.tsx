@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { CompareBar } from "@/components/compare/compare-bar";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HomepageViewed } from "@/components/discovery/discovery-events";
@@ -29,10 +28,11 @@ type Props = { params: Promise<{ locale: string }> };
 
 // The home page (spec 0005 AC-9 to AC-12, order from spec 0013 round 4, AC-21, trimmed by the owner on
 // 2026-12-05, destinations first from spec 0019 AC-3): hero with search, destinations, featured
-// trips, the agencies, and support (only with a number). A section with nothing to show is left out. Rendered on every request, so a featured change or an unpublish shows at once.
+// trips, the agencies, and support (only with a number). A section with nothing to show is left out.
+// Cached (owner 2026-12-17, Vercel CPU): rebuilt at most hourly (the public layout's `revalidate`),
+// and at once when staff change what it shows (their actions revalidate every customer page).
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  await connection();
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: "discovery.home" });
@@ -51,7 +51,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function HomePage({ params }: Props) {
-  await connection();
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);

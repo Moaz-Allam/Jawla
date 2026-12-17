@@ -4,7 +4,7 @@ import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { SupportLink } from "@/components/checkout/support-line";
 import { CompareToggle } from "@/components/compare/compare-toggle";
-import { estimateText, RatesNote } from "@/components/fx/price-estimate";
+import { PriceEstimate, RatesNote } from "@/components/fx/display-currency";
 import { buttonClasses } from "@/components/ui/button";
 import {
   CheckIcon,
@@ -153,10 +153,8 @@ export async function TripPageView({
   const { price, child: childPrice, perUnitKey } = priceView(trip, locale);
   const perUnit = t(perUnitKey);
   // Spec 0005 AC-21: the display currency estimate under the adult price, never in the admin preview.
-  const estimate =
-    preview || trip.price_per_person_piasters === null
-      ? null
-      : await estimateText(trip.price_per_person_piasters, locale);
+  // Drawn in the browser from the visitor's choice (`display-currency.tsx`), so the page can be cached.
+  const estimatePiasters = preview ? null : trip.price_per_person_piasters;
 
   const costAmount = (cost: ExtraCost) => {
     const message = extraCostMessage(cost, locale);
@@ -184,11 +182,7 @@ export async function TripPageView({
       ) : (
         (missing("price") ?? <p className="text-body text-ink-muted">{t("price.missing")}</p>)
       )}
-      {estimate && (
-        <p className="text-body text-ink-muted" dir="auto">
-          {estimate}
-        </p>
-      )}
+      <PriceEstimate piasters={estimatePiasters} className="text-body text-ink-muted" />
       {price && childPrice && (
         <p className="text-body text-ink" dir="auto">
           {t("price.childLine", childPrice)}
@@ -318,7 +312,7 @@ export async function TripPageView({
                   from lg the booking card's travelers rows carry them (third round). */}
               <div className="mt-6 flex flex-col gap-3 lg:hidden">
                 {priceBlock()}
-                {estimate && <RatesNote locale={locale} />}
+                {estimatePiasters !== null && <RatesNote />}
               </div>
 
               {/* Round 4 AC-17: the next date, and Compare out of the booking path. Spec 0019 AC-5
@@ -661,11 +655,7 @@ export async function TripPageView({
                   ) : (
                     <p className="text-small text-ink-muted">{t("price.missing")}</p>
                   )}
-                  {estimate && (
-                    <p className="text-small text-ink-muted" dir="auto">
-                      {estimate}
-                    </p>
-                  )}
+                  <PriceEstimate piasters={estimatePiasters} />
                   {feesLine && (
                     <a
                       href="#extra-costs"

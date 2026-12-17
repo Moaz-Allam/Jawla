@@ -104,3 +104,17 @@ export function scrubSpan<T extends ScrubbableSpan>(span: T): T {
   }
   return span;
 }
+
+// Server traces cost function CPU on every request they cover (owner 2026-12-17: Vercel's free plan
+// has 4 hours a month). Money paths and background jobs are always traced; page renders are sampled;
+// HEAD requests (uptime checks and bots) never are. The browser's own decision is not inherited, or a
+// fully sampled browser would trace every server render again.
+const ALWAYS_TRACED =
+  /^[A-Z]+ \/(?:api\/(?:webhooks|checkout|cron|payments)|\[locale\]\/(?:checkout|bookings))(?:\/|$)/;
+export const SERVER_PAGE_TRACE_RATE = 0.05;
+
+export function serverTracesSampler({ name }: { name: string }): number {
+  if (name.startsWith("HEAD ")) return 0;
+  if (ALWAYS_TRACED.test(name)) return 1;
+  return SERVER_PAGE_TRACE_RATE;
+}

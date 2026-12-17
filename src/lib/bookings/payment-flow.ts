@@ -18,6 +18,7 @@ import {
 } from "./notifications";
 import { isOpenPayment } from "./status";
 import { LOOKUP_MIN_INTERVAL_SECONDS } from "./timing";
+import { revalidateTripPages } from "@/lib/cache/public-pages";
 
 // The payment flow on the server (spec 0004 slice 05). Every state change goes through one
 // `api.*` function in one transaction, and only from a verified source: a signed webhook or a lookup
@@ -86,6 +87,8 @@ export async function applyPaymentResult(input: PaymentResult): Promise<AppliedR
   }
   const row = data[0];
   if (!row) throw new Error("apply_payment_result returned no row.");
+  // Seats left changed (or the trip was hidden): cached trip pages rebuild on their next visit.
+  if (row.newly_confirmed || row.trip_hidden) revalidateTripPages();
   return {
     outcome: row.outcome as AppliedResult["outcome"],
     bookingId: row.booking_id,

@@ -20,9 +20,17 @@ const supabaseConfigured = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 );
 
+// Supabase Auth keeps its session in `sb-<project>-auth-token` cookies (chunked as `.0`, `.1`, ...).
+// Without one there is no session to refresh, so most visitors and every bot skip the Supabase
+// client entirely (owner 2026-12-17: this proxy runs on every page request, cached pages included).
+function hasAuthCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"));
+}
+
 export async function proxy(request: NextRequest) {
   // 1. Refresh the session first so the refreshed cookies are on the request...
-  const refreshed = supabaseConfigured ? await refreshSession(request) : [];
+  const refreshed =
+    supabaseConfigured && hasAuthCookie(request) ? await refreshSession(request) : [];
 
   // 2. ...then route locales: next-intl copies the (now updated) request headers downstream.
   const { pathname } = request.nextUrl;

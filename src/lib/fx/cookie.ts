@@ -5,7 +5,9 @@ import type { ChosenCurrency } from "./convert";
 import { currencyCookieName } from "./display";
 
 // Spec 0005 AC-20: the display currency cookie, set in one place for the picker and, since spec 0016
-// AC-7, for a tourist's saved currency right after sign in. It holds only a three letter code.
+// AC-7, for a tourist's saved currency right after sign in. It holds only a three letter code. The
+// browser reads it to draw the estimates on cached pages (owner 2026-12-17), so it is not httpOnly: it
+// is a display preference, never a credential.
 
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
@@ -14,7 +16,7 @@ export async function setCurrencyCookie(currency: ChosenCurrency): Promise<void>
     path: "/",
     maxAge: ONE_YEAR_SECONDS,
     sameSite: "lax",
-    httpOnly: true,
+    httpOnly: false,
     secure: isDeployment(),
   });
 }

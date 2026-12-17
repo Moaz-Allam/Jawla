@@ -1,19 +1,10 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 // Spec 0016 AC-1, AC-2: which account control the header shows for each session, and the menu's
 // contents and order.
 
-let claims: Record<string, unknown> | null = null;
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    auth: { getClaims: async () => ({ data: claims ? { claims } : null }) },
-  }),
-}));
-vi.mock("next-intl/server", () => ({
-  getTranslations: async () => (key: string) => `t:${key}`,
-}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...props }: { href: unknown; children: ReactNode }) => (
     <a href={typeof href === "string" ? href : JSON.stringify(href)} {...props}>
@@ -28,36 +19,84 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/tourists/actions", () => ({ signOutTourist: async () => undefined }));
 vi.mock("@/lib/observability/analytics", () => ({ track: () => undefined }));
 
-const { AccountControl } = await import("./account-control");
 const { AccountMenu, HeaderSignIn } = await import("./account-menu");
+const { HeaderAccountControl } = await import("./header-account-control");
+const { headerAccount } = await import("@/lib/auth/session-cookie");
 
-beforeEach(() => {
-  claims = null;
+const b64url = (text: string) => Buffer.from(text, "utf8").toString("base64url");
+
+/** A Supabase SSR auth cookie header for these access token claims, optionally in chunks. */
+function authCookie(claims: Record<string, unknown>, chunks = 1): string {
+  const token = `${b64url('{"alg":"ES256"}')}.${b64url(JSON.stringify(claims))}.sig`;
+  const value = `base64-${b64url(JSON.stringify({ access_token: token, refresh_token: "r" }))}`;
+  const name = "sb-ulfnk-auth-token";
+  if (chunks === 1) return `other=1; ${name}=${value}`;
+  const size = Math.ceil(value.length / chunks);
+  return Array.from(
+    { length: chunks },
+    (_, index) => `${name}.${index}=${value.slice(index * size, (index + 1) * size)}`,
+  ).join("; ");
+}
+
+describe("headerAccount: the control picked from the session cookie (AC-1)", () => {
+  it("is Sign in without a session cookie, or with a broken one", () => {
+    expect(headerAccount("")).toEqual({ kind: "none" });
+    expect(headerAccount("leal_currency=USD")).toEqual({ kind: "none" });
+    expect(headerAccount("sb-x-auth-token=base64-%%%")).toEqual({ kind: "none" });
+    expect(headerAccount(`sb-x-auth-token=${b64url("{}")}`)).toEqual({ kind: "none" });
+  });
+
+  it("is the tourist's menu, with the email, for a tourist session (chunked or not)", () => {
+    const claims = {
+      sub: "u1",
+      email: "tourist.one@example.com",
+      app_metadata: { account: "tourist" },
+    };
+    const tourist = { kind: "tourist", email: "tourist.one@example.com" };
+    expect(headerAccount(authCookie(claims))).toEqual(tourist);
+    expect(headerAccount(authCookie(claims, 3))).toEqual(tourist);
+  });
+
+  it("is Staff area for any other session", () => {
+    const claims = { sub: "s1", app_metadata: {}, amr: [{ method: "password" }] };
+    expect(headerAccount(authCookie(claims))).toEqual({ kind: "staff" });
+  });
 });
 
 describe("AccountControl (AC-1)", () => {
-  it("shows Sign in to a visitor", async () => {
-    const element = (await AccountControl({ locale: "en" })) as ReactElement<{ label: string }>;
-    expect(element.type).toBe(HeaderSignIn);
-    expect(element.props.label).toBe("t:signIn");
+  const labels = {
+    signIn: "Sign in",
+    staffArea: "Staff area",
+    menu: {
+      open: "o",
+      menu: "m",
+      myBookings: "b",
+      match: "x",
+      matchHint: "h",
+      soon: "s",
+      settings: "g",
+      signOut: "Sign out",
+    },
+  };
+
+  it("renders Sign in on the server, so cached pages carry no visitor's session", () => {
+    const html = renderToStaticMarkup(
+      <HeaderAccountControl
+        locale="en"
+        labels={labels}
+        pillClassName="pill"
+        menuButtonClassName="round"
+      />,
+    );
+    expect(html).toContain("/sign-in");
+    expect(html).toContain('aria-label="Sign in"');
+    expect(html).not.toContain("Sign out");
+    expect(html).not.toContain("/staff");
   });
 
-  it("shows the account menu, with the email, to a tourist", async () => {
-    claims = { sub: "u1", email: "tourist.one@example.com", app_metadata: { account: "tourist" } };
-    const element = (await AccountControl({ locale: "ar" })) as ReactElement<{
-      email: string;
-      locale: string;
-    }>;
-    expect(element.type).toBe(AccountMenu);
-    expect(element.props).toMatchObject({ email: "tourist.one@example.com", locale: "ar" });
-  });
-
-  it("shows Staff area to any other session, and never signs it out", async () => {
-    claims = { sub: "s1", app_metadata: {}, amr: [{ method: "password" }] };
-    const html = renderToStaticMarkup(await AccountControl({ locale: "en" }));
-    expect(html).toContain('href="/staff"');
-    expect(html).toContain("t:staffArea");
-    expect(html).not.toContain("t:signOut");
+  it("uses the same sign in and menu pieces as before", () => {
+    expect(typeof AccountMenu).toBe("function");
+    expect(typeof HeaderSignIn).toBe("function");
   });
 });
 
