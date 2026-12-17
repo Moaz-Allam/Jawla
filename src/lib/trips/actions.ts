@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { redirect } from "@/i18n/navigation";
@@ -45,6 +46,7 @@ function field(formData: FormData, name: string): string {
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
   revalidatePath("/portal", "layout");
 }

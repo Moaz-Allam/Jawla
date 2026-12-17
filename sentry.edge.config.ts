@@ -11,14 +11,15 @@ import {
   sentryDataCollection,
   sentryDsn,
   sentryEnvironment,
+  serverTracesSampler,
 } from "./sentry.shared";
 
 Sentry.init({
   dsn: sentryDsn,
   environment: sentryEnvironment,
 
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
+  // Which server requests are traced (sentry.shared.ts): money paths and jobs always, pages sampled.
+  tracesSampler: serverTracesSampler,
 
   dataCollection: sentryDataCollection,
   beforeSend: scrubEvent,

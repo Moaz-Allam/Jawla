@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { EmptyState } from "@/components/discovery/listing-view";
@@ -33,7 +32,6 @@ const SECTION = "mx-auto w-full max-w-page px-4 lg:px-8";
 const TINTS = ["bg-butter", "bg-peach", "bg-blush", "bg-sky"] as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  await connection();
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: "destinations" });
@@ -50,7 +48,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function DestinationsPage({ params }: Props) {
-  await connection();
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);

@@ -754,11 +754,12 @@ select is_empty(
 select is(private.reconcile_tick(), null, 'without Vault entries the recheck does nothing (local and CI stay quiet)');
 select vault.create_secret('https://leal.example/api/cron/reconcile-payments', 'reconcile_url');
 select vault.create_secret('test-cron-secret', 'reconcile_secret');
-select isnt(private.reconcile_tick(), null, 'with both entries it queues one request through pg_net');
+select is(private.reconcile_tick() is not null, private.recheck_has_work(),
+  'with both entries it queues one request through pg_net when there is work (182 covers the work check)');
 select results_eq(
   $$ select schedule, command from cron.job where jobname = 'reconcile-payments' $$,
-  $$ values ('*/10 * * * *', 'select private.reconcile_tick()') $$,
-  'the recheck runs every 10 minutes'
+  $$ values ('7 * * * *', 'select private.reconcile_tick()') $$,
+  'the recheck runs hourly (owner 2026-12-17; the webhook is the primary path)'
 );
 
 select * from finish();

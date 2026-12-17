@@ -1,4 +1,4 @@
-import { RatesNote } from "@/components/fx/price-estimate";
+import { RatesNote } from "@/components/fx/display-currency";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { DisplayHeading, Eyebrow } from "@/components/public/display-heading";
@@ -304,7 +304,7 @@ export async function FeaturedTrips({
         </div>
         {/* Spec 0005 AC-25: the one estimates note on the home page, under the converted card prices. */}
         <div className="w-full">
-          <RatesNote locale={locale} />
+          <RatesNote />
         </div>
       </div>
     </section>

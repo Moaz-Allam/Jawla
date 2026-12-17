@@ -55,7 +55,7 @@ function SignInContent({ label }: { label: string }) {
   );
 }
 
-type MenuLabels = {
+export type MenuLabels = {
   open: string;
   menu: string;
   myBookings: string;

@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactNode, Suspense, useId, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { CloseIcon } from "@/components/ui/icons";
 import type { AppLocale } from "@/i18n/routing";
 import { setDisplayCurrency } from "@/lib/fx/actions";
+import { useDisplayCurrency } from "./display-currency";
 import { ReturnToInput } from "./return-to-input";
 
 // Spec 0016 AC-10: the currency window. A native modal `<dialog>` the size of the viewport less a
@@ -15,29 +17,30 @@ import { ReturnToInput } from "./return-to-input";
 
 export type CurrencyOption = { code: string; name: string };
 
-type Labels = { button: string; title: string; close: string; popular: string; all: string };
+type Labels = { title: string; close: string; popular: string; all: string };
 
 export function CurrencyWindow({
   locale,
-  chosen,
   popular,
   rest,
   labels,
-  trigger,
+  changeLabel,
   triggerClassName,
   children,
 }: {
   locale: AppLocale;
-  chosen: string;
   popular: CurrencyOption[];
   rest: CurrencyOption[];
   labels: Labels;
-  /** What the opening button shows (the code in the header, "Change" on Settings). */
-  trigger: ReactNode;
+  /** "Change" on Settings; null in the header, where the button shows the chosen code. */
+  changeLabel: string | null;
   triggerClassName: string;
-  /** The footer: the estimates note and credit, or the unavailable notice (server rendered). */
+  /** The footer: the estimates note and credit, or the unavailable notice. */
   children: ReactNode;
 }) {
+  // The visitor's choice, read in the browser (the server and first render say EGP).
+  const { chosen, choose } = useDisplayCurrency();
+  const t = useTranslations("fx.window");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -56,12 +59,12 @@ export function CurrencyWindow({
     <>
       <button
         type="button"
-        aria-label={labels.button}
+        aria-label={t("button", { code: chosen })}
         aria-haspopup="dialog"
         onClick={open}
         className={triggerClassName}
       >
-        {trigger}
+        {changeLabel ?? chosen}
       </button>
       <dialog
         ref={dialogRef}
@@ -90,6 +93,13 @@ export function CurrencyWindow({
           </div>
           <form
             action={setDisplayCurrency}
+            onSubmit={(event) => {
+              // Show the new estimates at once; the action stores the cookie and comes back.
+              const submitter = (event.nativeEvent as SubmitEvent).submitter;
+              if (submitter instanceof HTMLButtonElement && submitter.value) {
+                choose(submitter.value);
+              }
+            }}
             className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pt-2 pb-6 md:px-8"
           >
             <input type="hidden" name="locale" value={locale} />

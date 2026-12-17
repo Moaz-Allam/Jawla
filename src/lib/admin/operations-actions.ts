@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { requestRefund } from "@/lib/bookings/payment-flow";
@@ -40,6 +41,7 @@ function field(formData: FormData, name: string): string {
 }
 
 function revalidateOps() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
 }
 

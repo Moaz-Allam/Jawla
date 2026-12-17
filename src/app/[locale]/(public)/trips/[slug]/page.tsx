@@ -4,7 +4,6 @@ import { getImageProps } from "next/image";
 import { RelatedTrips } from "@/components/discovery/related-trips";
 import { PublicFooter } from "@/components/public/public-footer";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { cache } from "react";
@@ -41,7 +40,16 @@ type Props = { params: Promise<{ locale: string; slug: string }> };
 
 // Public trip page (spec 0003 AC-10 to AC-14). Read as `anon` through a client that never sends a
 // session, so RLS shows only published trips of active agencies; anything else is the localized 404.
-// Rendered on every request (`connection()`), so an unpublish is a 404 at once.
+// Cached (owner 2026-12-17, Vercel CPU): each trip page is built on its first visit, then served from
+// the cache and rebuilt at most hourly, and at once when staff change a trip, its photos, departures,
+// or agency (their actions revalidate every customer page), so an unpublish is a 404 at once. Seat
+// counts are never on the page: the date picker fetches them live (`/api/trips/[tripId]/departures`),
+// and holds and payments check them in the database (rule 1).
+
+/** No trip page is built ahead; each is built and cached on its first visit. */
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
 
 const loadPublicTrip = cache(async (slug: string) => {
   if (slug.length > SLUG_MAX || !SLUG_PATTERN.test(slug)) return null;
@@ -49,7 +57,6 @@ const loadPublicTrip = cache(async (slug: string) => {
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  await connection();
   const { locale, slug } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const trip = await loadPublicTrip(slug);
@@ -136,7 +143,6 @@ async function loadTripReviews(
 }
 
 export default async function TripPage({ params }: Props) {
-  await connection();
   const { locale, slug } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
