@@ -29,10 +29,11 @@ import {
   paragraphs,
   sortExtraCosts,
 } from "@/lib/trips/content";
+import { pricedAsCheapestDate } from "@/lib/departures/prices";
 import { formatDepartureTime } from "@/lib/departures/time";
 import { ADULT_AGE, audienceList, childrenAllowed } from "@/lib/trips/audience";
 import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
-import { durationMessage } from "@/lib/trips/format";
+import { durationMessage, formatEgp } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
 import type { ExtraCost } from "@/lib/trips/schemas";
@@ -164,11 +165,18 @@ export async function TripPageView({
   const feesLine = hasMandatoryCosts(trip.extra_costs);
   // Spec 0004 AC-8: with a child price the adult price reads "per adult" and the child line follows.
   // Shared with the comparison page (spec 0008 AC-5).
-  const { price, child: childPrice, perUnitKey } = priceView(trip, locale);
+  // Spec 0024 AC-6: the lowest open date's prices, with "From" while open dates' prices differ;
+  // with no open date, the trip's own.
+  const priced = pricedAsCheapestDate(trip, departures);
+  const fromPrice = priced.from;
+  const { price, child: childPrice, perUnitKey } = priceView(priced.trip, locale);
   const perUnit = t(perUnitKey);
   // Spec 0005 AC-21: the display currency estimate under the adult price, never in the admin preview.
   // Drawn in the browser from the visitor's choice (`display-currency.tsx`), so the page can be cached.
-  const estimatePiasters = preview ? null : trip.price_per_person_piasters;
+  const estimatePiasters = preview ? null : priced.trip.price_per_person_piasters;
+  const fromLabel = fromPrice ? (
+    <span className="pb-1.5 text-small text-ink-muted">{t("price.from")}</span>
+  ) : null;
 
   const costAmount = (cost: ExtraCost) => {
     const message = extraCostMessage(cost, locale);
@@ -185,6 +193,7 @@ export async function TripPageView({
       </p>
       {price ? (
         <p className="flex flex-wrap items-end gap-x-1">
+          {fromLabel}
           <span
             className="font-display text-section font-semibold tracking-display text-ink"
             dir="ltr"
@@ -218,6 +227,11 @@ export async function TripPageView({
       steps={trip.itinerary}
       dayLabel={(day) => t("itinerary.day", { day })}
       emptyLabel={t("itinerary.empty")}
+      optional={{
+        lang: locale,
+        badge: t("itinerary.optional"),
+        price: (amount) => t("itinerary.optionalPrice", { amount: formatEgp(amount, locale) }),
+      }}
     />
   );
 
@@ -407,6 +421,22 @@ export async function TripPageView({
                 <div className="mt-6">{missing("summary")}</div>
               )}
             </div>
+
+            {/* Spec 0025: the agency's highlighted notes, in its order. */}
+            {trip.notes.length > 0 && (
+              <section aria-labelledby="notes-title" className="rounded-card bg-butter p-5 md:p-6">
+                <h2 id="notes-title" className="font-display text-lead font-semibold text-ink">
+                  {t("notes.title")}
+                </h2>
+                <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-body text-ink">
+                  {trip.notes.map((note, index) => (
+                    <li key={index} lang="en" dir="auto">
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section aria-labelledby="itinerary-title" className="flex flex-col gap-5">
               <SectionHeading id="itinerary-title">{t("sections.itinerary")}</SectionHeading>
@@ -726,7 +756,8 @@ export async function TripPageView({
                 tripId: trip.id,
                 initialDepartures: departures,
                 adultPiasters: trip.price_per_person_piasters,
-                childPiasters: childPrice ? trip.child_price_per_person_piasters : null,
+                childPiasters:
+                  trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
                 childMaxAge: childPrice ? trip.child_max_age : null,
                 minAge: trip.min_age,
                 childrenAllowed: childrenAllowed(
@@ -743,6 +774,9 @@ export async function TripPageView({
                 <>
                   {price ? (
                     <p className="flex flex-wrap items-baseline gap-x-1.5">
+                      {fromPrice && (
+                        <span className="text-small text-ink-muted">{t("price.from")}</span>
+                      )}
                       <span className="text-body font-bold text-ink" dir="ltr">
                         {price}
                       </span>

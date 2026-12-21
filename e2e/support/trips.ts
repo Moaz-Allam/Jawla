@@ -76,11 +76,18 @@ export function cairoDate(days: number): string {
 }
 
 /** Adds one departure through the editor's Departures panel (spec 0004 AC-2). */
-export async function addDeparture(page: Page, date: string, seats: number) {
+export async function addDeparture(
+  page: Page,
+  date: string,
+  seats: number,
+  /** Spec 0024: the date's own adult price in whole EGP; left empty it follows the trip. */
+  prices: { adultPriceEgp?: string } = {},
+) {
   const panel = page.getByRole("region", { name: "Departures" });
   await panel.getByLabel("Date 1", { exact: true }).fill(date);
   await panel.getByLabel("Departure time (Egypt time)").fill("07:00");
   await panel.getByLabel("Seats per departure").fill(String(seats));
+  await panel.getByLabel("Price per adult (EGP, optional)").fill(prices.adultPriceEgp ?? "");
   await panel.getByRole("button", { name: "Add departures" }).click();
   await expect(panel.getByRole("status").filter({ hasText: "1 departure added." })).toBeVisible();
 }

@@ -84,7 +84,7 @@ select is(
     'trips.duration_hours', 'trips.duration_nights', 'trips.extra_costs', 'trips.first_published_at', 'trips.id',
     'trips.incl_accommodation', 'trips.incl_entry_tickets', 'trips.incl_equipment', 'trips.incl_guide',
     'trips.incl_meals', 'trips.incl_transport', 'trips.included_other', 'trips.is_featured', 'trips.itinerary',
-    'trips.meeting_point_map_url', 'trips.min_age', 'trips.not_included_other', 'trips.pickup_area', 'trips.pickup_instructions',
+    'trips.meeting_point_map_url', 'trips.min_age', 'trips.not_included_other', 'trips.notes', 'trips.pickup_area', 'trips.pickup_instructions',
     'trips.price_per_person_piasters', 'trips.published_at', 'trips.slug', 'trips.status', 'trips.summary', 'trips.summary_ar',
     'trips.title', 'trips.title_ar', 'trips.transport_at_destination', 'trips.transport_to_destination',
     'trips.updated_at'

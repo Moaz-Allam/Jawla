@@ -81,8 +81,8 @@ select ok(not has_table_privilege('anon', 'public.departures', 'select'), 'anon 
 select ok(not has_table_privilege('anon', 'public.departures', 'insert'), 'anon cannot insert departures');
 select ok(not has_table_privilege('authenticated', 'public.departures', 'delete'), 'nobody may delete departures');
 select ok(has_function_privilege('anon', 'api.trip_departures(uuid, integer)', 'execute'), 'anon may read public departures through the function');
-select ok(not has_function_privilege('anon', 'public.create_departures(uuid, date[], time, integer)', 'execute'), 'anon cannot create departures');
-select ok(not has_function_privilege('anon', 'public.update_departure(uuid, date, time, integer)', 'execute'), 'anon cannot update departures');
+select ok(not has_function_privilege('anon', 'public.create_departures(uuid, date[], time, integer, integer, integer)', 'execute'), 'anon cannot create departures');
+select ok(not has_function_privilege('anon', 'public.update_departure(uuid, date, time, integer, integer, integer)', 'execute'), 'anon cannot update departures');
 select ok(not has_function_privilege('anon', 'api.admin_trip_departures(uuid)', 'execute'), 'anon cannot read the admin seat view');
 select ok(not has_function_privilege('authenticated', 'private.departure_seat_counts(uuid)', 'execute'), 'nobody calls the seat counter directly');
 select ok(not has_function_privilege('authenticated', 'private.guard_departures()', 'execute'), 'nobody calls the departures guard directly');

@@ -23,6 +23,9 @@ export type AdminDeparture = {
   available: number;
   departed: boolean;
   cancelledAt: string | null;
+  /** Spec 0024: the date's own prices in piasters; null follows the trip's price. */
+  adultPricePiasters: number | null;
+  childPricePiasters: number | null;
 };
 
 /** AC-6: every departure of a trip with its seat counts, for the admin's own session. */
@@ -44,10 +47,19 @@ export async function adminTripDepartures(
     available: row.available_seats,
     departed: row.departed,
     cancelledAt: row.cancelled_at,
+    adultPricePiasters: row.adult_price_piasters,
+    childPricePiasters: row.child_price_piasters,
   }));
 }
 
-export type PublicDeparture = { id: string; departsAt: string; available: number };
+/** Spec 0024: each date carries the prices it sells at (its own, else the trip's), in piasters. */
+export type PublicDeparture = {
+  id: string;
+  departsAt: string;
+  available: number;
+  adultPiasters: number;
+  childPiasters: number;
+};
 
 /**
  * AC-7: what the public trip page shows, read as an anonymous visitor: scheduled departures of a
@@ -62,5 +74,7 @@ export async function publicTripDepartures(tripId: string): Promise<PublicDepart
     id: row.id,
     departsAt: row.departs_at,
     available: row.available_seats,
+    adultPiasters: row.adult_price_piasters,
+    childPiasters: row.child_price_piasters,
   }));
 }

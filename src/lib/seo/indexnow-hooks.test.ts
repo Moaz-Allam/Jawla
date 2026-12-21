@@ -87,6 +87,7 @@ const editorInput: UpdateTripInput = {
   },
   includedOther: [],
   notIncludedOther: [],
+  notes: [],
   itinerary: [],
   extraCosts: [],
   pickupArea: "Lighthouse",

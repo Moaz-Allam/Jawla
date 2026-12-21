@@ -158,6 +158,16 @@ describe("startCheckout", () => {
     expect(rpc).toHaveBeenCalledWith("checkout_create_hold", expect.anything());
   });
 
+  it("tries the hold once more when a price edit raced it (spec 0024), and only once", async () => {
+    rpcAnswers.consume_rate_limit = { data: 0 };
+    rpcAnswers.checkout_create_hold = {
+      error: { code: "P0001", message: "invalid_snapshot" },
+    };
+    await expect(startCheckout(reserve)).rejects.toThrow("startCheckout failed (P0001)");
+    const holds = rpc.mock.calls.filter(([name]) => name === "checkout_create_hold");
+    expect(holds).toHaveLength(2);
+  });
+
   it("refuses a failed bot check before touching the database (AC-11)", async () => {
     verifyTurnstile.mockResolvedValue(false);
     expect(await startCheckout(reserve)).toEqual({ ok: false, code: "bot_check_failed" });
