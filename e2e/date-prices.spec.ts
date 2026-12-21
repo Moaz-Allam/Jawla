@@ -39,7 +39,7 @@ test("an agency's date with its own price sells at that price (spec 0024)", asyn
   await expect(portal.getByRole("button", { name: "Save changes" })).toBeEnabled();
   const notes = portal.getByRole("group", { name: "Notes" });
   await notes.getByRole("button", { name: "Add item" }).click();
-  await notes.getByLabel("Item 1").fill("Bring a passport copy");
+  await notes.getByRole("textbox", { name: "Item 1" }).fill("Bring a passport copy");
   const itinerary = portal.getByRole("region", { name: "Itinerary" });
   await itinerary.getByRole("button", { name: "Add step" }).click();
   await itinerary.getByLabel("Title", { exact: true }).fill("Kayaking on the Nile");
