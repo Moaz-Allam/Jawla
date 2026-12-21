@@ -43,7 +43,7 @@ test("admin adds a destination with an image and features a trip; tourists find 
 
   // Admin: a featured trip in that destination with one open date of 3 seats (AC-10, AC-3).
   const trip = await createDraft(page, agency.name, "discovery");
-  await page.getByLabel("Destination").selectOption({ label: destinationName });
+  await page.getByLabel("Destination", { exact: true }).selectOption({ label: destinationName });
   await page.getByLabel("Featured on the home page").check();
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(5), 3);

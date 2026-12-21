@@ -14,7 +14,7 @@ export async function createDraft(page: Page, agencyName: string, label: string)
   await page.goto("/admin/trips/new");
   await expect(page.getByRole("button", { name: "Create draft" })).toBeEnabled();
   await page.getByLabel("Agency").selectOption({ label: agencyName });
-  await page.getByLabel("Destination").selectOption({ label: "Dahab" });
+  await page.getByLabel("Destination", { exact: true }).selectOption({ label: "Dahab" });
   await page.getByLabel("Trip title").fill(title);
   const slug = `e2e-${label}-trip-${id}`;
   await expect(page.getByLabel("Web address")).toHaveValue(slug);
