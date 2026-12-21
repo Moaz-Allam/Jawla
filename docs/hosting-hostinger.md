@@ -33,6 +33,10 @@ after 15 minutes; Node 18, 20, 22, 24. Hostinger applies `output: "standalone"` 
 4. Environment variables (copy each value from Vercel → Project jawla → Settings → Environment
    Variables → Production; never paste them in chat):
    - New for Hostinger: `DEPLOY_ENV=production`, `SITE_HOST=leal.world`, `HOSTNAME=0.0.0.0`
+   - Build thread limits (Hostinger counts every thread against 120 processes; the first build
+     on 2026-12-21 stopped mid compile at the 15 minute limit): `TOKIO_WORKER_THREADS=4`,
+     `RAYON_NUM_THREADS=4`, `NEXT_BUILD_CPUS=2`, `UV_THREADPOOL_SIZE=4`. The `prebuild` line
+     `[build-info]` in the build log shows the builder's cores, memory and process limit
    - Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`
    - Payments: `PAYMENT_PROVIDER=xpay`, `XPAY_SECRET_KEY`, `XPAY_WEBHOOK_SECRET`, and `XPAY_API_BASE`
      only if Vercel has it

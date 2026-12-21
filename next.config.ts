@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_DEPLOY_ENV: process.env.DEPLOY_ENV ?? "",
     NEXT_PUBLIC_HOSTING: process.env.VERCEL ? "vercel" : "node",
   },
+  // Build workers for static pages: Next starts one per core it sees. Hostinger's builder counts
+  // every thread against a 120 process limit, so there NEXT_BUILD_CPUS caps them; unset elsewhere
+  // (Vercel keeps Next's default).
+  ...(process.env.NEXT_BUILD_CPUS
+    ? { experimental: { cpus: Math.max(1, Number(process.env.NEXT_BUILD_CPUS) || 1) } }
+    : {}),
   // Trip photos: resized from the public `media` bucket only (spec 0003 AC-17).
   images: mediaImagesConfig(process.env.NEXT_PUBLIC_SUPABASE_URL),
   // A full Content Security Policy and hardening headers on every response (security review 02a
