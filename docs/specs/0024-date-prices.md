@@ -1,9 +1,9 @@
 # 0024. A price per date
 
 **Date**: 2026-12-21
-**Status**: In Progress (owner, 2026-12-21: "I wanna add the option for agency to add a price per date
+**Status**: Accepted, merged 2026-12-21 (PR #63, CI green) (owner, 2026-12-21: "I wanna add the option for agency to add a price per date
 so different dates can have different prices", then the four answers below)
-**Branch**: `claude/adoring-lovelace-h6b4yj`
+**Branch**: `claude/date-prices-179788307423810` (PR #63)
 **Amends**: [spec 0004](0004-departures-holds-payment/) (departures, the hold's price snapshot),
 [spec 0005](0005-discovery-pages-and-currency/) (card price, price filter and sort), [spec 0008](0008-trip-comparison/)
 (the price row), [spec 0018](0018-seo-search-visibility.md) (the trip offer)
@@ -94,10 +94,13 @@ Fresh slice and security reviews found no critical issue. Fixed: a separate `no_
 (the date editor's `invalid_child_price` text did not fit the database refusal), child prices cleared
 with the trip's, a child price that differs between dates at one adult price reads as "From", chips
 priced from open dates only, one retry of a raced hold, pgTAP for cross agency writes and a draft trip's
-range, an e2e run by the agency in its portal with a hold at the date's price. Left for the owner: the
-cached trip page and cards read "From" from open dates, so a sold out cheapest date can show its price
-for up to the cache hour (the picker reads live dates on open, and the checkout charges the date's own
-price).
+range, an e2e run by the agency in its portal with a hold at the date's price. Owner decision
+2026-12-21 (kept as built): the cached trip page and cards read "From" from open dates, so a sold out
+cheapest date can show its price for up to the cache hour (the picker reads live dates on open, and the
+checkout charges the date's own price); not "all upcoming dates" (a sold out price could show for days)
+and not a refresh on every booking (Vercel CPU). Found at merge: Vercel builds a pull request, and
+`main` right after a merge, against the production database before the migration is applied, so the
+listing falls back to trip prices while `api.trip_price_ranges` is missing (PGRST202, alerted).
 
 ## Out of scope
 

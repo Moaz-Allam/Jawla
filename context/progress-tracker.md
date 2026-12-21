@@ -1086,7 +1086,8 @@ in `project-overview.md` §6).*
   page's seats, so a date sold out since the page was built did not say so; it now reads live seats
   once on open (one small API call per trip page view; holds always checked the database).
 - **2026-12-21, spec 0024 (a price per date) and spec 0025 (optional activities and notes)** (one
-  branch, `claude/adoring-lovelace-h6b4yj`; not merged yet). 0024: a date may carry its own adult and
+  branch, merged 2026-12-21 in PR #63, CI green, after fresh slice and security reviews and their
+  fixes; both migrations live with the merge). 0024: a date may carry its own adult and
   child price (Departures panel, admin and portal); a date without one follows the trip price,
   including later changes; bookings keep the prices they were held at; cards, the price filter and
   sort, the trip page, Compare, and the JSON-LD offer use the lowest open date's price with "From"
@@ -1098,7 +1099,8 @@ in `project-overview.md` §6).*
   to 5 highlighted notes ("Good to know"). Migration `optional_activities_and_notes`. Both
   migrations go live with the merge. Checked locally: pgTAP (new 184, 185), unit tests, typecheck,
   lint, and the trip page, card, and offer in a browser against the local database; the e2e
-  `date-prices.spec.ts` (needs a staff sign in) runs on CI only.
+  `date-prices.spec.ts` (needs a staff sign in) passed on CI. Owner 2026-12-21: "From" stays on open
+  dates (a sold out cheapest date may show for up to the cache hour; checkout charges the real price).
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

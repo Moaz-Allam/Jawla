@@ -1,10 +1,10 @@
 # 0025. Optional activities and trip notes
 
 **Date**: 2026-12-21
-**Status**: In Progress (owner, 2026-12-21: "also optional notes like the image provided for example",
+**Status**: Accepted, merged 2026-12-21 (PR #63, CI green) (owner, 2026-12-21: "also optional notes like the image provided for example",
 with a screenshot of another site's itinerary: "Kayaking on the Nile (Optional) - 350 EGP", "Abu Simbel
 visit (Optional) - 2000EGP", and highlighted boxes such as "single room extra supplement 3.5k egp")
-**Branch**: `claude/adoring-lovelace-h6b4yj` (with spec 0024)
+**Branch**: `claude/date-prices-179788307423810` (PR #63, with spec 0024)
 **Amends**: [spec 0003](0003-trips-media-publishing/) (the itinerary, the editor),
 [spec 0008](0008-trip-comparison/) (the activities row)
 
