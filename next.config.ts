@@ -7,6 +7,12 @@ import { securityHeaders } from "./src/lib/security/headers";
 const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
+  // The browser bundle's Sentry environment and host tag (sentry.shared.ts): Vercel builds read
+  // NEXT_PUBLIC_VERCEL_ENV; a plain Node host (Hostinger) sets DEPLOY_ENV (owner 2026-12-21).
+  env: {
+    NEXT_PUBLIC_DEPLOY_ENV: process.env.DEPLOY_ENV ?? "",
+    NEXT_PUBLIC_HOSTING: process.env.VERCEL ? "vercel" : "node",
+  },
   // Trip photos: resized from the public `media` bucket only (spec 0003 AC-17).
   images: mediaImagesConfig(process.env.NEXT_PUBLIC_SUPABASE_URL),
   // A full Content Security Policy and hardening headers on every response (security review 02a

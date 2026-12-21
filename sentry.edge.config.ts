@@ -11,12 +11,14 @@ import {
   sentryDataCollection,
   sentryDsn,
   sentryEnvironment,
+  sentryHosting,
   serverTracesSampler,
 } from "./sentry.shared";
 
 Sentry.init({
   dsn: sentryDsn,
   environment: sentryEnvironment,
+  initialScope: { tags: { hosting: sentryHosting } },
 
   // Which server requests are traced (sentry.shared.ts): money paths and jobs always, pages sampled.
   tracesSampler: serverTracesSampler,

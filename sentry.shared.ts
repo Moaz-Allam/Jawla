@@ -6,8 +6,18 @@ import { SENSITIVE_PARAMS, stripSensitiveParams } from "./src/lib/observability/
 
 export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
+// Vercel's environment name, else the plain Node host's (Hostinger: DEPLOY_ENV, inlined into the
+// browser bundle as NEXT_PUBLIC_DEPLOY_ENV by next.config.ts), else NODE_ENV.
 export const sentryEnvironment =
-  process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? process.env.NODE_ENV;
+  process.env.NEXT_PUBLIC_VERCEL_ENV ??
+  process.env.VERCEL_ENV ??
+  (process.env.NEXT_PUBLIC_DEPLOY_ENV || undefined) ??
+  process.env.DEPLOY_ENV ??
+  process.env.NODE_ENV;
+
+// Which host served the event ("vercel" or "node"), so the two hosts can be told apart in Sentry
+// while both run (owner 2026-12-21: Hostinger main, Vercel standby).
+export const sentryHosting = process.env.NEXT_PUBLIC_HOSTING || "node";
 
 // Messages that are never the app's own errors, so Sentry drops them (client `ignoreErrors`).
 // Sentry JAWLA-3: Turbopack's development hot reload client rejects when it reloads a CSS chunk

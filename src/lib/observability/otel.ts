@@ -22,7 +22,9 @@ export function initLogProvider(): void {
   holder[KEY] = new LoggerProvider({
     resource: resourceFromAttributes({
       "service.name": "leal-web",
-      "deployment.environment": process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "unknown",
+      "deployment.environment":
+        process.env.VERCEL_ENV ?? process.env.DEPLOY_ENV ?? process.env.NODE_ENV ?? "unknown",
+      "deployment.hosting": process.env.VERCEL ? "vercel" : "node",
     }),
     // Batched, then flushed after each request (logger.ts) so serverless freeze doesn't drop logs.
     processors: [new BatchLogRecordProcessor({ exporter, scheduledDelayMillis: 1000 })],

@@ -1,5 +1,5 @@
 import "server-only";
-import { appOrigin, isDeployment } from "@/lib/site";
+import { appOrigin, isDeployment, productionHost } from "@/lib/site";
 
 // Cloudflare Turnstile for Reserve Now (spec 0004 AC-11): the browser runs the managed widget, the
 // server checks the token with siteverify before anything touches inventory. Fails closed: a missing,
@@ -49,7 +49,8 @@ function secretKey(env: Env): string {
 export function allowedHostnames(env: Env = process.env): Set<string> {
   if (!isDeployment(env)) return new Set(["localhost", "127.0.0.1"]);
   const hosts = new Set([new URL(appOrigin(env)).hostname]);
-  if (env.VERCEL_PROJECT_PRODUCTION_URL) hosts.add(env.VERCEL_PROJECT_PRODUCTION_URL);
+  const production = productionHost(env);
+  if (production) hosts.add(production);
   return hosts;
 }
 
