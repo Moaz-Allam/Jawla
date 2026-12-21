@@ -9,6 +9,7 @@ import {
   type DisplayCurrency,
   formatUnits,
   parseChosenCurrency,
+  ratesFresh,
 } from "@/lib/fx/convert";
 import { parseCookieHeader } from "@/lib/auth/session-cookie";
 import { localeTag } from "@/lib/trips/format";
@@ -85,7 +86,10 @@ export function useDisplayCurrency(): ClientDisplay {
     (): ChosenCurrency => "EGP",
   );
   const rates = context?.rates ?? {};
-  const rate = chosen === "EGP" ? undefined : rates[chosen];
+  // AC-23 on a cached page: the rates it carries were fresh when it was built, and one that has
+  // since passed the age limit is dropped here too (the server drops it at the next rebuild).
+  const carried = chosen === "EGP" ? undefined : rates[chosen];
+  const rate = carried && ratesFresh(carried.updatedAt) ? carried : undefined;
   const estimate = rate
     ? {
         currency: chosen as DisplayCurrency,

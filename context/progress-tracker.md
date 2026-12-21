@@ -1056,7 +1056,7 @@ in `project-overview.md` §6).*
   (`sentryIgnoreErrors` in `sentry.shared.ts`). JAWLA-N and JAWLA-P (`reserveButton is not
   defined`): an unsaved local edit from 2026-12-05, already gone from the tree. PR #48 merged
   2026-12-12 (CI green, no migration); all four issues resolved in Sentry.
-- **2026-12-21, owner feedback round** (11 items, no spec, branch `claude/adoring-lovelace-h6b4yj`):
+- **2026-12-21, owner feedback round** (11 items, no spec; merged 2026-12-21 in PR #60):
   the draft and legal review notes are gone from Terms and Privacy (with the "confirm before
   publication" sentences that went with them); a new page `/cancellation-policy` (Cancellation and
   Refund Policy) repeats Terms sections 16, 17, 18, 20, and 21 word for word, linked from every
@@ -1074,7 +1074,17 @@ in `project-overview.md` §6).*
   point"); the editor's new fields have Arabic labels (the rest of the editor still falls back to
   English). Owner answers: the map stays a pasted link (no place picker, no Maps key); any Google
   Maps link is accepted, risk accepted for the pilot that a place page shows the agency's phone
-  (admins remove a bad link); merge after CI is green.
+  (admins remove a bad link); merge after CI is green. Live read only checks on `leal.world` after
+  the merge passed (legal pages, footer link, hero, suggestions, Arabic search, picker across a
+  language switch, transport section, compare rows, Arabic plurals). The e2e run on `main` then
+  failed 3 tests, fixed on the same branch: the editor's "Destination" label now also matches the
+  two transport fields (exact match), the Arabic checkout step starts from the 2 adults kept from
+  English, and the stale rates check rebuilds the cached trip page with a staff change (the old pass
+  relied on the other worker's timing). The browser also drops a carried rate past the 3 day limit,
+  so a cached page never shows one (AC-23). The follow up's own run found two more: the hero search
+  is now a combobox (the test looked for a searchbox), and the date picker started from the cached
+  page's seats, so a date sold out since the page was built did not say so; it now reads live seats
+  once on open (one small API call per trip page view; holds always checked the database).
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

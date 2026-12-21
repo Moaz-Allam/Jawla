@@ -108,7 +108,11 @@ export function DeparturePicker({
     }
   }, [live, tripId]);
 
+  // The trip page is cached (owner 2026-12-17), so the dates it carries may be up to an hour old:
+  // read live seats once on open, so a date that sold out since says so (spec 0004 AC-7).
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the fetch answers, from outside React (the seats API)
+    void refresh();
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
