@@ -136,8 +136,8 @@ test("a tourist picks trips, the fourth replaces the oldest, compares, removes o
   await expect(cell(page, "Meals", 0)).toHaveText("Included");
   await expect(cell(page, "Accommodation", 2)).toHaveText("Included");
   await expect(cell(page, "Main activities", 0)).toHaveText("Not stated");
-  await expect(cell(page, "Pickup", 0)).toHaveText("Asala");
-  await expect(cell(page, "Pickup", 1)).toHaveText("Desert camp");
+  await expect(cell(page, "Meeting point", 0)).toHaveText("Asala");
+  await expect(cell(page, "Meeting point", 1)).toHaveText("Desert camp");
   await expect(cell(page, "Key inclusions", 0)).toContainText("Transport");
   await expect(cell(page, "Cancellation policy", 0)).toContainText("Free cancellation until");
   // Spec 0019 AC-6: dates and times only, never a seat count, and no "Current availability" row.

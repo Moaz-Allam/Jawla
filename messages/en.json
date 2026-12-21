@@ -2374,11 +2374,13 @@
       "meals": "Meals",
       "accommodation": "Accommodation",
       "activities": "Main activities",
-      "pickup": "Pickup",
+      "pickup": "Meeting point",
       "inclusions": "Key inclusions",
       "cancellation": "Cancellation policy",
       "dates": "Available dates",
-      "rating": "Rating"
+      "rating": "Rating",
+      "departure": "Departure location",
+      "audience": "Suitable for"
     },
     "included": "Included",
     "notIncluded": "Not included",
