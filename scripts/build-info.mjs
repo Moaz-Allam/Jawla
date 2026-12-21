@@ -15,9 +15,19 @@ try {
 } catch {
   // Not Linux: nothing to read.
 }
+// The cgroup limits are what the builder really gets: a container can see every core of the host
+// while its quota allows only a few.
+const cgroup = (file) => {
+  try {
+    return readFileSync(`/sys/fs/cgroup/${file}`, "utf8").trim().replace(/\s+/g, " ");
+  } catch {
+    return "unknown";
+  }
+};
 const set = (name) => (process.env[name] ? process.env[name] : "unset");
 console.log(
   `[build-info] cores=${availableParallelism()} memory=${gb(totalmem())} free=${gb(freemem())} ` +
-    `node=${process.version} ${processLimit} TOKIO_WORKER_THREADS=${set("TOKIO_WORKER_THREADS")} ` +
+    `node=${process.version} ${processLimit} cpu.max=${cgroup("cpu.max")} ` +
+    `memory.max=${cgroup("memory.max")} pids.max=${cgroup("pids.max")} TOKIO_WORKER_THREADS=${set("TOKIO_WORKER_THREADS")} ` +
     `RAYON_NUM_THREADS=${set("RAYON_NUM_THREADS")} NEXT_BUILD_CPUS=${set("NEXT_BUILD_CPUS")}`,
 );
