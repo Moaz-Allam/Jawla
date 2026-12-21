@@ -94,8 +94,11 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
   // Brief test 3 in Arabic: hold 3 more, let the 10 minutes pass, and the 3 seats come back.
   const datesAr = await openTripDates(visitor, trip.slug, "ar");
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
+  // Owner 2026-12-21: the language switch keeps the 2 adults chosen in English; one more makes 3.
+  await expect(visitor.getByRole("group", { name: "البالغون" }).locator("output")).toHaveText(
+    /^[2٢]$/,
+  );
   await dateButtons(datesAr).first().click();
-  await visitor.getByRole("button", { name: "زيادة البالغون" }).click();
   await visitor.getByRole("button", { name: "زيادة البالغون" }).click();
   const reserveAr = visitor.locator("#dates").getByRole("button", { name: "احجز الآن" });
   await expect(reserveAr).toBeEnabled({ timeout: 20_000 });

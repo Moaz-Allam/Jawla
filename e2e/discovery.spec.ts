@@ -43,7 +43,7 @@ test("admin adds a destination with an image and features a trip; tourists find 
 
   // Admin: a featured trip in that destination with one open date of 3 seats (AC-10, AC-3).
   const trip = await createDraft(page, agency.name, "discovery");
-  await page.getByLabel("Destination").selectOption({ label: destinationName });
+  await page.getByLabel("Destination", { exact: true }).selectOption({ label: destinationName });
   await page.getByLabel("Featured on the home page").check();
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(5), 3);
@@ -70,7 +70,7 @@ test("admin adds a destination with an image and features a trip; tourists find 
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
   // Search from the hero (AC-4): one match, the card's facts, and the page is not indexed (AC-15).
-  await visitor.getByRole("searchbox", { name: "Where do you want to go?" }).fill(trip.title);
+  await visitor.getByRole("combobox", { name: "Where do you want to go?" }).fill(trip.title);
   await visitor.getByRole("button", { name: "Search", exact: true }).click();
   await expect(visitor).toHaveURL(/\/trips\?q=/);
   await expect(visitor.getByText("1 trip", { exact: true })).toBeVisible();
