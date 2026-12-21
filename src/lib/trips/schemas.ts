@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { slugSchema } from "@/lib/admin/schemas";
 import { platform } from "@/config/platform";
+import {
+  AUDIENCE_VALUES,
+  childrenAllowed,
+  isMapUrl,
+  MIN_AGE_HIGHEST,
+  MIN_AGE_LOWEST,
+} from "./audience";
 
 // Trip inputs (spec 0003 AC-2, AC-3, AC-5, AC-6). Each issue message is the action's result code.
 // The database enforces the same rules (check constraints, guard triggers); element shapes inside
@@ -19,6 +26,8 @@ export const EXTRA_COSTS_MAX = 15;
 export const EXTRA_COST_LABEL_MAX = 100;
 export const PICKUP_AREA_MAX = 120;
 export const PICKUP_INSTRUCTIONS_MAX = 1000;
+export const DEPARTURE_LOCATION_MAX = 120;
+export const TRANSPORT_TEXT_MAX = 500;
 export const DURATION_DAYS_MAX = 30;
 export const CAPTION_MAX = 160;
 export const CHILD_AGE_MAX = 17;
@@ -114,6 +123,34 @@ const optionalChildAge = z
     }
     return age;
   });
+
+/** Owner 2026-12-21: the youngest age allowed, a whole number 1 to 99; empty → null. */
+const optionalMinAge = z
+  .union([z.string(), z.number(), z.null()], { message: "invalid_min_age" })
+  .optional()
+  .transform((value, context) => {
+    if (value === null || value === undefined) return null;
+    const text = typeof value === "string" ? value.trim() : null;
+    if (text === "") return null;
+    const age = text === null ? (value as number) : Number(text);
+    if (!Number.isInteger(age) || age < MIN_AGE_LOWEST || age > MIN_AGE_HIGHEST) {
+      context.addIssue({ code: "custom", message: "invalid_min_age" });
+      return z.NEVER;
+    }
+    return age;
+  });
+
+/** Owner 2026-12-21: a Google Maps link for the meeting point; empty → null. */
+const optionalMapUrl = z
+  .string("invalid_map_url")
+  .transform((value) => value.trim())
+  .refine((value) => value === "" || isMapUrl(value), "invalid_map_url")
+  .transform((value) => (value === "" ? null : value));
+
+/** Owner 2026-12-21: who the trip suits, each value once, in the fixed order. */
+const audienceSchema = z
+  .array(z.enum(AUDIENCE_VALUES, { message: "invalid_audience" }), "invalid_audience")
+  .transform((values) => AUDIENCE_VALUES.filter((value) => values.includes(value)));
 
 export const tripTitleSchema = requiredText(TITLE_MAX, "invalid_title");
 
@@ -272,6 +309,13 @@ export const updateTripSchema = z
       .max(EXTRA_COSTS_MAX, "invalid_extra_costs"),
     pickupArea: optionalText(PICKUP_AREA_MAX, "invalid_pickup_area"),
     pickupInstructions: optionalText(PICKUP_INSTRUCTIONS_MAX, "invalid_pickup_instructions"),
+    // Owner 2026-12-21: transport details, the meeting point's map link, and who the trip suits.
+    departureLocation: optionalText(DEPARTURE_LOCATION_MAX, "invalid_departure_location"),
+    transportToDestination: optionalText(TRANSPORT_TEXT_MAX, "invalid_transport_to_destination"),
+    transportAtDestination: optionalText(TRANSPORT_TEXT_MAX, "invalid_transport_at_destination"),
+    meetingPointMapUrl: optionalMapUrl,
+    audience: audienceSchema,
+    minAge: optionalMinAge,
     // Spec 0005 AC-10: featured on the home page; changes order and the card mark only.
     isFeatured: z.boolean("invalid_input"),
     // Owner 2026-12-11: no seat cap on any departure of this trip (seats sold are still counted).
@@ -287,6 +331,10 @@ export const updateTripSchema = z
       input.childPriceEgp > input.pricePerPersonEgp
     ) {
       context.addIssue({ code: "custom", message: "child_price_above_adult" });
+    }
+    // Owner 2026-12-21: a child price no child could ever pay is a mistake, not a choice.
+    if (input.childMaxAge !== null && !childrenAllowed(input.minAge, input.childMaxAge)) {
+      context.addIssue({ code: "custom", message: "min_age_above_child_age" });
     }
   })
   .transform((input) => ({
@@ -318,6 +366,12 @@ export const updateTripSchema = z
       extra_costs: input.extraCosts,
       pickup_area: input.pickupArea,
       pickup_instructions: input.pickupInstructions,
+      departure_location: input.departureLocation,
+      transport_to_destination: input.transportToDestination,
+      transport_at_destination: input.transportAtDestination,
+      meeting_point_map_url: input.meetingPointMapUrl,
+      audience: input.audience,
+      min_age: input.minAge,
       is_featured: input.isFeatured,
       unlimited_seats: input.unlimitedSeats,
     },

@@ -12,6 +12,7 @@ import { startCheckout } from "@/lib/bookings/actions";
 import { type ReserveError, reserveErrorMessage } from "@/lib/bookings/messages";
 import { bookingTotal, childUnitPiasters } from "@/lib/bookings/pricing";
 import { DATES_SHOWN_FIRST } from "@/lib/departures/booking-bar";
+import { readPickerChoice, savePickerChoice } from "@/lib/departures/picker-memory";
 import { maxTravelers, seatState } from "@/lib/departures/seats";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { anonymousId, track } from "@/lib/observability/analytics";
@@ -42,6 +43,9 @@ type Props = {
   adultPiasters: number | null;
   childPiasters: number | null;
   childMaxAge: number | null;
+  /** Owner 2026-12-21: the trip's minimum age; without any child age the children row is gone. */
+  minAge?: number | null;
+  childrenAllowed?: boolean;
   /** Mandatory fees paid on site: English label and the formatted amount with its unit. */
   fees: { label: string; amount: string }[];
   /** False in the admin preview: no fetching, the numbers stay as rendered. */
@@ -64,6 +68,8 @@ export function DeparturePicker({
   adultPiasters,
   childPiasters,
   childMaxAge,
+  minAge = null,
+  childrenAllowed = true,
   fees,
   live,
   checkout,
@@ -112,6 +118,30 @@ export function DeparturePicker({
       request.current?.abort();
     };
   }, [refresh]);
+
+  // Owner 2026-12-21: the date and travelers chosen before a language switch or a reload come back
+  // (this tab only). Read after the first render so the server's page and the browser's match.
+  const restored = useRef(!live);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const choice = readPickerChoice(tripId);
+    if (!choice) return;
+    const index = initialDepartures.findIndex((departure) => departure.id === choice.departureId);
+    /* eslint-disable react-hooks/set-state-in-effect -- a one time restore from sessionStorage, which the server render cannot read */
+    if (index >= 0) {
+      setSelectedId(choice.departureId);
+      if (index >= DATES_SHOWN_FIRST) setShowAll(true);
+    }
+    setAdults(choice.adults);
+    setChildren(childrenAllowed ? choice.children : 0);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [tripId, initialDepartures, childrenAllowed]);
+
+  useEffect(() => {
+    if (!restored.current || !live) return;
+    savePickerChoice(tripId, { departureId: selectedId, adults, children });
+  }, [live, tripId, selectedId, adults, children]);
 
   const selected = departures.find((departure) => departure.id === selectedId) ?? null;
   // The chosen date vanished or sold out after a refresh.
@@ -288,18 +318,26 @@ export function DeparturePicker({
           increaseLabel={t("more", { type: adultsLabel })}
           onChange={(value) => change(setAdults, value)}
         />
-        <Stepper
-          id="children"
-          label={childrenLabel}
-          hint={childHint}
-          value={children}
-          locale={locale}
-          canDecrease={children > 0}
-          canIncrease={!atLimit}
-          decreaseLabel={t("fewer", { type: childrenLabel })}
-          increaseLabel={t("more", { type: childrenLabel })}
-          onChange={(value) => change(setChildren, value)}
-        />
+        {childrenAllowed ? (
+          <Stepper
+            id="children"
+            label={childrenLabel}
+            hint={childHint}
+            value={children}
+            locale={locale}
+            canDecrease={children > 0}
+            canIncrease={!atLimit}
+            decreaseLabel={t("fewer", { type: childrenLabel })}
+            increaseLabel={t("more", { type: childrenLabel })}
+            onChange={(value) => change(setChildren, value)}
+          />
+        ) : (
+          minAge !== null && (
+            <p className="text-small text-ink-muted">
+              {t("childrenNotAllowed", { age: formatNumber(minAge, locale) })}
+            </p>
+          )
+        )}
         {atLimit && (
           <p
             role="status"
@@ -382,7 +420,10 @@ export function DeparturePicker({
               ? t("pickDate")
               : token === "" && !pending
                 ? t("checkingBrowser")
-                : t("holdHint", { minutes: formatNumber(platform.holdTtlMinutes, locale) })}
+                : t("holdHint", {
+                    count: platform.holdTtlMinutes,
+                    minutes: formatNumber(platform.holdTtlMinutes, locale),
+                  })}
         </p>
       </div>
     </div>

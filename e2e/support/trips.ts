@@ -42,7 +42,7 @@ export async function completeAndPublish(page: Page) {
   await page.locator('label:has(input[name="durationMode"][value="hours"])').click();
   await expect(page.getByRole("radio", { name: "Hours" })).toBeChecked();
   await page.getByRole("spinbutton", { name: "Hours" }).fill("8");
-  await page.getByLabel("Pickup area").fill("Dahab Lighthouse");
+  await page.getByLabel("Meeting point", { exact: true }).fill("Dahab Lighthouse");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 

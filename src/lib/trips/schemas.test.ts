@@ -51,6 +51,12 @@ function editor(overrides: Partial<UpdateTripInput> = {}): UpdateTripInput {
     extraCosts: [],
     pickupArea: "",
     pickupInstructions: "",
+    departureLocation: "",
+    transportToDestination: "",
+    transportAtDestination: "",
+    meetingPointMapUrl: "",
+    audience: [],
+    minAge: "",
     isFeatured: false,
     unlimitedSeats: false,
     ...overrides,
@@ -224,6 +230,74 @@ describe("updateTripSchema (AC-3)", () => {
     expect(code(updateTripSchema.safeParse(editor({ childPriceEgp: "0", childMaxAge: 11 })))).toBe(
       "invalid_child_price",
     );
+  });
+
+  it("stores transport details, a Google Maps link, the audience, and a minimum age (owner 2026-12-21)", () => {
+    expect(updateTripSchema.parse(editor()).row).toMatchObject({
+      departure_location: null,
+      transport_to_destination: null,
+      transport_at_destination: null,
+      meeting_point_map_url: null,
+      audience: [],
+      min_age: null,
+    });
+    expect(
+      updateTripSchema.parse(
+        editor({
+          departureLocation: " Cairo ",
+          transportToDestination: "Minibus from Cairo",
+          transportAtDestination: "4x4 cars inside Siwa",
+          meetingPointMapUrl: " https://maps.app.goo.gl/AbCd123 ",
+          audience: ["solo", "families", "solo"],
+          minAge: "8",
+        }),
+      ).row,
+    ).toMatchObject({
+      departure_location: "Cairo",
+      transport_to_destination: "Minibus from Cairo",
+      transport_at_destination: "4x4 cars inside Siwa",
+      meeting_point_map_url: "https://maps.app.goo.gl/AbCd123",
+      audience: ["families", "solo"],
+      min_age: 8,
+    });
+    for (const url of [
+      "http://maps.app.goo.gl/x",
+      "https://example.com/maps",
+      "https://www.google.com.evil.example/maps",
+      "https://www.google.com/search?q=x",
+      "maps.app.goo.gl/x",
+    ]) {
+      expect(code(updateTripSchema.safeParse(editor({ meetingPointMapUrl: url })))).toBe(
+        "invalid_map_url",
+      );
+    }
+    expect(code(updateTripSchema.safeParse(editor({ audience: ["pets"] as never })))).toBe(
+      "invalid_audience",
+    );
+    for (const age of ["0", "100", "2.5", "abc"]) {
+      expect(code(updateTripSchema.safeParse(editor({ minAge: age })))).toBe("invalid_min_age");
+    }
+    expect(
+      code(updateTripSchema.safeParse(editor({ transportAtDestination: "x".repeat(501) }))),
+    ).toBe("invalid_transport_at_destination");
+    // A child price no child could pay (every child is under the minimum age).
+    expect(
+      code(
+        updateTripSchema.safeParse(
+          editor({
+            pricePerPersonEgp: "1000",
+            childPriceEgp: "500",
+            childMaxAge: "11",
+            minAge: "12",
+          }),
+        ),
+      ),
+    ).toBe("min_age_above_child_age");
+    expect(
+      updateTripSchema.safeParse(
+        editor({ pricePerPersonEgp: "1000", childPriceEgp: "500", childMaxAge: "11", minAge: "6" }),
+      ).success,
+    ).toBe(true);
   });
 
   it("limits text lengths", () => {

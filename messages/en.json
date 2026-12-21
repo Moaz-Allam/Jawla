@@ -71,7 +71,7 @@
       "count": "{count, plural, =0 {No trips} one {{number} trip} other {{number} trips}}",
       "noMatchSearch": "No trips match “{q}”.",
       "noMatchSearchHint": "Try a destination or another trip name.",
-      "englishNote": "Trip names are in English, so search with English words.",
+      "englishNote": "Some trip names are only in English, so try the destination name or English words too.",
       "clearSearch": "Clear search",
       "noMatchFilters": "No trips match these filters.",
       "noMatchFiltersHint": "Widen the price or the duration, or clear the filters.",
@@ -129,7 +129,7 @@
     },
     "home": {
       "metaTitle": "{brand} | Trips and experiences across Egypt",
-      "supporting": "Compare trips, check live availability, and reserve directly online.",
+      "supporting": "Compare local trips, discover exactly what's included, and book with transparent prices and flexible cancellation.",
       "searchLabel": "Where do you want to go?",
       "searchPlaceholder": "Dahab, desert safari, Nile cruise",
       "searchButton": "Search",
@@ -306,7 +306,7 @@
       "tripCount": "{count, plural, one {{number} trip} other {{number} trips}}",
       "noMatchSearch": "No agencies match “{q}”.",
       "noMatchSearchHint": "Try another name, or an area such as Dahab or Luxor.",
-      "englishNote": "Agency names are in English, so search with English words.",
+      "englishNote": "Some agency names are only in English, so try English words too.",
       "clearSearch": "Clear search",
       "noAgencies": "No agencies are listed yet.",
       "noAgenciesHint": "Agencies appear here as soon as they publish their first trip."
@@ -346,6 +346,14 @@
         "status": "Status",
         "rating": "Rating"
       }
+    },
+    "suggestions": {
+      "label": "Suggestions",
+      "destination": "Destination",
+      "trip": "Trip",
+      "agency": "Agency",
+      "destinationTrips": "{count, plural, one {Destination · {number} trip} other {Destination · {number} trips}}",
+      "all": "See all trips for “{query}”"
     }
   },
   "legal": {
@@ -359,6 +367,11 @@
     "privacy": {
       "metaTitle": "Privacy policy | {brand}",
       "metaDescription": "How {brand} collects, uses, shares, and protects personal data when you browse or book a trip, and how to ask for access to, correction of, or deletion of it."
+    },
+    "cancellationLink": "Cancellation and refund policy",
+    "cancellation": {
+      "metaTitle": "Cancellation and refund policy | {brand}",
+      "metaDescription": "When you can cancel a trip booked on {brand}, how much is refunded, what happens if the agency cancels, and how refunds are paid back."
     }
   },
   "fx": {
@@ -1108,7 +1121,14 @@
       "reply_hidden": "This reply is hidden, so it can't be changed.",
       "trip_hidden_by_admin": "{brand} hid this trip, so only {brand} can publish it again.",
       "too_many_drafts": "You have 20 drafts. Publish or delete one before starting another.",
-      "refund_review_pending": "This booking's departure was cancelled, so its settlement can't move on. Cancel and refund the booking first."
+      "refund_review_pending": "This booking's departure was cancelled, so its settlement can't move on. Cancel and refund the booking first.",
+      "invalid_departure_location": "Keep the departure location to 120 characters.",
+      "invalid_transport_to_destination": "Keep the transportation to the destination to 500 characters.",
+      "invalid_transport_at_destination": "Keep the transportation at the destination to 500 characters.",
+      "invalid_map_url": "Paste a Google Maps link that starts with https://, for example https://maps.app.goo.gl/...",
+      "invalid_audience": "Choose who the trip is for from the list.",
+      "invalid_min_age": "Enter a minimum age from 1 to 99, or leave it empty.",
+      "min_age_above_child_age": "The minimum age is above the children's age, so no child could join. Lower the minimum age or remove the child price."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1223,9 +1243,9 @@
         "costAmountHint": "Required when mandatory. Leave empty if it varies.",
         "removeCost": "Remove extra cost {number}",
         "pickupTitle": "Pickup",
-        "pickupArea": "Pickup area",
-        "pickupAreaHint": "Up to 120 characters. Required to publish.",
-        "pickupInstructions": "Pickup instructions",
+        "pickupArea": "Meeting point",
+        "pickupAreaHint": "Where travelers meet the group. Up to 120 characters. Required to publish.",
+        "pickupInstructions": "Meeting point details",
         "pickupInstructionsHint": "Up to 1,000 characters. Never put agency phone numbers here.",
         "save": "Save changes",
         "saved": "Saved. Changes are live on the public page if the trip is published.",
@@ -1240,7 +1260,22 @@
         "summaryArLabel": "Arabic summary",
         "descriptionArLabel": "Arabic “What to expect”",
         "unlimitedSeats": "Unlimited seats",
-        "unlimitedSeatsHint": "Every departure of this trip sells without a seat limit; booked seats are still counted. To switch it off, each upcoming departure needs at least as many seats as are booked or held."
+        "unlimitedSeatsHint": "Every departure of this trip sells without a seat limit; booked seats are still counted. To switch it off, each upcoming departure needs at least as many seats as are booked or held.",
+        "transportTitle": "Transportation and meeting point",
+        "transportIntro": "Tell travelers where the trip starts, how they get there and move around, and where to meet. The departure time is the time of each date you add.",
+        "departureLocation": "Departure location",
+        "departureLocationHint": "The city or area the trip starts from, for example Cairo. Up to 120 characters.",
+        "transportToDestination": "Transportation to the destination",
+        "transportToDestinationHint": "How travelers get from the departure location to the destination, for example an air conditioned minibus from Cairo. Up to 500 characters.",
+        "transportAtDestination": "Transportation at the destination",
+        "transportAtDestinationHint": "How travelers move around once there, for example 4x4 cars inside Siwa. Up to 500 characters.",
+        "meetingPointMapUrl": "Meeting point on Google Maps",
+        "meetingPointMapUrlHint": "Optional. In Google Maps, find the meeting point, tap Share, copy the link, and paste it here. Only Google Maps links are accepted.",
+        "audienceTitle": "Who it's for",
+        "audienceIntro": "Shown on the trip page so travelers know if the trip suits them.",
+        "audienceLabel": "Suitable for",
+        "minAge": "Minimum age",
+        "minAgeHint": "The youngest age allowed, 1 to 99. Leave empty for no limit. 18 or more makes the trip adults only."
       },
       "readiness": {
         "title": "Publishing",
@@ -1251,7 +1286,7 @@
           "description": "What to expect",
           "price": "Price per person",
           "duration": "Duration",
-          "pickupArea": "Pickup area",
+          "pickupArea": "Meeting point",
           "photo": "At least one photo"
         },
         "publish": "Publish",
@@ -1837,7 +1872,7 @@
     },
     "chips": {
       "label": "Trip at a glance",
-      "pickup": "Pickup: <area>{name}</area>",
+      "pickup": "Meeting point: <area>{name}</area>",
       "freeCancellation": "Free cancellation until {hours}h before"
     },
     "inclusion": {
@@ -1868,7 +1903,7 @@
       "included": "What's included",
       "notIncluded": "Not included",
       "extraCosts": "Extra costs",
-      "pickup": "Pickup",
+      "pickup": "Transportation and meeting point",
       "cancellation": "Cancellation policy",
       "tripDetails": "Trip details",
       "reviews": "Reviews"
@@ -1901,7 +1936,8 @@
       "checkingBrowser": "Checking your browser…",
       "holdHint": "We hold your seats for {minutes} minutes while you enter your details.",
       "showMore": "{count, plural, one {Show {dates} more date} other {Show {dates} more dates}}",
-      "priceEach": "{price} each"
+      "priceEach": "{price} each",
+      "childrenNotAllowed": "Travelers must be {age} or older, so this trip takes no children."
     },
     "booking": {
       "checkAvailability": "Check availability",
@@ -1930,10 +1966,17 @@
       "none": "No extra costs. The price per person covers everything listed as included."
     },
     "pickup": {
-      "area": "Pickup area",
-      "instructions": "How to meet",
-      "timeNote": "Pickup time is the departure time.",
-      "timeLabel": "Pickup time"
+      "area": "Meeting point",
+      "instructions": "Meeting point details",
+      "timeNote": "Shown with each date.",
+      "timeLabel": "Departure time",
+      "times": "<clock>{times}</clock> (Egypt time)",
+      "departureLocation": "Departure location",
+      "transportFrom": "Transportation from {place}",
+      "transportTo": "Getting there",
+      "transportAt": "Transportation inside {place}",
+      "map": "Open in Google Maps",
+      "mapNewTab": "(opens in a new tab)"
     },
     "cancellation": {
       "free": "Free cancellation until {hours} hours before departure.",
@@ -1973,7 +2016,7 @@
       "description": "description",
       "price": "price",
       "duration": "duration",
-      "pickupArea": "pickup area",
+      "pickupArea": "meeting point",
       "photo": "photos"
     },
     "related": {
@@ -1991,7 +2034,17 @@
       "cancellation": "Cancellation"
     },
     "helpTitle": "Need help deciding?",
-    "galleryTitle": "Photos"
+    "galleryTitle": "Photos",
+    "audience": {
+      "adults": "Adults",
+      "families": "Families",
+      "solo": "Solo travelers",
+      "couples": "Couples",
+      "groups": "Groups of friends",
+      "label": "Suitable for",
+      "minAge": "Ages {age}+",
+      "adultsOnly": "Adults only ({age}+)"
+    }
   },
   "checkout": {
     "metaTitle": "Your reservation {reference}",
@@ -2084,7 +2137,8 @@
       "payment_window_too_short": "Your seat reservation is about to expire, so there isn't enough time left to pay. Please check availability and start again.",
       "payment_attempts_exhausted": "The payment didn't go through after {max} tries. Please contact support for help with this booking.",
       "payment_unavailable": "We couldn't open the payment page just now. Please try again in a moment.",
-      "cancel_failed": "We couldn't cancel your reservation just now. Please try again."
+      "cancel_failed": "We couldn't cancel your reservation just now. Please try again.",
+      "children_not_allowed": "This trip takes no children. Remove the children and try again."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {

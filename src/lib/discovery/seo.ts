@@ -104,6 +104,7 @@ export function sitemapEntries(trips: readonly ListingTrip[], base: URL): Metada
   for (const trip of trips) add(`/trips/${trip.slug}`, trip.updatedAt);
   add(LEGAL_PATHS.terms, LEGAL_EFFECTIVE_DATE);
   add(LEGAL_PATHS.privacy, LEGAL_EFFECTIVE_DATE);
+  add(LEGAL_PATHS.cancellation, LEGAL_EFFECTIVE_DATE);
   return entries;
 }
 

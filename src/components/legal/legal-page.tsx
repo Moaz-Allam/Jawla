@@ -32,7 +32,7 @@ export async function legalMetadata(
   });
 }
 
-/** `/terms` and `/privacy` (and `/ar/...`): the owner's document in the page language. */
+/** `/terms`, `/privacy`, and `/cancellation-policy` (and `/ar/...`): the owner's document in the page language. */
 export async function LegalPage({ kind, params }: { kind: LegalKind } & LegalPageProps) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
