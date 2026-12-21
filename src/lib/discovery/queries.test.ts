@@ -16,7 +16,8 @@ vi.mock("@/lib/supabase/public", () => ({
 }));
 vi.mock("@/lib/observability/alerts", () => ({ raiseAlert }));
 
-const { loadCardDepartures, loadNextDepartures } = await import("./queries");
+const { loadCardDepartures, loadNextDepartures, loadPriceRanges } = await import("./queries");
+const { createPublicClient } = await import("@/lib/supabase/public");
 
 beforeEach(() => {
   rpcResult = { data: [], error: null };
@@ -76,5 +77,29 @@ describe("loadNextDepartures", () => {
       ([, args]) => (args as { p_trip_ids: string[] }).p_trip_ids.length,
     );
     expect(sizes).toEqual([48, 48, 4]);
+  });
+});
+
+describe("loadPriceRanges (spec 0024)", () => {
+  it("falls back to trip prices while the function is not on the database yet", async () => {
+    rpcResult = { data: null, error: { code: "PGRST202" } };
+    await expect(loadPriceRanges(createPublicClient())).resolves.toEqual(new Map());
+    expect(raiseAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws on any other failure", async () => {
+    rpcResult = { data: null, error: { code: "57014" } };
+    await expect(loadPriceRanges(createPublicClient())).rejects.toThrow(/loadPriceRanges failed/);
+  });
+
+  it("returns each trip's open range", async () => {
+    rpcResult = {
+      data: [{ trip_id: TRIP, min_adult_piasters: 120000, max_adult_piasters: 150000 }],
+      error: null,
+    };
+    expect((await loadPriceRanges(createPublicClient())).get(TRIP)).toEqual({
+      min: 120000,
+      max: 150000,
+    });
   });
 });

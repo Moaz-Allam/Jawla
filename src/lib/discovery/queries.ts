@@ -136,13 +136,27 @@ export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
  * date (dates may have their own prices). One read for the whole listing. A failure fails the page
  * like the trips read: a card never shows a price no date sells at (rule 2).
  */
-async function loadPriceRanges(
+export async function loadPriceRanges(
   supabase: ReturnType<typeof createPublicClient>,
 ): Promise<Map<string, PriceRange>> {
   const { data, error } = await supabase
     .schema("api")
     .rpc("trip_price_ranges", { p_cutoff_hours: platform.bookingCutoffHours });
-  if (error) throw new Error(`loadPriceRanges failed (${error.code ?? "unknown"}).`);
+  if (error) {
+    // PGRST202: the function is not on the database yet. Vercel builds a pull request, and `main`
+    // right after a merge, against the production database before the Supabase integration has
+    // applied `date_prices` (AGENTS.md → Git). Cards then show the trip price until the page's next
+    // revalidation; any other failure still throws.
+    if (error.code === "PGRST202") {
+      raiseAlert(
+        "Discovery: api.trip_price_ranges is missing; cards use trip prices",
+        {},
+        "warning",
+      );
+      return new Map();
+    }
+    throw new Error(`loadPriceRanges failed (${error.code ?? "unknown"}).`);
+  }
   return new Map(
     data.map((row) => [row.trip_id, { min: row.min_adult_piasters, max: row.max_adult_piasters }]),
   );
