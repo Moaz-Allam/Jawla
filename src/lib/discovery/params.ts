@@ -1,5 +1,6 @@
 import { platform } from "@/config/platform";
 import { type DisplayCurrency, isDisplayCurrency } from "@/lib/fx/convert";
+import { foldSearchText } from "./search-text";
 
 // Listing state from the URL (spec 0005 AC-4, AC-5, AC-7). Every value is normalized here, and a
 // value counts only when it is valid and not its default: a GET form sent without JavaScript (which
@@ -32,7 +33,7 @@ export type ListingState = {
   verified?: boolean;
   /** The normalized search text ("" when there is none). */
   q: string;
-  /** Lowercased search words, at most `platform.searchMaxWords`. */
+  /** Folded search words (`foldSearchText`), at most `platform.searchMaxWords`. */
   words: string[];
   /** Whole units of the price currency (`cur`, else EGP), inclusive. */
   min: number | null;
@@ -81,9 +82,10 @@ export function normalizeQuery(raw: string | undefined): string {
   return Array.from(collapsed).slice(0, platform.searchMaxLength).join("").trim();
 }
 
+/** The search words, folded for matching (`foldSearchText`: case, accents, Arabic letter forms). */
 export function searchWords(q: string): string[] {
   if (q === "") return [];
-  return q.toLowerCase().split(" ").filter(Boolean).slice(0, platform.searchMaxWords);
+  return foldSearchText(q).split(" ").filter(Boolean).slice(0, platform.searchMaxWords);
 }
 
 const ARABIC_INDIC_DIGIT = /[٠-٩]/g;

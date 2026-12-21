@@ -1056,6 +1056,25 @@ in `project-overview.md` §6).*
   (`sentryIgnoreErrors` in `sentry.shared.ts`). JAWLA-N and JAWLA-P (`reserveButton is not
   defined`): an unsaved local edit from 2026-12-05, already gone from the tree. PR #48 merged
   2026-12-12 (CI green, no migration); all four issues resolved in Sentry.
+- **2026-12-21, owner feedback round** (11 items, no spec, branch `claude/adoring-lovelace-h6b4yj`):
+  the draft and legal review notes are gone from Terms and Privacy (with the "confirm before
+  publication" sentences that went with them); a new page `/cancellation-policy` (Cancellation and
+  Refund Policy) repeats Terms sections 16, 17, 18, 20, and 21 word for word, linked from every
+  footer and in the sitemap; search folds Arabic letter forms and harakat and matches the Arabic
+  trip, destination, and agency names; a suggestions list under every search box (destinations,
+  trips, agencies, from the cached `/api/search/suggestions`); the date and travelers picked on a
+  trip page survive a language switch (sessionStorage); the home page's value proposition and a
+  shorter hero; the trip page's "Transportation and meeting point" section (departure location,
+  transportation to and at the destination, meeting point with a Google Maps link, departure
+  time); per trip audience (adults, families, solo, couples, groups) and minimum age, which hides
+  children in the picker and refuses them in `startCheckout`; Arabic plurals for minutes and
+  wording fixes. Migration `trip_transport_and_audience` (6 trip columns, the contact rule on the 3
+  new texts, a Google Maps only link check). The compare page gained "Departure location" and
+  "Suitable for" rows and the transport details under "Transportation" ("Pickup" now reads "Meeting
+  point"); the editor's new fields have Arabic labels (the rest of the editor still falls back to
+  English). Owner answers: the map stays a pasted link (no place picker, no Maps key); any Google
+  Maps link is accepted, risk accepted for the pilot that a place page shows the agency's phone
+  (admins remove a bad link); merge after CI is green.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
@@ -1063,8 +1082,7 @@ in `project-overview.md` §6).*
   agency badge slice (15b, owner decision 4).
 
   Open owner calls: Q28 b to d (tourist sign-in hardening; the link gap of spec 0012 I1 is closed by
-  spec 0021), Q22 (draft the Cancellation and Refund Policy
-  page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
+  spec 0021), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
   preview branch needs its hostname on the Turnstile widget (free plan: 10).
 
 ## Blockers
@@ -1144,6 +1162,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-21 | **Owner feedback round:** Terms and Privacy lose their draft notes; a Cancellation and Refund Policy page built from the Terms' own sections (closes Q22); a meeting point map link (Google Maps addresses only, pasted by the agency; **partly supersedes** 2026-09-26 "maps dropped": still no geocoding, embedded map, or place picker; any Google Maps link, the risk that a place page shows the agency's phone accepted for the pilot); per trip audience and minimum age; Arabic search and suggestions; picker choices kept across a language switch | Owner | progress-tracker, migration `trip_transport_and_audience` |
 | 2026-12-13 | **Staff sign in follow up** (owner, after the final security review): a temporary password from Admin → Staff also clears the email's sign in lock; admins' security emails get their own budget (3 an hour, 6 a day; reset links 8 → 6 a day; with the tourist cap the total rises from 66 to 70, the limit), so strangers and agency logins can never drop an admin's new device warning; the 7 staff login functions any signed in user can call were checked: each acts only on the caller's own login; recording a device and spending a recovery code now need a live session, and a recovery code works only at the code step (aal1). A fresh code to turn two step off was tried and dropped (Supabase Auth's own endpoint removes a factor at aal2 anyway; spec 0023 Accepted limits). Migration `staff_sign_in_hardening` (goes live with its merge) | Owner | `docs/specs/0023-staff-sign-in-security.md`, `context/architecture.md` → Staff auth |
 | 2026-12-12 | **Media limits raised:** an agency holds at most 25 photos and 5 videos (was 12 and 2), a trip at most 15 photos and 3 videos (was 12 and 2). The limit is on the media rows, so it holds whichever storage keeps the files (Supabase Storage or Cloudflare R2). Migration `media_limits` puts the numbers in one function, `private.media_limit(owner, kind)`, and both guards call it; pgTAP 178 fails if a guard holds its own numbers again (R2's `media_on_r2` replaces both guards with the old literals, so it must call `private.media_limit` when it syncs with main; merge order: `media_limits` first, then #53 renames `20261212110000_media_on_r2` to a timestamp after `20261212170000`, or local resets and the cloud push apply the two in the wrong order and R2 uploads fail with `upload_missing`). The app keeps all four in `src/config/platform.ts` (unit test `src/lib/media/limits.test.ts`); pgTAP 021, 023, 080, 081 moved to the new limits; the EN and AR upload texts and the `media_limit` error name both limits. File size limits unchanged | Owner (voice, via another session) | migration `media_limits` |
 | 2026-12-12 | **Supabase stays on Free** ("I always use Supabase free"): the launch checklist's optional Pro step is dropped. Free has no daily backups and pauses after a week idle. Launch checklist items before the G3 wipe: §1 done (PR #35), §2 covered by CI e2e (all 10 brief scenarios, green on main 2026-12-12), §3 done (Vercel Hobby, Supabase Free). The wipe and every step after it stay with the owner | Owner | `docs/launch-checklist.md` §3 |
@@ -1292,7 +1311,7 @@ they block soonest.
 | Q26 | ~~**New launch date.**~~ **Closed 2026-11-20: November 28, 2026.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
 | Q24 | ~~**XPay for a marketplace:**~~ **Answered 2026-12-05 (owner checked with XPay): yes, the account may collect for agencies; the account is approved for live payments.** Was: may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10; the public docs do not answer it, section 9 lists what is still open; **email sent to XPay 2026-10-12, no reply yet**) | 05 live |
-| Q22 | ~~Terms and privacy published 2026-11-07 (PR #13).~~ Still open: the Terms name a separate "Cancellation and Refund Policy" that does not exist as its own page, and both documents are drafts for legal review. | XPay live review; wording of the "Verified Provider" mark (spec 0006, launch gate for 08b) |
+| Q22 | ~~Terms and privacy published 2026-11-07 (PR #13).~~ **Closed 2026-12-21 (owner): the draft notes are removed and `/cancellation-policy` repeats the Terms' cancellation and refund sections.** Was: the Terms name a separate "Cancellation and Refund Policy" that does not exist as its own page, and both documents are drafts for legal review. | XPay live review; wording of the "Verified Provider" mark (spec 0006, launch gate for 08b) |
 | Q7 | ~~Resolved for 05 (owner 2026-10-09): secret link only.~~ Reference + email/phone lookup comes with 10 | 10 |
 | Q14 | ~~Resolved for admin cancels (spec 0009, 2026-10-17): through the API.~~ Refund execution for tourist self service cancellations (10): manual in the XPay dashboard or via the API? (System refunds go through the API since slice 05, with alerts and a manual fallback after 24 hours) | 10 |
 | Q17 | Admin cancels a whole departure that has bookings: auto-cancel them as `ADMIN_CANCELLED`/`AGENCY_CANCELLED` with full refund? (Spec 0004 refuses the cancel while seats are sold or held) | 10 |

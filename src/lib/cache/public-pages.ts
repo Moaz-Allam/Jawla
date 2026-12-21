@@ -1,13 +1,14 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 
-// Customer pages and the sitemap are cached (owner 2026-12-17: Vercel's free plan has 4 hours of
+// Customer pages, the sitemap, and the search suggestions are cached (owner 2026-12-17: Vercel's free plan has 4 hours of
 // function CPU a month): rebuilt at most hourly, and at once by this call after any staff change to
 // what they show (trips, photos, departures, agencies, verification, site content, reviews).
 
 export function revalidatePublicPages(): void {
   revalidatePath("/[locale]", "layout");
   revalidatePath("/sitemap.xml");
+  revalidatePath("/api/search/suggestions");
 }
 
 /**

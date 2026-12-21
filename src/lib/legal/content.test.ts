@@ -58,7 +58,37 @@ describe("legal documents", () => {
       }
     }
     const first = legalDocument("terms", "en").blocks[0];
-    expect(first?.runs.filter((run) => run.text === "\n")).toHaveLength(3);
+    expect(first?.runs.filter((run) => run.text === "\n")).toHaveLength(2);
+  });
+
+  it("carries no draft or review notes (owner 2026-12-21)", () => {
+    for (const kind of ["terms", "privacy", "cancellation"] as const) {
+      for (const locale of ["en", "ar"] as const) {
+        const all = legalDocument(kind, locale)
+          .blocks.map((b) => text(b.runs))
+          .join("\n");
+        expect(all).not.toMatch(/draft|legal review|before publication|production/i);
+        expect(all).not.toMatch(/مسودة|قبل النشر|المراجعة القانونية/);
+      }
+    }
+  });
+
+  it("builds the cancellation policy from the Terms' own sections, word for word", () => {
+    for (const locale of ["en", "ar"] as const) {
+      const policy = legalDocument("cancellation", locale).blocks;
+      const terms = legalDocument("terms", locale).blocks;
+      const headings = policy.filter((b) => b.type === "h2").map((b) => text(b.runs));
+      expect(headings.map((h) => h.split(".")[0])).toEqual(["16", "17", "18", "20", "21"]);
+      // Every block after the intro is a block of the Terms, in the same order.
+      const start = terms.findIndex((b) => text(b.runs) === headings[0]);
+      expect(policy.slice(1, 1 + 34)).toEqual(terms.slice(start, start + 34));
+      expect(policy.slice(1).every((b) => terms.includes(b))).toBe(true);
+    }
+    expect(legalDocument("cancellation", "en").title).toBe("LEAL CANCELLATION AND REFUND POLICY");
+    const en = legalDocument("cancellation", "en").blocks.map((b) => text(b.runs));
+    expect(en).toContain("16.1 Cancellation at least 24 hours before departure");
+    expect(en).toContain("21. REFUNDS");
+    expect(en).not.toContain("19. CHANGES TO AN EXPERIENCE");
   });
 
   it("groups consecutive list items into one list", () => {

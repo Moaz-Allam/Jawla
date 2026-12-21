@@ -175,7 +175,10 @@ export function CheckoutHold(props: Props) {
             </span>
           </p>
           <p className="text-small text-ink-muted">
-            {t("timerHint", { minutes: formatNumber(props.holdMinutes, locale) })}
+            {t("timerHint", {
+              count: props.holdMinutes,
+              minutes: formatNumber(props.holdMinutes, locale),
+            })}
           </p>
           <p role="status" className="sr-only">
             {urgent ? t("timerWarning") : ""}

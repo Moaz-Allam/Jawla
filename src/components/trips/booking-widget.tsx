@@ -26,6 +26,9 @@ type PickerProps = {
   adultPiasters: number | null;
   childPiasters: number | null;
   childMaxAge: number | null;
+  /** Owner 2026-12-21: the trip's minimum age, and whether any child can join. */
+  minAge: number | null;
+  childrenAllowed: boolean;
   fees: { label: string; amount: string }[];
   checkout: { siteKey: string } | null;
 };
@@ -125,6 +128,8 @@ export function BookingWidget({
       adultPiasters={picker.adultPiasters}
       childPiasters={picker.childPiasters}
       childMaxAge={picker.childMaxAge}
+      minAge={picker.minAge}
+      childrenAllowed={picker.childrenAllowed}
       fees={picker.fees}
       live={!preview}
       checkout={preview ? null : picker.checkout}

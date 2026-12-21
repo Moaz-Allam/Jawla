@@ -33,13 +33,18 @@ const rpc = vi.fn(async (name: string, _args: Record<string, unknown>) => ({
   error: rpcAnswers[name]?.error ?? null,
 }));
 let bookingRow: Record<string, unknown> | null = null;
+// The trip's age rule that startCheckout reads before a hold with children.
+let departureRow: Record<string, unknown> | null = null;
 const createAdminClient = vi.fn(() => ({
   schema: () => ({ rpc }),
-  from: () => {
+  from: (table: string) => {
     const query = {
       select: () => query,
       eq: () => query,
-      maybeSingle: async () => ({ data: bookingRow, error: null }),
+      maybeSingle: async () => ({
+        data: table === "departures" ? departureRow : bookingRow,
+        error: null,
+      }),
     };
     return query;
   },
@@ -132,9 +137,27 @@ beforeEach(() => {
   loadCheckoutAccount.mockResolvedValue(null);
   saveMyDetails.mockResolvedValue({ ok: true });
   bookingRow = booking();
+  departureRow = {
+    trip: { min_age: null, child_max_age: 11, child_price_per_person_piasters: 90000 },
+  };
 });
 
 describe("startCheckout", () => {
+  it("refuses children on a trip whose minimum age leaves them out, before any hold", async () => {
+    departureRow = {
+      trip: { min_age: 16, child_max_age: 11, child_price_per_person_piasters: 90000 },
+    };
+    rpcAnswers.consume_rate_limit = { data: 0 };
+    expect(await startCheckout(reserve)).toEqual({ ok: false, code: "children_not_allowed" });
+    expect(rpc).not.toHaveBeenCalledWith("checkout_create_hold", expect.anything());
+    // Adults only still reach the hold.
+    rpcAnswers.checkout_create_hold = {
+      error: { code: "P0001", message: "seats_unavailable", details: '{"available" : 2}' },
+    };
+    await startCheckout({ ...reserve, children: 0 });
+    expect(rpc).toHaveBeenCalledWith("checkout_create_hold", expect.anything());
+  });
+
   it("refuses a failed bot check before touching the database (AC-11)", async () => {
     verifyTurnstile.mockResolvedValue(false);
     expect(await startCheckout(reserve)).toEqual({ ok: false, code: "bot_check_failed" });

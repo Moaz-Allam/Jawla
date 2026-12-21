@@ -45,6 +45,11 @@ function trip(overrides: Partial<CompareTrip> = {}): CompareTrip {
     itinerary: [],
     extra_costs: [],
     pickup_area: "Dahab Lighthouse",
+    departure_location: null,
+    transport_to_destination: null,
+    transport_at_destination: null,
+    audience: [],
+    min_age: null,
     agency: { slug: "nile", name: "Nile Tours", name_ar: "نايل" },
     destination: { slug: "dahab", name: "Dahab", name_ar: null },
     media: [],
@@ -174,11 +179,13 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
       "price",
       "fees",
       "duration",
+      "departure",
       "transport",
       "meals",
       "accommodation",
       "activities",
       "pickup",
+      "audience",
       "inclusions",
       "cancellation",
       "dates",
@@ -296,6 +303,48 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
     expect(row(rows, "agency").cells[0]).toMatchObject({ text: "نايل", content: false });
   });
 
+  it("shows departure, the transport details, and who the trip suits (owner 2026-12-21)", () => {
+    const rows = buildCompareRows(
+      [
+        trip({
+          departure_location: "Cairo",
+          transport_to_destination: "Bus from Cairo",
+          transport_at_destination: "4x4 cars",
+          audience: ["groups", "adults", "solo"],
+          min_age: 18,
+        }),
+        trip({ id: "t2", slug: "kids", min_age: 6, audience: ["families"] }),
+      ],
+      [
+        { failed: false, rows: [] },
+        { failed: false, rows: [] },
+      ],
+      "en",
+      t,
+    );
+    expect(row(rows, "departure").cells[0]).toMatchObject({
+      lines: [{ text: "Cairo", content: true }],
+    });
+    expect(lines(row(rows, "transport").cells[0])).toEqual([
+      "compare.included",
+      'trip.pickup.transportFrom {"place":"Cairo"}',
+      "Bus from Cairo",
+      'trip.pickup.transportAt {"place":"Dahab"}',
+      "4x4 cars",
+    ]);
+    expect(lines(row(rows, "transport").cells[1])).toEqual(["compare.included"]);
+    expect(lines(row(rows, "audience").cells[0])).toEqual([
+      "trip.audience.adults",
+      "trip.audience.solo",
+      "trip.audience.groups",
+      'trip.audience.adultsOnly {"age":18}',
+    ]);
+    expect(lines(row(rows, "audience").cells[1])).toEqual([
+      "trip.audience.families",
+      'trip.audience.minAge {"age":6}',
+    ]);
+  });
+
   it("says Not stated, None, and the missing price when empty", () => {
     const rows = buildCompareRows(
       [
@@ -314,7 +363,7 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
     );
     expect(lines(row(rows, "price").cells[0])).toEqual(["trip.price.missing"]);
     expect(lines(row(rows, "fees").cells[0])).toEqual(["compare.none"]);
-    for (const id of ["duration", "activities", "pickup", "inclusions"]) {
+    for (const id of ["duration", "departure", "activities", "pickup", "audience", "inclusions"]) {
       expect(lines(row(rows, id).cells[0])).toEqual(["compare.notStated"]);
     }
   });

@@ -10,6 +10,7 @@ import { type CheckoutLineItem, getPaymentProvider } from "@/lib/payments";
 import { isDeployment } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type CheckoutAccount, loadCheckoutAccount, saveMyDetails } from "@/lib/tourists/details";
+import { childrenAllowed } from "@/lib/trips/audience";
 import { localeTag } from "@/lib/trips/format";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
@@ -81,6 +82,34 @@ export async function startCheckout(
       code: "rate_limited",
       detail: { minutes: retryMinutes(limit.retryAfterSeconds) },
     };
+  }
+
+  // Owner 2026-12-21: a trip whose minimum age leaves no child age takes no children (the trip page
+  // hides the children row; this refuses a form sent around it). The hold checks everything else.
+  if (children > 0) {
+    const { data: rule, error: ruleError } = await supabase
+      .from("departures")
+      .select("trip:trips!inner(min_age, child_max_age, child_price_per_person_piasters)")
+      .eq("id", departureId)
+      .maybeSingle();
+    if (ruleError)
+      throw new Error(`startCheckout: reading the age rule failed (${ruleError.code}).`);
+    const trip = rule?.trip as
+      | {
+          min_age: number | null;
+          child_max_age: number | null;
+          child_price_per_person_piasters: number | null;
+        }
+      | undefined;
+    if (
+      trip &&
+      !childrenAllowed(
+        trip.min_age,
+        trip.child_price_per_person_piasters === null ? null : trip.child_max_age,
+      )
+    ) {
+      return { ok: false, code: "children_not_allowed" };
+    }
   }
 
   const { data, error } = await supabase.schema("api").rpc("checkout_create_hold", {

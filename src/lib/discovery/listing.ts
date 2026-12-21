@@ -1,4 +1,5 @@
 import type { DurationBucket, ListingState, SortKey } from "./params";
+import { matchesWords } from "./search-text";
 
 // The listing as pure functions over the visible trips (spec 0005, decision: one anonymous read,
 // filtered in TypeScript). Row level security already decided which trips are in the array; nothing
@@ -67,17 +68,24 @@ export function durationBucket(
   return trip.durationDays !== null ? "multi" : null;
 }
 
-/** AC-4: every word appears in at least one of title, summary, destination, agency (either name). */
+/**
+ * AC-4: every word appears in at least one of title, summary, destination, agency, in English or
+ * Arabic (owner 2026-12-21: the Arabic title, summary, and destination name count too), folded.
+ */
 export function matchesSearch(trip: ListingTrip, words: readonly string[]): boolean {
-  if (words.length === 0) return true;
-  const fields = [
-    trip.title,
-    trip.summary ?? "",
-    trip.destination.name,
-    trip.agency.name,
-    trip.agency.nameAr ?? "",
-  ].map((field) => field.toLowerCase());
-  return words.every((word) => fields.some((field) => field.includes(word)));
+  return matchesWords(
+    [
+      trip.title,
+      trip.titleAr,
+      trip.summary,
+      trip.summaryAr,
+      trip.destination.name,
+      trip.destination.nameAr,
+      trip.agency.name,
+      trip.agency.nameAr,
+    ],
+    words,
+  );
 }
 
 export function filterTrips(

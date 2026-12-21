@@ -91,6 +91,12 @@ const editorInput: UpdateTripInput = {
   extraCosts: [],
   pickupArea: "Lighthouse",
   pickupInstructions: "",
+  departureLocation: "",
+  transportToDestination: "",
+  transportAtDestination: "",
+  meetingPointMapUrl: "",
+  audience: [],
+  minAge: "",
   isFeatured: false,
   unlimitedSeats: false,
 };

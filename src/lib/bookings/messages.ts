@@ -14,6 +14,7 @@ const SIMPLE = new Set([
   "bot_check_failed",
   "departure_closed",
   "invalid_travelers",
+  "children_not_allowed",
   "hold_expired",
   "invalid_state",
   "invalid_name",

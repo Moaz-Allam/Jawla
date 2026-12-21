@@ -24,6 +24,7 @@ import {
 import { formatEgp, formatNumber } from "@/lib/trips/format";
 import { BROWSE_BODY, SEARCH_INPUT, SEARCH_PILL } from "@/components/public/layout";
 import { ApplyOnChange } from "./apply-on-change";
+import { SearchSuggest } from "./search-suggest";
 import { ListingPagination } from "./listing-pagination";
 import { TripGrid } from "./trip-grid";
 
@@ -156,10 +157,9 @@ export async function ListingView({
             {t("searchLabel")}
           </label>
           <SearchIcon className="ms-2 size-5 text-ink-muted" />
-          <input
+          <SearchSuggest
+            key={state.q}
             id="listing-search"
-            type="search"
-            name="q"
             defaultValue={state.q}
             maxLength={platform.searchMaxLength}
             placeholder={t("searchPlaceholder")}

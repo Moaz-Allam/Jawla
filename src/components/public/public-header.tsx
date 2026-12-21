@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/brand/logo";
+import { SearchSuggest } from "@/components/discovery/search-suggest";
 import { CurrencyPicker } from "@/components/fx/currency-picker";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { SearchIcon } from "@/components/ui/icons";
@@ -95,15 +96,13 @@ export async function PublicHeader({
             action={localePath(locale, "/trips")}
             method="get"
             role="search"
-            className={`hidden max-w-md min-w-0 flex-1 items-center gap-1 rounded-pill bg-muted p-1 ps-5 ${overlay ? "lg:group-data-[stuck]/header:flex" : "lg:flex"}`}
+            className={`relative hidden max-w-md min-w-0 flex-1 items-center gap-1 rounded-pill bg-muted p-1 ps-5 ${overlay ? "lg:group-data-[stuck]/header:flex" : "lg:flex"}`}
           >
             <label htmlFor="header-search" className="sr-only">
               {ts("searchLabel")}
             </label>
-            <input
+            <SearchSuggest
               id="header-search"
-              type="search"
-              name="q"
               maxLength={platform.searchMaxLength}
               placeholder={ts("searchPlaceholder")}
               className="min-h-10 w-full rounded-pill bg-transparent text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

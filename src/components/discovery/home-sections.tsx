@@ -1,6 +1,7 @@
 import { RatesNote } from "@/components/fx/display-currency";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import { SearchSuggest } from "@/components/discovery/search-suggest";
 import { DisplayHeading, Eyebrow } from "@/components/public/display-heading";
 import { ScrollRow } from "@/components/public/scroll-row";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export async function HomeHero({
   return (
     <section
       aria-labelledby="home-title"
-      className="relative isolate z-1 flex min-h-[70svh] w-full flex-col items-center justify-center bg-ink pt-28 pb-60 md:pt-36 md:pb-80 xl:pb-96"
+      className="relative isolate z-1 flex min-h-[56svh] w-full flex-col items-center justify-center bg-ink pt-28 pb-40 md:pt-32 md:pb-52 xl:pb-60"
     >
       <div
         aria-hidden="true"
@@ -69,7 +70,7 @@ export async function HomeHero({
         <div className="absolute inset-0 bg-linear-to-b from-black/50 via-black/10 via-50% to-transparent" />
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-2">
-        <span className="absolute start-[-150px] bottom-[-180px] w-125 md:bottom-[-270px] md:w-150 xl:bottom-[-380px] xl:w-245">
+        <span className="absolute start-[-150px] bottom-[-260px] w-125 md:bottom-[-382px] md:w-150 xl:bottom-[-524px] xl:w-245">
           <Image
             src={standIn.clouds[0]!}
             alt=""
@@ -78,7 +79,7 @@ export async function HomeHero({
             className="h-auto w-full"
           />
         </span>
-        <span className="absolute inset-x-0 bottom-[-170px] mx-auto w-125 md:bottom-[-260px] md:w-200 xl:bottom-[-380px] xl:w-250">
+        <span className="absolute inset-x-0 bottom-[-250px] mx-auto w-125 md:bottom-[-372px] md:w-200 xl:bottom-[-524px] xl:w-250">
           <Image
             src={standIn.clouds[1]!}
             alt=""
@@ -87,7 +88,7 @@ export async function HomeHero({
             className="h-auto w-full"
           />
         </span>
-        <span className="absolute end-[-220px] bottom-[-110px] w-125 md:bottom-[-140px] md:w-150 xl:bottom-[-250px] xl:w-225">
+        <span className="absolute end-[-220px] bottom-[-190px] w-125 md:bottom-[-252px] md:w-150 xl:bottom-[-394px] xl:w-225">
           <Image
             src={standIn.clouds[1]!}
             alt=""
@@ -98,7 +99,8 @@ export async function HomeHero({
         </span>
         <span className="absolute inset-x-[-70px] bottom-[-150px] h-50 bg-bg blur-[15px]" />
       </div>
-      {/* Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
+      {/* Owner 2026-12-21: a shorter hero (56% of the screen, less space under the search, the clouds
+          lowered by the same amount). Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
       <div className="relative z-3 flex w-full max-w-360 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
         {/* Owner 2026-12-07: transparent over the photo (no blur: ui-rules bans glassmorphism). */}
         <Eyebrow tone="dark">{t("design.heroEyebrow")}</Eyebrow>
@@ -118,15 +120,13 @@ export async function HomeHero({
           action={localePath(locale, "/trips")}
           method="get"
           role="search"
-          className="mt-5 flex w-full max-w-140 items-center justify-between gap-2 rounded-pill bg-surface p-1 ps-6 md:mt-7.5"
+          className="relative mt-5 flex w-full max-w-140 items-center justify-between gap-2 rounded-pill bg-surface p-1 ps-6 md:mt-7.5"
         >
           <label htmlFor="home-search" className="sr-only">
             {t("searchLabel")}
           </label>
-          <input
+          <SearchSuggest
             id="home-search"
-            type="search"
-            name="q"
             maxLength={platform.searchMaxLength}
             placeholder={t("searchPlaceholder")}
             className="min-h-11 w-full min-w-0 rounded-pill bg-transparent text-body text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
