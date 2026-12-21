@@ -1081,7 +1081,10 @@ in `project-overview.md` §6).*
   two transport fields (exact match), the Arabic checkout step starts from the 2 adults kept from
   English, and the stale rates check rebuilds the cached trip page with a staff change (the old pass
   relied on the other worker's timing). The browser also drops a carried rate past the 3 day limit,
-  so a cached page never shows one (AC-23).
+  so a cached page never shows one (AC-23). The follow up's own run found two more: the hero search
+  is now a combobox (the test looked for a searchbox), and the date picker started from the cached
+  page's seats, so a date sold out since the page was built did not say so; it now reads live seats
+  once on open (one small API call per trip page view; holds always checked the database).
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
