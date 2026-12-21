@@ -52,6 +52,10 @@ function refusal(
   throw new Error(`${operation} failed (${error.code ?? "unknown"}).`);
 }
 
+function isPriceRace(error: { code?: string; message?: string }): boolean {
+  return error.code === "40P01" || (error.code === "P0001" && error.message === "invalid_snapshot");
+}
+
 /**
  * Reserve Now (AC-11 to AC-13): Turnstile, then the attempts limit, then one hold in the database.
  * On success the browser gets the checkout cookie and the reference to open the checkout page.
@@ -112,22 +116,28 @@ export async function startCheckout(
     }
   }
 
-  const { data, error } = await supabase.schema("api").rpc("checkout_create_hold", {
-    p_departure_id: departureId,
-    p_adults: adults,
-    p_children: children,
-    p_client_hash: hash,
-    p_locale: locale,
-    p_hold_minutes: platform.holdTtlMinutes,
-    p_cutoff_hours: platform.bookingCutoffHours,
-    p_max_travelers: platform.maxTravelersPerBooking,
-    p_max_active_holds: platform.holdRateLimit.maxActive,
-    p_commission_bps: platform.commissionBps,
-    p_free_cancellation_hours: platform.freeCancellationHoursBeforeDeparture,
-    p_analytics_id: analyticsId,
-  });
+  const createHold = () =>
+    supabase.schema("api").rpc("checkout_create_hold", {
+      p_departure_id: departureId,
+      p_adults: adults,
+      p_children: children,
+      p_client_hash: hash,
+      p_locale: locale,
+      p_hold_minutes: platform.holdTtlMinutes,
+      p_cutoff_hours: platform.bookingCutoffHours,
+      p_max_travelers: platform.maxTravelersPerBooking,
+      p_max_active_holds: platform.holdRateLimit.maxActive,
+      p_commission_bps: platform.commissionBps,
+      p_free_cancellation_hours: platform.freeCancellationHoursBeforeDeparture,
+      p_analytics_id: analyticsId,
+    });
+  let { data, error } = await createHold();
+  // Spec 0024 (security review 2026-12-21): a trip or date price edit that commits while the hold is
+  // being made fails it closed (the snapshot check or a deadlock between the two). Try once more,
+  // at the new price; the checkout page shows the booking's own snapshot before payment.
+  if (error && isPriceRace(error)) ({ data, error } = await createHold());
   if (error) return refusal(error, "startCheckout");
-  const hold = data[0];
+  const hold = data?.[0];
   if (!hold) throw new Error("startCheckout: the hold function returned no row.");
 
   (await cookies()).set(

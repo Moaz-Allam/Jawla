@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { egpToPiasters, optionalWholeEgp } from "@/lib/trips/schemas";
 
 // Admin input for departures (spec 0004 AC-1 to AC-5). The database checks everything again; these
 // give fast, specific messages. Dates and times are Cairo wall clock values (Q16), turned into an
@@ -42,26 +43,60 @@ function seats(min: number) {
     });
 }
 
+/**
+ * Spec 0024: a date's own prices in whole EGP, both optional (empty follows the trip). A child price
+ * above the adult price is caught here when both are typed; the database checks the prices the date
+ * really sells at (`date_price_conflict`).
+ */
+const datePrices = {
+  adultPriceEgp: optionalWholeEgp("invalid_price"),
+  childPriceEgp: optionalWholeEgp("invalid_child_price"),
+};
+
+function checkDatePrices(
+  input: { adultPriceEgp: number | null; childPriceEgp: number | null },
+  context: z.RefinementCtx,
+) {
+  if (
+    input.adultPriceEgp !== null &&
+    input.childPriceEgp !== null &&
+    input.childPriceEgp > input.adultPriceEgp
+  ) {
+    context.addIssue({ code: "custom", message: "child_price_above_adult" });
+  }
+}
+
+/** Piasters for the database; left out (the function's default, null) to follow the trip. */
+export function datePricePiasters(egp: number | null): number | undefined {
+  return egp === null ? undefined : egpToPiasters(egp);
+}
+
 /** AC-2: several dates at one time and seat count. Duplicates are caught by the action (it names the date). */
-export const createDeparturesSchema = z.object({
-  tripId: z.uuid("not_found"),
-  dates: z
-    .array(localDate, "invalid_date")
-    .min(1, "no_dates")
-    .max(DEPARTURE_DATES_MAX, "too_many_dates"),
-  time: localTime,
-  seats: seats(1),
-});
+export const createDeparturesSchema = z
+  .object({
+    tripId: z.uuid("not_found"),
+    dates: z
+      .array(localDate, "invalid_date")
+      .min(1, "no_dates")
+      .max(DEPARTURE_DATES_MAX, "too_many_dates"),
+    time: localTime,
+    seats: seats(1),
+    ...datePrices,
+  })
+  .superRefine(checkDatePrices);
 
 export type CreateDeparturesInput = z.input<typeof createDeparturesSchema>;
 
 /** AC-3, AC-4: one departure's date, time, and seats (seats may go down to 0 when nothing is taken). */
-export const updateDepartureSchema = z.object({
-  id: z.uuid("not_found"),
-  date: localDate,
-  time: localTime,
-  seats: seats(0),
-});
+export const updateDepartureSchema = z
+  .object({
+    id: z.uuid("not_found"),
+    date: localDate,
+    time: localTime,
+    seats: seats(0),
+    ...datePrices,
+  })
+  .superRefine(checkDatePrices);
 
 export type UpdateDepartureInput = z.input<typeof updateDepartureSchema>;
 

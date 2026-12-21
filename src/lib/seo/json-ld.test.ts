@@ -37,7 +37,10 @@ function tripInput(overrides: Partial<TripJsonLdInput["trip"]> = {}): TripJsonLd
     locale: "en",
     brandName: "Leal",
     toUrl,
-    departures: [{ available: 0 }, { available: 4 }],
+    departures: [
+      { available: 0, adultPiasters: 185000 },
+      { available: 4, adultPiasters: 185000 },
+    ],
     trip: {
       slug: "luxor-day-trip",
       title: "Luxor day trip from Hurghada",
@@ -197,8 +200,36 @@ describe("tripJsonLd (AC-2 to AC-4, AC-7)", () => {
     expect(organizations(tripJsonLd(tripInput({ price_per_person_piasters: null })))).toEqual([]);
   });
 
+  it("gives an AggregateOffer over open dates when their prices differ (spec 0024 AC-9)", () => {
+    const [trip] = tripJsonLd({
+      ...tripInput(),
+      departures: [
+        { available: 0, adultPiasters: 90000 },
+        { available: 3, adultPiasters: 160000 },
+        { available: 1, adultPiasters: 200000 },
+      ],
+    });
+    expect(trip).toMatchObject({
+      offers: {
+        "@type": "AggregateOffer",
+        lowPrice: "1600.00",
+        highPrice: "2000.00",
+        priceCurrency: "EGP",
+        availability: "https://schema.org/InStock",
+      },
+    });
+    const [same] = tripJsonLd({
+      ...tripInput(),
+      departures: [{ available: 3, adultPiasters: 160000 }],
+    });
+    expect(same).toMatchObject({ offers: { "@type": "Offer", price: "1600.00" } });
+  });
+
   it("says OutOfStock when no bookable departure has a seat, or there is none", () => {
-    const full = tripJsonLd({ ...tripInput(), departures: [{ available: 0 }] })[0];
+    const full = tripJsonLd({
+      ...tripInput(),
+      departures: [{ available: 0, adultPiasters: 185000 }],
+    })[0];
     const none = tripJsonLd({ ...tripInput(), departures: [] })[0];
     expect(full).toMatchObject({ offers: { availability: "https://schema.org/OutOfStock" } });
     expect(none).toMatchObject({ offers: { availability: "https://schema.org/OutOfStock" } });

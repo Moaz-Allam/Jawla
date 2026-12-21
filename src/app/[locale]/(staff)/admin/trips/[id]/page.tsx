@@ -114,6 +114,11 @@ export default async function TripEditorPage({ params }: Props) {
               salesCloseBefore={closeBefore}
               cutoffHours={platform.bookingCutoffHours}
               unlimited={trip.unlimited_seats}
+              tripPrices={{
+                adultPiasters: trip.price_per_person_piasters,
+                childPiasters:
+                  trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
+              }}
             />
             <DeleteTripPanel tripId={trip.id} wasPublished={trip.first_published_at !== null} />
           </div>

@@ -10,6 +10,7 @@ import { useHydrated } from "@/components/ui/use-hydrated";
 import { useRouter } from "@/i18n/navigation";
 import { SLUG_MAX } from "@/lib/admin/schemas";
 import { AUDIENCE_VALUES, type Audience, audienceList, MAP_URL_MAX } from "@/lib/trips/audience";
+import { formatLocalDate } from "@/lib/departures/time";
 import { moveInOrder } from "@/lib/trips/content";
 import { type TripActionResult, updateTrip } from "@/lib/trips/actions";
 import type { TripEditorData } from "@/lib/trips/queries";
@@ -21,6 +22,8 @@ import {
   type InclusionKey,
   ITINERARY_MAX,
   OTHER_ITEM_MAX,
+  NOTE_MAX,
+  NOTES_MAX,
   OTHER_ITEMS_MAX,
   PICKUP_AREA_MAX,
   PICKUP_INSTRUCTIONS_MAX,
@@ -36,7 +39,15 @@ import { useActionError } from "../../use-action-error";
 import { useEditorDirty } from "./editor-dirty";
 
 type Keyed<T> = T & { key: string };
-type Step = Keyed<{ day: string; time: string; title: string; details: string }>;
+type Step = Keyed<{
+  day: string;
+  time: string;
+  title: string;
+  details: string;
+  /** Spec 0025: an optional activity and its price per person in whole EGP. */
+  optional: boolean;
+  amount: string;
+}>;
 type Cost = Keyed<{ label: string; mandatory: boolean; per: "person" | "booking"; amount: string }>;
 type Item = Keyed<{ text: string }>;
 type InclusionChoice = "included" | "not_included" | "";
@@ -60,6 +71,7 @@ type EditorState = {
   inclusions: Record<InclusionKey, InclusionChoice>;
   includedOther: Item[];
   notIncludedOther: Item[];
+  notes: Item[];
   itinerary: Step[];
   extraCosts: Cost[];
   pickupArea: string;
@@ -89,6 +101,7 @@ type FieldKey =
   | "duration"
   | "includedOther"
   | "notIncludedOther"
+  | "notes"
   | "itinerary"
   | "extraCosts"
   | "pickupArea"
@@ -120,6 +133,8 @@ const FIELD_CODES: Record<string, FieldKey> = {
   invalid_included_items: "includedOther",
   invalid_not_included_items: "notIncludedOther",
   invalid_itinerary: "itinerary",
+  invalid_step_amount: "itinerary",
+  invalid_trip_notes: "notes",
   invalid_extra_costs: "extraCosts",
   invalid_extra_cost_amount: "extraCosts",
   extra_cost_amount_required: "extraCosts",
@@ -162,12 +177,15 @@ function initialState(trip: TripEditorData): EditorState {
     ) as Record<InclusionKey, InclusionChoice>,
     includedOther: trip.included_other.map((text, index) => ({ key: `in${index}`, text })),
     notIncludedOther: trip.not_included_other.map((text, index) => ({ key: `out${index}`, text })),
+    notes: trip.notes.map((text, index) => ({ key: `note${index}`, text })),
     itinerary: trip.itinerary.map((step, index) => ({
       key: `step${index}`,
       day: step.day === undefined ? "" : String(step.day),
       time: step.time ?? "",
       title: step.title,
       details: step.details ?? "",
+      optional: step.optional === true,
+      amount: egp(step.amount_piasters ?? null),
     })),
     extraCosts: trip.extra_costs.map((cost, index) => ({
       key: `cost${index}`,
@@ -212,11 +230,15 @@ function toInput(id: string, state: EditorState): UpdateTripInput {
     inclusions: state.inclusions,
     includedOther: state.includedOther.map((item) => item.text),
     notIncludedOther: state.notIncludedOther.map((item) => item.text),
-    itinerary: state.itinerary.map(({ day, time, title, details }) => ({
+    notes: state.notes.map((item) => item.text),
+    itinerary: state.itinerary.map(({ day, time, title, details, optional, amount }) => ({
       day,
       time,
       title,
       details,
+      optional,
+      // A price stays with its step only while the step is optional.
+      amountEgp: optional ? amount : "",
     })),
     extraCosts: state.extraCosts.map(({ label, mandatory, per, amount }) => ({
       label,
@@ -325,12 +347,18 @@ export function TripEditor({
   const error = result && !result.ok ? result.code : null;
   const errorField = error ? FIELD_CODES[error] : undefined;
   const floor = result && !result.ok && "floor" in result ? result.floor : 0;
+  const conflictDate = result && !result.ok && "date" in result ? formatLocalDate(result.date) : "";
   const errorFor = (field: FieldKey) =>
     errorField === field && error ? message(error) : undefined;
   const missing = result && !result.ok && "missing" in result ? result.missing : null;
 
-  function listEditor(field: "includedOther" | "notIncludedOther", label: string) {
+  function listEditor(
+    field: "includedOther" | "notIncludedOther" | "notes",
+    label: string,
+    options: { hint?: string; max?: number; itemMax?: number } = {},
+  ) {
     const items = state[field];
+    const max = options.max ?? OTHER_ITEMS_MAX;
     const groupId = `${field}-label`;
     return (
       <fieldset className="flex flex-col gap-3" aria-describedby={`${field}-hint ${field}-error`}>
@@ -338,7 +366,7 @@ export function TripEditor({
           {label}
         </legend>
         <p id={`${field}-hint`} className="text-small text-ink-muted">
-          {t("otherHint")}
+          {options.hint ?? t("otherHint")}
         </p>
         <GroupError id={`${field}-error`} error={errorFor(field)} />
         <ul className="flex flex-col gap-2">
@@ -347,7 +375,7 @@ export function TripEditor({
               <input
                 aria-label={t("item", { number: index + 1 })}
                 value={item.text}
-                maxLength={OTHER_ITEM_MAX}
+                maxLength={options.itemMax ?? OTHER_ITEM_MAX}
                 lang="en"
                 onChange={(event) =>
                   update({
@@ -372,7 +400,7 @@ export function TripEditor({
         <div>
           <Button
             variant="secondary"
-            disabled={items.length >= OTHER_ITEMS_MAX}
+            disabled={items.length >= max}
             onClick={() => update({ [field]: [...items, { key: newKey(), text: "" }] })}
           >
             {t("addItem")}
@@ -656,6 +684,15 @@ export function TripEditor({
         </div>
       </Section>
 
+      {/* Spec 0025: highlighted notes on the trip page. */}
+      <Section id="notes" title={t("notesTitle")} intro={t("notesIntro")}>
+        {listEditor("notes", t("notesLabel"), {
+          hint: t("notesHint", { max: NOTES_MAX, length: NOTE_MAX }),
+          max: NOTES_MAX,
+          itemMax: NOTE_MAX,
+        })}
+      </Section>
+
       <Section id="itinerary" title={t("itineraryTitle")} intro={t("itineraryIntro")}>
         <GroupError id="itinerary-error" error={errorFor("itinerary")} />
         <ol className="flex flex-col gap-4">
@@ -758,6 +795,30 @@ export function TripEditor({
                     onChange={(event) => setStep({ details: event.target.value })}
                   />
                 </div>
+                {/* Spec 0025: an optional activity, paid to the agency on the day. */}
+                <div className="mt-3 grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
+                  <label className="flex min-h-11 items-center gap-3 text-body text-ink">
+                    <input
+                      type="checkbox"
+                      checked={step.optional}
+                      onChange={(event) => setStep({ optional: event.target.checked })}
+                      className="size-5 accent-primary"
+                    />
+                    {t("stepOptional")}
+                  </label>
+                  {step.optional && (
+                    <Field
+                      id={`step-${step.key}-amount`}
+                      label={t("stepAmount")}
+                      hint={t("stepAmountHint")}
+                      name="stepAmount"
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={step.amount}
+                      onChange={(event) => setStep({ amount: event.target.value })}
+                    />
+                  )}
+                </div>
               </li>
             );
           })}
@@ -770,7 +831,15 @@ export function TripEditor({
               update({
                 itinerary: [
                   ...state.itinerary,
-                  { key: newKey(), day: "", time: "", title: "", details: "" },
+                  {
+                    key: newKey(),
+                    day: "",
+                    time: "",
+                    title: "",
+                    details: "",
+                    optional: false,
+                    amount: "",
+                  },
                 ],
               })
             }
@@ -987,7 +1056,7 @@ export function TripEditor({
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-ink-muted/20 bg-surface/95 px-4 py-3 shadow-card backdrop-blur-sm md:mx-0 md:rounded-card md:border">
         {error && !errorField && !missing && (
-          <Notice tone="error">{message(error, { floor })}</Notice>
+          <Notice tone="error">{message(error, { floor, date: conflictDate })}</Notice>
         )}
         {errorField && error && <Notice tone="error">{message(error)}</Notice>}
         {missing && (

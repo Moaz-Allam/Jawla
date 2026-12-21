@@ -28,7 +28,8 @@
       "nextDate": "Next date: {date}",
       "soldOut": "Sold out",
       "noDates": "No dates available yet",
-      "viewTrip": "View trip"
+      "viewTrip": "View trip",
+      "priceFrom": "From"
     },
     "listing": {
       "title": "Trips across Egypt",
@@ -1074,6 +1075,7 @@
       "last_photo": "A published trip needs at least one photo. Add another before deleting this one, or unpublish first.",
       "already_added": "That file is already added.",
       "invalid_child_price": "Child price: whole pounds, 1 to 1,000,000.",
+      "no_child_price": "This trip has no child price, so a date cannot set one.",
       "invalid_child_age": "Children up to age: a whole number from 1 to 17.",
       "child_price_incomplete": "Set both the child price and the child age, or neither.",
       "child_price_above_adult": "The child price can't be higher than the adult price.",
@@ -1096,6 +1098,7 @@
       "verification_suspended": "Verification is Suspended. Change the verification status first, then enable access.",
       "unknown_requirement": "That requirement is not on the list any more. Reload the page.",
       "invalid_notes": "Notes can be up to 2,000 characters.",
+      "invalid_trip_notes": "Use up to 5 notes, 200 characters each.",
       "invalid_value": "A value can be up to 300 characters.",
       "item_changed": "Someone else just saved this item. Reload the page and try again.",
       "verification_approved": "This agency is Approved, so its checked items are locked. Change the verification status first.",
@@ -1128,7 +1131,9 @@
       "invalid_map_url": "Paste a Google Maps link that starts with https://, for example https://maps.app.goo.gl/...",
       "invalid_audience": "Choose who the trip is for from the list.",
       "invalid_min_age": "Enter a minimum age from 1 to 99, or leave it empty.",
-      "min_age_above_child_age": "The minimum age is above the children's age, so no child could join. Lower the minimum age or remove the child price."
+      "min_age_above_child_age": "The minimum age is above the children's age, so no child could join. Lower the minimum age or remove the child price.",
+      "date_price_conflict": "{date}: the child price would be higher than the adult price. Lower the child price or raise the adult price for that date.",
+      "invalid_step_amount": "Only an optional activity has a price, in whole pounds from 1 to 1,000,000."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1275,7 +1280,14 @@
         "audienceIntro": "Shown on the trip page so travelers know if the trip suits them.",
         "audienceLabel": "Suitable for",
         "minAge": "Minimum age",
-        "minAgeHint": "The youngest age allowed, 1 to 99. Leave empty for no limit. 18 or more makes the trip adults only."
+        "minAgeHint": "The youngest age allowed, 1 to 99. Leave empty for no limit. 18 or more makes the trip adults only.",
+        "notesTitle": "Notes",
+        "notesIntro": "Short points tourists should see first, shown in a highlighted box on the trip page. Put every cost in Extra costs, so it shows with the price.",
+        "notesLabel": "Notes",
+        "notesHint": "Up to {max} notes, {length} characters each. Empty notes are left out.",
+        "stepOptional": "Optional activity (not in the trip price)",
+        "stepAmount": "Price per person (EGP, optional)",
+        "stepAmountHint": "Paid to the agency on the day, never online."
       },
       "readiness": {
         "title": "Publishing",
@@ -1354,7 +1366,8 @@
           "confirmed": "Booked",
           "held": "Held",
           "available": "Available",
-          "actions": "Actions"
+          "actions": "Actions",
+          "price": "Price per adult"
         },
         "status": {
           "scheduled": "Scheduled",
@@ -1376,7 +1389,10 @@
           "seats": "Seats per departure",
           "seatsHint": "1 to 500.",
           "submit": "Add departures",
-          "added": "{count, plural, one {# departure added.} other {# departures added.}}"
+          "added": "{count, plural, one {# departure added.} other {# departures added.}}",
+          "adultPrice": "Price per adult (EGP, optional)",
+          "childPrice": "Price per child (EGP, optional)",
+          "pricesHint": "Leave empty to use the trip price, {price}. Bookings keep the price they were made at."
         },
         "edit": {
           "open": "Edit",
@@ -1388,7 +1404,10 @@
           "lockedHint": "Date and time can't change once seats are booked or held.",
           "save": "Save changes",
           "close": "Close",
-          "saved": "Saved."
+          "saved": "Saved.",
+          "adultPrice": "Price per adult (EGP, optional)",
+          "childPrice": "Price per child (EGP, optional)",
+          "pricesHint": "Leave empty to use the trip price, {price}. A new price is for new bookings only: booked and held seats keep their price."
         },
         "cancel": {
           "open": "Cancel departure",
@@ -1400,7 +1419,8 @@
           "doneWithBookings": "Departure cancelled. {brand} was alerted to refund its confirmed bookings."
         },
         "thisDate": "This date",
-        "unlimited": "Unlimited"
+        "unlimited": "Unlimited",
+        "tripPrice": "Trip price"
       }
     },
     "departure": {
@@ -1890,7 +1910,8 @@
       "missing": "Price not set",
       "perAdult": "per adult",
       "childLine": "{price} per child (up to age {age})",
-      "labelSplit": "Prices"
+      "labelSplit": "Prices",
+      "from": "From"
     },
     "sections": {
       "tabsLabel": "Trip sections",
@@ -1937,7 +1958,9 @@
       "holdHint": "We hold your seats for {minutes} minutes while you enter your details.",
       "showMore": "{count, plural, one {Show {dates} more date} other {Show {dates} more dates}}",
       "priceEach": "{price} each",
-      "childrenNotAllowed": "Travelers must be {age} or older, so this trip takes no children."
+      "childrenNotAllowed": "Travelers must be {age} or older, so this trip takes no children.",
+      "priceEachFrom": "from {price} each",
+      "totalFrom": "Total from"
     },
     "booking": {
       "checkAvailability": "Check availability",
@@ -1949,7 +1972,10 @@
     },
     "itinerary": {
       "day": "Day {day}",
-      "empty": "The day by day plan is coming soon."
+      "empty": "The day by day plan is coming soon.",
+      "optional": "Optional",
+      "optionalShort": "optional",
+      "optionalPrice": "{amount} per person, paid on the day"
     },
     "lists": {
       "includedEmpty": "Nothing listed yet.",
@@ -2044,6 +2070,9 @@
       "label": "Suitable for",
       "minAge": "Ages {age}+",
       "adultsOnly": "Adults only ({age}+)"
+    },
+    "notes": {
+      "title": "Good to know"
     }
   },
   "checkout": {

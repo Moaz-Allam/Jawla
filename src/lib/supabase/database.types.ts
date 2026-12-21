@@ -43,7 +43,7 @@ export type Database = {
                            },
 "admin_trip_departures":
 { Args: { "p_trip_id": string }; Returns: {
-              "allocated_seats": number,"available_seats": number,"cancelled_at": string,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
+              "adult_price_piasters": number,"allocated_seats": number,"available_seats": number,"cancelled_at": string,"child_price_piasters": number,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string
             }[]
                            },
 "agency_bookings":
@@ -252,7 +252,12 @@ export type Database = {
                            },
 "trip_departures":
 { Args: { "p_cutoff_hours": number,"p_trip_id": string }; Returns: {
-              "available_seats": number,"departs_at": string,"id": string
+              "adult_price_piasters": number,"available_seats": number,"child_price_piasters": number,"departs_at": string,"id": string
+            }[]
+                           },
+"trip_price_ranges":
+{ Args: { "p_cutoff_hours": number }; Returns: {
+              "max_adult_piasters": number,"min_adult_piasters": number,"trip_id": string
             }[]
                            },
 "trip_ratings":
@@ -499,13 +504,13 @@ isOneToOne: false
                   ]
                 },"departures": {
                   Row: {
-                    "allocated_seats": number,"cancelled_at": string | null,"created_at": string,"created_by": string | null,"departs_at": string,"id": string,"status": string,"trip_id": string,"updated_at": string
+                    "adult_price_piasters": number | null,"allocated_seats": number,"cancelled_at": string | null,"child_price_piasters": number | null,"created_at": string,"created_by": string | null,"departs_at": string,"id": string,"status": string,"trip_id": string,"updated_at": string
                   }
                   Insert: {
-                    "allocated_seats": number,"cancelled_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"departs_at": string,"id"?: string,"status"?: string,"trip_id": string,"updated_at"?: string
+                    "adult_price_piasters"?: number | null,"allocated_seats": number,"cancelled_at"?: string | null,"child_price_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"departs_at": string,"id"?: string,"status"?: string,"trip_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "allocated_seats"?: number,"cancelled_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"departs_at"?: string,"id"?: string,"status"?: string,"trip_id"?: string,"updated_at"?: string
+                    "adult_price_piasters"?: number | null,"allocated_seats"?: number,"cancelled_at"?: string | null,"child_price_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"departs_at"?: string,"id"?: string,"status"?: string,"trip_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -784,13 +789,13 @@ isOneToOne: false
                   ]
                 },"trips": {
                   Row: {
-                    "agency_id": string,"audience": (string)[],"child_max_age": number | null,"child_price_per_person_piasters": number | null,"created_at": string,"created_by": string | null,"departure_location": string | null,"description": string | null,"description_ar": string | null,"destination_id": string,"duration_days": number | null,"duration_hours": number | null,"duration_nights": number | null,"extra_costs": NonNullable<Json>,"first_published_at": string | null,"hidden_by_admin": boolean,"id": string,"incl_accommodation": string | null,"incl_entry_tickets": string | null,"incl_equipment": string | null,"incl_guide": string | null,"incl_meals": string | null,"incl_transport": string | null,"included_other": (string)[],"is_featured": boolean,"itinerary": NonNullable<Json>,"meeting_point_map_url": string | null,"min_age": number | null,"not_included_other": (string)[],"pickup_area": string | null,"pickup_instructions": string | null,"price_per_person_piasters": number | null,"published_at": string | null,"slug": string,"status": string,"summary": string | null,"summary_ar": string | null,"title": string,"title_ar": string | null,"transport_at_destination": string | null,"transport_to_destination": string | null,"unlimited_seats": boolean,"updated_at": string
+                    "agency_id": string,"audience": (string)[],"child_max_age": number | null,"child_price_per_person_piasters": number | null,"created_at": string,"created_by": string | null,"departure_location": string | null,"description": string | null,"description_ar": string | null,"destination_id": string,"duration_days": number | null,"duration_hours": number | null,"duration_nights": number | null,"extra_costs": NonNullable<Json>,"first_published_at": string | null,"hidden_by_admin": boolean,"id": string,"incl_accommodation": string | null,"incl_entry_tickets": string | null,"incl_equipment": string | null,"incl_guide": string | null,"incl_meals": string | null,"incl_transport": string | null,"included_other": (string)[],"is_featured": boolean,"itinerary": NonNullable<Json>,"meeting_point_map_url": string | null,"min_age": number | null,"not_included_other": (string)[],"notes": (string)[],"pickup_area": string | null,"pickup_instructions": string | null,"price_per_person_piasters": number | null,"published_at": string | null,"slug": string,"status": string,"summary": string | null,"summary_ar": string | null,"title": string,"title_ar": string | null,"transport_at_destination": string | null,"transport_to_destination": string | null,"unlimited_seats": boolean,"updated_at": string
                   }
                   Insert: {
-                    "agency_id": string,"audience"?: (string)[],"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"departure_location"?: string | null,"description"?: string | null,"description_ar"?: string | null,"destination_id": string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"hidden_by_admin"?: boolean,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"is_featured"?: boolean,"itinerary"?: NonNullable<Json>,"meeting_point_map_url"?: string | null,"min_age"?: number | null,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug": string,"status"?: string,"summary"?: string | null,"summary_ar"?: string | null,"title": string,"title_ar"?: string | null,"transport_at_destination"?: string | null,"transport_to_destination"?: string | null,"unlimited_seats"?: boolean,"updated_at"?: string
+                    "agency_id": string,"audience"?: (string)[],"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"departure_location"?: string | null,"description"?: string | null,"description_ar"?: string | null,"destination_id": string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"hidden_by_admin"?: boolean,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"is_featured"?: boolean,"itinerary"?: NonNullable<Json>,"meeting_point_map_url"?: string | null,"min_age"?: number | null,"not_included_other"?: (string)[],"notes"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug": string,"status"?: string,"summary"?: string | null,"summary_ar"?: string | null,"title": string,"title_ar"?: string | null,"transport_at_destination"?: string | null,"transport_to_destination"?: string | null,"unlimited_seats"?: boolean,"updated_at"?: string
                   }
                   Update: {
-                    "agency_id"?: string,"audience"?: (string)[],"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"departure_location"?: string | null,"description"?: string | null,"description_ar"?: string | null,"destination_id"?: string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"hidden_by_admin"?: boolean,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"is_featured"?: boolean,"itinerary"?: NonNullable<Json>,"meeting_point_map_url"?: string | null,"min_age"?: number | null,"not_included_other"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug"?: string,"status"?: string,"summary"?: string | null,"summary_ar"?: string | null,"title"?: string,"title_ar"?: string | null,"transport_at_destination"?: string | null,"transport_to_destination"?: string | null,"unlimited_seats"?: boolean,"updated_at"?: string
+                    "agency_id"?: string,"audience"?: (string)[],"child_max_age"?: number | null,"child_price_per_person_piasters"?: number | null,"created_at"?: string,"created_by"?: string | null,"departure_location"?: string | null,"description"?: string | null,"description_ar"?: string | null,"destination_id"?: string,"duration_days"?: number | null,"duration_hours"?: number | null,"duration_nights"?: number | null,"extra_costs"?: NonNullable<Json>,"first_published_at"?: string | null,"hidden_by_admin"?: boolean,"id"?: string,"incl_accommodation"?: string | null,"incl_entry_tickets"?: string | null,"incl_equipment"?: string | null,"incl_guide"?: string | null,"incl_meals"?: string | null,"incl_transport"?: string | null,"included_other"?: (string)[],"is_featured"?: boolean,"itinerary"?: NonNullable<Json>,"meeting_point_map_url"?: string | null,"min_age"?: number | null,"not_included_other"?: (string)[],"notes"?: (string)[],"pickup_area"?: string | null,"pickup_instructions"?: string | null,"price_per_person_piasters"?: number | null,"published_at"?: string | null,"slug"?: string,"status"?: string,"summary"?: string | null,"summary_ar"?: string | null,"title"?: string,"title_ar"?: string | null,"transport_at_destination"?: string | null,"transport_to_destination"?: string | null,"unlimited_seats"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -829,9 +834,11 @@ isOneToOne: false
             }[]
                            },
 "create_departures":
-{ Args: { "p_dates": (string)[],"p_local_time": string,"p_seats": number,"p_trip_id": string }; Returns: {
-              "allocated_seats": number,
+{ Args: { "p_adult_price"?: number,"p_child_price"?: number,"p_dates": (string)[],"p_local_time": string,"p_seats": number,"p_trip_id": string }; Returns: {
+              "adult_price_piasters": number | null,
+"allocated_seats": number,
 "cancelled_at": string | null,
+"child_price_piasters": number | null,
 "created_at": string,
 "created_by": string | null,
 "departs_at": string,
@@ -847,9 +854,11 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "update_departure":
-{ Args: { "p_id": string,"p_local_date": string,"p_local_time": string,"p_seats": number }; Returns: {
-              "allocated_seats": number,
+{ Args: { "p_adult_price"?: number,"p_child_price"?: number,"p_id": string,"p_local_date": string,"p_local_time": string,"p_seats": number }; Returns: {
+              "adult_price_piasters": number | null,
+"allocated_seats": number,
 "cancelled_at": string | null,
+"child_price_piasters": number | null,
 "created_at": string,
 "created_by": string | null,
 "departs_at": string,

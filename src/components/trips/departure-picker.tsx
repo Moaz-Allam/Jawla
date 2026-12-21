@@ -11,6 +11,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { startCheckout } from "@/lib/bookings/actions";
 import { type ReserveError, reserveErrorMessage } from "@/lib/bookings/messages";
 import { bookingTotal, childUnitPiasters } from "@/lib/bookings/pricing";
+import { cheapestOpenDate, openPriceRange, openPricesDiffer } from "@/lib/departures/prices";
 import { DATES_SHOWN_FIRST } from "@/lib/departures/booking-bar";
 import { readPickerChoice, savePickerChoice } from "@/lib/departures/picker-memory";
 import { maxTravelers, seatState } from "@/lib/departures/seats";
@@ -27,7 +28,14 @@ import { platform } from "@/config/platform";
 // The total is display only (rule 2). Times are always Egypt (Cairo) time. Reserve Now runs the
 // Turnstile check, the server makes the hold, and the browser opens the checkout page.
 
-export type PickerDeparture = { id: string; departsAt: string; available: number };
+/** Spec 0024: each date carries the prices it sells at (its own, else the trip's), in piasters. */
+export type PickerDeparture = {
+  id: string;
+  departsAt: string;
+  available: number;
+  adultPiasters: number;
+  childPiasters: number;
+};
 
 /** What the booking widget's sticky bar shows (spec 0013 round 4, AC-14). Display only. */
 export type PickerSummary = {
@@ -153,14 +161,26 @@ export function DeparturePicker({
     selectedId !== null && (selected === null || seatState(selected.available).kind === "sold_out");
   const active = selectionGone ? null : selected;
 
+  // Spec 0024 AC-6: the chosen date's prices; before a choice, the lowest open date's (the "From"
+  // price), else the trip's.
+  const priced = active ?? cheapestOpenDate(departures);
+  const unit =
+    priced !== null
+      ? { adultPiasters: priced.adultPiasters, childPiasters: priced.childPiasters }
+      : adultPiasters === null
+        ? null
+        : { adultPiasters, childPiasters };
+  // A total before a date is chosen reads "From" while open dates' prices differ.
+  const fromPrice = active === null && openPricesDiffer(departures);
+  // Each date chip shows its adult price while open dates' adult prices differ (AC-6).
+  const openRange = openPriceRange(departures);
+  const datePrices = openRange !== null && openRange.min !== openRange.max;
+
   const travelers = adults + children;
   const limit = active ? maxTravelers(active.available) : platform.maxTravelersPerBooking;
   const atLimit = travelers >= limit;
   const overLimit = travelers > limit;
-  const totalPiasters =
-    adultPiasters === null
-      ? null
-      : bookingTotal(adults, children, { adultPiasters, childPiasters });
+  const totalPiasters = unit === null ? null : bookingTotal(adults, children, unit);
 
   useEffect(() => {
     onSummary?.({ departure: active, travelers, totalPiasters });
@@ -233,16 +253,17 @@ export function DeparturePicker({
   const childrenLabel = t("children");
   // Owner (2026-12-10, third round): no price block in the booking card, so each travelers row
   // carries its price per person (rule 2: the child price stays visible), after its age range.
-  const each = (piasters: number) => t("priceEach", { price: formatEgp(piasters, locale) });
+  const each = (piasters: number) =>
+    t(fromPrice ? "priceEachFrom" : "priceEach", { price: formatEgp(piasters, locale) });
   const hintOf = (age: string | undefined, piasters: number | null) =>
     [age, piasters === null ? undefined : each(piasters)].filter(Boolean).join(" · ") || undefined;
   const adultHint = hintOf(
     childMaxAge !== null ? t("adultsHint", { age: childMaxAge + 1 }) : undefined,
-    adultPiasters,
+    unit?.adultPiasters ?? null,
   );
   const childHint = hintOf(
     childMaxAge !== null ? t("childrenHint", { age: childMaxAge }) : undefined,
-    adultPiasters === null ? null : childUnitPiasters({ adultPiasters, childPiasters }),
+    unit === null ? null : childUnitPiasters(unit),
   );
 
   const shown = showAll ? departures : departures.slice(0, DATES_SHOWN_FIRST);
@@ -283,6 +304,12 @@ export function DeparturePicker({
                       {formatDepartureTime(departure.departsAt, locale)}
                     </span>
                   </time>
+                  {/* Spec 0024 AC-6: each date's price while dates' prices differ. */}
+                  {datePrices && (
+                    <span className="text-small font-semibold" dir="ltr">
+                      {formatEgp(departure.adultPiasters, locale)}
+                    </span>
+                  )}
                   {/* Spec 0019 AC-5 (owner 2026-12-10): never a seat count; a full date says so. */}
                   {state.kind === "sold_out" && (
                     <span className="text-small text-ink-muted">{t("soldOut")}</span>
@@ -377,7 +404,9 @@ export function DeparturePicker({
           <div className="flex min-w-0 flex-col" aria-live="polite">
             {totalPiasters !== null && (
               <>
-                <span className="text-small text-ink-muted">{t("total")}</span>
+                <span className="text-small text-ink-muted">
+                  {t(fromPrice ? "totalFrom" : "total")}
+                </span>
                 <span
                   className="font-display text-h3 font-semibold tracking-display text-ink"
                   dir="ltr"

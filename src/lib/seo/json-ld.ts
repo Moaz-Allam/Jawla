@@ -1,4 +1,5 @@
 import type {
+  AggregateOffer,
   BreadcrumbList,
   ItemAvailability,
   Offer,
@@ -8,6 +9,7 @@ import type {
   WebSite,
 } from "schema-dts";
 import type { AppLocale } from "@/i18n/routing";
+import { openPriceRange } from "@/lib/departures/prices";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { tripText } from "@/lib/discovery/localized";
 import type { MediaRow } from "@/lib/media/types";
@@ -115,8 +117,8 @@ export type TripJsonLdInput = {
     media: readonly MediaRow[];
     agency: { slug: string; name: string; name_ar: string | null };
   };
-  /** The page's own `publicTripDepartures` read (booking cutoff applied). */
-  departures: readonly { available: number }[];
+  /** The page's own `publicTripDepartures` read (booking cutoff applied), with each date's price. */
+  departures: readonly { available: number; adultPiasters: number }[];
   /**
    * Spec 0022 AC-9: the trip's published reviews, the same numbers the page shows; null when it has
    * none or reviews are off. Only a trip with an offer (a `Product`) carries `aggregateRating`.
@@ -144,22 +146,35 @@ export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
     .map((item) => toUrl(item.storage_path));
 
   // Rule 2 (owner, 2026-12-06): no price in search results that leaves out a required cost.
-  const price = trip.price_per_person_piasters;
-  const offered = price !== null && !hasMandatoryCosts(trip.extra_costs);
-  const availability: ItemAvailability = input.departures.some((row) => row.available > 0)
+  // Spec 0024 AC-9: open dates' prices (the page's own numbers); an AggregateOffer when they differ.
+  const range = openPriceRange(input.departures);
+  const price = range?.min ?? trip.price_per_person_piasters;
+  const offered = trip.price_per_person_piasters !== null && !hasMandatoryCosts(trip.extra_costs);
+  const availability: ItemAvailability = range
     ? "https://schema.org/InStock"
     : "https://schema.org/OutOfStock";
-  const offer: Offer | null =
-    offered && price !== null
-      ? {
-          "@type": "Offer",
-          price: pounds(price),
-          priceCurrency: "EGP",
-          availability,
-          url,
-          seller: { "@id": organizationId(base) },
-        }
-      : null;
+  const sellerRef = { "@id": organizationId(base) };
+  const offer: Offer | AggregateOffer | null =
+    !offered || price === null
+      ? null
+      : range && range.min !== range.max
+        ? {
+            "@type": "AggregateOffer",
+            lowPrice: pounds(range.min),
+            highPrice: pounds(range.max),
+            priceCurrency: "EGP",
+            availability,
+            url,
+            seller: sellerRef,
+          }
+        : {
+            "@type": "Offer",
+            price: pounds(price),
+            priceCurrency: "EGP",
+            availability,
+            url,
+            seller: sellerRef,
+          };
 
   const tripNode: TouristTrip = {
     "@type": "TouristTrip",
