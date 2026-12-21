@@ -25,6 +25,8 @@ const TRIP_PAGE_COLUMNS = `
   duration_hours, duration_days, duration_nights,
   incl_transport, incl_guide, incl_meals, incl_accommodation, incl_equipment, incl_entry_tickets,
   included_other, not_included_other, itinerary, extra_costs, pickup_area, pickup_instructions,
+  departure_location, transport_to_destination, transport_at_destination, meeting_point_map_url,
+  audience, min_age,
   status, published_at, updated_at,
   agency:agencies!inner(id, slug, name, name_ar, logo_path, about, office_area, founded_year, verified_at),
   destination:destinations!inner(id, slug, name, name_ar),
@@ -63,6 +65,14 @@ export type TripPage = {
   extra_costs: ExtraCost[];
   pickup_area: string | null;
   pickup_instructions: string | null;
+  /** Owner 2026-12-21: transport details and the meeting point's Google Maps link. */
+  departure_location: string | null;
+  transport_to_destination: string | null;
+  transport_at_destination: string | null;
+  meeting_point_map_url: string | null;
+  /** Owner 2026-12-21: who the trip suits (`AUDIENCE_VALUES`) and the youngest age allowed. */
+  audience: string[];
+  min_age: number | null;
   status: TripStatus;
   published_at: string | null;
   updated_at: string;

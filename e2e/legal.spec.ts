@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// The owner's terms and privacy pages at 390px, English and Arabic, reachable from the footer.
+// The owner's terms, privacy, and cancellation policy pages at 390px, English and Arabic, reachable from the footer.
 
 const PHONE = { width: 390, height: 844 };
 
@@ -20,6 +20,17 @@ test("terms and privacy pages render in both languages and link to each other fr
   await footer.getByRole("link", { name: "Privacy policy" }).click();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("LEAL PRIVACY POLICY");
+
+  // Owner 2026-12-21: a separate Cancellation and Refund Policy, linked from the footer.
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Cancellation and refund policy" })
+    .click();
+  await expect(page).toHaveURL(/\/cancellation-policy$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "LEAL CANCELLATION AND REFUND POLICY",
+  );
+  await expect(page.getByRole("heading", { name: "21. REFUNDS" })).toBeVisible();
 
   await page.goto("/ar/privacy");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");

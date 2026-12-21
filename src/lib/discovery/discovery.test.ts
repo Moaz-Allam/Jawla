@@ -531,6 +531,8 @@ describe("search engine metadata (AC-15)", () => {
       "https://leal.world/ar/terms",
       "https://leal.world/privacy",
       "https://leal.world/ar/privacy",
+      "https://leal.world/cancellation-policy",
+      "https://leal.world/ar/cancellation-policy",
     ]);
     expect(entries.find((entry) => entry.url.endsWith("/ar/privacy"))?.lastModified).toBe(
       "2026-11-06",

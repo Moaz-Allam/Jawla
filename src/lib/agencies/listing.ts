@@ -1,6 +1,7 @@
 import type { AppLocale } from "@/i18n/routing";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { type ListingTrip, newestFirst } from "@/lib/discovery/listing";
+import { matchesWords } from "@/lib/discovery/search-text";
 import { localeTag } from "@/lib/trips/format";
 
 // The agency list as pure functions over the visible trips (spec 0006 decision: derived from the one
@@ -80,16 +81,9 @@ export function sortAgencies(
   );
 }
 
-/** AC-3: every word appears, ignoring case, in the name, the Arabic name, the title, or the area. */
+/** AC-3: every word appears, folded (`foldSearchText`), in the name, the Arabic name, the title, or the area. */
 export function matchesAgencySearch(agency: AgencySummary, words: readonly string[]): boolean {
-  if (words.length === 0) return true;
-  const fields = [
-    agency.name,
-    agency.nameAr ?? "",
-    agency.tagline ?? "",
-    agency.officeArea ?? "",
-  ].map((field) => field.toLowerCase());
-  return words.every((word) => fields.some((field) => field.includes(word)));
+  return matchesWords([agency.name, agency.nameAr, agency.tagline, agency.officeArea], words);
 }
 
 export type AgencyListFilters = {

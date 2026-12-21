@@ -9,6 +9,7 @@ import { Notice } from "@/components/ui/notice";
 import { useHydrated } from "@/components/ui/use-hydrated";
 import { useRouter } from "@/i18n/navigation";
 import { SLUG_MAX } from "@/lib/admin/schemas";
+import { AUDIENCE_VALUES, type Audience, audienceList, MAP_URL_MAX } from "@/lib/trips/audience";
 import { moveInOrder } from "@/lib/trips/content";
 import { type TripActionResult, updateTrip } from "@/lib/trips/actions";
 import type { TripEditorData } from "@/lib/trips/queries";
@@ -23,6 +24,8 @@ import {
   OTHER_ITEMS_MAX,
   PICKUP_AREA_MAX,
   PICKUP_INSTRUCTIONS_MAX,
+  DEPARTURE_LOCATION_MAX,
+  TRANSPORT_TEXT_MAX,
   STEP_DETAILS_MAX,
   STEP_TITLE_MAX,
   SUMMARY_MAX,
@@ -61,6 +64,12 @@ type EditorState = {
   extraCosts: Cost[];
   pickupArea: string;
   pickupInstructions: string;
+  departureLocation: string;
+  transportToDestination: string;
+  transportAtDestination: string;
+  meetingPointMapUrl: string;
+  audience: Audience[];
+  minAge: string;
   isFeatured: boolean;
   unlimitedSeats: boolean;
 };
@@ -83,7 +92,13 @@ type FieldKey =
   | "itinerary"
   | "extraCosts"
   | "pickupArea"
-  | "pickupInstructions";
+  | "pickupInstructions"
+  | "departureLocation"
+  | "transportToDestination"
+  | "transportAtDestination"
+  | "meetingPointMapUrl"
+  | "audience"
+  | "minAge";
 
 const FIELD_CODES: Record<string, FieldKey> = {
   invalid_title: "title",
@@ -110,6 +125,13 @@ const FIELD_CODES: Record<string, FieldKey> = {
   extra_cost_amount_required: "extraCosts",
   invalid_pickup_area: "pickupArea",
   invalid_pickup_instructions: "pickupInstructions",
+  invalid_departure_location: "departureLocation",
+  invalid_transport_to_destination: "transportToDestination",
+  invalid_transport_at_destination: "transportAtDestination",
+  invalid_map_url: "meetingPointMapUrl",
+  invalid_audience: "audience",
+  invalid_min_age: "minAge",
+  min_age_above_child_age: "minAge",
 };
 
 /** Keys for rows added in the browser; rows loaded from the server use stable index keys. */
@@ -156,6 +178,12 @@ function initialState(trip: TripEditorData): EditorState {
     })),
     pickupArea: trip.pickup_area ?? "",
     pickupInstructions: trip.pickup_instructions ?? "",
+    departureLocation: trip.departure_location ?? "",
+    transportToDestination: trip.transport_to_destination ?? "",
+    transportAtDestination: trip.transport_at_destination ?? "",
+    meetingPointMapUrl: trip.meeting_point_map_url ?? "",
+    audience: audienceList(trip.audience),
+    minAge: trip.min_age === null ? "" : String(trip.min_age),
     isFeatured: trip.is_featured,
     unlimitedSeats: trip.unlimited_seats,
   };
@@ -198,6 +226,12 @@ function toInput(id: string, state: EditorState): UpdateTripInput {
     })),
     pickupArea: state.pickupArea,
     pickupInstructions: state.pickupInstructions,
+    departureLocation: state.departureLocation,
+    transportToDestination: state.transportToDestination,
+    transportAtDestination: state.transportAtDestination,
+    meetingPointMapUrl: state.meetingPointMapUrl,
+    audience: state.audience,
+    minAge: state.minAge,
     isFeatured: state.isFeatured,
     unlimitedSeats: state.unlimitedSeats,
   };
@@ -258,6 +292,7 @@ export function TripEditor({
 }) {
   const t = useTranslations("admin.trips.editor");
   const tTrip = useTranslations("trip.inclusion");
+  const tAudience = useTranslations("trip.audience");
   const tReady = useTranslations("admin.trips.readiness");
   const tStaff = useTranslations("staff");
   const message = useActionError();
@@ -836,7 +871,41 @@ export function TripEditor({
         </div>
       </Section>
 
-      <Section id="pickup" title={t("pickupTitle")}>
+      {/* Owner 2026-12-21: where the trip starts, how travelers get there and move around, and the
+          meeting point with an optional Google Maps link. The departure time is each date's time. */}
+      <Section id="pickup" title={t("transportTitle")} intro={t("transportIntro")}>
+        <Field
+          label={t("departureLocation")}
+          hint={t("departureLocationHint")}
+          name="departureLocation"
+          value={state.departureLocation}
+          maxLength={DEPARTURE_LOCATION_MAX}
+          lang="en"
+          onChange={(event) => update({ departureLocation: event.target.value })}
+          error={errorFor("departureLocation")}
+        />
+        <TextAreaField
+          label={t("transportToDestination")}
+          hint={t("transportToDestinationHint")}
+          name="transportToDestination"
+          value={state.transportToDestination}
+          maxLength={TRANSPORT_TEXT_MAX}
+          rows={3}
+          lang="en"
+          onChange={(event) => update({ transportToDestination: event.target.value })}
+          error={errorFor("transportToDestination")}
+        />
+        <TextAreaField
+          label={t("transportAtDestination")}
+          hint={t("transportAtDestinationHint")}
+          name="transportAtDestination"
+          value={state.transportAtDestination}
+          maxLength={TRANSPORT_TEXT_MAX}
+          rows={3}
+          lang="en"
+          onChange={(event) => update({ transportAtDestination: event.target.value })}
+          error={errorFor("transportAtDestination")}
+        />
         <Field
           label={t("pickupArea")}
           hint={t("pickupAreaHint")}
@@ -857,6 +926,62 @@ export function TripEditor({
           lang="en"
           onChange={(event) => update({ pickupInstructions: event.target.value })}
           error={errorFor("pickupInstructions")}
+        />
+        <Field
+          label={t("meetingPointMapUrl")}
+          hint={t("meetingPointMapUrlHint")}
+          name="meetingPointMapUrl"
+          inputMode="url"
+          dir="ltr"
+          autoComplete="off"
+          placeholder="https://maps.app.goo.gl/..."
+          value={state.meetingPointMapUrl}
+          maxLength={MAP_URL_MAX}
+          onChange={(event) => update({ meetingPointMapUrl: event.target.value })}
+          error={errorFor("meetingPointMapUrl")}
+        />
+      </Section>
+
+      {/* Owner 2026-12-21: who the trip suits and the youngest age allowed. */}
+      <Section id="audience" title={t("audienceTitle")} intro={t("audienceIntro")}>
+        <fieldset className="flex flex-col gap-3" aria-describedby="audience-error">
+          <legend className="text-small font-semibold text-ink">{t("audienceLabel")}</legend>
+          <GroupError id="audience-error" error={errorFor("audience")} />
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {AUDIENCE_VALUES.map((value) => (
+              <label
+                key={value}
+                className="inline-flex min-h-11 items-center gap-2 text-body text-ink"
+              >
+                <input
+                  type="checkbox"
+                  name="audience"
+                  value={value}
+                  checked={state.audience.includes(value)}
+                  onChange={(event) =>
+                    update({
+                      audience: event.target.checked
+                        ? audienceList([...state.audience, value])
+                        : state.audience.filter((other) => other !== value),
+                    })
+                  }
+                  className="size-5 accent-primary"
+                />
+                {tAudience(value)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <Field
+          label={t("minAge")}
+          hint={t("minAgeHint")}
+          name="minAge"
+          value={state.minAge}
+          inputMode="numeric"
+          dir="ltr"
+          autoComplete="off"
+          onChange={(event) => update({ minAge: event.target.value })}
+          error={errorFor("minAge")}
         />
       </Section>
 

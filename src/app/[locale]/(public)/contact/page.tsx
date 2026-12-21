@@ -58,6 +58,7 @@ export default async function ContactPage({ params }: Props) {
     {
       q: t("q1"),
       a: t("a1", {
+        count: platform.holdTtlMinutes,
         minutes: formatNumber(platform.holdTtlMinutes, locale),
       }),
     },

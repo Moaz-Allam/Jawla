@@ -11,14 +11,6 @@
         ]
       },
       {
-        "type": "p",
-        "runs": [
-          {
-            "text": "This is a customer-facing draft. Statements concerning cookies, analytics, storage location and retention must be matched to the production implementation before publication."
-          }
-        ]
-      },
-      {
         "type": "h2",
         "runs": [
           {
@@ -78,7 +70,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "Information generated through bookings may include availability and hold records, booking and cancellation status, payment or refund status, limited transaction identifiers and customer-support notes. We may receive payment confirmation, card brand or limited masked payment information from XPay where available; Leal should not collect or store full card numbers or card security codes itself."
+            "text": "Information generated through bookings may include availability and hold records, booking and cancellation status, payment or refund status, limited transaction identifiers and customer-support notes. We may receive payment confirmation, card brand or limited masked payment information from XPay where available; Leal does not collect or store full card numbers or card security codes itself."
           }
         ]
       },
@@ -86,7 +78,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "Website and security systems may collect IP address, approximate location inferred from IP, browser/device information, access logs, cookies or similar identifiers, and diagnostic data. The exact cookies and analytics services in use must be confirmed against the production website before publication."
+            "text": "Website and security systems may collect IP address, approximate location inferred from IP, browser/device information, access logs, cookies or similar identifiers, and diagnostic data."
           }
         ]
       },
@@ -452,14 +444,6 @@
         ]
       },
       {
-        "type": "p",
-        "runs": [
-          {
-            "text": "هذه مسودة مخصصة للنشر بعد التحقق من أن أحكام ملفات الارتباط والتحليلات والاستضافة ومدد الاحتفاظ تعكس التنفيذ الفعلي للموقع."
-          }
-        ]
-      },
-      {
         "type": "h2",
         "runs": [
           {
@@ -519,7 +503,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "وقد تشمل البيانات الناتجة عن المعاملات سجلات التوافر والحجز المؤقت، حالة الحجز والإلغاء، حالة الدفع والاسترداد، معرّفات محدودة للمعاملات وملاحظات الدعم. وقد نتلقى من XPay تأكيد الدفع وبعض بيانات وسيلة الدفع المحدودة والمخفية جزئياً عندما تكون متاحة، ولا ينبغي لـ Leal جمع أو تخزين أرقام البطاقات الكاملة أو رموز أمانها مباشرة."
+            "text": "وقد تشمل البيانات الناتجة عن المعاملات سجلات التوافر والحجز المؤقت، حالة الحجز والإلغاء، حالة الدفع والاسترداد، معرّفات محدودة للمعاملات وملاحظات الدعم. وقد نتلقى من XPay تأكيد الدفع وبعض بيانات وسيلة الدفع المحدودة والمخفية جزئياً عندما تكون متاحة، ولا تجمع Leal أرقام البطاقات الكاملة أو رموز أمانها ولا تخزنها بنفسها."
           }
         ]
       },
@@ -527,7 +511,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "قد تسجل أنظمة الموقع والأمان عنوان IP وبيانات الجهاز والمتصفح وسجلات الدخول ومعرّفات ملفات تعريف الارتباط والبيانات التشخيصية. ويجب التحقق من ملفات تعريف الارتباط وخدمات التحليل المستخدمة فعلياً في الموقع قبل النشر."
+            "text": "قد تسجل أنظمة الموقع والأمان عنوان IP وبيانات الجهاز والمتصفح وسجلات الدخول ومعرّفات ملفات تعريف الارتباط والبيانات التشخيصية."
           }
         ]
       },
