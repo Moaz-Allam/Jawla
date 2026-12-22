@@ -65,6 +65,12 @@ Set at position 00 in `src/app/globals.css` (`@theme`):
 | `h2` | 26px mobile / 30px desktop | `text-h2 md:text-h2-lg` |
 | `body` / `small` | 16px / 14px | `text-body` / `text-small` |
 
+**Admin chart series** (admin dashboard plan, data viz reference palette, light surface; the order is
+the colour vision safety, so never reorder or cycle): `chart-1` `#257de0` blue, `chart-2` `#f47230`
+orange, `chart-3` `#00b894` aqua; gridline `chart-grid` `#e7e7e7`, axis `chart-axis` `#c2c2c2`.
+Orange and aqua are under 3:1 on white, so every chart has a legend or direct labels and a table view.
+Marks only: labels and values use `ink` and `ink-muted`.
+
 **Color utilities:** `primary`, `secondary`, `accent`, `sand`, `bg`, `surface`, `ink` (= token `text`),
 `ink-muted` (= `text-muted`), `success`, `danger` → e.g. `bg-primary`, `text-ink-muted`.
 Motion stays minimal (brief §28: no excessive animation).

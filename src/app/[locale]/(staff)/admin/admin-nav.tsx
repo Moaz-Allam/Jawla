@@ -10,6 +10,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 
 type Key =
   | "overview"
+  | "analytics"
   | "bookings"
   | "payments"
   | "settlements"
@@ -22,7 +23,13 @@ type Key =
   | "audit";
 
 const GROUPS: { key: string; links: { href: string; key: Key }[] }[] = [
-  { key: "main", links: [{ href: "/admin", key: "overview" }] },
+  {
+    key: "main",
+    links: [
+      { href: "/admin", key: "overview" },
+      { href: "/admin/analytics", key: "analytics" },
+    ],
+  },
   {
     key: "operations",
     links: [

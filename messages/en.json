@@ -743,7 +743,8 @@
         "catalogue": "Catalogue",
         "site": "Site content",
         "team": "Team"
-      }
+      },
+      "analytics": "Analytics"
     },
     "pagination": {
       "label": "Pages",
@@ -1993,7 +1994,146 @@
         "count": "Bookings",
         "open": "Open settlements"
       },
-      "loading": "Loading…"
+      "loading": "Loading…",
+      "charts": {
+        "title": "Trends",
+        "showTable": "Show as table",
+        "empty": "No bookings in this period yet.",
+        "bucket": "Period",
+        "basis": {
+          "label": "Count bookings by",
+          "booked": "Day booked",
+          "travel": "Day of travel"
+        },
+        "value": {
+          "title": "Booked value and commission",
+          "subtitle": "By the day each booking was confirmed",
+          "subtitleTravel": "Bookings still standing, by their day of travel",
+          "value": "Booked value",
+          "travelValue": "Value of trips taken",
+          "commission": "Commission kept"
+        },
+        "outcomes": {
+          "title": "Confirmed bookings and what happened to them",
+          "subtitle": "By the day each booking was confirmed",
+          "kept": "Still standing",
+          "cancelled": "Cancelled since"
+        },
+        "weekOf": "week of {date}"
+      },
+      "departures": {
+        "title": "Departures in the next 14 days",
+        "subtitle": "Seats sold of seats on offer. Trips with unlimited seats show seats sold only.",
+        "empty": "No departures in the next 14 days.",
+        "sold": "{sold} of {allocated} seats",
+        "soldUnlimited": "{sold, plural, one {# seat sold} other {# seats sold}}, no limit",
+        "filled": "Seats filled across these departures: {rate}",
+        "more": "{count, plural, one {and # more departure} other {and # more departures}}"
+      },
+      "top": {
+        "trips": "Top trips",
+        "agencies": "Top agencies",
+        "destinations": "Top destinations",
+        "subtitle": "By booked value in the period",
+        "other": "All others",
+        "empty": "No confirmed bookings in this period.",
+        "bookings": "{count, plural, one {# booking} other {# bookings}}"
+      },
+      "analyticsLink": "Open Analytics for 12 and 24 month views"
+    },
+    "analytics": {
+      "title": "Analytics",
+      "intro": "Longer views of the same numbers as the Overview: month by month, and who books, when, and how. Amounts are in EGP; days are Egypt days.",
+      "filters": {
+        "label": "Filters",
+        "agency": "Agency",
+        "destination": "Destination",
+        "trip": "Trip",
+        "any": "Any",
+        "apply": "Apply",
+        "clear": "Clear filters"
+      },
+      "months": {
+        "title": "Month by month",
+        "subtitle": "Booked by the month each booking was confirmed; refunds by the month they completed",
+        "month": "Month",
+        "bookedValue": "Booked value",
+        "refunded": "Refunded",
+        "commissionKept": "Commission kept",
+        "takeRate": "Take rate",
+        "bookings": "Bookings",
+        "travellers": "Travellers",
+        "vsLastMonth": "vs last month",
+        "vsLastYear": "vs same month last year",
+        "chart": "Booked value and commission kept by month",
+        "empty": "No bookings in these months yet.",
+        "new": "new"
+      },
+      "leadTime": {
+        "title": "How far ahead people book",
+        "subtitle": "Days from payment to departure",
+        "groups": {
+          "0-1": "0 to 1 day",
+          "2-7": "2 to 7 days",
+          "8-30": "8 to 30 days",
+          "31-90": "31 to 90 days",
+          "90+": "More than 90 days"
+        }
+      },
+      "party": {
+        "title": "Group size",
+        "subtitle": "Travellers per booking",
+        "groups": {
+          "1": "1 traveller",
+          "2": "2 travellers",
+          "3-4": "3 to 4",
+          "5-8": "5 to 8",
+          "9+": "9 or more"
+        }
+      },
+      "markets": {
+        "title": "Where travellers come from",
+        "subtitle": "Lead traveller's nationality, top 8",
+        "unknown": "Not given"
+      },
+      "language": {
+        "title": "Booking language",
+        "en": "English",
+        "ar": "Arabic"
+      },
+      "payments": {
+        "title": "Payments",
+        "subtitle": "Attempts started in the period",
+        "success": "{rate} of finished payments succeeded ({paid} paid, {failed} failed, {attempts} started)",
+        "none": "No payments in this period.",
+        "reasons": "Why payments failed",
+        "reasonLabels": {
+          "cancelled": "Cancelled by the traveller",
+          "expired": "Hold ran out",
+          "provider_failed": "Declined by the provider",
+          "replaced": "Replaced by a new attempt",
+          "provider_error": "Provider error",
+          "unknown": "No reason given"
+        }
+      },
+      "cancellations": {
+        "title": "Who cancelled",
+        "subtitle": "Of the period's confirmed bookings",
+        "customer": "Traveller",
+        "agency": "Agency",
+        "admin": "Leal",
+        "system": "System",
+        "none": "No cancellations in this period."
+      },
+      "seats": {
+        "title": "Seats filled by trip",
+        "subtitle": "Departures in the period with a seat limit",
+        "none": "No departures with a seat limit in this period.",
+        "line": "{sold} of {allocated} seats"
+      },
+      "concentration": "The top agency brings {share} of booked value.",
+      "count": "{count, plural, one {# booking} other {# bookings}}",
+      "download": "Download month table (CSV)"
     }
   },
   "trip": {
