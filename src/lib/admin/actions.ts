@@ -11,6 +11,7 @@ import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { pingIndexNow } from "@/lib/seo/indexnow";
+import { pingAgencyPageById } from "@/lib/seo/indexnow-pages";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   agencyIdSchema,
@@ -118,6 +119,8 @@ export async function updateAgency(_previous: unknown, formData: FormData): Prom
   if (data.length === 0) return fail("not_found");
 
   revalidateAdmin();
+  // SEO and GEO plan §10: the agency's names and title show on its public page.
+  await pingAgencyPageById(guard.supabase, parsed.data.id);
   return ok(undefined);
 }
 
@@ -147,6 +150,7 @@ export async function setAgencyTagline(
   if (data.length === 0) return fail("not_found");
 
   revalidateAdmin();
+  await pingAgencyPageById(guard.supabase, parsed.data.id);
   return ok(undefined);
 }
 

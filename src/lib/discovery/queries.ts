@@ -201,6 +201,21 @@ export async function loadPriceRanges(
   );
 }
 
+/**
+ * SEO and GEO plan §10: each visible trip's last public change (its own edit, a date's change, a new
+ * photo), for the sitemap. Empty while the function is not on the database yet (PGRST202, the
+ * Vercel build right after a merge); the sitemap then uses each trip's own edit time.
+ */
+export async function loadTripLastChanges(): Promise<Map<string, string>> {
+  if (buildWithoutDatabase()) return new Map();
+  const { data, error } = await createPublicClient().schema("api").rpc("trip_last_changes");
+  if (error) {
+    if (error.code === "PGRST202") return new Map();
+    throw new Error(`loadTripLastChanges failed (${error.code ?? "unknown"}).`);
+  }
+  return new Map(data.map((row) => [row.trip_id, row.changed_at]));
+}
+
 export type DestinationRecord = {
   id: string;
   slug: string;

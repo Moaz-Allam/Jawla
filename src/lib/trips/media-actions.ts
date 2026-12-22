@@ -12,6 +12,7 @@ import {
   removeStaleUploads,
   reserveUploads,
 } from "@/lib/media/server";
+import { pingTripPagesById } from "@/lib/seo/indexnow-pages";
 import type { PreparedUpload } from "@/lib/media/types";
 import { moveInOrder } from "./content";
 import {
@@ -127,6 +128,8 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
   }
 
   revalidateAdmin();
+  // SEO and GEO plan §10: photos and videos change the public trip page.
+  await pingTripPagesById(guard.supabase, { tripId: media.tripId });
   return ok({ id: data.id });
 }
 
@@ -143,11 +146,13 @@ export async function updateMediaCaption(input: unknown): Promise<ActionResult> 
     .update({ caption: parsed.data.caption })
     .eq("id", parsed.data.mediaId)
     .eq("kind", "photo")
-    .select("id");
+    .select("id, trip_id");
   if (error) return refusal(error, "updateMediaCaption");
-  if (data.length === 0) return fail("not_found");
+  const changed = data[0];
+  if (!changed) return fail("not_found");
 
   revalidateAdmin();
+  await pingTripPagesById(guard.supabase, { tripId: changed.trip_id });
   return ok(undefined);
 }
 
@@ -192,6 +197,7 @@ export async function moveTripMedia(input: unknown): Promise<ActionResult<{ orde
   }
 
   revalidateAdmin();
+  await pingTripPagesById(guard.supabase, { tripId: item.trip_id });
   return ok({ order });
 }
 
@@ -220,5 +226,6 @@ export async function deleteTripMedia(input: unknown): Promise<ActionResult> {
     { tripId: removed.trip_id, mediaId: mediaId.data },
   );
   revalidateAdmin();
+  await pingTripPagesById(guard.supabase, { tripId: removed.trip_id });
   return ok(undefined);
 }

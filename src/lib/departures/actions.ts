@@ -6,6 +6,7 @@ import { fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireListingEditor } from "@/lib/auth/session";
 import { type DbError, type DbErrorDetail, dbError } from "@/lib/db/errors";
+import { pingTripPagesById } from "@/lib/seo/indexnow-pages";
 import { alertConfirmedBookingsOfCancelledDeparture } from "./cancel-alerts";
 import {
   type CreateDeparturesInput,
@@ -65,6 +66,8 @@ export async function createDepartures(
   if (error) return refusal(error, "createDepartures");
 
   revalidateAdmin();
+  // SEO and GEO plan §10: new dates (and their prices) change the public trip page.
+  await pingTripPagesById(guard.supabase, { tripId: parsed.data.tripId });
   return ok({ count: data.length });
 }
 
@@ -89,6 +92,7 @@ export async function updateDeparture(input: UpdateDepartureInput): Promise<Depa
   if (error) return refusal(error, "updateDeparture");
 
   revalidateAdmin();
+  await pingTripPagesById(guard.supabase, { departureId: parsed.data.id });
   return ok(undefined);
 }
 
@@ -118,5 +122,6 @@ export async function cancelDeparture(input: {
     guard.staff.role === "admin" ? "admin" : "agency",
   );
   revalidateAdmin();
+  await pingTripPagesById(guard.supabase, { departureId: id.data });
   return ok({ confirmedBookings });
 }

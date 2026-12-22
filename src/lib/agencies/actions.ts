@@ -12,6 +12,7 @@ import {
   removeStaleUploads,
   reserveUploads,
 } from "@/lib/media/server";
+import { pingAgencyPageById } from "@/lib/seo/indexnow-pages";
 import type { PreparedUpload, UploadTicket } from "@/lib/media/types";
 import { moveInOrder } from "@/lib/trips/content";
 import { MEDIA_RULES } from "@/lib/trips/schemas";
@@ -121,6 +122,8 @@ export async function updateAgencyProfile(
   if (data.length === 0) return fail("not_found");
 
   revalidateAdmin();
+  // SEO and GEO plan §10: profile, logo, and media edits change the public agency page.
+  await pingAgencyPageById(guard.supabase, parsed.data.id);
   return ok(undefined);
 }
 
@@ -199,6 +202,7 @@ export async function setAgencyLogo(input: unknown): Promise<ActionResult> {
     await removeUnused(guard.supabase, [current.logo_path], agencyId);
   }
   revalidateAdmin();
+  await pingAgencyPageById(guard.supabase, agencyId);
   return ok(undefined);
 }
 
@@ -289,6 +293,7 @@ export async function addAgencyMedia(input: unknown): Promise<ActionResult<{ id:
   }
 
   revalidateAdmin();
+  await pingAgencyPageById(guard.supabase, media.agencyId);
   return ok({ id: data.id });
 }
 
@@ -305,11 +310,13 @@ export async function updateAgencyMediaCaption(input: unknown): Promise<ActionRe
     .update({ caption: parsed.data.caption })
     .eq("id", parsed.data.mediaId)
     .eq("kind", "photo")
-    .select("id");
+    .select("id, agency_id");
   if (error) return refusal(error, "updateAgencyMediaCaption");
-  if (data.length === 0) return fail("not_found");
+  const changed = data[0];
+  if (!changed) return fail("not_found");
 
   revalidateAdmin();
+  await pingAgencyPageById(guard.supabase, changed.agency_id);
   return ok(undefined);
 }
 
@@ -354,6 +361,7 @@ export async function moveAgencyMedia(input: unknown): Promise<ActionResult<{ or
   }
 
   revalidateAdmin();
+  await pingAgencyPageById(guard.supabase, item.agency_id);
   return ok({ order });
 }
 
@@ -382,5 +390,6 @@ export async function deleteAgencyMedia(input: unknown): Promise<ActionResult> {
     { agencyId: removed.agency_id, mediaId: mediaId.data },
   );
   revalidateAdmin();
+  await pingAgencyPageById(guard.supabase, removed.agency_id);
   return ok(undefined);
 }
