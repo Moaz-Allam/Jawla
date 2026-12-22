@@ -27,8 +27,9 @@ import {
   shrinkPhoto,
   VIDEO_TYPE,
 } from "@/lib/media/browser";
-import type { MediaOwner, MediaRow } from "@/lib/media/types";
-import { createClient } from "@/lib/supabase/client";
+import { discardUploads } from "@/lib/media/actions";
+import type { MediaOwner, MediaRow, PreparedUpload } from "@/lib/media/types";
+import { putUpload } from "@/lib/media/upload";
 import {
   addTripMedia,
   deleteTripMedia,
@@ -39,8 +40,6 @@ import {
 import { mediaUrl } from "@/lib/trips/media-url";
 import { CAPTION_MAX, MEDIA_LIMITS, type MediaKind } from "@/lib/trips/schemas";
 import { useActionError } from "./use-action-error";
-
-const ONE_YEAR_SECONDS = String(365 * 24 * 60 * 60);
 
 type Feedback = { tone: "error" | "success" | "info"; text: string };
 
@@ -69,7 +68,8 @@ type MediaActions = {
     kind: MediaKind,
     contentType: string,
     byteSize: number,
-  ) => Promise<ActionResult<{ path: string; posterPath: string | null }>>;
+    posterBytes?: number,
+  ) => Promise<ActionResult<PreparedUpload>>;
   add: (media: Registered) => Promise<ActionResult<{ id: string }>>;
   caption: (mediaId: string, caption: string) => Promise<ActionResult>;
   move: (mediaId: string, direction: "up" | "down") => Promise<ActionResult<{ order: string[] }>>;
@@ -80,8 +80,15 @@ function actionsFor(owner: MediaOwner): MediaActions {
   if (owner.kind === "trip") {
     return {
       limits: MEDIA_LIMITS,
-      prepare: (kind, contentType, byteSize) =>
-        prepareMediaUpload({ target: "trip", id: owner.id, kind, contentType, byteSize }),
+      prepare: (kind, contentType, byteSize, posterBytes) =>
+        prepareMediaUpload({
+          target: "trip",
+          id: owner.id,
+          kind,
+          contentType,
+          byteSize,
+          posterBytes,
+        }),
       add: (media) => addTripMedia({ tripId: owner.id, ...media }),
       caption: (mediaId, caption) => updateMediaCaption({ mediaId, caption }),
       move: (mediaId, direction) => moveTripMedia({ mediaId, direction }),
@@ -90,8 +97,8 @@ function actionsFor(owner: MediaOwner): MediaActions {
   }
   return {
     limits: AGENCY_MEDIA_LIMITS,
-    prepare: (kind, contentType, byteSize) =>
-      prepareAgencyMediaUpload({ agencyId: owner.id, kind, contentType, byteSize }),
+    prepare: (kind, contentType, byteSize, posterBytes) =>
+      prepareAgencyMediaUpload({ agencyId: owner.id, kind, contentType, byteSize, posterBytes }),
     add: (media) => addAgencyMedia({ agencyId: owner.id, ...media }),
     caption: (mediaId, caption) => updateAgencyMediaCaption({ mediaId, caption }),
     move: (mediaId, direction) => moveAgencyMedia({ mediaId, direction }),
@@ -99,22 +106,15 @@ function actionsFor(owner: MediaOwner): MediaActions {
   };
 }
 
-/** Uploads straight from the browser to the `media` bucket with the admin's own session. */
-async function uploadFile(path: string, body: Blob, contentType: string): Promise<boolean> {
-  const { error } = await createClient()
-    .storage.from("media")
-    .upload(path, body, { contentType, cacheControl: ONE_YEAR_SECONDS, upsert: false });
-  return !error;
-}
-
-async function removeUploaded(paths: string[]) {
-  await createClient().storage.from("media").remove(paths);
+/** Hands back uploads the browser could not finish; the server removes only unused files. */
+async function discard(paths: string[]) {
+  await discardUploads({ paths }).catch(() => undefined);
 }
 
 // Spec 0003 AC-5 (trips) and spec 0006 AC-8 (agencies): add photos (shrunk to 2400px JPEG in the
 // browser) and videos (MP4 with a poster), caption, reorder, delete. A trip's first photo is its
-// cover. Limits and file checks are enforced again by the server action, the bucket, and the
-// database.
+// cover. Limits and file checks are enforced again by the server action, the signed upload (spec
+// 0027: straight to Cloudflare R2), and the database.
 export function MediaManager({
   owner,
   title,
@@ -160,12 +160,14 @@ export function MediaManager({
     }
     const prepared = await actions.prepare("photo", "image/jpeg", shrunk.blob.size);
     if (!prepared.ok) return { tone: "error", text: `${file.name}: ${message(prepared.code)}` };
-    if (!(await uploadFile(prepared.data.path, shrunk.blob, "image/jpeg"))) {
+    const upload = prepared.data.file;
+    if (!(await putUpload(upload, shrunk.blob))) {
+      await discard([upload.path]);
       return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
     }
     const added = await actions.add({
       kind: "photo",
-      path: prepared.data.path,
+      path: upload.path,
       width: shrunk.width,
       height: shrunk.height,
     });
@@ -182,21 +184,22 @@ export function MediaManager({
     } catch (error) {
       return { tone: "error", text: problem(file.name, error) };
     }
-    const prepared = await actions.prepare("video", VIDEO_TYPE, file.size);
+    const prepared = await actions.prepare("video", VIDEO_TYPE, file.size, read.poster.size);
     if (!prepared.ok) return { tone: "error", text: `${file.name}: ${message(prepared.code)}` };
-    const { path, posterPath } = prepared.data;
-    if (!posterPath) return { tone: "error", text: message("unexpected") };
-    if (!(await uploadFile(path, file, VIDEO_TYPE))) {
-      return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
+    const { file: video, poster } = prepared.data;
+    if (!poster) {
+      await discard([video.path]);
+      return { tone: "error", text: message("unexpected") };
     }
-    if (!(await uploadFile(posterPath, read.poster, "image/jpeg"))) {
-      await removeUploaded([path]);
+    // The small poster first, so both uploads start well within the 5 minutes their URLs live.
+    if (!(await putUpload(poster, read.poster)) || !(await putUpload(video, file))) {
+      await discard([video.path, poster.path]);
       return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
     }
     const added = await actions.add({
       kind: "video",
-      path,
-      posterPath,
+      path: video.path,
+      posterPath: poster.path,
       width: read.width,
       height: read.height,
     });

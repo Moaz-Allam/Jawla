@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Spec 0006 AC-7, AC-8: the profile form never writes refused text; a refused logo or media save
-// removes only uploads nothing uses (an agency media row or any logo counts as a use); a replaced
-// logo's old file is removed after the new path is saved; limits are checked before a path exists.
+// hands its uploads back for removal (spec 0027: the database releases only files nothing uses,
+// pgTAP 177); a replaced logo's old file is removed after the new path is saved; limits are checked
+// before a path is reserved; a saved upload is confirmed in storage first.
 
 const AGENCY = "a0000000-0000-4000-8000-000000000801";
 const OLD_LOGO = `agencies/${AGENCY}/logo-e0000000-0000-4000-8000-000000000001.png`;
@@ -12,15 +13,37 @@ const PHOTO = `agencies/${AGENCY}/e0000000-0000-4000-8000-000000000003.jpg`;
 type Row = Record<string, unknown>;
 const state = {
   agency: null as Row | null,
-  mediaRefs: [] as { storage_path: string; poster_path: string | null }[],
-  logoRefs: [] as { logo_path: string | null }[],
   mediaCount: 0,
   updateError: null as { code: string; message: string } | null,
   updatedRows: [] as { id: string }[],
   insertError: null as { code: string; message: string } | null,
 };
 const updates = vi.fn<(table: string, values: Row) => void>();
-const removed = vi.fn<(paths: string[]) => Promise<{ error: null }>>(async () => ({ error: null }));
+// Spec 0027: the storage door. reserveUploads signs one ticket per file it is given.
+const removed = vi.fn<(paths: string[]) => void>();
+const confirmed = vi.fn<(paths: string[]) => void>();
+const reserved =
+  vi.fn<(files: { path: string; contentType: string; byteSize: number }[]) => void>();
+const staleRemoved = vi.fn();
+vi.mock("@/lib/media/server", () => ({
+  reserveUploads: async (
+    _supabase: unknown,
+    files: { path: string; contentType: string; byteSize: number }[],
+  ) => {
+    reserved(files);
+    return {
+      ok: true,
+      data: files.map((file) => ({
+        path: file.path,
+        url: `https://r2.test/${file.path}`,
+        headers: {},
+      })),
+    };
+  },
+  confirmUploads: async (paths: string[]) => confirmed(paths),
+  removeMediaFiles: async (_supabase: unknown, paths: string[]) => removed(paths),
+  removeStaleUploads: async () => staleRemoved(),
+}));
 
 function from(table: string) {
   return {
@@ -34,8 +57,6 @@ function from(table: string) {
                 error: null,
               }),
             },
-      or: async () => ({ data: state.mediaRefs, error: null }),
-      in: async () => ({ data: state.logoRefs, error: null }),
     }),
     update: (values: Row) => {
       updates(table, values);
@@ -59,10 +80,7 @@ function from(table: string) {
   };
 }
 
-const supabase = {
-  from,
-  storage: { from: () => ({ remove: removed, list: async () => ({ data: [], error: null }) }) },
-};
+const supabase = { from };
 
 // Spec 0014: the caller's role and agency for the logo and media actions (admin by default).
 const caller = { role: "admin" as "admin" | "agency", agencyId: null as string | null };
@@ -93,14 +111,15 @@ const refused = { code: "P0001", message: "upload_missing" };
 
 beforeEach(() => {
   state.agency = { id: AGENCY, logo_path: OLD_LOGO };
-  state.mediaRefs = [];
-  state.logoRefs = [];
   state.mediaCount = 0;
   state.updateError = null;
   state.updatedRows = [{ id: AGENCY }];
   state.insertError = null;
   updates.mockClear();
   removed.mockClear();
+  confirmed.mockClear();
+  reserved.mockClear();
+  staleRemoved.mockClear();
 });
 
 function profileForm(fields: Record<string, string>): FormData {
@@ -155,7 +174,7 @@ describe("updateAgencyProfile (AC-7)", () => {
 });
 
 describe("logo uploads (AC-7)", () => {
-  it("hands out a fresh logo path named after the encoded type", async () => {
+  it("reserves a fresh logo path named after the encoded type, for its exact type and size", async () => {
     const png = await prepareAgencyLogoUpload({
       agencyId: AGENCY,
       contentType: "image/png",
@@ -164,6 +183,13 @@ describe("logo uploads (AC-7)", () => {
     expect(png.ok && png.data.path).toMatch(
       new RegExp(`^agencies/${AGENCY}/logo-[0-9a-f-]{36}\\.png$`),
     );
+    expect(png.ok && png.data.url).toContain("https://r2.test/");
+    expect(reserved).toHaveBeenCalledWith([
+      { path: png.ok ? png.data.path : "", contentType: "image/png", byteSize: 4000 },
+    ]);
+    // Spec 0027 security review: an admin sweeps too; the database takes only rows past the
+    // 30 minute hold, so the agency's own pending uploads stay.
+    expect(staleRemoved).toHaveBeenCalledOnce();
     const webp = await prepareAgencyLogoUpload({
       agencyId: AGENCY,
       contentType: "image/webp",
@@ -172,7 +198,7 @@ describe("logo uploads (AC-7)", () => {
     expect(webp.ok && webp.data.path.endsWith(".webp")).toBe(true);
   });
 
-  it("refuses SVG and files over 1 MiB before any path exists, and unknown agencies", async () => {
+  it("refuses SVG and files over 1 MiB before any path is reserved, and unknown agencies", async () => {
     await expect(
       prepareAgencyLogoUpload({ agencyId: AGENCY, contentType: "image/svg+xml", byteSize: 4000 }),
     ).resolves.toEqual({ ok: false, code: "invalid_type" });
@@ -187,32 +213,28 @@ describe("logo uploads (AC-7)", () => {
     await expect(
       prepareAgencyLogoUpload({ agencyId: AGENCY, contentType: "image/png", byteSize: 4000 }),
     ).resolves.toEqual({ ok: false, code: "not_found" });
+    expect(reserved).not.toHaveBeenCalled();
   });
 });
 
 describe("setAgencyLogo cleanup (AC-7)", () => {
-  it("removes only the new upload when the guard refuses it", async () => {
+  it("hands back only the new upload when the guard refuses it", async () => {
     state.updateError = refused;
     await expect(setAgencyLogo({ agencyId: AGENCY, path: NEW_LOGO })).resolves.toEqual({
       ok: false,
       code: "upload_missing",
     });
+    expect(confirmed).toHaveBeenCalledWith([NEW_LOGO]);
     expect(removed).toHaveBeenCalledTimes(1);
     expect(removed).toHaveBeenCalledWith([NEW_LOGO]);
   });
 
-  it("never removes a refused upload that a logo or a media row already uses", async () => {
-    state.updateError = refused;
-    state.logoRefs = [{ logo_path: NEW_LOGO }];
-    await setAgencyLogo({ agencyId: AGENCY, path: NEW_LOGO });
-    expect(removed).not.toHaveBeenCalled();
-  });
-
-  it("removes the replaced file after the new path is saved", async () => {
+  it("confirms the new upload, then removes the replaced file after the new path is saved", async () => {
     await expect(setAgencyLogo({ agencyId: AGENCY, path: NEW_LOGO })).resolves.toEqual({
       ok: true,
       data: undefined,
     });
+    expect(confirmed).toHaveBeenCalledWith([NEW_LOGO]);
     expect(updates).toHaveBeenCalledWith("agencies", { logo_path: NEW_LOGO });
     expect(removed).toHaveBeenCalledWith([OLD_LOGO]);
   });
@@ -220,6 +242,7 @@ describe("setAgencyLogo cleanup (AC-7)", () => {
   it("keeps the file when the same path is saved again, and removes it when the logo is removed", async () => {
     await setAgencyLogo({ agencyId: AGENCY, path: OLD_LOGO });
     expect(removed).not.toHaveBeenCalled();
+    expect(confirmed).not.toHaveBeenCalled();
     await setAgencyLogo({ agencyId: AGENCY, path: null });
     expect(removed).toHaveBeenCalledWith([OLD_LOGO]);
   });
@@ -239,12 +262,13 @@ describe("setAgencyLogo cleanup (AC-7)", () => {
       code: "upload_missing",
     });
     expect(removed).not.toHaveBeenCalled();
+    expect(confirmed).not.toHaveBeenCalled();
     expect(updates).not.toHaveBeenCalled();
   });
 });
 
 describe("agency media (AC-8)", () => {
-  it("checks the limit before handing out a path, with a poster path for videos", async () => {
+  it("checks the limit before reserving a path, with a poster for videos", async () => {
     state.mediaCount = 25;
     await expect(
       prepareAgencyMediaUpload({
@@ -254,6 +278,7 @@ describe("agency media (AC-8)", () => {
         byteSize: 1000,
       }),
     ).resolves.toEqual({ ok: false, code: "media_limit" });
+    expect(reserved).not.toHaveBeenCalled();
     state.mediaCount = 5;
     await expect(
       prepareAgencyMediaUpload({
@@ -261,42 +286,43 @@ describe("agency media (AC-8)", () => {
         kind: "video",
         contentType: "video/mp4",
         byteSize: 1000,
+        posterBytes: 300,
       }),
     ).resolves.toEqual({ ok: false, code: "media_limit" });
+    expect(reserved).not.toHaveBeenCalled();
     state.mediaCount = 4;
     const video = await prepareAgencyMediaUpload({
       agencyId: AGENCY,
       kind: "video",
       contentType: "video/mp4",
       byteSize: 1000,
+      posterBytes: 300,
     });
     expect(video.ok).toBe(true);
     if (video.ok) {
-      expect(video.data.path).toMatch(new RegExp(`^agencies/${AGENCY}/[0-9a-f-]{36}\\.mp4$`));
-      expect(video.data.posterPath).toBe(video.data.path.replace(/\.mp4$/, "-poster.jpg"));
+      const path = video.data.file.path;
+      expect(path).toMatch(new RegExp(`^agencies/${AGENCY}/[0-9a-f-]{36}\\.mp4$`));
+      expect(video.data.poster?.path).toBe(path.replace(/\.mp4$/, "-poster.jpg"));
+      expect(reserved).toHaveBeenCalledWith([
+        { path, contentType: "video/mp4", byteSize: 1000 },
+        { path: path.replace(/\.mp4$/, "-poster.jpg"), contentType: "image/jpeg", byteSize: 300 },
+      ]);
     }
   });
 
-  it("removes a refused upload, but never one a media row or a logo uses", async () => {
+  it("hands a refused upload back for removal (the database keeps files in use)", async () => {
     const photo = { agencyId: AGENCY, kind: "photo", path: PHOTO, width: 1600, height: 1200 };
     state.insertError = refused;
     await expect(addAgencyMedia(photo)).resolves.toEqual({ ok: false, code: "upload_missing" });
+    expect(confirmed).toHaveBeenCalledWith([PHOTO]);
     expect(removed).toHaveBeenCalledWith([PHOTO]);
-
-    removed.mockClear();
-    state.insertError = {
-      code: "23505",
-      message: 'duplicate key value violates unique constraint "agency_media_storage_path_key"',
-    };
-    state.mediaRefs = [{ storage_path: PHOTO, poster_path: null }];
-    await expect(addAgencyMedia(photo)).resolves.toEqual({ ok: false, code: "already_added" });
-    expect(removed).not.toHaveBeenCalled();
   });
 
-  it("keeps the file when the insert succeeds", async () => {
+  it("confirms the file and keeps it when the insert succeeds", async () => {
     await expect(
       addAgencyMedia({ agencyId: AGENCY, kind: "photo", path: PHOTO, width: 1600, height: 1200 }),
     ).resolves.toEqual({ ok: true, data: { id: "m1" } });
+    expect(confirmed).toHaveBeenCalledWith([PHOTO]);
     expect(removed).not.toHaveBeenCalled();
   });
 });
@@ -327,6 +353,8 @@ describe("an agency login's own logo and media (spec 0014)", () => {
       byteSize: 1000,
     });
     expect(logo.ok).toBe(true);
+    // Its own unused uploads past the 30 minute hold go first (the database allows 4).
+    expect(staleRemoved).toHaveBeenCalledTimes(2);
   });
 
   it("is refused for another agency before anything is read", async () => {

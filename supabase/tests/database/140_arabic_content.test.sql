@@ -45,10 +45,13 @@ from (values
 ) as v(id, slug, title)
 join public.destinations d on d.slug = 'luxor';
 
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('trips/c0000000-0000-4000-8000-00000000014%s/e0000000-0000-4000-8000-00000000014%s.jpg', n, n),
-  '{"mimetype": "image/jpeg", "size": 2000}'
-from generate_series(1, 2) n;
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('trips/c0000000-0000-4000-8000-00000000014%s/e0000000-0000-4000-8000-00000000014%s.jpg', n, n),
+    '{"mimetype": "image/jpeg", "size": 2000}'
+  from generate_series(1, 2) n
+) as f(bucket_id, name, metadata);
 insert into public.trip_media (trip_id, kind, storage_path, width, height)
 select format('c0000000-0000-4000-8000-00000000014%s', n)::uuid, 'photo',
   format('trips/c0000000-0000-4000-8000-00000000014%s/e0000000-0000-4000-8000-00000000014%s.jpg', n, n), 1600, 1200

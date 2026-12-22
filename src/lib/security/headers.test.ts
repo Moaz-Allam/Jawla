@@ -42,6 +42,34 @@ describe("contentSecurityPolicy", () => {
     expect(policy.get("frame-src")).toContain("https://challenges.cloudflare.com");
   });
 
+  it("shows media from the media address and uploads only to the upload origin (spec 0027)", () => {
+    const r2 = directives(
+      contentSecurityPolicy({
+        supabaseUrl,
+        mediaBaseUrl: "https://pub-c0ef702e6d6e4d5ab6185508ecdc6856.r2.dev",
+        uploadOrigin: "https://dc718d72ff1b2d9783c0995d5a989d3b.r2.cloudflarestorage.com",
+        dev: false,
+      }),
+    );
+    expect(r2.get("img-src")).toContain("https://pub-c0ef702e6d6e4d5ab6185508ecdc6856.r2.dev");
+    expect(r2.get("media-src")).toContain("https://pub-c0ef702e6d6e4d5ab6185508ecdc6856.r2.dev");
+    expect(r2.get("connect-src")).toContain(
+      "https://dc718d72ff1b2d9783c0995d5a989d3b.r2.cloudflarestorage.com",
+    );
+    expect(r2.get("connect-src")).not.toContain("r2.dev");
+    // Locally the stand-in shares Supabase's origin: listed once.
+    const local = directives(
+      contentSecurityPolicy({
+        supabaseUrl: "http://127.0.0.1:55321",
+        mediaBaseUrl: "http://127.0.0.1:55321/storage/v1/object/public/media",
+        uploadOrigin: "http://127.0.0.1:55321",
+        dev: true,
+      }),
+    );
+    expect(local.get("img-src")).toBe("'self' data: blob: http://127.0.0.1:55321");
+    expect(local.get("connect-src")?.match(/127\.0\.0\.1/g)).toHaveLength(1);
+  });
+
   it("skips a missing or malformed Supabase URL instead of writing it", () => {
     const bare = contentSecurityPolicy({ supabaseUrl: "not a url", dev: false });
     expect(bare).not.toContain("not a url");

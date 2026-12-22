@@ -271,13 +271,22 @@ describe("logo and media inputs (AC-7, AC-8)", () => {
   });
 
   it("prepares media with the trip rules: JPEG photos up to 5 MB, MP4 videos up to 25 MB", () => {
-    const parse = (kind: string, contentType: string, byteSize: number) =>
-      prepareAgencyMediaSchema.safeParse({ agencyId: AGENCY, kind, contentType, byteSize });
+    const parse = (kind: string, contentType: string, byteSize: number, posterBytes?: number) =>
+      prepareAgencyMediaSchema.safeParse({
+        agencyId: AGENCY,
+        kind,
+        contentType,
+        byteSize,
+        posterBytes,
+      });
     expect(parse("photo", "image/jpeg", 5 * 1024 * 1024).success).toBe(true);
     expect(issue(parse("photo", "image/jpeg", 5 * 1024 * 1024 + 1))).toBe("too_large");
     expect(issue(parse("photo", "image/png", 1000))).toBe("invalid_type");
-    expect(parse("video", "video/mp4", 25 * 1024 * 1024).success).toBe(true);
-    expect(issue(parse("video", "video/quicktime", 1000))).toBe("invalid_type");
+    expect(parse("video", "video/mp4", 25 * 1024 * 1024, 1024 * 1024).success).toBe(true);
+    expect(issue(parse("video", "video/quicktime", 1000, 10))).toBe("invalid_type");
+    // Spec 0027: a video's poster is signed for its size too, and stays within 1 MB.
+    expect(issue(parse("video", "video/mp4", 1000))).toBe("invalid_input");
+    expect(issue(parse("video", "video/mp4", 1000, 1024 * 1024 + 1))).toBe("too_large");
   });
 
   it("registers only files in the agency's own folder, videos with their poster", () => {

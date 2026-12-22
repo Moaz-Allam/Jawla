@@ -27,7 +27,7 @@ insert into race_sql values
   ('cleanup', $$
     begin;
     set local session_replication_role = replica;
-    delete from storage.objects where bucket_id = 'media' and name like 'agencies/a0000000-0000-4000-8000-0000000ace81/%';
+    delete from private.media_objects where name like 'agencies/a0000000-0000-4000-8000-0000000ace81/%';
     delete from public.agency_media where agency_id = 'a0000000-0000-4000-8000-0000000ace81';
     delete from public.agencies where id = 'a0000000-0000-4000-8000-0000000ace81';
     commit;
@@ -36,9 +36,9 @@ insert into race_sql values
     begin;
     set local session_replication_role = replica;
     insert into public.agencies (id, slug, name) values ('a0000000-0000-4000-8000-0000000ace81', 'agency-media-race', 'Agency Media Race');
-    insert into storage.objects (bucket_id, name, metadata)
-      select 'media', format('agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
-        '{"mimetype": "image/jpeg", "size": 1000}'
+    insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+      select format('agencies/a0000000-0000-4000-8000-0000000ace81/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
+        'image/jpeg', 1000, now()
       from generate_series(1, 26) n;
     insert into public.agency_media (agency_id, kind, storage_path, width, height, position, byte_size)
       select 'a0000000-0000-4000-8000-0000000ace81', 'photo',

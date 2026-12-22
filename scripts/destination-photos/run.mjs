@@ -1,11 +1,14 @@
 // Destination photos with credits (spec 0026, owner 2026-12-22): downloads each photo listed in
 // data.mjs from Wikimedia Commons, shrinks it like the admin upload does (JPEG, 2400px long edge,
-// at most 5 MB), uploads it to the destination's folder in the `media` bucket, and sets the
-// destination's image and credit in one write. Runs through the Supabase CLI and its own login,
-// like the showcase script: `--local` for the local stack, `--production` for the linked cloud
-// project (checked to be Leal's).
+// at most 5 MB), uploads it to the destination's folder in Cloudflare R2 (spec 0027), and sets the
+// destination's image and credit in one write, with the file's row in the media ledger
+// (private.media_objects) as the app records a confirmed upload. Runs through the Supabase CLI and
+// its own login, like the showcase script: `--local` for the local stack (its Storage stands in for
+// R2), `--production` for the linked cloud project (checked to be Leal's), which reads
+// R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET from `--env <file>` (or the
+// shell), never printed.
 //
-//   npm run destinations:photos -- --local | --production [--replace]
+//   npm run destinations:photos -- --local | --production [--env <file>] [--replace]
 //
 // A destination that already has a different image is skipped unless `--replace` is given (its
 // old file then stays in storage, harmless). Running it again changes nothing.
@@ -14,6 +17,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readLocalSupabase } from "../lib/local-supabase.mjs";
+import { cloudR2Settings, localR2Settings, putObject } from "../lib/r2.mjs";
 import { PHOTOS } from "./data.mjs";
 
 const PROJECT_REF = "ulfnkgkmlmegqrciciqe";
@@ -32,7 +37,7 @@ const local = flags.includes("--local");
 const production = flags.includes("--production");
 const replace = flags.includes("--replace");
 if (local === production) {
-  console.error("Usage: run.mjs --local | --production [--replace]");
+  console.error("Usage: run.mjs --local | --production [--env <file>] [--replace]");
   process.exit(2);
 }
 const target = local ? "--local" : "--linked";
@@ -46,6 +51,16 @@ if (production) {
   }
 }
 console.log(`Target: ${local ? "local Supabase" : `production project ${PROJECT_REF}`}`);
+
+// Spec 0027: checked before anything changes. Never printed.
+const envIndex = flags.indexOf("--env");
+const envFile = envIndex >= 0 ? flags[envIndex + 1] : undefined;
+if (envIndex >= 0 && (!envFile || envFile.startsWith("--"))) {
+  // Never fall back to the shell's settings when a file was meant.
+  console.error("Refusing: --env needs a file name.");
+  process.exit(2);
+}
+const r2 = local ? localR2Settings(readLocalSupabase()) : cloudR2Settings(envFile);
 
 // ------------------------------------------------------------------------------------- the CLI
 
@@ -87,22 +102,11 @@ function parseRows(out) {
   return Array.isArray(parsed) ? parsed : (parsed.rows ?? []);
 }
 
-function upload(localFile, path) {
-  try {
-    supabase([
-      "storage",
-      "cp",
-      fromRoot(localFile),
-      `ss:///media/${path}`,
-      target,
-      "--experimental",
-      "--content-type",
-      "image/jpeg",
-    ]);
-  } catch (error) {
-    // A run that stopped part way left this file: keep it.
-    if (!/KeyAlreadyExists|already exists/i.test(`${error.stdout}${error.stderr}`)) throw error;
-  }
+/** Uploads one file to R2 (a copy from a run that stopped part way is replaced); returns its size. */
+async function upload(localFile, path) {
+  const bytes = readFileSync(localFile);
+  await putObject(r2, path, bytes, "image/jpeg");
+  return bytes.length;
 }
 
 const lit = (value) =>
@@ -196,14 +200,18 @@ for (const photo of PHOTOS) {
     mkdirSync(dirname(shrunk), { recursive: true });
     await shrink(await original(photo), shrunk);
   }
-  // The file first: the database checks it is in storage before it accepts the image.
-  upload(shrunk, path);
+  // The file first, then its ledger row: the database accepts the image only for a confirmed file.
+  const size = await upload(shrunk, path);
   query(
-    `update public.destinations set image_path = ${lit(path)}, image_credit = ${lit(
-      photo.credit,
-    )}, image_credit_url = ${lit(
-      `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.file.replace(/ /g, "_"))}`,
-    )} where id = ${lit(row.id)};`,
+    "insert into private.media_objects (name, content_type, byte_size, confirmed_at) values " +
+      `(${lit(path)}, 'image/jpeg', ${size}, now()) on conflict (name) do update set ` +
+      "content_type = excluded.content_type, byte_size = excluded.byte_size, " +
+      "confirmed_at = excluded.confirmed_at; " +
+      `update public.destinations set image_path = ${lit(path)}, image_credit = ${lit(
+        photo.credit,
+      )}, image_credit_url = ${lit(
+        `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.file.replace(/ /g, "_"))}`,
+      )} where id = ${lit(row.id)};`,
   );
   done += 1;
 }

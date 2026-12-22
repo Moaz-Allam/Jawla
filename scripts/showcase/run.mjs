@@ -2,9 +2,13 @@
 // trips in every destination, their photos and departures, and the destinations' photos and Arabic
 // names (scripts/showcase/data.mjs). Runs through the Supabase CLI: `--local` for the local stack, or
 // `--production` for the linked cloud project (checked to be Leal's), with the CLI's own login.
+// Spec 0027: the files live in Cloudflare R2. `--production` reads R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
+// R2_SECRET_ACCESS_KEY, and R2_BUCKET from `--env <file>` (or the shell); `--local` uses local
+// Supabase Storage's S3 endpoint, the stand-in. Each file is recorded in the media ledger
+// (private.media_objects) as the app records a confirmed upload.
 //
-//   npm run showcase:seed -- --local | --production
-//   npm run showcase:erase -- --local | --production [--with-destinations]
+//   npm run showcase:seed -- --local | --production [--env <file>]
+//   npm run showcase:erase -- --local | --production [--env <file>] [--with-destinations]
 //
 // Erase removes exactly the rows and files with the ids in data.mjs, plus anything created under the
 // sample agencies afterwards (test bookings and their payments, agency logins). It must run before
@@ -16,6 +20,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readLocalSupabase } from "../lib/local-supabase.mjs";
+import { cloudR2Settings, deleteObject, localR2Settings, putObject } from "../lib/r2.mjs";
 import { AGENCIES, DESTINATIONS, PHOTO_SIZE, PHOTOS, TRIPS } from "./data.mjs";
 
 const PROJECT_REF = "ulfnkgkmlmegqrciciqe";
@@ -30,7 +36,9 @@ const [command, ...flags] = process.argv.slice(2);
 const local = flags.includes("--local");
 const production = flags.includes("--production");
 if (!["seed", "erase"].includes(command) || local === production) {
-  console.error("Usage: run.mjs <seed|erase> --local | --production [--with-destinations]");
+  console.error(
+    "Usage: run.mjs <seed|erase> --local | --production [--env <file>] [--with-destinations]",
+  );
   process.exit(2);
 }
 const target = local ? "--local" : "--linked";
@@ -44,6 +52,16 @@ if (production) {
   }
 }
 console.log(`Target: ${local ? "local Supabase" : `production project ${PROJECT_REF}`}`);
+
+// Spec 0027: checked before anything changes. Never printed.
+const envIndex = flags.indexOf("--env");
+const envFile = envIndex >= 0 ? flags[envIndex + 1] : undefined;
+if (envIndex >= 0 && (!envFile || envFile.startsWith("--"))) {
+  // Never fall back to the shell's settings when a file was meant.
+  console.error("Refusing: --env needs a file name.");
+  process.exit(2);
+}
+const r2 = local ? localR2Settings(readLocalSupabase()) : cloudR2Settings(envFile);
 
 // ------------------------------------------------------------------------------------- the CLI
 
@@ -86,22 +104,11 @@ function parseRows(out) {
   return Array.isArray(parsed) ? parsed : (parsed.rows ?? []);
 }
 
-/** Uploads one file; a file already at that path (from a run that stopped part way) is kept. */
-function upload(localFile, path, contentType) {
-  try {
-    supabase([
-      "storage",
-      "cp",
-      fromRoot(localFile),
-      `ss:///media/${path}`,
-      target,
-      "--experimental",
-      "--content-type",
-      contentType,
-    ]);
-  } catch (error) {
-    if (!String(error.stdout).includes("KeyAlreadyExists")) throw error;
-  }
+/** Uploads one file to R2 (a copy from a run that stopped part way is replaced); returns its size. */
+async function upload(localFile, path, contentType) {
+  const bytes = readFileSync(localFile);
+  await putObject(r2, path, bytes, contentType);
+  return bytes.length;
 }
 
 function removeFolder(bucket, path) {
@@ -214,7 +221,7 @@ async function seed() {
     if (!destinations[d.slug]) throw new Error(`Destination ${d.slug} does not exist.`);
   }
 
-  // Files first: the database checks each file is in storage before it accepts the row.
+  // Files first: the database checks each file is in the media ledger before it accepts the row.
   const files = [];
   for (const d of DESTINATIONS) {
     files.push({ key: d.photo, path: `destinations/${destinations[d.slug]}/${d.file}.jpg` });
@@ -227,14 +234,21 @@ async function seed() {
     for (const p of t.photos) files.push({ key: p.photo, path: `trips/${t.id}/${p.file}.jpg` });
   }
   console.log(`Uploading ${files.length} files...`);
+  const ledger = [];
   for (const [index, f] of files.entries()) {
     const localFile = f.logo ? join(HERE, "logos", f.logo) : await photoFile(f.key);
-    upload(localFile, f.path, f.logo ? "image/png" : "image/jpeg");
+    const contentType = f.logo ? "image/png" : "image/jpeg";
+    const size = await upload(localFile, f.path, contentType);
+    ledger.push(`(${lit(f.path)}, ${lit(contentType)}, ${size}, now())`);
     if ((index + 1) % 10 === 0) console.log(`  ${index + 1}/${files.length}`);
   }
 
   const { width, height } = PHOTO_SIZE;
-  const sql = [];
+  const sql = [
+    "insert into private.media_objects (name, content_type, byte_size, confirmed_at) values " +
+      `${ledger.join(", ")} on conflict (name) do update set content_type = excluded.content_type, ` +
+      "byte_size = excluded.byte_size, confirmed_at = excluded.confirmed_at;",
+  ];
   for (const d of DESTINATIONS) {
     sql.push(
       `update public.destinations set name_ar = ${lit(d.nameAr)}, image_path = ${lit(
@@ -374,8 +388,31 @@ const ERASE_TABLES = [
   ["agency_verifications", "agency_id in (select id from sc_agencies)"],
 ];
 
-function erase() {
+async function erase() {
   const withDestinations = flags.includes("--with-destinations");
+  // Spec 0027: every media file under the sample agencies and their trips (and, with the flag, the
+  // destination photos this script set), from the media ledger. Removed from the ledger in the
+  // block below, then from R2.
+  const destinationFiles = [];
+  if (withDestinations) {
+    const destinations = query("select id, slug from public.destinations;");
+    for (const d of DESTINATIONS) {
+      const row = destinations.find((r) => r.slug === d.slug);
+      if (row) destinationFiles.push(`destinations/${row.id}/${d.file}.jpg`);
+    }
+  }
+  const folders = [
+    ...AGENCIES.map((a) => `agencies/${a.id}/%`),
+    ...TRIPS.map((t) => `trips/${t.id}/%`),
+  ];
+  const mediaFiles = query(
+    "select o.name from private.media_objects o " +
+      `where o.name like any (${textArray(folders)}) ` +
+      `or o.name = any (${textArray(destinationFiles)}) ` +
+      "or exists (select 1 from public.trips t " +
+      `where t.agency_id in (${agencyIds}) and o.name like 'trips/' || t.id::text || '/%');`,
+  ).map((row) => row.name);
+
   const sql = [
     "create temp table sc_agencies on commit drop as " +
       `select id from public.agencies where id in (${agencyIds});`,
@@ -418,6 +455,7 @@ function erase() {
       );
     }
   }
+  sql.push(`delete from private.media_objects where name = any (${textArray(mediaFiles)});`);
   sql.push(
     "insert into public.audit_log (actor_user_id, actor_role, action, entity_type, entity_id, old_value, new_value) " +
       "values (null, 'system', 'system.showcase_erase', 'system', 'showcase', erased, " +
@@ -436,37 +474,22 @@ function erase() {
   );
   console.log("Erased rows:", result?.erased);
 
-  let removed = 0;
-  for (const a of AGENCIES) {
-    if (removeFolder("media", `agencies/${a.id}`)) removed += 1;
-    removeFolder("verification", a.id);
-  }
-  for (const t of TRIPS) if (removeFolder("media", `trips/${t.id}`)) removed += 1;
-  if (withDestinations) {
-    const destinations = query("select id, slug from public.destinations;");
-    for (const d of DESTINATIONS) {
-      const row = destinations.find((r) => r.slug === d.slug);
-      if (row) {
-        try {
-          supabase([
-            "storage",
-            "rm",
-            `ss:///media/destinations/${row.id}/${d.file}.jpg`,
-            target,
-            "--experimental",
-            "--yes",
-          ]);
-        } catch {
-          // already gone
-        }
-      }
+  // Verification documents stay in Supabase Storage's private bucket.
+  for (const a of AGENCIES) removeFolder("verification", a.id);
+  let failed = 0;
+  for (const name of mediaFiles) {
+    try {
+      await deleteObject(r2, name);
+    } catch {
+      failed += 1;
     }
   }
-  console.log(`Removed ${removed} storage folders.`);
+  console.log(`Removed ${mediaFiles.length - failed} of ${mediaFiles.length} media files from R2.`);
+  if (failed > 0) process.exitCode = 1;
 }
 
 if (command === "seed") await seed();
-else erase();
+else await erase();
 // A fingerprint of the data, so a run's output says which version of data.mjs it used.
 console.log(
   "Data version:",

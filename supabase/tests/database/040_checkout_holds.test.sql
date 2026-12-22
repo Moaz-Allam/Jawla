@@ -39,13 +39,16 @@ cross join (select id from public.destinations where slug = 'dahab') d;
 update public.trips set child_price_per_person_piasters = 90000, child_max_age = 11
   where id = 'c0000000-0000-4000-8000-000000000001';
 
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', format('trips/%s/e0000000-0000-4000-8000-00000000000%s.jpg', t, n), '{"mimetype": "image/jpeg", "size": 2000}'
-from (values
-  ('c0000000-0000-4000-8000-000000000001', '1'),
-  ('c0000000-0000-4000-8000-000000000002', '2'),
-  ('c0000000-0000-4000-8000-000000000004', '4')
-) as v(t, n);
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  select 'media', format('trips/%s/e0000000-0000-4000-8000-00000000000%s.jpg', t, n), '{"mimetype": "image/jpeg", "size": 2000}'
+  from (values
+    ('c0000000-0000-4000-8000-000000000001', '1'),
+    ('c0000000-0000-4000-8000-000000000002', '2'),
+    ('c0000000-0000-4000-8000-000000000004', '4')
+  ) as v(t, n)
+) as f(bucket_id, name, metadata);
 
 insert into public.trip_media (trip_id, kind, storage_path, width, height)
 select t::uuid, 'photo', format('trips/%s/e0000000-0000-4000-8000-00000000000%s.jpg', t, n), 1600, 1200

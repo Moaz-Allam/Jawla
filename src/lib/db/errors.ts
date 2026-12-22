@@ -18,6 +18,9 @@ const GUARD_CODES = new Set([
   "trip_was_published",
   "media_limit",
   "upload_missing",
+  // spec 0027 (media on R2): a reservation refused for its name, type, or size, or over the limit
+  "upload_refused",
+  "upload_limit",
   "last_photo",
   // spec 0004 (departures); the JSON detail carries the numbers the message needs
   "departure_in_past",

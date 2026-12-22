@@ -9,7 +9,7 @@ import { requireListingEditor } from "@/lib/auth/session";
 import { type DbError, dbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { pingIndexNow } from "@/lib/seo/indexnow";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { releaseTripFolder } from "@/lib/media/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { publishReadiness, type ReadinessItem } from "./readiness";
 import {
@@ -289,13 +289,9 @@ export async function deleteTrip(_previous: unknown, formData: FormData): Promis
   if (error) return refusal(error, "deleteTrip");
   if (data.length === 0) return fail("not_found");
 
-  // The caller's own delete proved the trip was theirs. An agency's storage policies stop seeing
-  // the folder once the row is gone (security review 2026-12-11), so its files go through the
-  // server's storage door; an admin's session still sees them.
-  await removeTripFolder(
-    guard.staff.role === "admin" ? guard.supabase : createAdminClient(),
-    id.data,
-  );
+  // The caller's own delete proved the trip was theirs. Its files go through the server's storage
+  // door (spec 0027): the database releases the folder only once the trip row is gone.
+  await releaseTripFolder(id.data);
   revalidateAdmin();
   // Sentry JAWLA-5: returning here made the action re-render the deleted trip's page while the
   // client's own navigation cut that response off ("The destination stream closed early"). The
@@ -304,24 +300,4 @@ export async function deleteTrip(_previous: unknown, formData: FormData): Promis
     href: guard.staff.role === "admin" ? "/admin/trips" : "/portal/trips",
     locale: "en",
   });
-}
-
-async function removeTripFolder(supabase: Client, tripId: string): Promise<void> {
-  const folder = `trips/${tripId}`;
-  const bucket = supabase.storage.from("media");
-  const { data: files, error } = await bucket.list(folder, { limit: 1000 });
-  if (error) {
-    logger.error("deleteTrip: listing the trip's files failed", { tripId, code: error.name });
-    return;
-  }
-  const paths = files.filter((file) => file.id !== null).map((file) => `${folder}/${file.name}`);
-  if (paths.length === 0) return;
-  const { error: removeError } = await bucket.remove(paths);
-  if (removeError) {
-    logger.error("deleteTrip: removing the trip's files failed", {
-      tripId,
-      files: paths.length,
-      code: removeError.name,
-    });
-  }
 }

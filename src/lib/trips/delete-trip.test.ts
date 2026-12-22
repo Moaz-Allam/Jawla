@@ -1,27 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Security review 2026-12-11: an agency's storage policies stop seeing a trip's folder once the trip
-// row is gone, so deleting its own draft removes the files through the server's storage door, and
-// only after the agency's own delete (row level security) returned the row.
+// Security review 2026-12-11: deleting a trip removes its files through the server's storage door,
+// and only after the caller's own delete (row level security) returned the row. Spec 0027: the door
+// asks the database to release the folder, which it does only once the trip row is gone (pgTAP 177).
 
 const TRIP = "c0000000-0000-4000-8000-000000000001";
 let role: "admin" | "agency" = "agency";
 let deleted: { id: string }[] = [{ id: TRIP }];
-
-function storage() {
-  const list = vi.fn(async () => ({
-    data: [
-      { id: "f1", name: "photo.jpg" },
-      { id: null, name: "folder" },
-    ],
-    error: null,
-  }));
-  const remove = vi.fn(async () => ({ data: [], error: null }));
-  return { list, remove, client: { storage: { from: () => ({ list, remove }) } } };
-}
-
-let own = storage();
-let secret = storage();
 
 function sessionClient() {
   const chain = {
@@ -29,7 +14,7 @@ function sessionClient() {
     eq: () => chain,
     select: async () => ({ data: deleted, error: null }),
   };
-  return { from: () => chain, storage: own.client.storage };
+  return { from: () => chain };
 }
 
 vi.mock("server-only", () => ({}));
@@ -50,8 +35,10 @@ const redirect = vi.fn((target: { href: string; locale: string }) => {
   throw new Error(`redirect ${target.locale}:${target.href}`);
 });
 vi.mock("@/i18n/navigation", () => ({ redirect }));
-const createAdminClient = vi.fn(() => secret.client);
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => createAdminClient() }));
+const releaseTripFolder = vi.fn(async (tripId: string) => {
+  void tripId;
+});
+vi.mock("@/lib/media/server", () => ({ releaseTripFolder }));
 
 const { deleteTrip } = await import("./actions");
 
@@ -63,9 +50,7 @@ function form() {
 }
 
 beforeEach(() => {
-  own = storage();
-  secret = storage();
-  createAdminClient.mockClear();
+  releaseTripFolder.mockClear();
   redirect.mockClear();
   deleted = [{ id: TRIP }];
 });
@@ -74,23 +59,20 @@ describe("deleteTrip", () => {
   it("removes an agency's draft files through the server's storage door", async () => {
     role = "agency";
     await expect(deleteTrip(null, form())).rejects.toThrow("redirect en:/portal/trips");
-    expect(createAdminClient).toHaveBeenCalledOnce();
-    expect(secret.remove).toHaveBeenCalledWith([`trips/${TRIP}/photo.jpg`]);
-    expect(own.list).not.toHaveBeenCalled();
+    expect(releaseTripFolder).toHaveBeenCalledWith(TRIP);
   });
 
-  it("uses an admin's own session for the files", async () => {
+  it("removes an admin's deleted trip files the same way", async () => {
     role = "admin";
     await expect(deleteTrip(null, form())).rejects.toThrow("redirect en:/admin/trips");
-    expect(createAdminClient).not.toHaveBeenCalled();
-    expect(own.remove).toHaveBeenCalledWith([`trips/${TRIP}/photo.jpg`]);
+    expect(releaseTripFolder).toHaveBeenCalledWith(TRIP);
   });
 
-  it("never reaches the secret key when the agency's own delete found nothing", async () => {
+  it("never reaches the storage door when the caller's own delete found nothing", async () => {
     role = "agency";
     deleted = [];
     expect(await deleteTrip(null, form())).toEqual({ ok: false, code: "not_found" });
-    expect(createAdminClient).not.toHaveBeenCalled();
+    expect(releaseTripFolder).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
 });

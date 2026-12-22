@@ -857,7 +857,12 @@
       "heroBody": "Shown behind the headline and search under a dark overlay so the text stays readable. Without an image the hero is the brand colour.",
       "featuredTitle": "Featured trips",
       "featuredBody": "Tick \"Featured on the home page\" in a trip's editor. The home page shows up to 6 featured trips, newest first, and fills the rest of the row with the newest other trips.",
-      "openTrips": "Open trips"
+      "openTrips": "Open trips",
+      "copyMediaTitle": "Photo storage",
+      "copyMediaBody": "Photos and videos are stored on Cloudflare R2. This copies any file the site uses that is still only in the old storage. Running it again copies nothing.",
+      "copyMedia": "Copy files to R2",
+      "copyMediaBusy": "Copying…",
+      "copyMediaResult": "Checked {checked} files: {copied} copied, {present} already there, {missing} not found, {failed} failed."
     },
     "contentImage": {
       "none": "No image yet",
@@ -1082,6 +1087,9 @@
       "media_limit": "This already holds the most it can: 15 photos and 3 videos for a trip, 25 photos and 5 videos for an agency.",
       "upload_missing": "The upload didn't arrive in full. Try again.",
       "upload_failed": "The upload failed. Check your connection and try again.",
+      "upload_limit": "Too many uploads are unfinished. Add the files you uploaded, or try again in 30 minutes.",
+      "upload_refused": "This file can't be stored here. Pick it again and try once more.",
+      "upload_unavailable": "Uploads are switched off for now. Try again later.",
       "last_photo": "A published trip needs at least one photo. Add another before deleting this one, or unpublish first.",
       "already_added": "That file is already added.",
       "invalid_child_price": "Child price: whole pounds, 1 to 1,000,000.",

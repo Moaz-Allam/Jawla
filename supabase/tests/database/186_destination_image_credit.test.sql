@@ -21,8 +21,9 @@ insert into public.staff_members (user_id, role, agency_id, email, display_name,
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000186a1', '00000000-0000-4000-8000-0000000186a1', now(), now(), 'aal2');
 
-insert into storage.objects (bucket_id, name, metadata)
-select 'media', 'destinations/' || d.id || '/' || f.name || '.jpg', '{"mimetype": "image/jpeg", "size": 2000}'
+-- Spec 0027: the guard checks the confirmed file in the media ledger.
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select 'destinations/' || d.id || '/' || f.name || '.jpg', 'image/jpeg', 2000, now()
 from public.destinations d
 cross join (values ('e0000000-0000-4000-8000-000000001861'), ('e0000000-0000-4000-8000-000000001862')) f(name)
 where d.slug = 'luxor';

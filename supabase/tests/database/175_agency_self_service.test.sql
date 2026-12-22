@@ -27,8 +27,12 @@ from (values
   ('c0000000-0000-4000-8000-000000001752', 'a0000000-0000-4000-8000-000000001752', 'service-other', 'Other trip')
 ) as v(id, agency, slug, title)
 cross join (select id from public.destinations where slug = 'dahab') d;
-insert into storage.objects (bucket_id, name, metadata) values
-  ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001751.jpg', '{"mimetype": "image/jpeg", "size": 2000}');
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001751.jpg', '{"mimetype": "image/jpeg", "size": 2000}')
+) as f(bucket_id, name, metadata);
 insert into public.trip_media (trip_id, kind, storage_path, width, height) values
   ('c0000000-0000-4000-8000-000000001751', 'photo', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001751.jpg', 800, 600);
 insert into public.departures (id, trip_id, departs_at, allocated_seats) values
@@ -101,43 +105,40 @@ select throws_ok(
 );
 
 -- ---------------------------------------------------------------- agency login: trip uploads
+-- Spec 0027: uploads are reserved (api.reserve_media_upload), then confirmed by the server.
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001752.jpg', '{"mimetype": "image/jpeg", "size": 3000}') $$,
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001752.jpg', 'image/jpeg', 3000) $$,
   'an agency uploads a photo into its own trip''s folder'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'trips/c0000000-0000-4000-8000-000000001752/e0000000-0000-4000-8000-000000001753.jpg', '{"mimetype": "image/jpeg", "size": 3000}') $$,
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000001752/e0000000-0000-4000-8000-000000001753.jpg', 'image/jpeg', 3000) $$,
   '42501', null, 'an agency cannot upload into another agency''s trip folder'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/page.html', '{"mimetype": "image/jpeg", "size": 3000}') $$,
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000001751/page.jpg', 'image/jpeg', 3000) $$,
   '42501', null, 'an agency uploads only under the names the app prepares'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001751.jpg', '{"mimetype": "image/jpeg", "size": 3000}') $$,
-  '42501', null, 'an agency cannot upload under a name a media row uses'
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001751.jpg', 'image/jpeg', 3000) $$,
+  'P0001', 'upload_refused', 'an agency cannot upload under a name a media row uses'
 );
+reset role;
+select api.confirm_media_upload('trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001752.jpg', 'image/jpeg', 3000);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000175b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
 select lives_ok(
   $$ insert into public.trip_media (trip_id, kind, storage_path, width, height, caption) values
        ('c0000000-0000-4000-8000-000000001751', 'photo', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001752.jpg', 800, 600, 'Reef') $$,
   'an agency registers the photo it uploaded'
 );
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001761.jpg', '{"mimetype": "image/jpeg", "size": 1}'),
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001762.jpg', '{"mimetype": "image/jpeg", "size": 1}'),
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001763.jpg', '{"mimetype": "image/jpeg", "size": 1}'),
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001764.jpg', '{"mimetype": "image/jpeg", "size": 1}') $$,
+  $$ select api.reserve_media_upload(format('trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-00000000176%s.jpg', n), 'image/jpeg', 1)
+     from generate_series(1, 4) n $$,
   'four unused uploads fit'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001765.jpg', '{"mimetype": "image/jpeg", "size": 1}') $$,
-  '42501', null, 'a fifth unused upload is refused'
+  $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001765.jpg', 'image/jpeg', 1) $$,
+  'P0001', 'upload_limit', 'a fifth unused upload is refused'
 );
 
 -- ---------------------------------------------------------------- admin hides the trip

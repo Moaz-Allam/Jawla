@@ -28,7 +28,7 @@ insert into race_sql values
   ('cleanup', $$
     begin;
     set local session_replication_role = replica;
-    delete from storage.objects where bucket_id = 'media' and name like 'trips/c0000000-0000-4000-8000-0000000ace01/%';
+    delete from private.media_objects where name like 'trips/c0000000-0000-4000-8000-0000000ace01/%';
     delete from public.trip_media where trip_id = 'c0000000-0000-4000-8000-0000000ace01';
     delete from public.trips where id = 'c0000000-0000-4000-8000-0000000ace01';
     delete from public.agencies where id = 'a0000000-0000-4000-8000-0000000ace01';
@@ -41,9 +41,9 @@ insert into race_sql values
     insert into public.trips (id, agency_id, destination_id, slug, title)
       select 'c0000000-0000-4000-8000-0000000ace01', 'a0000000-0000-4000-8000-0000000ace01', d.id, 'race-trip', 'Race trip'
       from public.destinations d where d.slug = 'dahab';
-    insert into storage.objects (bucket_id, name, metadata)
-      select 'media', format('trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
-        '{"mimetype": "image/jpeg", "size": 1000}'
+    insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+      select format('trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
+        'image/jpeg', 1000, now()
       from generate_series(1, 16) n;
     insert into public.trip_media (trip_id, kind, storage_path, width, height, position, byte_size)
       select 'c0000000-0000-4000-8000-0000000ace01', 'photo',

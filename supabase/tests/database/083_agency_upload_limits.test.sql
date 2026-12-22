@@ -1,10 +1,10 @@
 -- Spec 0014 security review fixes: an agency login holds at most 4 unused files in its folder, can
--- never upload under a name a media row or logo uses, and deletes only unused files of its own (the
--- delete policy tested with a real delete). Plus the review's test gaps: a logo of the wrong type or
+-- never upload under a name a media row or logo uses, and deletes only unused files of its own.
+-- Spec 0027: the same rules, now in api.reserve_media_upload and api.release_media_files. Plus the review's test gaps: a logo of the wrong type or
 -- size, and a disabled agency against media rows and the logo.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(20);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -18,9 +18,13 @@ insert into public.staff_members (user_id, role, agency_id, email, display_name,
   ('00000000-0000-4000-8000-0000000083b3', 'agency', 'a0000000-0000-4000-8000-000000000833', 'limit.off@test.local', 'Limit Off', false);
 
 -- The disabled agency already has a photo file and a row (added while it was active).
-insert into storage.objects (bucket_id, name, metadata) values
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000833/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
-  ('media', 'agencies/a0000000-0000-4000-8000-000000000833/logo-e0000000-0000-4000-8000-0000000000c1.png', '{"mimetype": "image/png", "size": 2000}');
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000833/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 2000}'),
+    ('media', 'agencies/a0000000-0000-4000-8000-000000000833/logo-e0000000-0000-4000-8000-0000000000c1.png', '{"mimetype": "image/png", "size": 2000}')
+) as f(bucket_id, name, metadata);
 insert into public.agency_media (id, agency_id, kind, storage_path, width, height) values
   ('d0000000-0000-4000-8000-000000000833', 'a0000000-0000-4000-8000-000000000833', 'photo',
    'agencies/a0000000-0000-4000-8000-000000000833/e0000000-0000-4000-8000-000000000001.jpg', 800, 600);
@@ -31,34 +35,42 @@ update public.agencies set disabled_at = now(), disabled_reason = 'Test: disable
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
--- One upload per statement, as the Storage API does.
+-- Spec 0027: each upload is reserved first (api.reserve_media_upload), one per call.
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "image/jpeg", "size": 3000}') $$,
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg', 'image/jpeg', 3000) $$,
   'unused file 1 of 4'
 );
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg', '{"mimetype": "image/jpeg", "size": 3000}') $$,
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg', 'image/jpeg', 3000) $$,
   'unused file 2 of 4'
 );
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c1.webp', '{"mimetype": "text/html", "size": 3000}') $$,
-  'unused file 3 of 4 (a logo declared with the wrong type)'
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c1.webp', 'image/webp', 3000) $$,
+  'unused file 3 of 4 (a logo)'
 );
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c2.png', '{"mimetype": "image/png", "size": 2000000}') $$,
-  'unused file 4 of 4 (a logo over 1 MB)'
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c2.png', 'image/png', 2000) $$,
+  'unused file 4 of 4 (another logo)'
 );
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000003.jpg', '{"mimetype": "image/jpeg", "size": 3000}') $$,
-  '42501', null, 'a fifth unused file is refused'
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000003.jpg', 'image/jpeg', 3000) $$,
+  'P0001', 'upload_limit', 'a fifth unused file is refused'
+);
+-- The review's logo gaps, now refused before any upload: wrong declared type, and over 1 MB.
+select throws_ok(
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c3.webp', 'text/html', 3000) $$,
+  'P0001', 'upload_refused', 'a logo declared with the wrong type is refused at upload'
+);
+select throws_ok(
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c4.png', 'image/png', 2000000) $$,
+  'P0001', 'upload_refused', 'a logo over 1 MB is refused at upload'
 );
 
--- Registering a file frees a place.
+-- Registering a file frees a place (the server confirms the upload first).
+reset role;
+select api.confirm_media_upload('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg', 'image/jpeg', 3000);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
 select lives_ok(
   $$ insert into public.agency_media (id, agency_id, kind, storage_path, width, height) values
        ('d0000000-0000-4000-8000-000000000831', 'a0000000-0000-4000-8000-000000000831', 'photo',
@@ -66,53 +78,64 @@ select lives_ok(
   'the agency registers one of its uploads'
 );
 select lives_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000003.jpg', '{"mimetype": "image/jpeg", "size": 3000}') $$,
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000003.jpg', 'image/jpeg', 3000) $$,
   'once a file is in use, another upload fits'
 );
 
--- The review's logo gaps: wrong declared type, and over 1 MB.
+-- The guard still checks a logo's recorded type and size (files recorded before these rules).
+reset role;
+insert into private.media_objects (name, content_type, byte_size, confirmed_at) values
+  ('agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c5.webp', 'video/mp4', 3000, now()),
+  ('agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c6.png', 'image/png', 2000000, now());
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
 select throws_ok(
   $$ update public.agencies
-     set logo_path = 'agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c1.webp'
+     set logo_path = 'agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c5.webp'
      where id = 'a0000000-0000-4000-8000-000000000831' $$,
   'P0001', 'upload_missing', 'a logo file of the wrong type is refused'
 );
 select throws_ok(
   $$ update public.agencies
-     set logo_path = 'agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c2.png'
+     set logo_path = 'agencies/a0000000-0000-4000-8000-000000000831/logo-e0000000-0000-4000-8000-0000000000c6.png'
      where id = 'a0000000-0000-4000-8000-000000000831' $$,
   'P0001', 'upload_missing', 'a logo file over 1 MB is refused'
 );
 
--- The delete policy, with a real delete (the Storage API's own switch allows SQL deletes).
-set local storage.allow_delete_query = 'true';
-select results_eq(
-  $$ with removed as (
-       delete from storage.objects
-       where name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg' returning 1)
-     select count(*)::int from removed $$,
-  'values (0)', 'the agency cannot delete a file a media row uses'
+-- Deletes go through api.release_media_files, which returns the keys the server may delete in R2.
+select is_empty(
+  $$ select api.release_media_files(array['agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg']) $$,
+  'the agency cannot delete a file a media row uses'
 );
+select is_empty(
+  $$ select api.release_media_files(array['agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg']) $$,
+  'security review 2026-12-12: an unused file reserved under 30 minutes ago stays (its upload URL may still work)'
+);
+reset role;
+select ok(
+  exists (select 1 from private.media_objects o
+          where o.name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg')
+  and private.agency_unused_file_count('a0000000-0000-4000-8000-000000000831') >= 1,
+  'a file kept back stays on record and still counts toward the 4 unused uploads'
+);
+update private.media_objects set reserved_at = now() - interval '31 minutes'
+where name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg';
+set local role authenticated;
 select results_eq(
-  $$ with removed as (
-       delete from storage.objects
-       where name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg' returning 1)
-     select count(*)::int from removed $$,
-  'values (1)', 'the agency deletes an unused file of its own'
+  $$ select api.release_media_files(array['agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg']) $$,
+  $$ values ('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000002.jpg') $$,
+  'the agency deletes an unused file of its own'
 );
 
 -- The race the review found: a row whose file is gone. Re-uploading under that name is refused, so
 -- different content can never take the name after the guard checked it.
 reset role;
-delete from storage.objects
-  where name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg';
+delete from private.media_objects where name = 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select throws_ok(
-  $$ insert into storage.objects (bucket_id, name, metadata) values
-       ('media', 'agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg', '{"mimetype": "video/mp4", "size": 20000000}') $$,
-  '42501', null, 'nobody in the agency role uploads under a name a media row uses'
+  $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg', 'image/jpeg', 3000) $$,
+  'P0001', 'upload_refused', 'nobody in the agency role uploads under a name a media row uses'
 );
 
 -- ---------------------------------------------------------------- disabled agency login (833)

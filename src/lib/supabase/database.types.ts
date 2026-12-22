@@ -115,6 +115,9 @@ export type Database = {
 "clear_staff_sign_in_lock":
 { Args: { "p_email_hash": string }; Returns: number
                            },
+"confirm_media_upload":
+{ Args: { "p_byte_size": number,"p_content_type": string,"p_name": string }; Returns: undefined
+                           },
 "consume_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },
@@ -211,6 +214,15 @@ export type Database = {
 "refund_requested":
 { Args: { "p_provider_refund_id": string,"p_refund_id": string }; Returns: undefined
                            },
+"release_media_files":
+{ Args: { "p_names": (string)[] }; Returns: string[]
+                           },
+"release_media_folder":
+{ Args: { "p_trip_id": string }; Returns: string[]
+                           },
+"release_stale_media_uploads":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "request_cancellation_by_account":
 { Args: { "p_reason": string,"p_reference": string,"p_user_id": string }; Returns: {
               "booking_id": string,"created_at": string,"request_id": string
@@ -220,6 +232,9 @@ export type Database = {
 { Args: { "p_booking_id": string,"p_reason": string,"p_via": string }; Returns: {
               "booking_id": string,"created_at": string,"request_id": string
             }[]
+                           },
+"reserve_media_upload":
+{ Args: { "p_byte_size": number,"p_content_type": string,"p_name": string }; Returns: undefined
                            },
 "review_booking_reference":
 { Args: { "p_review_id": string }; Returns: string

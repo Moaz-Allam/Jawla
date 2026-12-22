@@ -33,7 +33,8 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 | Postgres + RLS + DB functions | Yes: the enforcement layer | Rules 1, 3, 5, 7 live here and are proven by pgTAP |
 | Service-role client (`src/lib/supabase/admin.ts`) | Bypasses RLS | Server-only; only where a spec justifies it: checkout actions, payment webhooks, the recheck route, the status route, the booking page (spec 0004), plus the staff auth cases of spec 0002. Writes to booking, payment, and refund tables only through `api.*` functions |
 | Payment provider callbacks | No until verified | `XPay-Signature` (HMAC-SHA256 over `<t>.<raw body>`, 5 minutes, mode must match) verified before parsing; idempotent by event id and by state; or a server lookup with our secret key |
-| Supabase Storage | Per bucket | Public bucket: published trip/agency media only. Private bucket: verification documents, admin-only |
+| Media storage (Cloudflare R2, spec 0027) | No | Public bucket `leal-media`: trip, agency, destination, and hero media. Uploads only through URLs the server signs for a key the database reserved; the database decides every delete |
+| Supabase Storage | Per bucket | Private bucket `verification`: verification documents, admin-only. The old public `media` bucket is emptied after the R2 move |
 | Agency/admin-entered content | No | Rendered escaped |
 
 ## Single doors (rule 4)
@@ -43,6 +44,7 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 | Payment provider (EGP) | `src/lib/payments/` (adapter interface + XPay impl; fake provider for tests) | **XPay** (owner 2026-10-09; test mode first, Individual track live); Paymob possible later behind the same adapter |
 | Supabase service role | `src/lib/supabase/admin.ts` | Position 00 |
 | Email provider | `src/lib/email/` | Resend REST API through `fetch` (no SDK) with `Idempotency-Key`; `outbox` mode (JSON files under `.outbox/`) on local machines and CI only (spec 0004 slice 05) |
+| Media storage (Cloudflare R2) | `src/lib/storage/r2.ts` (server-only: the token's keys, SigV4 signing, HEAD, DELETE) and `src/lib/storage/r2-location.ts` (account, bucket, local endpoint; read by `next.config.ts` for the CSP) | Spec 0027. Lint allows `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` only in `r2.ts` and the location names only in `r2-location.ts`; the scripts' own signer (`scripts/lib/r2.mjs`) is the one documented exception |
 
 **Other services:** Sentry (errors, EU), PostHog (US cloud; analytics events + masked session replay via `posthog-js` through a `/ingest` proxy; server logs via OpenTelemetry from `instrumentation.ts`), Cloudflare
 Turnstile (bot check on start-checkout), uptime monitor.
@@ -210,20 +212,25 @@ commission rate at time of booking.
   3 videos per trip, read from `private.media_limit()` since migration `media_limits`, owner 2026-12-12), and "a published trip keeps a photo". Media inserts and deletes lock the parent trip row
   (`for update`), which serializes uploads with each other and with publishing (pgTAP `023` races two
   sessions).
-- **Guards read Storage's own table** `storage.objects` (bucket, name, `metadata->>'mimetype'`,
-  `metadata->>'size'`) to accept a media row only when its file exists in that trip's folder with the
-  right type and size. They are `security definer` owned by `postgres` (which bypasses RLS), so they
-  work for an admin session. This couples the schema to Storage internals; a Storage change to that
-  table would break uploads, and pgTAP `021` would catch it.
-- **Media pipeline:** one public bucket `media` (25 MiB, JPEG/PNG/WebP/MP4 only; admins upload, list,
-  replace, delete; anyone fetches by URL; paths are random uuids, never reused). The admin's browser
-  shrinks photos to 2400px JPEG (drops location data) and reads MP4s (60 s max, poster frame) before
-  upload; `prepareMediaUpload` → browser upload with the admin's session → `addTripMedia` (the guard
-  verifies the file; on refusal the action removes it). Deletes remove the row first (audited), then
-  the files. Next.js resizes photos for each screen (`images.remotePatterns` limited to the bucket's
-  public path, 31 day cache, `dangerouslyAllowLocalIP` only for a local Supabase). Videos load nothing
-  until played. Supabase's CDN keeps files up to a year and Next.js resized copies 31 days, so a
-  deleted file is not removed from caches at once. Admins upload only into `trips/<uuid>/` or
+- **Guards read the media ledger** `private.media_objects` (spec 0027; before it, Storage's own
+  `storage.objects`) to accept a media row only when its file is in that folder, **confirmed** in
+  storage, with the right type and size. They are `security definer` owned by `postgres`, so they
+  work for any session. pgTAP `021` and `177` cover them.
+- **Media pipeline (spec 0027: Cloudflare R2):** one public bucket `leal-media` served at
+  `NEXT_PUBLIC_MEDIA_BASE_URL` (25 MiB, JPEG/PNG/WebP/MP4 only; anyone fetches by URL; paths are
+  random uuids, never reused). The browser shrinks photos to 2400px JPEG (drops location data) and
+  reads MP4s (60 s max, poster frame) before upload; `prepareMediaUpload` reserves the key in the
+  caller's session (`api.reserve_media_upload`: folder, type and size per kind, name, an agency's 4
+  unused files) and returns a PUT signed for that exact type and size (`src/lib/storage/r2.ts`) → the
+  browser PUTs to R2 → `addTripMedia` HEADs the file and confirms it in the ledger (service role),
+  then inserts (the guard checks the confirmed row; on refusal the action hands the files back).
+  Deletes remove the row first (audited), then the database releases only files nothing uses
+  (`api.release_media_files`), which the server deletes in R2. Locally, in CI, and in e2e, local
+  Supabase Storage's S3 endpoint stands in for R2 (`db:env`, `scripts/e2e.mjs`). Next.js resizes
+  photos for each screen (`images.remotePatterns` limited to the media address, 31 day cache,
+  `dangerouslyAllowLocalIP` only for a local address). Videos load nothing until played. Files carry
+  a one year immutable cache header and Next.js resized copies live 31 days, so a deleted file is not
+  removed from caches at once. Admins upload only into `trips/<uuid>/` or
   `agencies/<uuid>/` and can't replace a stored file (the guards check type and size at
   registration only). Videos are stored as uploaded, so an MP4's own metadata (for example where
   it was filmed) stays in the public file; ask admins to export clean H.264 files.
@@ -372,7 +379,7 @@ commission rate at time of booking.
 - **One anonymous read, filtered in TypeScript.** `/`, `/trips`, `/destinations/<slug>`, and the sitemap read every visible trip once per request (`loadVisibleTrips` in `src/lib/discovery/queries.ts`: explicit columns, the agency, the destination, the first photo; React `cache()` per request) through `createPublicClient()`, so row level security alone decides visibility. Search, filters, sort, paging, destination tiles, partner agencies, price bounds, and sitemap entries are pure functions in `src/lib/discovery/` over that array. The read stops at `platform.listingLoadCap` (500) and raises an alert there: past it the listing must move into SQL.
 - **Next open dates** come from `api.trips_next_departures(p_trip_ids, p_cutoff_hours)`, security definer, anon only: one row per visible trip among at most 48 ids, the earliest scheduled date after the sales cutoff (clamped 0 to 168 hours) with a free seat, chosen among the same 60 earliest open dates the trip page lists, counted by `private.departure_seat_counts` (rule 1). A page asks once for its own cards.
 - **URL state** (`src/lib/discovery/params.ts`): `q`, `min`, `max`, `dur` (repeated or comma list), `sort`, `page`; a value counts only when valid and not its default, so a GET form sent without JavaScript equals a tidy link. Destinations are routes, not a parameter. A page past the end redirects (307) to the last page; page 1 never redirects. Searched, filtered, or sorted lists and empty destination pages are `noindex, follow`; every page's canonical is itself.
-- **Content admins set:** `trips.is_featured` (home row: flagged trips newest first, then the newest others, 6 in all), `destinations.image_path` (`destinations/<id>/<uuid>.jpg`), `agencies.tagline`, and the one row table `site_settings` (`hero_image_path`, `site/hero-<uuid>.jpg`; seeded by the migration, never added or removed). Image guards check the file in `storage.objects` (JPEG, 5 MiB) as the logo guard does; the storage insert policy also accepts those two folders. Actions live in `src/lib/content/` (destinations, hero) and `src/lib/admin/actions.ts` (`setAgencyTagline`); a refused save removes only its own new upload, a replaced file is removed after the save.
+- **Content admins set:** `trips.is_featured` (home row: flagged trips newest first, then the newest others, 6 in all), `destinations.image_path` (`destinations/<id>/<uuid>.jpg`), `agencies.tagline`, and the one row table `site_settings` (`hero_image_path`, `site/hero-<uuid>.jpg`; seeded by the migration, never added or removed). Image guards check the confirmed file in the media ledger (JPEG, 5 MiB) as the logo guard does; reservation accepts those two folders for admins only (spec 0027). Actions live in `src/lib/content/` (destinations, hero) and `src/lib/admin/actions.ts` (`setAgencyTagline`); a refused save removes only its own new upload, a replaced file is removed after the save.
 - **Who reads `site_settings`:** anonymous visitors read `hero_image_path` only; signed in users read `id` and `hero_image_path` (migration `site_settings_read_grants`), never `updated_by` or `updated_at`: who changed it is the audit log's job. If the dates call fails, `loadCardDepartures` alerts and the cards render without a date line (never "No dates available yet").
 - **Search text stays private:** `q` joins the parameters `stripSensitiveParams` removes from what PostHog, session replay, and Sentry receive (the Sentry `Referer` header is denied and scrubbed too; PostHog heatmaps are off and object keys that are addresses are rewritten); the analytics events (`homepage_viewed`, `search_submitted`, `filters_applied`) carry counts and codes only.
 - **Header and footer:** `PublicHeader` takes `search` (`full` on trip pages: an inline field from 1024px and an icon below; `icon` on destination and agency pages; `none` on home, listings, checkout, and booking pages) and, since 08a, `nav` and `currency` as opt-ins. `LocaleSwitch` keeps only the listing parameters when it switches language, never tokens. `PublicFooter` closes the discovery pages.

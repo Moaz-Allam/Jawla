@@ -77,6 +77,10 @@ export const SENSITIVE_PARAMS = [
   "ref",
   // Spec 0016 AC-3: sign in's return address, which can carry another page's query (search text).
   "next",
+  // Spec 0027 security review: a signed R2 address (an upload URL in the browser, a lookup or
+  // delete on the server) never reaches a breadcrumb, span, or replay with its signature.
+  "X-Amz-Signature",
+  "X-Amz-Credential",
 ];
 
 /**

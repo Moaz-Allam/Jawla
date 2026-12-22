@@ -2,13 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { revalidatePublicPages } from "@/lib/cache/public-pages";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
-import { logger } from "@/lib/observability/logger";
-import type { Database } from "@/lib/supabase/database.types";
+import {
+  confirmUploads,
+  removeMediaFiles,
+  removeStaleUploads,
+  reserveUploads,
+} from "@/lib/media/server";
+import type { UploadTicket } from "@/lib/media/types";
 import {
   createDestinationSchema,
   prepareContentImageSchema,
@@ -21,9 +25,8 @@ import {
 // Admin content actions (spec 0005 API surface, AC-13): destinations (add, rename, image) and the
 // home hero image. Each runs requireAdmin first, writes with the admin's own session (RLS, guards,
 // and the audit log apply), and returns expected refusals as codes. Images upload straight from the
-// browser to the path prepared here; the guard checks the file when the path is saved.
-
-type Client = SupabaseClient<Database>;
+// browser to Cloudflare R2 with an upload signed here for a path reserved in the admin's session
+// (spec 0027); the file is confirmed in storage before the path is saved, and the guard checks it.
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -41,25 +44,12 @@ function revalidateAdmin() {
   revalidatePath("/admin", "layout");
 }
 
-/** Removes files from the bucket; a failure is logged and leaves a harmless orphan. */
-async function removeFiles(supabase: Client, paths: string[], operation: string): Promise<void> {
-  if (paths.length === 0) return;
-  const { error } = await supabase.storage.from("media").remove(paths);
-  if (error)
-    logger.warn(`${operation}: file removal failed`, {
-      paths: paths.join(","),
-      error: error.message,
-    });
-}
-
 // ------------------------------------------------------------------------------- uploads
 
-export type PreparedContentUpload = { path: string };
-
-/** A fresh, never reused path for a destination image or the hero image (JPEG only). */
+/** A fresh, never reused, signed path for a destination image or the hero image (JPEG only). */
 export async function prepareContentImageUpload(
   input: unknown,
-): Promise<ActionResult<PreparedContentUpload>> {
+): Promise<ActionResult<UploadTicket>> {
   const guard = await requireAdmin();
   if (!guard.ok) return guard;
 
@@ -67,16 +57,38 @@ export async function prepareContentImageUpload(
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
 
   const name = crypto.randomUUID();
-  if (parsed.data.target === "hero") return ok({ path: `site/hero-${name}.jpg` });
+  let path = `site/hero-${name}.jpg`;
+  if (parsed.data.target === "destination") {
+    const { data, error } = await guard.supabase
+      .from("destinations")
+      .select("id")
+      .eq("id", parsed.data.id ?? "")
+      .maybeSingle();
+    if (error) return refusal(error, "prepareContentImageUpload");
+    if (!data) return fail("not_found");
+    path = `destinations/${data.id}/${name}.jpg`;
+  }
 
-  const { data, error } = await guard.supabase
-    .from("destinations")
-    .select("id")
-    .eq("id", parsed.data.id ?? "")
-    .maybeSingle();
-  if (error) return refusal(error, "prepareContentImageUpload");
-  if (!data) return fail("not_found");
-  return ok({ path: `destinations/${data.id}/${name}.jpg` });
+  // Spec 0027 security review: replaced or abandoned images are held 30 minutes, then swept here.
+  await removeStaleUploads(guard.supabase);
+  const reserved = await reserveUploads(
+    guard.supabase,
+    [{ path, contentType: "image/jpeg", byteSize: parsed.data.byteSize }],
+    { operation: "prepareContentImageUpload" },
+  );
+  if (!reserved.ok) return reserved;
+  const [ticket] = reserved.data;
+  if (!ticket) throw new Error("prepareContentImageUpload reserved no file.");
+  return ok(ticket);
+}
+
+/** Removes files nothing uses any more; a failure is logged and leaves a harmless orphan. */
+async function removeFiles(
+  supabase: Parameters<typeof removeMediaFiles>[0],
+  paths: string[],
+  operation: string,
+): Promise<void> {
+  await removeMediaFiles(supabase, paths, { operation });
 }
 
 // ------------------------------------------------------------------------------- destinations
@@ -152,6 +164,9 @@ export async function setDestinationImage(input: unknown): Promise<ActionResult>
     .maybeSingle();
   if (readError) return refusal(readError, "setDestinationImage read");
   if (!current) return fail("not_found");
+  if (path && path !== current.image_path) {
+    await confirmUploads([path], { operation: "setDestinationImage" });
+  }
 
   const { data, error } = await guard.supabase
     .from("destinations")
@@ -221,6 +236,9 @@ export async function setHeroImage(input: unknown): Promise<ActionResult> {
     .maybeSingle();
   if (readError) return refusal(readError, "setHeroImage read");
   if (!current) return fail("not_found");
+  if (path && path !== current.hero_image_path) {
+    await confirmUploads([path], { operation: "setHeroImage" });
+  }
 
   const { data, error } = await guard.supabase
     .from("site_settings")

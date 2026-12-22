@@ -17,8 +17,12 @@ select 'c0000000-0000-4000-8000-000000000052', 'a0000000-0000-4000-8000-00000000
   'Summary', 'Description', 150000, 8, 'Dahab center', '[]'
 from public.destinations d where d.slug = 'dahab';
 
-insert into storage.objects (bucket_id, name, metadata) values
-  ('media', 'trips/c0000000-0000-4000-8000-000000000052/e0000000-0000-4000-8000-000000000052.jpg', '{"mimetype": "image/jpeg", "size": 2000}');
+insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
+from (
+  values
+    ('media', 'trips/c0000000-0000-4000-8000-000000000052/e0000000-0000-4000-8000-000000000052.jpg', '{"mimetype": "image/jpeg", "size": 2000}')
+) as f(bucket_id, name, metadata);
 insert into public.trip_media (trip_id, kind, storage_path, width, height) values
   ('c0000000-0000-4000-8000-000000000052', 'photo', 'trips/c0000000-0000-4000-8000-000000000052/e0000000-0000-4000-8000-000000000052.jpg', 1600, 1200);
 update public.trips set status = 'published' where id = 'c0000000-0000-4000-8000-000000000052';

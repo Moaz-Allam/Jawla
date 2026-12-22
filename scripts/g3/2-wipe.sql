@@ -17,8 +17,9 @@
 -- accounts), rate limits, and every other audit and auth log entry. One
 -- audit entry records the wipe with its counts.
 --
--- Files are not removed here (Supabase refuses SQL deletes on storage): see
--- docs/launch-checklist.md for the dashboard step.
+-- Files are not removed here: the media files live in Cloudflare R2 (spec 0027) and the verification
+-- documents in Supabase Storage, which refuses SQL deletes; see docs/launch-checklist.md for the
+-- dashboard steps. The media ledger's records of the trips/ and agencies/ files go here.
 --
 -- "(...) is not true" below means "not about an admin", also when a field is missing (a plain
 -- "not (...)" would keep such a row).
@@ -70,7 +71,9 @@ union all select 'auth log entries not about admins', (select count(*) from auth
   where (e.payload ->> 'actor_id' in (select id from g3_admins)
          or e.payload -> 'traits' ->> 'user_id' in (select id from g3_admins)) is not true)
 union all select 'pending auth flows not about admins', (select count(*) from auth.flow_state f
-  where (f.user_id in (select user_id from g3_admins)) is not true);
+  where (f.user_id in (select user_id from g3_admins)) is not true)
+union all select 'media ledger: trips/ and agencies/ files', (select count(*) from private.media_objects
+  where name like 'trips/%' or name like 'agencies/%');
 
 insert into g3_counts (name, before) select name, n from g3_now;
 
@@ -112,6 +115,11 @@ delete from auth.flow_state f where (f.user_id in (select user_id from g3_admins
 alter table public.agencies disable trigger user;
 delete from public.agencies;
 alter table public.agencies enable trigger user;
+
+-- 3b. The media ledger (spec 0027): the records of the trip and agency files in Cloudflare R2. The
+--     files themselves are deleted in the Cloudflare dashboard (docs/launch-checklist.md). Destination
+--     and site images stay.
+delete from private.media_objects where name like 'trips/%' or name like 'agencies/%';
 
 -- 4. Logs. Supabase Auth's log keeps only rows about the admins. Our audit log keeps entries about the
 --    admins' own logins, destinations, site settings, and any earlier wipe; its append only guard is

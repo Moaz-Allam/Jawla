@@ -10,7 +10,7 @@
 -- admin's customer cancel counts from the open request's arrival (Terms 16.5).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(71);
+select plan(73);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role, raw_app_meta_data, email_confirmed_at, created_at) values
@@ -431,6 +431,12 @@ select is(
   null::uuid,
   'a request outlives the account that sent it, without its user id'
 );
+
+-- Performance advisor 2026-12-12: both foreign keys to auth.users have a covering index.
+select has_index('public', 'cancellation_requests', 'cancellation_requests_requester_user_idx',
+  array['requester_user_id'], 'the requester foreign key has an index');
+select has_index('public', 'cancellation_requests', 'cancellation_requests_decided_by_idx',
+  array['decided_by'], 'the decided by foreign key has an index');
 
 select * from finish();
 rollback;

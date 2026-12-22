@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { platform } from "@/config/platform";
 import { cairoToday } from "@/lib/departures/time";
-import { CAPTION_MAX, MEDIA_RULES, type MediaKind } from "@/lib/trips/schemas";
+import { CAPTION_MAX, checkUploadSize, type MediaKind } from "@/lib/trips/schemas";
 import { containsContact } from "./contact";
 
 // Agency profile and media inputs (spec 0006 AC-7, AC-8). Each issue message is the action's result
@@ -130,15 +130,9 @@ export const prepareAgencyMediaSchema = z
     kind: z.enum(["photo", "video"], { message: "invalid_type" }),
     contentType: z.string("invalid_type"),
     byteSize: z.number("too_large").int("too_large").min(1, "too_large"),
+    posterBytes: z.number("too_large").int("too_large").min(1, "too_large").optional(),
   })
-  .superRefine((value, context) => {
-    const rule = MEDIA_RULES[value.kind];
-    if (value.contentType !== rule.contentType) {
-      context.addIssue({ code: "custom", message: "invalid_type" });
-    } else if (value.byteSize > rule.maxBytes) {
-      context.addIssue({ code: "custom", message: "too_large" });
-    }
-  });
+  .superRefine(checkUploadSize);
 
 const dimension = z
   .number("invalid_input")

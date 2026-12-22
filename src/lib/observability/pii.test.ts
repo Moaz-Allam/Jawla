@@ -83,6 +83,17 @@ describe("stripSensitiveParams", () => {
     expect(stripSensitiveParams("/booking?code=123456&x=1")).toBe("/booking?x=1");
   });
 
+  it("removes the signature and key id of a signed R2 address (spec 0027 security review)", () => {
+    const signed =
+      "https://acct.r2.cloudflarestorage.com/leal-media/trips/t/p.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256" +
+      "&X-Amz-Credential=AKID%2F20261212%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261212T000000Z" +
+      "&X-Amz-Expires=300&X-Amz-SignedHeaders=host&X-Amz-Signature=abc123";
+    const clean = stripSensitiveParams(signed);
+    expect(clean).not.toContain("abc123");
+    expect(clean).not.toContain("AKID");
+    expect(clean).toContain("/leal-media/trips/t/p.jpg");
+  });
+
   it("removes the listing's search text but keeps its filters (spec 0005 AC-16)", () => {
     expect(
       stripSensitiveParams("https://leal.world/trips?q=anna+01001234567&min=300&dur=half"),

@@ -21,16 +21,16 @@ import {
   PHOTO_PICK_TYPES,
   shrinkPhoto,
 } from "@/lib/media/browser";
-import { createClient } from "@/lib/supabase/client";
+import { discardUploads } from "@/lib/media/actions";
+import { putUpload } from "@/lib/media/upload";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { useActionError } from "./use-action-error";
 
 // Spec 0005 AC-13: upload, replace, or remove the home hero image or a destination image. The
-// browser shrinks the picture to JPEG, the server hands out a fresh path, the browser uploads with
-// the admin's own session, and the save action lets the database guard check the file. A refused
-// save removes the new upload; a replaced image's old file is removed after the save.
-
-const ONE_YEAR_SECONDS = String(365 * 24 * 60 * 60);
+// browser shrinks the picture to JPEG, the server reserves a fresh path and signs an upload for it
+// (spec 0027: straight to Cloudflare R2), and the save action confirms the file and lets the
+// database guard check it. A refused save removes the new upload; a replaced image's old file is
+// removed after the save.
 
 const PROBLEM_KEYS: Partial<Record<MediaProblem, string>> = {
   unsupported_photo: "unsupportedPhoto",
@@ -89,14 +89,8 @@ export function ContentImageField(props: ContentImageFieldProps) {
         setFeedback({ tone: "error", text: message(prepared.code) });
         return;
       }
-      const { error } = await createClient()
-        .storage.from("media")
-        .upload(prepared.data.path, shrunk.blob, {
-          contentType: "image/jpeg",
-          cacheControl: ONE_YEAR_SECONDS,
-          upsert: false,
-        });
-      if (error) {
+      if (!(await putUpload(prepared.data, shrunk.blob))) {
+        await discardUploads({ paths: [prepared.data.path] }).catch(() => undefined);
         setFeedback({ tone: "error", text: t("uploadFailed") });
         return;
       }
