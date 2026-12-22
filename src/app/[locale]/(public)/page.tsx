@@ -17,8 +17,18 @@ import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { routing } from "@/i18n/routing";
 import { AgencySpotlightSection } from "@/components/public/story-sections";
-import { agencySpotlights, destinationsWithTrips, featuredRow } from "@/lib/discovery/home";
-import { loadCardDepartures, loadHeroImagePath, loadVisibleTrips } from "@/lib/discovery/queries";
+import {
+  agencySpotlights,
+  destinationsWithTrips,
+  featuredRow,
+  homeDestinations,
+} from "@/lib/discovery/home";
+import {
+  loadCardDepartures,
+  loadDestinations,
+  loadHeroImagePath,
+  loadVisibleTrips,
+} from "@/lib/discovery/queries";
 import { pageMetadata } from "@/lib/discovery/seo";
 import { homeJsonLd } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site";
@@ -55,11 +65,19 @@ export default async function HomePage({ params }: Props) {
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  const [trips, heroImagePath] = await Promise.all([loadVisibleTrips(), loadHeroImagePath()]);
+  const [trips, heroImagePath, destinationRecords] = await Promise.all([
+    loadVisibleTrips(),
+    loadHeroImagePath(),
+    loadDestinations(),
+  ]);
   const featured = featuredRow(trips, platform.homeFeaturedCount);
   const next = await loadCardDepartures(featured.map((trip) => trip.id));
   const allDestinations = destinationsWithTrips(trips);
-  const destinations = allDestinations.slice(0, platform.homeDestinationsMax);
+  // Owner 2026-12-22: every destination on the home page, also those with no trip yet.
+  const destinations = homeDestinations(destinationRecords, trips).slice(
+    0,
+    platform.homeDestinationsMax,
+  );
   const spotlightAgencies = agencySpotlights(trips, locale, platform.homeAgenciesMax);
   // The admin's hero photo first; without one the hero shows the owner's photo.
   const heroSrc = heroImagePath ? mediaUrl(heroImagePath) : null;

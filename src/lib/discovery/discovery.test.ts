@@ -5,6 +5,7 @@ import {
   agencySpotlights,
   destinationsWithTrips,
   featuredRow,
+  homeDestinations,
   homeNumbers,
   initials,
 } from "./home";
@@ -430,6 +431,63 @@ describe("home rows (AC-10 to AC-12)", () => {
       },
     ]);
     expect(destinationsWithTrips([])).toEqual([]);
+  });
+
+  it("lists every destination on the home page, those with trips first (owner 2026-12-22)", () => {
+    const giza = trip({
+      destination: {
+        id: "d2",
+        slug: "giza",
+        name: "Giza",
+        nameAr: null,
+        imagePath: null,
+        imageCredit: null,
+      },
+      cover: { path: "trips/g/cover.jpg", caption: null },
+    });
+    const record = (id: string, name: string, imagePath: string | null) => ({
+      id,
+      slug: name.toLowerCase(),
+      name,
+      nameAr: null,
+      imagePath,
+      imageCredit: imagePath ? { text: "Credit", url: null } : null,
+    });
+    const records = [
+      record("d3", "Siwa", null),
+      record("d1", "Aswan", "destinations/d1/own.jpg"),
+      record("d2", "Giza", null),
+    ];
+    expect(homeDestinations(records, [giza])).toEqual([
+      {
+        id: "d2",
+        slug: "giza",
+        name: "Giza",
+        nameAr: null,
+        tripCount: 1,
+        imagePath: "trips/g/cover.jpg",
+        imageCredit: null,
+      },
+      {
+        id: "d1",
+        slug: "aswan",
+        name: "Aswan",
+        nameAr: null,
+        tripCount: 0,
+        imagePath: "destinations/d1/own.jpg",
+        imageCredit: { text: "Credit", url: null },
+      },
+      {
+        id: "d3",
+        slug: "siwa",
+        name: "Siwa",
+        nameAr: null,
+        tripCount: 0,
+        imagePath: null,
+        imageCredit: null,
+      },
+    ]);
+    expect(homeDestinations([], [])).toEqual([]);
   });
 
   it("spotlights each agency once, by trip count, with the name shown on the page", () => {
