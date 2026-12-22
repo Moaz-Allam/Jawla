@@ -98,6 +98,7 @@ truncate table
   public.trips,
   public.agency_media,
   public.agency_contacts,
+  public.agency_payout_details,
   public.agency_verification_items,
   public.agency_verifications,
   public.rate_limits;

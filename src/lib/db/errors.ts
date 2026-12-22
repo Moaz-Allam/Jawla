@@ -89,6 +89,12 @@ const GUARD_CODES = new Set([
   "review_hidden",
   "invalid_reply",
   "reply_hidden",
+  // spec 0028 (agency payout details)
+  "invalid_payout_method",
+  "invalid_payout_name",
+  "invalid_payout_provider",
+  "invalid_payout_account",
+  "payout_details_required",
   // spec 0024 (a price per date); date_price_conflict carries {"date"}
   "no_child_price",
   "date_price_conflict",

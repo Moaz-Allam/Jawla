@@ -6,7 +6,7 @@ import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { requireStaffPage } from "@/lib/auth/session";
+import { requirePortalPage } from "@/lib/portal/session";
 import { isUnlimitedAvailable } from "@/lib/departures/seats";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
@@ -32,7 +32,7 @@ const sectionLink =
 export default async function PortalDashboard({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const staff = await requireStaffPage("portal", locale);
+  const staff = await requirePortalPage(locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   const [departures, bookings, unreplied] = await Promise.all([
     loadPortalDepartures({}, 1, platform.portalDashboardItems),

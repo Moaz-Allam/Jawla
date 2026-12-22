@@ -11,7 +11,8 @@ import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { staffPageRedirect } from "@/lib/auth/access";
-import { getStaffSession, requireStaffPage } from "@/lib/auth/session";
+import { getStaffSession } from "@/lib/auth/session";
+import { requirePortalPage } from "@/lib/portal/session";
 import { isUnlimitedAvailable } from "@/lib/departures/seats";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import type { SearchParams } from "@/lib/discovery/params";
@@ -50,7 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PortalTripPage({ params, searchParams }: Props) {
   const { locale, id: rawId } = await params;
   setRequestLocale(locale);
-  await requireStaffPage("portal", locale);
+  await requirePortalPage(locale);
   const trip = await ownTrip(rawId);
   if (!trip) notFound();
 

@@ -17,6 +17,10 @@ insert into public.agencies (id, slug, name) values
 insert into public.staff_members (user_id, role, agency_id, email, display_name, must_change_password) values
   ('00000000-0000-4000-8000-0000000184b1', 'agency', 'a0000000-0000-4000-8000-000000001841', 'dp.one@test.local', 'One', false),
   ('00000000-0000-4000-8000-0000000184b2', 'agency', 'a0000000-0000-4000-8000-000000001842', 'dp.two@test.local', 'Two', false);
+-- Spec 0028: an agency login sells only once its payout details exist (sample number, nobody's).
+insert into public.agency_payout_details (agency_id, method, account_name, account, created_by) values
+  ('a0000000-0000-4000-8000-000000001841', 'vodafone_cash', 'Sample Agency', '01000000000', '00000000-0000-4000-8000-0000000184b1'),
+  ('a0000000-0000-4000-8000-000000001842', 'vodafone_cash', 'Sample Agency', '01000000000', '00000000-0000-4000-8000-0000000184b2');
 -- t1: adult 1,500, child 900 up to age 11; t2: adult 1,000, no child price.
 insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,
   price_per_person_piasters, child_price_per_person_piasters, child_max_age, duration_hours, pickup_area,

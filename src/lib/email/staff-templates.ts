@@ -128,7 +128,9 @@ export type StaffSecurityChange =
   | "two_step_on"
   | "two_step_off"
   | "recovery_code_used"
-  | "recovery_codes_replaced";
+  | "recovery_codes_replaced"
+  // spec 0028: where the agency's settlements go was saved or replaced (never the number)
+  | "payout_details";
 
 export type StaffSecurityChangedEmailData = {
   locale: Locale;

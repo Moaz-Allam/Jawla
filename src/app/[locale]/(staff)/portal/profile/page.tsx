@@ -11,7 +11,7 @@ import { AgencyTaglineForm } from "@/app/[locale]/(staff)/admin/agencies/[id]/ta
 import { foundedYearMax } from "@/lib/agencies/schemas";
 import { MediaManager } from "@/app/[locale]/(staff)/admin/media-manager";
 import { listAgencyMedia } from "@/lib/admin/queries";
-import { requireStaffPage } from "@/lib/auth/session";
+import { requirePortalPage } from "@/lib/portal/session";
 import { loadPortalProfile } from "@/lib/portal/queries";
 import { createClient } from "@/lib/supabase/server";
 import { ProfileForm } from "./profile-form";
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PortalProfile({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const staff = await requireStaffPage("portal", locale);
+  const staff = await requirePortalPage(locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   const profile = await loadPortalProfile();
   const agencyId = staff.agency?.id ?? null;

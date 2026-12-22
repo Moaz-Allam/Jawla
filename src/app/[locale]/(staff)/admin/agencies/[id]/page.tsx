@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { KpiSkeleton } from "@/components/admin/kpi-card";
+import { PayoutBlock } from "@/components/payouts/admin-payout";
+import { PayoutSummary } from "@/components/payouts/payout-summary";
 import { PerformancePanel } from "@/components/admin/performance-panel";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { platform } from "@/config/platform";
@@ -13,6 +15,7 @@ import { agencyIdSchema } from "@/lib/admin/schemas";
 import { getAgency, listAgencyMedia } from "@/lib/admin/queries";
 import { foundedYearMax } from "@/lib/agencies/schemas";
 import { requireStaffPage } from "@/lib/auth/session";
+import { payoutDetailsHistory } from "@/lib/payouts/queries";
 import { createClient } from "@/lib/supabase/server";
 import {
   checkedCount,
@@ -41,11 +44,13 @@ export default async function AgencyPage({ params }: Props) {
   const supabase = await createClient();
   const agency = await getAgency(supabase, id.data);
   if (!agency) notFound();
-  const [media, verification, upcomingBookings] = await Promise.all([
+  const [media, verification, upcomingBookings, payouts] = await Promise.all([
     listAgencyMedia(supabase, agency.id),
     getVerification(supabase, agency.id),
     upcomingConfirmedBookings(supabase, agency.id),
+    payoutDetailsHistory(supabase, agency.id),
   ]);
+  const [payout, ...earlierPayouts] = payouts;
   const t = await getTranslations({ locale: "en", namespace: "admin" });
   const checked = verification ? checkedCount(verification.items) : 0;
   const total = platform.verificationRequirements.length;
@@ -102,6 +107,31 @@ export default async function AgencyPage({ params }: Props) {
       <Suspense fallback={<KpiSkeleton label={t("performance.loading")} />}>
         <PerformancePanel agencyId={agency.id} />
       </Suspense>
+
+      {/* Spec 0028: where to pay this agency, with every earlier number kept. */}
+      <section aria-labelledby="agency-payout" className={card}>
+        <h2 id="agency-payout" className={cardTitle}>
+          {t("payout.title")}
+        </h2>
+        <PayoutBlock details={payout} />
+        {earlierPayouts.length > 0 && (
+          <details className="mt-4 text-small text-ink">
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              {t("payout.earlier", { count: earlierPayouts.length })}
+            </summary>
+            <ul className="mt-2 flex flex-col gap-4">
+              {earlierPayouts.map((details) => (
+                <li key={details.savedAt} className="border-t border-ink-muted/20 pt-4">
+                  <PayoutSummary details={details} locale="en" />
+                  <p className="mt-2 text-ink-muted">
+                    {t("payout.saved", { date: formatCairo(details.savedAt) })}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
 
       <section aria-labelledby="agency-name" className={card}>
         <h2 id="agency-name" className={cardTitle}>

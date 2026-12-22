@@ -5,7 +5,7 @@ import { ChevronStartIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { requireStaffPage } from "@/lib/auth/session";
+import { requirePortalPage } from "@/lib/portal/session";
 import { createClient } from "@/lib/supabase/server";
 import { listDestinations } from "@/lib/trips/queries";
 
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PortalNewTrip({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  await requireStaffPage("portal", locale);
+  await requirePortalPage(locale);
   const destinations = await listDestinations(await createClient());
   const t = await getTranslations({ locale, namespace: "portal" });
   const tCreate = await getTranslations({ locale, namespace: "admin.trips.create" });

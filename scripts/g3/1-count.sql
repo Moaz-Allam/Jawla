@@ -58,6 +58,7 @@ select kind, name, rows from (
   union all select 'wiped', 'agency staff rows', (select count(*) from public.staff_members where role <> 'admin')
   union all select 'wiped', 'agencies', (select count(*) from public.agencies)
   union all select 'wiped', 'agency_contacts', (select count(*) from public.agency_contacts)
+  union all select 'wiped', 'agency_payout_details', (select count(*) from public.agency_payout_details)
   union all select 'wiped', 'agency_media', (select count(*) from public.agency_media)
   union all select 'wiped', 'agency_verifications', (select count(*) from public.agency_verifications)
   union all select 'wiped', 'agency_verification_items', (select count(*) from public.agency_verification_items)
