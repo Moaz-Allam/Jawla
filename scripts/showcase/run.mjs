@@ -72,8 +72,18 @@ function query(sql) {
     const detail = `${error.stdout ?? ""}${error.stderr ?? ""}`.trim();
     throw new Error(`SQL failed (a failed block changes nothing):\n${detail}`);
   }
-  const start = out.indexOf("{");
-  return start === -1 ? [] : (JSON.parse(out.slice(start)).rows ?? []);
+  return parseRows(out);
+}
+
+/**
+ * Rows from `supabase db query -o json`: the local stack prints `{ "boundary", "rows" }`, a linked
+ * project a bare array of rows, either after the CLI's own status lines.
+ */
+function parseRows(out) {
+  const starts = [out.indexOf("{"), out.indexOf("[")].filter((i) => i !== -1);
+  if (starts.length === 0) return [];
+  const parsed = JSON.parse(out.slice(Math.min(...starts)));
+  return Array.isArray(parsed) ? parsed : (parsed.rows ?? []);
 }
 
 /** Uploads one file; a file already at that path (from a run that stopped part way) is kept. */
