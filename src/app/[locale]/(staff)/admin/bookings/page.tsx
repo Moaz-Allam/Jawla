@@ -18,6 +18,15 @@ import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
 import { BOOKING_STATUS_TONES } from "../booking-money";
 
+const QUICK_STATUSES = [
+  "all",
+  "CONFIRMED",
+  "COMPLETED",
+  "CHECKOUT_HOLD",
+  "PAYMENT_PENDING",
+  "EXPIRED",
+] as const;
+
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 // Spec 0009 AC-1, AC-2: every booking, newest created first, 50 per page, with a GET filter form that
@@ -42,7 +51,6 @@ export default async function AdminBookingsPage({ searchParams }: Props) {
   const tRequests = await getTranslations({ locale: "en", namespace: "admin.ops.requests" });
   const t = await getTranslations({ locale: "en", namespace: "admin.ops.bookings" });
   const tStatus = await getTranslations({ locale: "en", namespace: "admin.departure.bookings" });
-  const tPayments = await getTranslations({ locale: "en", namespace: "admin.departure.bookings" });
   const trips = search.agency
     ? options.trips.filter((trip) => trip.agencyId === search.agency)
     : options.trips;
@@ -165,6 +173,35 @@ export default async function AdminBookingsPage({ searchParams }: Props) {
         </section>
       )}
 
+      {/* Admin dashboard plan: the common statuses one tap away, keeping the other filters. */}
+      <nav aria-label={t("quick.label")} className="-mx-1 overflow-x-auto">
+        <ul className="flex gap-1 px-1">
+          {QUICK_STATUSES.map((status) => {
+            const rest = Object.fromEntries(
+              Object.entries(query).filter(([key]) => key !== "status"),
+            );
+            const href = {
+              pathname: "/admin/bookings",
+              query: status === "all" ? rest : { ...rest, status },
+            };
+            const current = (search.status ?? "all") === status;
+            return (
+              <li key={status}>
+                <Link
+                  href={href}
+                  aria-current={current ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    current ? "bg-primary text-surface" : "bg-surface text-primary shadow-card"
+                  }`}
+                >
+                  {t(`quick.${status}`)}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
       <form
         method="get"
         className="grid gap-4 rounded-card bg-surface p-5 shadow-card sm:grid-cols-2 lg:grid-cols-4"
@@ -229,6 +266,7 @@ export default async function AdminBookingsPage({ searchParams }: Props) {
         <h2 id="booking-results" className="mb-3 text-body font-semibold text-ink">
           {t("count", { count: total })}
         </h2>
+        {!search.status && <p className="mb-3 text-small text-ink-muted">{t("scopeAll")}</p>}
         {rows.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-ink-muted/40 bg-surface p-6">
             <p className="text-body text-ink-muted">{t("empty")}</p>
@@ -297,9 +335,9 @@ export default async function AdminBookingsPage({ searchParams }: Props) {
                       </td>
                       <td className={`${cell} whitespace-nowrap`}>
                         {row.latestPaymentStatus
-                          ? tPayments(
+                          ? tStatus(
                               `paymentStatuses.${row.latestPaymentStatus}` as Parameters<
-                                typeof tPayments
+                                typeof tStatus
                               >[0],
                             )
                           : t("noPayment")}

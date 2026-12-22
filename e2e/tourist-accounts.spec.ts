@@ -93,7 +93,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
 
   const agency = await freshAgencyLogin("tour");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "tour");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(6), 10);
@@ -302,7 +302,7 @@ test("staff and tourist sessions never cross; staff emails get nothing; a touris
 
   // AC-11: the admin cannot make the tourist's email a staff login.
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   await page.goto("/admin/staff");
   await expect(page.getByRole("button", { name: "Create login" })).toBeEnabled();
   await page.getByLabel("Account type").selectOption("admin");

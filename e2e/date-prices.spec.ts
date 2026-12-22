@@ -26,7 +26,7 @@ test("an agency's date with its own price sells at that price (spec 0024)", asyn
 }) => {
   const agency = await freshAgencyLogin("dateprice");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const { title, slug } = await createDraft(page, agency.name, "dateprice");
   await completeAndPublish(page);
 

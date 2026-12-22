@@ -62,7 +62,7 @@ test("a tourist asks to cancel; an admin confirms one request and declines anoth
 
   const agency = await freshAgencyLogin("requests");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "requests");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(6), 10);
@@ -212,7 +212,7 @@ test("a signed in tourist books with the account email, and the next checkout fi
 
   const agency = await freshAgencyLogin("details");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "details");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(6), 10);

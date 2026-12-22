@@ -302,7 +302,10 @@ export type PaymentCounts = Record<PaymentTab, number>;
 export type PaymentListRow = {
   id: string;
   reference: string;
-  amount: { amountPiasters: number; currency: string };
+  /** What the checkout asked for. */
+  requested: { amountPiasters: number; currency: string };
+  /** What the provider reports as paid, once it is paid (admin dashboard plan: two columns). */
+  paid: { amountPiasters: number; currency: string } | null;
   provider: string;
   status: string;
   createdAt: string;
@@ -348,10 +351,11 @@ export async function listPayments(
     rows: data.map((row) => ({
       id: row.id,
       reference: row.booking?.reference ?? "",
-      amount:
+      requested: { amountPiasters: row.amount_piasters, currency: row.currency },
+      paid:
         row.paid_amount_piasters !== null && row.paid_currency !== null
           ? { amountPiasters: row.paid_amount_piasters, currency: row.paid_currency }
-          : { amountPiasters: row.amount_piasters, currency: row.currency },
+          : null,
       provider: row.provider,
       status: row.status,
       createdAt: row.created_at,

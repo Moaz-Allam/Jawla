@@ -38,7 +38,7 @@ test("an admin verifies an agency: the mark shows on all five surfaces while App
   localSql(`update public.agencies set name = '${name}' where id = '${login.agencyId}';`);
 
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, name, "verified");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(6), 6);

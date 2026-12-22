@@ -70,7 +70,7 @@ test("travellers review a completed trip; the rating shows everywhere; the agenc
 
   const agency = await freshAgencyLogin("reviews");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "reviews");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(6), 10);

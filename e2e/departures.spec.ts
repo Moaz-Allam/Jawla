@@ -30,7 +30,7 @@ test("admin adds, lowers, and cancels departures; tourists see dates and live se
 }) => {
   const agency = await freshAgencyLogin("departures");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "departures");
   await completeAndPublish(page);
 

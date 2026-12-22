@@ -35,7 +35,7 @@ test("admin fills an agency's profile and adds a photo; tourists find it on the 
 }) => {
   const agency = await freshAgencyLogin("agencies");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
 
   // A published trip with an open date, so the agency is listed (AC-1).
   const trip = await createDraft(page, agency.name, "agencies");

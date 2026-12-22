@@ -38,7 +38,7 @@ test("support links carry the trip or booking, and every brief §38 browser even
 
   const agency = await freshAgencyLogin("events");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const other = await createDraft(page, agency.name, "events-b");
   await completeAndPublish(page);
   const trip = await createDraft(page, agency.name, "events");

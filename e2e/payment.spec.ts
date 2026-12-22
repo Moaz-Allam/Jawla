@@ -38,7 +38,7 @@ test("a tourist pays and gets the booking page and email; replays and the link t
 
   const agency = await freshAgencyLogin("pay");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "pay");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(5), 10);
@@ -181,7 +181,7 @@ test("in Arabic: a payment not completed can be retried, the seats return after 
 
   const agency = await freshAgencyLogin("refund");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "refund");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(6), 2);

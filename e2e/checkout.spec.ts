@@ -26,7 +26,7 @@ test("a tourist holds seats, enters details, and an abandoned hold returns its s
 
   const agency = await freshAgencyLogin("checkout");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "checkout");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(5), 10);

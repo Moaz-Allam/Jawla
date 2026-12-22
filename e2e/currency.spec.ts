@@ -36,7 +36,7 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
 
   const agency = await freshAgencyLogin("currency");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const { title, slug } = await createDraft(page, agency.name, "currency");
   await completeAndPublish(page);
 

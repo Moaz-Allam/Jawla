@@ -36,7 +36,7 @@ async function tripWithBookings(
   const ar = locale === "ar";
   const agency = await freshAgencyLogin(`portal-${locale}`);
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, `portal-${locale}`);
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(5), 10);
@@ -63,7 +63,7 @@ test("an agency sees live seats, is refused below the floor, adds 5 seats, and s
 
   // AC-1, AC-15: an admin opening the portal lands in the admin area.
   await page.goto("/portal");
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
 
   const portal = await (await browser.newContext({ viewport: PHONE })).newPage();
   await signIn(portal, agency.email, agency.password);

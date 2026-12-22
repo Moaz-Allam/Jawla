@@ -728,12 +728,22 @@
       "audit": "Audit log",
       "changePassword": "Password and security",
       "destinations": "Destinations",
-      "homePage": "Home page",
+      "homePage": "Home page content",
       "label": "Admin",
       "bookings": "Bookings",
       "payments": "Payments",
       "settlements": "Settlements",
-      "reviews": "Reviews"
+      "reviews": "Reviews",
+      "overview": "Overview",
+      "openMenu": "Menu",
+      "closeMenu": "Close menu",
+      "waiting": "{count, plural, one {# waiting} other {# waiting}}",
+      "groups": {
+        "operations": "Operations",
+        "catalogue": "Catalogue",
+        "site": "Site content",
+        "team": "Team"
+      }
     },
     "pagination": {
       "label": "Pages",
@@ -1626,7 +1636,7 @@
         "search": "Search",
         "clear": "Clear filters",
         "empty": "No bookings match.",
-        "count": "{count, plural, one {# booking} other {# bookings}}",
+        "count": "{count, plural, one {# result} other {# results}}",
         "columns": {
           "reference": "Reference",
           "trip": "Trip",
@@ -1638,7 +1648,17 @@
           "payment": "Payment",
           "created": "Created"
         },
-        "noPayment": "None"
+        "noPayment": "None",
+        "scopeAll": "With no status picked, this lists every booking and every open seat hold or unpaid checkout, but no expired holds. Pick a status to see only those.",
+        "quick": {
+          "label": "Quick status",
+          "all": "All",
+          "CONFIRMED": "Confirmed",
+          "COMPLETED": "Completed",
+          "CHECKOUT_HOLD": "On hold",
+          "PAYMENT_PENDING": "Payment pending",
+          "EXPIRED": "Expired"
+        }
       },
       "detail": {
         "back": "All bookings",
@@ -1757,7 +1777,7 @@
       },
       "payments": {
         "title": "Payments",
-        "intro": "Every payment, newest first. Amounts are what was paid, else what was asked.",
+        "intro": "Every payment attempt, newest first. Pending also holds checkouts the provider has not seen yet.",
         "tabs": {
           "all": "All",
           "pending": "Pending",
@@ -1770,7 +1790,8 @@
         "empty": "No payments here.",
         "columns": {
           "reference": "Booking",
-          "amount": "Amount",
+          "requested": "Asked",
+          "paid": "Paid",
           "provider": "Provider",
           "status": "Status",
           "created": "Created",
@@ -1804,6 +1825,13 @@
           "status": "Status",
           "eligible": "Eligible from",
           "payout": "Payout"
+        },
+        "summary": {
+          "label": "Totals across all agencies",
+          "now": "Owed now (eligible and processing)",
+          "upcoming": "Becomes due later",
+          "held": "Held",
+          "line": "{amount}, {count, plural, one {# booking} other {# bookings}}"
         }
       },
       "requests": {
@@ -1895,6 +1923,77 @@
       "cancel": "Cancel",
       "hidden": "Hidden.",
       "restored": "Restored."
+    },
+    "overview": {
+      "title": "Overview",
+      "intro": "How Leal is doing and what needs you. Amounts are in EGP; days are Egypt days.",
+      "period": {
+        "label": "Period",
+        "presets": {
+          "7d": "7 days",
+          "30d": "30 days",
+          "90d": "90 days",
+          "12m": "12 months",
+          "ytd": "This year"
+        },
+        "custom": "Custom dates",
+        "from": "From",
+        "to": "To",
+        "apply": "Show",
+        "showing": "{from} to {to}, compared with {previousFrom} to {previousTo}"
+      },
+      "kpis": {
+        "title": "Key numbers",
+        "bookedValue": "Booked value",
+        "bookedValueHint": "Totals of bookings confirmed in the period",
+        "commissionKept": "Commission kept",
+        "commissionKeptHint": "Leal's commission on those bookings, minus refunded ones",
+        "confirmedBookings": "Confirmed bookings",
+        "confirmedBookingsHint": "{travellers, plural, one {# traveller} other {# travellers}}",
+        "averageBookingValue": "Average booking",
+        "averageBookingValueHint": "Booked value per confirmed booking",
+        "checkoutConversion": "Checkout conversion",
+        "checkoutConversionHint": "{confirmed} of {checkouts} checkouts started were paid",
+        "cancellationRate": "Cancellation rate",
+        "cancellationRateHint": "Of the period's confirmed bookings, later cancelled",
+        "noData": "—",
+        "change": {
+          "up": "Up {value} on the previous period",
+          "down": "Down {value} on the previous period",
+          "flat": "Same as the previous period",
+          "new": "None in the previous period",
+          "none": "Nothing to compare"
+        }
+      },
+      "attention": {
+        "title": "Needs attention",
+        "allClear": "Nothing needs you right now.",
+        "openRequests": "{count, plural, one {# cancellation request to answer} other {# cancellation requests to answer}}",
+        "oldest": "oldest from {time}",
+        "cancelledDepartures": "{count, plural, one {# confirmed booking on a cancelled departure to refund} other {# confirmed bookings on cancelled departures to refund}}",
+        "stuckPayments": "{count, plural, one {# payment still open after an hour} other {# payments still open after an hour}}",
+        "slowRefunds": "{count, plural, one {# refund pending for over 20 hours} other {# refunds pending for over 20 hours}}",
+        "eligibleSettlements": "{count, plural, one {# settlement ready to pay, {amount}} other {# settlements ready to pay, {amount} in all}}",
+        "refundedAfterPayout": "{count, plural, one {# booking refunded after its payout} other {# bookings refunded after their payout}}",
+        "verificationsWaiting": "{count, plural, one {# agency waiting for verification} other {# agencies waiting for verification}}",
+        "open": "Open"
+      },
+      "owed": {
+        "title": "Owed to agencies",
+        "now": "Owed now",
+        "nowHint": "Eligible and processing",
+        "upcoming": "Becomes due later",
+        "upcomingHint": "Not eligible yet: 24 hours before departure",
+        "held": "Held",
+        "heldHint": "Held by an admin or refunded",
+        "bookings": "{count, plural, one {# booking} other {# bookings}}",
+        "byAgency": "Owed now by agency",
+        "agency": "Agency",
+        "amount": "Amount",
+        "count": "Bookings",
+        "open": "Open settlements"
+      },
+      "loading": "Loading…"
     }
   },
   "trip": {

@@ -8,9 +8,12 @@ test("admin signs in and lands on the English admin area (AC-1, AC-14, AC-17)", 
   page,
 }) => {
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Agencies");
+  // Admin dashboard plan: the admin home is the Overview, with the grouped menu.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
+  await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Key numbers" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Admin" })).toContainText("Audit log");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });
@@ -36,7 +39,8 @@ test("agency first sign in: temporary password, forced change, then the portal (
 
   // The admin creates the agency (slug prefilled from the name) and its login.
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
+  await page.goto("/admin/agencies");
   // Submit buttons stay disabled until React hydrates; type only after that, so the slug prefill runs.
   await expect(page.getByRole("button", { name: "Create agency" })).toBeEnabled();
   await page.getByLabel("Name", { exact: true }).fill(agencyName);
@@ -90,7 +94,7 @@ test("disabling an agency cuts its signed in user off and blocks sign in (AC-9)"
   await expectPath(agency, "/portal");
 
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   await page.goto(`/admin/agencies/${login.agencyId}`);
   await page.getByLabel("Reason (required)").fill("E2E: suspended");
   // Scoped: the Verification section (slice 08b) has checkboxes too.
