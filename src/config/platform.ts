@@ -110,8 +110,8 @@ export const platform = {
   listingLoadCap: 500,
   /** Home featured row: flagged trips first, then the newest (AC-10). */
   homeFeaturedCount: 6,
-  /** Home destination tiles (AC-11). */
-  homeDestinationsMax: 12,
+  /** Home destination tiles (AC-11); 20 since owner 2026-12-22 so every destination shows (16 now). */
+  homeDestinationsMax: 20,
   /** Home agencies spotlight (spec 0013 round 4, AC-21; replaced the partner agencies row). */
   homeAgenciesMax: 6,
   /**
