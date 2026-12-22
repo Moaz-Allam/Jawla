@@ -774,7 +774,9 @@
         "status": "Status",
         "login": "Login",
         "created": "Created",
-        "verification": "Verification"
+        "verification": "Verification",
+        "bookings90": "Bookings (90 days)",
+        "value90": "Booked (90 days)"
       },
       "noLogin": "No login yet",
       "open": "Open {name}"
@@ -1192,7 +1194,8 @@
         "agency": "Agency",
         "destination": "Destination",
         "status": "Status",
-        "updated": "Last change"
+        "updated": "Last change",
+        "bookings90": "Bookings (90 days)"
       },
       "empty": "No trips yet. Create the first one.",
       "emptyFiltered": "No trips match these filters.",
@@ -1873,6 +1876,37 @@
         "trip": "Trip",
         "agency": "Agency",
         "departure": "Departure"
+      },
+      "timeline": {
+        "title": "What happened",
+        "upcoming": "ahead",
+        "kinds": {
+          "created": "Seats held, checkout started",
+          "paymentStarted": "Payment started",
+          "paid": "Payment received",
+          "paymentFailed": "Payment did not go through",
+          "confirmed": "Booking confirmed",
+          "requested": "Traveller asked to cancel",
+          "requestDecided": "Cancellation request answered",
+          "cancelled": "Booking cancelled",
+          "refundRequested": "Refund requested",
+          "refunded": "Refund completed",
+          "eligible": "Agency payout can be made",
+          "settled": "Agency paid",
+          "departs": "Departure"
+        },
+        "requestStatus": {
+          "APPROVED": "approved",
+          "DECLINED": "declined",
+          "CLOSED": "closed",
+          "PENDING": "waiting"
+        },
+        "cancelledBy": {
+          "customer": "by the traveller",
+          "agency": "by the agency",
+          "admin": "by Leal",
+          "system": "by the system"
+        }
       }
     },
     "reviews": {
@@ -2134,6 +2168,22 @@
       "concentration": "The top agency brings {share} of booked value.",
       "count": "{count, plural, one {# booking} other {# bookings}}",
       "download": "Download month table (CSV)"
+    },
+    "performance": {
+      "title": "Performance",
+      "subtitle": "The last {days} days, compared with the {days} days before",
+      "analytics": "Open in Analytics",
+      "up": "Up {value}",
+      "down": "Down {value}",
+      "flat": "No change",
+      "new": "None before",
+      "none": "Nothing to compare",
+      "owedNow": "Owed now",
+      "owedLater": "{amount} more becomes due later",
+      "topTrips": "Its trips by booked value",
+      "otherTrips": "Other trips",
+      "bookings": "{count, plural, one {# booking} other {# bookings}}",
+      "loading": "Loading…"
     }
   },
   "trip": {

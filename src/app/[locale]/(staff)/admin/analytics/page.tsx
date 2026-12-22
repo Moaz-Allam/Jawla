@@ -17,7 +17,6 @@ import {
   LEAD_TIME_GROUPS,
   leadTimeGroup,
   matches,
-  monthTable,
   PARTY_GROUPS,
   partyGroup,
   paymentSummary,
@@ -30,9 +29,8 @@ import {
   bookingDetails,
   departureLoads,
   destinationOptions,
+  monthRows,
   paymentFacts,
-  refundFacts,
-  settlementFacts,
 } from "@/lib/admin/analytics/queries";
 import { filterOptions } from "@/lib/admin/operations-queries";
 import { requireStaffPage } from "@/lib/auth/session";
@@ -49,6 +47,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DEFAULT = "12m" as const;
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
 const money = (piasters: number) => formatValue(piasters, "egp");
+
+function filterQueryOf(filters: Filters): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(filters).filter((entry): entry is [string, string] => entry[1] !== null),
+  );
+}
 
 function uuid(raw: Record<string, string | string[] | undefined>, key: string): string | null {
   const value = raw[key];
@@ -188,25 +192,9 @@ export default async function AnalyticsPage({ searchParams }: Props) {
 
 async function Months({ today, filters }: { today: string; filters: Filters }) {
   const t = await getTranslations({ locale: "en", namespace: "admin.analytics.months" });
+  const tAnalytics = await getTranslations({ locale: "en", namespace: "admin.analytics" });
   const tCharts = await getTranslations({ locale: "en", namespace: "admin.overview.charts" });
-  // 24 whole months up to this one, plus the 12 before them for "same month last year".
-  const thisMonth = `${today.slice(0, 7)}-01`;
-  const [y, m] = thisMonth.split("-").map(Number);
-  const first = new Date(Date.UTC(y! - 3, m! - 1 + 1, 1)).toISOString().slice(0, 10);
-  const supabase = await createClient();
-  const [bookings, settlements, refunds] = await Promise.all([
-    bookingDetails(supabase, first, today),
-    settlementFacts(supabase, first, today),
-    refundFacts(supabase, first, today),
-  ]);
-  const kept = bookings.filter((b) => matches(b, filters));
-  const ids = new Set(kept.map((b) => b.id));
-  const all = monthTable(
-    { from: first, to: today },
-    kept,
-    settlements.filter((s) => ids.has(s.bookingId)),
-    refunds.filter((r) => ids.has(r.bookingId)),
-  );
+  const all = await monthRows(await createClient(), today, filters);
   const rows = all.slice(-24);
   const byMonth = new Map(all.map((row) => [row.month, row]));
   const shift = (month: string, months: number) => {
@@ -226,6 +214,13 @@ async function Months({ today, filters }: { today: string; filters: Filters }) {
           {t("title")}
         </h2>
         <p className="text-small text-ink-muted">{t("subtitle")}</p>
+        <a
+          href={`/admin/analytics/months?${new URLSearchParams(filterQueryOf(filters)).toString()}`}
+          download
+          className="mt-1 inline-flex min-h-11 items-center text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {tAnalytics("download")}
+        </a>
       </div>
       <ChartCard
         id="months-chart"

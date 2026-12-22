@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { KpiSkeleton } from "@/components/admin/kpi-card";
+import { PerformancePanel } from "@/components/admin/performance-panel";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { platform } from "@/config/platform";
 import { buttonClasses } from "@/components/ui/button";
@@ -93,6 +96,11 @@ export default async function AgencyPage({ params }: Props) {
           </a>
         )}
       </div>
+
+      {/* Admin dashboard plan: how this agency is doing, before its settings. */}
+      <Suspense fallback={<KpiSkeleton label={t("performance.loading")} />}>
+        <PerformancePanel agencyId={agency.id} />
+      </Suspense>
 
       <section aria-labelledby="agency-name" className={card}>
         <h2 id="agency-name" className={cardTitle}>
