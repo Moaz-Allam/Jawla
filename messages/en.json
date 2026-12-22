@@ -135,7 +135,7 @@
       "searchPlaceholder": "Dahab, desert safari, Nile cruise",
       "searchButton": "Search",
       "destinationsTitle": "Featured destinations",
-      "tripCount": "{count, plural, one {{number} trip} other {{number} trips}}",
+      "tripCount": "{count, plural, =0 {No trips yet} one {{number} trip} other {{number} trips}}",
       "tripsTitle": "Featured trips",
       "seeAll": "See all trips",
       "howTitle": "How booking works",

@@ -135,7 +135,7 @@
       "searchPlaceholder": "مثلًا: دهب، سفاري الصحراء، رحلة نيلية",
       "searchButton": "بحث",
       "destinationsTitle": "وجهات مميزة",
-      "tripCount": "{count, plural, one {رحلة واحدة} two {رحلتان} few {{number} رحلات} many {{number} رحلة} other {{number} رحلة}}",
+      "tripCount": "{count, plural, =0 {لا توجد رحلات بعد} one {رحلة واحدة} two {رحلتان} few {{number} رحلات} many {{number} رحلة} other {{number} رحلة}}",
       "tripsTitle": "رحلات مميزة",
       "seeAll": "عرض كل الرحلات",
       "howTitle": "كيف يتم الحجز",

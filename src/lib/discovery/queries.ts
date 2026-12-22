@@ -214,6 +214,8 @@ export type DestinationRecord = {
 
 /** Every destination, including those with no visible trip (a destination page still resolves). */
 export const loadDestinations = cache(async (): Promise<DestinationRecord[]> => {
+  // A build with no database (CI) prerenders the home page; it is rebuilt with the real list.
+  if (buildWithoutDatabase()) return [];
   const credits = loadDestinationCredits();
   const { data, error } = await createPublicClient()
     .from("destinations")
