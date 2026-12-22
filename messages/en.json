@@ -1038,7 +1038,8 @@
         "via": "Written with",
         "reviews_enabled": "Reviews on",
         "with_review": "Removed with its review",
-        "edited": "Edited"
+        "edited": "Edited",
+        "without_checks": "Without checks"
       },
       "bookingFilter": "Showing every change to booking {reference}, its payments, refunds, and settlement."
     },
