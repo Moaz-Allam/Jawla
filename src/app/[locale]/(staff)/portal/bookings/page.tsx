@@ -114,6 +114,9 @@ export default async function PortalBookings({ params, searchParams }: Props) {
       )}
 
       <FilterForm
+        // Keyed by the filters: Clear is a client side navigation, and the uncontrolled boxes
+        // would keep their old values.
+        key={JSON.stringify(filters)}
         filters={filters}
         departure={departure}
         trips={trips.map((trip) => ({ id: trip.id, title: trip.title }))}

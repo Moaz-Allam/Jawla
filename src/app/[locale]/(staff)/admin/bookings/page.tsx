@@ -203,6 +203,9 @@ export default async function AdminBookingsPage({ searchParams }: Props) {
       </nav>
 
       <form
+        // Keyed by the query: a quick status link is a client side navigation, and the uncontrolled
+        // boxes would keep their old values (and Filter would then drop the status).
+        key={JSON.stringify(query)}
         method="get"
         className="grid gap-4 rounded-card bg-surface p-5 shadow-card sm:grid-cols-2 lg:grid-cols-4"
       >
