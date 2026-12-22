@@ -1,4 +1,4 @@
-// Where the media bucket lives (spec 0021): the R2 endpoint, region, and bucket. None of these is a
+// Where the media bucket lives (spec 0027): the R2 endpoint, region, and bucket. None of these is a
 // secret (the account id is in every R2 URL), so next.config.ts reads this module too, for the upload
 // origin in the Content Security Policy. The keys stay in ./r2.ts. Kept free of `@/` imports and of
 // "server-only" for that reason (rule 4: the R2 settings are read here and in ./r2.ts only, lint

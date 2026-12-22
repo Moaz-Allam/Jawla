@@ -94,7 +94,7 @@ select kind, name, rows from (
     (select count(*) from private.media_objects where name like 'trips/%')
   union all select 'files', 'media/agencies/... (R2, media ledger)',
     (select count(*) from private.media_objects where name like 'agencies/%')
-  union all select 'files', 'old copies in the Supabase media bucket (empty it after the move, spec 0021)',
+  union all select 'files', 'old copies in the Supabase media bucket (empty it after the move, spec 0027)',
     (select count(*) from storage.objects where bucket_id = 'media')
   union all select 'files', 'verification (whole bucket)',
     (select count(*) from storage.objects where bucket_id = 'verification')

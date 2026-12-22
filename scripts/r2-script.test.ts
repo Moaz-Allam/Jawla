@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain Node script without type declarations
 import { cloudR2Settings, presign } from "./lib/r2.mjs";
 
-// Spec 0021: the owner scripts sign R2 requests with their own copy of the app's SigV4 signer
+// Spec 0027: the owner scripts sign R2 requests with their own copy of the app's SigV4 signer
 // (src/lib/storage/r2.ts); both are checked against AWS's published example.
 
 describe("scripts/lib/r2.mjs", () => {
@@ -33,7 +33,7 @@ describe("scripts/lib/r2.mjs", () => {
       process.env.R2_ACCESS_KEY_ID = "id";
       process.env.R2_SECRET_ACCESS_KEY = "";
       expect(() => cloudR2Settings(undefined)).toThrow(
-        "Missing or invalid R2 settings: R2_ACCOUNT_ID, R2_SECRET_ACCESS_KEY (spec 0021).",
+        "Missing or invalid R2 settings: R2_ACCOUNT_ID, R2_SECRET_ACCESS_KEY (spec 0027).",
       );
     } finally {
       process.env = saved;

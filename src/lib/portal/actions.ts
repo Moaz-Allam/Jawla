@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { fail } from "@/lib/actions/result";
 import { requireStaff } from "@/lib/auth/session";
 import { dbError } from "@/lib/db/errors";
@@ -38,7 +38,8 @@ export async function setDepartureSeats(input: unknown): Promise<SetSeatsResult>
       p_departure_id: parsed.data.departureId,
       p_seats: parsed.data.seats,
     });
-    revalidatePath("/[locale]/portal", "layout");
+    // Customer pages are cached; this also rebuilds the portal (both under `/[locale]`).
+    revalidatePublicPages();
     if (error) {
       const known = dbError(error);
       if (known && EXPECTED.has(known.code))

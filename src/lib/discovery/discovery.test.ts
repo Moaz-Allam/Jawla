@@ -5,6 +5,7 @@ import {
   agencySpotlights,
   destinationsWithTrips,
   featuredRow,
+  homeDestinations,
   homeNumbers,
   initials,
 } from "./home";
@@ -15,6 +16,7 @@ import {
   type ListingTrip,
   matchesSearch,
   pageOf,
+  photoCredit,
   priceRange,
   priceUnit,
   sortTrips,
@@ -66,7 +68,14 @@ function trip(overrides: Partial<ListingTrip> = {}): ListingTrip {
       officeArea: null,
       verifiedAt: null,
     },
-    destination: { id: "d1", slug: "dahab", name: "Dahab", nameAr: null, imagePath: null },
+    destination: {
+      id: "d1",
+      slug: "dahab",
+      name: "Dahab",
+      nameAr: null,
+      imagePath: null,
+      imageCredit: null,
+    },
     cover: { path: `trips/${id}/cover.jpg`, caption: null },
     ...overrides,
   };
@@ -190,7 +199,14 @@ describe("filtering, sorting, paging (AC-1, AC-4 to AC-6)", () => {
     const sample = trip({
       title: "Desert Safari",
       summary: "Quad bikes at sunset",
-      destination: { id: "d2", slug: "hurghada", name: "Hurghada", nameAr: null, imagePath: null },
+      destination: {
+        id: "d2",
+        slug: "hurghada",
+        name: "Hurghada",
+        nameAr: null,
+        imagePath: null,
+        imageCredit: null,
+      },
       agency: {
         id: "a2",
         slug: "red-sea-tours",
@@ -221,7 +237,14 @@ describe("filtering, sorting, paging (AC-1, AC-4 to AC-6)", () => {
     });
     const elsewhere = trip({
       pricePiasters: 90000,
-      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
+      destination: {
+        id: "d3",
+        slug: "siwa",
+        name: "Siwa",
+        nameAr: null,
+        imagePath: null,
+        imageCredit: null,
+      },
     });
     const all = [cheap, middle, multi, elsewhere];
     const none = { words: [], dur: [] };
@@ -355,12 +378,26 @@ describe("home rows (AC-10 to AC-12)", () => {
   it("lists destinations with trips alphabetically, own image first, else the newest cover", () => {
     const siwaOld = trip({
       firstPublishedAt: "2026-09-01T10:00:00+00:00",
-      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
+      destination: {
+        id: "d3",
+        slug: "siwa",
+        name: "Siwa",
+        nameAr: null,
+        imagePath: null,
+        imageCredit: null,
+      },
       cover: { path: "trips/old/cover.jpg", caption: null },
     });
     const siwaNew = trip({
       firstPublishedAt: "2026-10-01T10:00:00+00:00",
-      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
+      destination: {
+        id: "d3",
+        slug: "siwa",
+        name: "Siwa",
+        nameAr: null,
+        imagePath: null,
+        imageCredit: null,
+      },
       cover: { path: "trips/new/cover.jpg", caption: null },
     });
     const dahab = trip({
@@ -370,6 +407,7 @@ describe("home rows (AC-10 to AC-12)", () => {
         name: "Dahab",
         nameAr: null,
         imagePath: "destinations/d1/own.jpg",
+        imageCredit: { text: "Jane Doe, CC BY-SA 4.0", url: null },
       },
     });
     expect(destinationsWithTrips([siwaOld, dahab, siwaNew])).toEqual([
@@ -380,6 +418,7 @@ describe("home rows (AC-10 to AC-12)", () => {
         nameAr: null,
         tripCount: 1,
         imagePath: "destinations/d1/own.jpg",
+        imageCredit: { text: "Jane Doe, CC BY-SA 4.0", url: null },
       },
       {
         id: "d3",
@@ -388,9 +427,67 @@ describe("home rows (AC-10 to AC-12)", () => {
         nameAr: null,
         tripCount: 2,
         imagePath: "trips/new/cover.jpg",
+        imageCredit: null,
       },
     ]);
     expect(destinationsWithTrips([])).toEqual([]);
+  });
+
+  it("lists every destination on the home page, those with trips first (owner 2026-12-22)", () => {
+    const giza = trip({
+      destination: {
+        id: "d2",
+        slug: "giza",
+        name: "Giza",
+        nameAr: null,
+        imagePath: null,
+        imageCredit: null,
+      },
+      cover: { path: "trips/g/cover.jpg", caption: null },
+    });
+    const record = (id: string, name: string, imagePath: string | null) => ({
+      id,
+      slug: name.toLowerCase(),
+      name,
+      nameAr: null,
+      imagePath,
+      imageCredit: imagePath ? { text: "Credit", url: null } : null,
+    });
+    const records = [
+      record("d3", "Siwa", null),
+      record("d1", "Aswan", "destinations/d1/own.jpg"),
+      record("d2", "Giza", null),
+    ];
+    expect(homeDestinations(records, [giza])).toEqual([
+      {
+        id: "d2",
+        slug: "giza",
+        name: "Giza",
+        nameAr: null,
+        tripCount: 1,
+        imagePath: "trips/g/cover.jpg",
+        imageCredit: null,
+      },
+      {
+        id: "d1",
+        slug: "aswan",
+        name: "Aswan",
+        nameAr: null,
+        tripCount: 0,
+        imagePath: "destinations/d1/own.jpg",
+        imageCredit: { text: "Credit", url: null },
+      },
+      {
+        id: "d3",
+        slug: "siwa",
+        name: "Siwa",
+        nameAr: null,
+        tripCount: 0,
+        imagePath: null,
+        imageCredit: null,
+      },
+    ]);
+    expect(homeDestinations([], [])).toEqual([]);
   });
 
   it("spotlights each agency once, by trip count, with the name shown on the page", () => {
@@ -500,7 +597,14 @@ describe("search engine metadata (AC-15)", () => {
     const b = trip({
       slug: "siwa-oasis",
       updatedAt: "2026-10-09T10:00:00+00:00",
-      destination: { id: "d3", slug: "siwa", name: "Siwa", nameAr: null, imagePath: null },
+      destination: {
+        id: "d3",
+        slug: "siwa",
+        name: "Siwa",
+        nameAr: null,
+        imagePath: null,
+        imageCredit: null,
+      },
     });
     const entries = sitemapEntries([a, b], base);
     const urls = entries.map((entry) => entry.url);
@@ -531,6 +635,8 @@ describe("search engine metadata (AC-15)", () => {
       "https://leal.world/ar/terms",
       "https://leal.world/privacy",
       "https://leal.world/ar/privacy",
+      "https://leal.world/cancellation-policy",
+      "https://leal.world/ar/cancellation-policy",
     ]);
     expect(entries.find((entry) => entry.url.endsWith("/ar/privacy"))?.lastModified).toBe(
       "2026-11-06",
@@ -615,7 +721,14 @@ describe("home numbers and spotlights (spec 0013)", () => {
     slug: "agency-two",
     verifiedAt: "2026-11-20T10:00:00Z",
   };
-  const luxor = { id: "d2", slug: "luxor", name: "Luxor", nameAr: null, imagePath: null };
+  const luxor = {
+    id: "d2",
+    slug: "luxor",
+    name: "Luxor",
+    nameAr: null,
+    imagePath: null,
+    imageCredit: null,
+  };
 
   it("counts only what the visible trips show", () => {
     expect(homeNumbers([])).toEqual({
@@ -657,5 +770,13 @@ describe("agency spotlight (spec 0013)", () => {
     ]);
     expect(spots[1]!.coverPath).toBe(newer.cover!.path);
     expect(agencySpotlights([older], "en", 0)).toEqual([]);
+  });
+});
+
+describe("photoCredit (spec 0026)", () => {
+  it("is null without a credit text, and keeps the link with one", () => {
+    expect(photoCredit(null, null)).toBeNull();
+    expect(photoCredit("", "https://example.com/a")).toBeNull();
+    expect(photoCredit("Jane Doe, CC0", null)).toEqual({ text: "Jane Doe, CC0", url: null });
   });
 });

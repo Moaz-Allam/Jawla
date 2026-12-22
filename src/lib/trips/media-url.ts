@@ -1,6 +1,6 @@
 import { mediaBase } from "@/lib/media/image-config";
 
-// Public URL of a media file (spec 0003 value sourcing; spec 0021: served from Cloudflare R2's public
+// Public URL of a media file (spec 0003 value sourcing; spec 0027: served from Cloudflare R2's public
 // address, NEXT_PUBLIC_MEDIA_BASE_URL, or locally from the Supabase stand-in): photos, video posters,
 // and logos are fetched by this URL; Next.js resizes photos from it. NEXT_PUBLIC_* values are read
 // literally so Next.js inlines them in the browser bundle.

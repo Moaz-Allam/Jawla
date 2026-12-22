@@ -1,5 +1,5 @@
 import "server-only";
-import { appOrigin, isDeployment } from "@/lib/site";
+import { appOrigin, isDeployment, productionHost } from "@/lib/site";
 
 // Cloudflare Turnstile for Reserve Now (spec 0004 AC-11): the browser runs the managed widget, the
 // server checks the token with siteverify before anything touches inventory. Fails closed: a missing,
@@ -15,6 +15,12 @@ const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverif
 export const TURNSTILE_ACTION = "reserve";
 /** Spec 0012 AC-3: the tourist sign in widget's action (same hostname checks as Reserve Now). */
 export const TOURIST_SIGN_IN_ACTION = "tourist_sign_in";
+/** Spec 0023 AC-4: the staff "Forgot password?" form. */
+export const STAFF_PASSWORD_RESET_ACTION = "staff_password_reset";
+/** Spec 0023 review: the new password form behind a reset link (keeps random tokens off Auth). */
+export const STAFF_PASSWORD_SET_ACTION = "staff_password_set";
+/** Spec 0023 review: the staff sign in form (keeps scripted guessing off the shared Auth limits). */
+export const STAFF_SIGN_IN_ACTION = "staff_sign_in";
 /** Cloudflare's published test site key: always passes, visible widget. */
 export const TEST_SITE_KEY = "1x00000000000000000000AA";
 /** Cloudflare's published test secret key: always passes. */
@@ -43,7 +49,8 @@ function secretKey(env: Env): string {
 export function allowedHostnames(env: Env = process.env): Set<string> {
   if (!isDeployment(env)) return new Set(["localhost", "127.0.0.1"]);
   const hosts = new Set([new URL(appOrigin(env)).hostname]);
-  if (env.VERCEL_PROJECT_PRODUCTION_URL) hosts.add(env.VERCEL_PROJECT_PRODUCTION_URL);
+  const production = productionHost(env);
+  if (production) hosts.add(production);
   return hosts;
 }
 

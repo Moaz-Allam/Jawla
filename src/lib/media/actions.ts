@@ -5,7 +5,7 @@ import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { requireListingEditor } from "@/lib/auth/session";
 import { removeMediaFiles } from "./server";
 
-// Spec 0021: when the browser cannot finish an upload (a failed PUT, or a video whose poster did not
+// Spec 0027: when the browser cannot finish an upload (a failed PUT, or a video whose poster did not
 // arrive), it hands the prepared paths back here. The database releases only files the caller may
 // delete and nothing uses (an agency: its own folders; an admin: any), so a crafted call can never
 // remove a live file.

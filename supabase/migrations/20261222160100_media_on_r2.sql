@@ -1,4 +1,4 @@
--- Spec 0021 (owner 2026-12-12): the public media files move from the Supabase Storage bucket `media`
+-- Spec 0027 (owner 2026-12-12): the public media files move from the Supabase Storage bucket `media`
 -- to Cloudflare R2 (bucket `leal-media`, the same keys, so no path in any table changes). R2 cannot
 -- run the checks that the storage policies and the guards ran on storage.objects, so the database
 -- now keeps its own record of every media file:
@@ -27,7 +27,12 @@
 -- a file cannot be released while a registration that uses it commits.
 --
 -- The media storage policies are dropped: nothing uploads to the Supabase bucket any more. Its files
--- stay for a week as a rollback (owner step in spec 0021). The verification bucket is unchanged.
+-- stay for a week as a rollback (owner step in spec 0027). The verification bucket is unchanged.
+--
+-- Rebased on main 2026-12-22 (renamed from 20261212110000 so it runs after every migration already
+-- live): the media guards are the live bodies with only their storage lookups moved here, so they
+-- keep private.media_limit (migration media_limits) and the destination photo credit rule (migration
+-- destination_image_credit, spec 0026).
 
 -- ============================================================================ the record
 create table private.media_objects (
@@ -46,7 +51,7 @@ create table private.media_objects (
 );
 
 comment on table private.media_objects is
-  'Spec 0021: every public media file in R2 (reserved, then confirmed by the server). Guards check confirmed rows.';
+  'Spec 0027: every public media file in R2 (reserved, then confirmed by the server). Guards check confirmed rows.';
 
 create index media_objects_reserved_by_idx on private.media_objects (reserved_by);
 create index media_objects_unconfirmed_idx on private.media_objects (reserved_at) where confirmed_at is null;
@@ -437,8 +442,9 @@ begin
   end if;
 
   if (select count(*) from public.trip_media m where m.trip_id = new.trip_id and m.kind = new.kind)
-    >= (case new.kind when 'photo' then 12 else 2 end) then
-    raise exception using message = 'media_limit', detail = 'A trip holds at most 12 photos and 2 videos.';
+    >= private.media_limit('trip', new.kind) then
+    raise exception using message = 'media_limit', detail = format('A trip holds at most %s photos and %s videos.',
+      private.media_limit('trip', 'photo'), private.media_limit('trip', 'video'));
   end if;
 
   if private.contact_in_text(new.caption) then
@@ -503,6 +509,17 @@ begin
       for share
     ) then
     raise exception using message = 'upload_missing', detail = 'The image file is missing or has the wrong type or size.';
+  end if;
+
+  -- Spec 0026: no image, no credit; a new image drops the old credit unless this write sets one.
+  if new.image_path is null then
+    new.image_credit := null;
+    new.image_credit_url := null;
+  elsif tg_op = 'UPDATE' and new.image_path is distinct from old.image_path
+    and new.image_credit is not distinct from old.image_credit
+    and new.image_credit_url is not distinct from old.image_credit_url then
+    new.image_credit := null;
+    new.image_credit_url := null;
   end if;
 
   if tg_op = 'INSERT' then
@@ -595,8 +612,9 @@ begin
   end if;
 
   if (select count(*) from public.agency_media m where m.agency_id = new.agency_id and m.kind = new.kind)
-    >= (case new.kind when 'photo' then 12 else 2 end) then
-    raise exception using message = 'media_limit', detail = 'An agency holds at most 12 photos and 2 videos.';
+    >= private.media_limit('agency', new.kind) then
+    raise exception using message = 'media_limit', detail = format('An agency holds at most %s photos and %s videos.',
+      private.media_limit('agency', 'photo'), private.media_limit('agency', 'video'));
   end if;
 
   if private.contact_in_text(new.caption) then
@@ -715,7 +733,7 @@ $function$;
 
 -- ============================================================================ storage policies
 -- Nothing reads, uploads to, or deletes from the Supabase `media` bucket any more. The bucket and its
--- files stay until the owner removes them (spec 0021), so a rollback can serve them again.
+-- files stay until the owner removes them (spec 0027), so a rollback can serve them again.
 drop policy media_admin_select on storage.objects;
 drop policy media_admin_insert on storage.objects;
 drop policy media_admin_delete on storage.objects;

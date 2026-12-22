@@ -28,7 +28,8 @@
       "nextDate": "Next date: {date}",
       "soldOut": "Sold out",
       "noDates": "No dates available yet",
-      "viewTrip": "View trip"
+      "viewTrip": "View trip",
+      "priceFrom": "From"
     },
     "listing": {
       "title": "Trips across Egypt",
@@ -71,7 +72,7 @@
       "count": "{count, plural, =0 {No trips} one {{number} trip} other {{number} trips}}",
       "noMatchSearch": "No trips match “{q}”.",
       "noMatchSearchHint": "Try a destination or another trip name.",
-      "englishNote": "Trip names are in English, so search with English words.",
+      "englishNote": "Some trip names are only in English, so try the destination name or English words too.",
       "clearSearch": "Clear search",
       "noMatchFilters": "No trips match these filters.",
       "noMatchFiltersHint": "Widen the price or the duration, or clear the filters.",
@@ -129,12 +130,12 @@
     },
     "home": {
       "metaTitle": "{brand} | Trips and experiences across Egypt",
-      "supporting": "Compare trips, check live availability, and reserve directly online.",
+      "supporting": "Compare local trips, discover exactly what's included, and book with transparent prices and flexible cancellation.",
       "searchLabel": "Where do you want to go?",
       "searchPlaceholder": "Dahab, desert safari, Nile cruise",
       "searchButton": "Search",
       "destinationsTitle": "Featured destinations",
-      "tripCount": "{count, plural, one {{number} trip} other {{number} trips}}",
+      "tripCount": "{count, plural, =0 {No trips yet} one {{number} trip} other {{number} trips}}",
       "tripsTitle": "Featured trips",
       "seeAll": "See all trips",
       "howTitle": "How booking works",
@@ -306,7 +307,7 @@
       "tripCount": "{count, plural, one {{number} trip} other {{number} trips}}",
       "noMatchSearch": "No agencies match “{q}”.",
       "noMatchSearchHint": "Try another name, or an area such as Dahab or Luxor.",
-      "englishNote": "Agency names are in English, so search with English words.",
+      "englishNote": "Some agency names are only in English, so try English words too.",
       "clearSearch": "Clear search",
       "noAgencies": "No agencies are listed yet.",
       "noAgenciesHint": "Agencies appear here as soon as they publish their first trip."
@@ -346,6 +347,17 @@
         "status": "Status",
         "rating": "Rating"
       }
+    },
+    "suggestions": {
+      "label": "Suggestions",
+      "destination": "Destination",
+      "trip": "Trip",
+      "agency": "Agency",
+      "destinationTrips": "{count, plural, one {Destination · {number} trip} other {Destination · {number} trips}}",
+      "all": "See all trips for “{query}”"
+    },
+    "photoCredit": {
+      "label": "Photo: {credit}"
     }
   },
   "legal": {
@@ -359,6 +371,11 @@
     "privacy": {
       "metaTitle": "Privacy policy | {brand}",
       "metaDescription": "How {brand} collects, uses, shares, and protects personal data when you browse or book a trip, and how to ask for access to, correction of, or deletion of it."
+    },
+    "cancellationLink": "Cancellation and refund policy",
+    "cancellation": {
+      "metaTitle": "Cancellation and refund policy | {brand}",
+      "metaDescription": "When you can cancel a trip booked on {brand}, how much is refunded, what happens if the agency cancels, and how refunds are paid back."
     }
   },
   "fx": {
@@ -382,13 +399,14 @@
     "notFoundTitle": "We couldn't find that page.",
     "notFoundBody": "The link may be old or mistyped.",
     "backHome": "Back to home",
-    "somethingWentWrong": "Something went wrong.",
+    "somethingWentWrong": "This page didn't load.",
+    "somethingWentWrongBody": "Please try again. If it keeps happening, wait a few minutes or go back to the home page.",
     "tryAgain": "Try again"
   },
   "staff": {
     "areaName": "Staff area",
     "signOut": "Sign out",
-    "changePassword": "Change password",
+    "changePassword": "Password and security",
     "footer": "Staff area for the {brand} team and partner agencies.",
     "saving": "Saving…",
     "errors": {
@@ -397,7 +415,7 @@
       "must_change_password": "Set a new password before doing anything else.",
       "two_step_required": "Enter the code from your authenticator app first.",
       "forbidden": "You don't have permission to do that.",
-      "unexpected": "Something went wrong. Please try again."
+      "unexpected": "That didn't go through. Please try again in a moment."
     }
   },
   "login": {
@@ -408,7 +426,7 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "help": "Forgot your password or never received one? Ask the {brand} team to issue a new temporary password.",
+    "help": "Never received a password? Ask the {brand} team for a temporary one.",
     "asideTitle": "One place to run your trips",
     "asidePoints": {
       "trips": "Keep your trips and departures up to date.",
@@ -420,8 +438,12 @@
       "access_disabled": "Access to this account is disabled. Contact the {brand} team if you think this is a mistake.",
       "rate_limited": "Too many sign in attempts. Wait a few minutes, then try again.",
       "unreachable": "We can't reach the sign in service right now. Check your connection and try again in a moment.",
-      "unexpected": "We couldn't sign you in just now. Please try again."
-    }
+      "unexpected": "We couldn't sign you in just now. Please try again.",
+      "locked": "{count, plural, one {Too many wrong passwords for this email. Sign in is paused for {minutes} minute, or reset your password now.} other {Too many wrong passwords for this email. Sign in is paused for {minutes} minutes, or reset your password now.}}",
+      "rate_limited_for": "{count, plural, one {Too many sign in attempts from this network. Try again in {minutes} minute.} other {Too many sign in attempts from this network. Try again in {minutes} minutes.}}",
+      "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again."
+    },
+    "forgot": "Forgot password?"
   },
   "twoStep": {
     "metaTitle": "Two step sign in",
@@ -442,11 +464,21 @@
     "errors": {
       "format": "Enter the 6 digit code from your authenticator app.",
       "invalid_code": "That code didn't work. Check the time on your phone and try again.",
-      "rate_limited": "Too many attempts. Please wait a few minutes.",
+      "rate_limited": "Too many attempts. Wait a few minutes, then try again.",
       "replaced": "This setup was replaced in another tab. Start again.",
       "signed_out": "This sign in has ended, for example because you finished signing in on another device. Sign in again.",
-      "unexpected": "Something went wrong. Please try again."
-    }
+      "unexpected": "We couldn't finish this step just now. Please try again.",
+      "recovery_wrong": "That recovery code didn't work. Check it, or use another one.",
+      "recovery_rate_limited": "Too many tries with recovery codes. Wait 15 minutes, then try again."
+    },
+    "agencySetupIntro": "Two step sign in asks for a code from an authenticator app on your phone after your password, so a stolen password alone can't open your account.",
+    "notNow": "Not now",
+    "useRecovery": "Use a recovery code instead",
+    "useCode": "Use a code from my app",
+    "recoveryCode": "Recovery code",
+    "recoveryHint": "One of the 10 codes you saved, like abcde-fghjk. Each works once.",
+    "recoverySubmit": "Use recovery code",
+    "recoveryAdminNote": "Using a recovery code removes your authenticator. You'll set up a new one right after."
   },
   "accessDisabled": {
     "metaTitle": "Access disabled",
@@ -455,7 +487,7 @@
     "signOut": "Sign out"
   },
   "account": {
-    "metaTitle": "Change password",
+    "metaTitle": "Password and security",
     "title": "Change your password",
     "forcedIntro": "You signed in with a temporary password. Choose your own password to continue.",
     "intro": "Use at least 12 characters. A short phrase is easier to remember than random symbols.",
@@ -562,7 +594,7 @@
         "departure_cancelled": "This departure was cancelled.",
         "invalid_seats": "Enter a whole number from 0 to 500.",
         "not_found": "This departure is no longer available.",
-        "unexpected": "Something went wrong. Nothing was changed."
+        "unexpected": "We couldn't save the seats just now. Nothing was changed. Please try again."
       },
       "backToTrip": "Back to the trip",
       "liveNote": "Changes to a published trip show on the site as soon as you save."
@@ -675,14 +707,14 @@
       "saving": "Saving…",
       "replyHidden": "{brand} hid your reply because it broke the rules:",
       "errors": {
-        "invalid_reply": "Write 1 to 1000 characters of plain text.",
+        "invalid_reply": "Write a reply of 1 to 1,000 characters of plain text.",
         "contact_details": "Please leave out links, emails, and phone numbers.",
         "review_hidden": "{brand} removed this review, so it can't get a reply.",
         "reply_hidden": "{brand} hid this reply, so it can't be changed.",
         "reviews_off": "Reviews are not open right now.",
         "not_found": "We couldn't find this review. Reload the page.",
-        "forbidden": "Your login can't do this.",
-        "unavailable": "Something went wrong. Please try again."
+        "forbidden": "Your account can't reply to reviews.",
+        "unavailable": "We couldn't update the reply just now. Please try again."
       }
     }
   },
@@ -694,7 +726,7 @@
       "trips": "Trips",
       "staff": "Staff",
       "audit": "Audit log",
-      "changePassword": "Change password",
+      "changePassword": "Password and security",
       "destinations": "Destinations",
       "homePage": "Home page",
       "label": "Admin",
@@ -786,10 +818,10 @@
       "logoTooBig": "The file is over 2 MB. Pick a smaller image.",
       "logoUnreadable": "The file couldn't be read as an image.",
       "logoTooLarge": "Even resized, the logo is over 1 MB. Try a simpler image.",
-      "logoUploadFailed": "The upload didn't finish. Try again.",
+      "logoUploadFailed": "The upload didn't finish. Check your connection and try again.",
       "media": {
         "title": "Photos and videos",
-        "intro": "Up to 12 photos and 2 videos, shown at the top of the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
+        "intro": "Up to 25 photos and 5 videos, shown at the top of the agency's public page in this order; the first photo is also the page's share image. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
         "empty": "No photos or videos yet."
       }
     },
@@ -809,7 +841,14 @@
       "viewPublic": "View public page",
       "imageTitle": "Image",
       "nameAr": "Arabic name (optional)",
-      "nameArHint": "Shown on Arabic pages instead of the English name. Leave empty to show the English name."
+      "nameArHint": "Shown on Arabic pages instead of the English name. Leave empty to show the English name.",
+      "creditTitle": "Photo credit",
+      "credit": "Credit",
+      "creditHint": "Shown over the photo, after \"Photo:\". For an openly licensed photo, the author and licence, e.g. \"Jane Doe, CC BY-SA 4.0\". Leave empty for your own photos. Replacing the image clears it.",
+      "creditUrl": "Source link (optional)",
+      "creditUrlHint": "The photo's page with its licence, starting with https://.",
+      "creditSave": "Save credit",
+      "creditSaved": "Credit saved."
     },
     "homePage": {
       "title": "Home page",
@@ -818,7 +857,12 @@
       "heroBody": "Shown behind the headline and search under a dark overlay so the text stays readable. Without an image the hero is the brand colour.",
       "featuredTitle": "Featured trips",
       "featuredBody": "Tick \"Featured on the home page\" in a trip's editor. The home page shows up to 6 featured trips, newest first, and fills the rest of the row with the newest other trips.",
-      "openTrips": "Open trips"
+      "openTrips": "Open trips",
+      "copyMediaTitle": "Photo storage",
+      "copyMediaBody": "Photos and videos are stored on Cloudflare R2. This copies any file the site uses that is still only in the old storage. Running it again copies nothing.",
+      "copyMedia": "Copy files to R2",
+      "copyMediaBusy": "Copying…",
+      "copyMediaResult": "Checked {checked} files: {copied} copied, {present} already there, {missing} not found, {failed} failed."
     },
     "contentImage": {
       "none": "No image yet",
@@ -833,7 +877,7 @@
       "unsupportedPhoto": "Use a JPEG, PNG, or WebP image. HEIC photos from iPhones need exporting first.",
       "photoTooBig": "That image is too large. Pick one under 15 MB.",
       "photoUnreadable": "That image can't be read. Try another file.",
-      "uploadFailed": "The upload failed. Try again."
+      "uploadFailed": "The upload didn't finish. Check your connection and try again."
     },
     "staff": {
       "title": "Staff",
@@ -995,10 +1039,10 @@
       "invalid_display_name": "Enter a display name of up to 80 characters.",
       "invalid_phone": "Enter a phone number using 8 to 20 digits and spaces, optionally starting with +.",
       "slug_taken": "That web address is already in use.",
-      "not_found": "That record no longer exists.",
+      "not_found": "This item no longer exists. Reload the page to see the latest.",
       "reason_required": "Enter a reason before disabling.",
       "confirm_required": "Tick the box to confirm.",
-      "already_disabled": "It was already disabled. Its sign in block is now in sync.",
+      "already_disabled": "This was already disabled. Its sign in is now blocked as well.",
       "ban_sync_failed": "Saved, but blocking or unblocking sign in didn't finish. Use \"Retry the sign in block\" below to complete it.",
       "email_in_use": "That email already has an account.",
       "tourist_account": "This email already has a tourist account.",
@@ -1013,8 +1057,8 @@
       "access_disabled": "Your access is disabled.",
       "must_change_password": "Set a new password before doing anything else.",
       "two_step_required": "Enter the code from your authenticator app first.",
-      "forbidden": "Only admins can do that.",
-      "unexpected": "Something went wrong. Please try again.",
+      "forbidden": "Your account can't make this change.",
+      "unexpected": "That didn't go through. Please try again in a moment.",
       "name_taken": "That name is already in use.",
       "tagline_too_long": "Use up to 80 characters for the title.",
       "invalid_agency": "Choose an active agency.",
@@ -1034,13 +1078,13 @@
       "invalid_pickup_area": "Keep the pickup area to 120 characters.",
       "invalid_pickup_instructions": "Keep the pickup instructions to 1,000 characters.",
       "invalid_caption": "Keep the caption to 160 characters.",
-      "invalid_type": "That file type can't be used.",
-      "too_large": "That file is too large.",
+      "invalid_type": "That file type isn't supported. Check the allowed types and pick another file.",
+      "too_large": "That file is too large. Check the size limit and pick a smaller file.",
       "slug_locked": "The web address is fixed because this trip has been published.",
-      "invalid_transition": "That status change isn't allowed.",
-      "trip_incomplete": "This trip is missing something it needs to be published.",
+      "invalid_transition": "That status change isn't allowed from the current status. Reload the page to see it.",
+      "trip_incomplete": "To publish, the trip needs a summary, a description, a price, a pickup area, a duration, and at least one photo.",
       "trip_was_published": "This trip has been published, so it can't be deleted. Unpublish it instead.",
-      "media_limit": "This already holds the most it can: 12 photos and 2 videos.",
+      "media_limit": "This already holds the most it can: 15 photos and 3 videos for a trip, 25 photos and 5 videos for an agency.",
       "upload_missing": "The upload didn't arrive in full. Try again.",
       "upload_failed": "The upload failed. Check your connection and try again.",
       "upload_limit": "Too many uploads are unfinished. Add the files you uploaded, or try again in 30 minutes.",
@@ -1049,6 +1093,7 @@
       "last_photo": "A published trip needs at least one photo. Add another before deleting this one, or unpublish first.",
       "already_added": "That file is already added.",
       "invalid_child_price": "Child price: whole pounds, 1 to 1,000,000.",
+      "no_child_price": "This trip has no child price, so a date cannot set one.",
       "invalid_child_age": "Children up to age: a whole number from 1 to 17.",
       "child_price_incomplete": "Set both the child price and the child age, or neither.",
       "child_price_above_adult": "The child price can't be higher than the adult price.",
@@ -1063,18 +1108,19 @@
       "allocation_below_floor": "Seats can't go below {floor}: that many are already booked or held.",
       "departure_has_bookings": "This departure has booked or held seats, so it can't be moved or cancelled.",
       "departure_departed": "This departure has already left.",
-      "contact_in_text": "Remove email addresses, web addresses, social handles, and phone numbers (9 or more digits close together, even with spaces, dots, dashes, slashes, or brackets between them). Contact details stay private.",
+      "contact_in_text": "Remove contact details: email addresses, websites, social media handles, and phone numbers (9 or more digits close together count as a phone number, even with spaces, dots, dashes, or brackets between them). Contact details stay private.",
       "invalid_about": "About can be at most 2,000 characters.",
       "invalid_office_area": "The office area can be at most 120 characters.",
       "invalid_founded_year": "Enter a year from 1900 to this year, or leave it empty.",
       "unchecked_items": "Every requirement must be checked before approving.",
       "verification_suspended": "Verification is Suspended. Change the verification status first, then enable access.",
       "unknown_requirement": "That requirement is not on the list any more. Reload the page.",
-      "invalid_notes": "Notes can be up to 2000 characters.",
+      "invalid_notes": "Notes can be up to 2,000 characters.",
+      "invalid_trip_notes": "Use up to 5 notes, 200 characters each.",
       "invalid_value": "A value can be up to 300 characters.",
       "item_changed": "Someone else just saved this item. Reload the page and try again.",
       "verification_approved": "This agency is Approved, so its checked items are locked. Change the verification status first.",
-      "invalid_note": "Write a note of 1 to 1000 characters.",
+      "invalid_note": "Write a note of 1 to 1,000 characters.",
       "settlement_refunded": "Booking {reference} was refunded, so its settlement cannot be processed, settled, or released.",
       "invalid_reference": "Enter a payout reference of 1 to 120 characters.",
       "invalid_paid_on": "Pick a payout date between the booking date and today.",
@@ -1090,13 +1136,24 @@
       "invalid_description_ar": "Keep the Arabic text to 5,000 characters.",
       "invalid_name_ar": "Keep the Arabic name to 80 characters.",
       "name_ar_taken": "Another destination already has that Arabic name.",
-      "invalid_state": "That has already changed. Reload the page.",
+      "invalid_state": "This has already changed. Reload the page to see the latest.",
       "reviews_off": "Reviews are switched off.",
-      "review_hidden": "The review is hidden.",
-      "reply_hidden": "The reply is hidden.",
+      "review_hidden": "This review is hidden, so it can't get a reply.",
+      "reply_hidden": "This reply is hidden, so it can't be changed.",
       "trip_hidden_by_admin": "{brand} hid this trip, so only {brand} can publish it again.",
       "too_many_drafts": "You have 20 drafts. Publish or delete one before starting another.",
-      "refund_review_pending": "Its departure was cancelled: cancel and refund the booking first."
+      "refund_review_pending": "This booking's departure was cancelled, so its settlement can't move on. Cancel and refund the booking first.",
+      "invalid_departure_location": "Keep the departure location to 120 characters.",
+      "invalid_transport_to_destination": "Keep the transportation to the destination to 500 characters.",
+      "invalid_transport_at_destination": "Keep the transportation at the destination to 500 characters.",
+      "invalid_map_url": "Paste a Google Maps link that starts with https://, for example https://maps.app.goo.gl/...",
+      "invalid_audience": "Choose who the trip is for from the list.",
+      "invalid_min_age": "Enter a minimum age from 1 to 99, or leave it empty.",
+      "min_age_above_child_age": "The minimum age is above the children's age, so no child could join. Lower the minimum age or remove the child price.",
+      "date_price_conflict": "{date}: the child price would be higher than the adult price. Lower the child price or raise the adult price for that date.",
+      "invalid_step_amount": "Only an optional activity has a price, in whole pounds from 1 to 1,000,000.",
+      "invalid_image_credit": "Keep the credit to one line of 160 characters. A source link needs a credit.",
+      "invalid_image_credit_url": "Enter a link that starts with https:// (500 characters at most)."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1211,9 +1268,9 @@
         "costAmountHint": "Required when mandatory. Leave empty if it varies.",
         "removeCost": "Remove extra cost {number}",
         "pickupTitle": "Pickup",
-        "pickupArea": "Pickup area",
-        "pickupAreaHint": "Up to 120 characters. Required to publish.",
-        "pickupInstructions": "Pickup instructions",
+        "pickupArea": "Meeting point",
+        "pickupAreaHint": "Where travelers meet the group. Up to 120 characters. Required to publish.",
+        "pickupInstructions": "Meeting point details",
         "pickupInstructionsHint": "Up to 1,000 characters. Never put agency phone numbers here.",
         "save": "Save changes",
         "saved": "Saved. Changes are live on the public page if the trip is published.",
@@ -1228,7 +1285,29 @@
         "summaryArLabel": "Arabic summary",
         "descriptionArLabel": "Arabic “What to expect”",
         "unlimitedSeats": "Unlimited seats",
-        "unlimitedSeatsHint": "Every departure of this trip sells without a seat limit; booked seats are still counted. To switch it off, each upcoming departure needs at least as many seats as are booked or held."
+        "unlimitedSeatsHint": "Every departure of this trip sells without a seat limit; booked seats are still counted. To switch it off, each upcoming departure needs at least as many seats as are booked or held.",
+        "transportTitle": "Transportation and meeting point",
+        "transportIntro": "Tell travelers where the trip starts, how they get there and move around, and where to meet. The departure time is the time of each date you add.",
+        "departureLocation": "Departure location",
+        "departureLocationHint": "The city or area the trip starts from, for example Cairo. Up to 120 characters.",
+        "transportToDestination": "Transportation to the destination",
+        "transportToDestinationHint": "How travelers get from the departure location to the destination, for example an air conditioned minibus from Cairo. Up to 500 characters.",
+        "transportAtDestination": "Transportation at the destination",
+        "transportAtDestinationHint": "How travelers move around once there, for example 4x4 cars inside Siwa. Up to 500 characters.",
+        "meetingPointMapUrl": "Meeting point on Google Maps",
+        "meetingPointMapUrlHint": "Optional. In Google Maps, find the meeting point, tap Share, copy the link, and paste it here. Only Google Maps links are accepted.",
+        "audienceTitle": "Who it's for",
+        "audienceIntro": "Shown on the trip page so travelers know if the trip suits them.",
+        "audienceLabel": "Suitable for",
+        "minAge": "Minimum age",
+        "minAgeHint": "The youngest age allowed, 1 to 99. Leave empty for no limit. 18 or more makes the trip adults only.",
+        "notesTitle": "Notes",
+        "notesIntro": "Short points tourists should see first, shown in a highlighted box on the trip page. Put every cost in Extra costs, so it shows with the price.",
+        "notesLabel": "Notes",
+        "notesHint": "Up to {max} notes, {length} characters each. Empty notes are left out.",
+        "stepOptional": "Optional activity (not in the trip price)",
+        "stepAmount": "Price per person (EGP, optional)",
+        "stepAmountHint": "Paid to the agency on the day, never online."
       },
       "readiness": {
         "title": "Publishing",
@@ -1239,7 +1318,7 @@
           "description": "What to expect",
           "price": "Price per person",
           "duration": "Duration",
-          "pickupArea": "Pickup area",
+          "pickupArea": "Meeting point",
           "photo": "At least one photo"
         },
         "publish": "Publish",
@@ -1257,7 +1336,7 @@
       },
       "media": {
         "title": "Photos and videos",
-        "intro": "Up to 12 photos and 2 videos. The first photo is the cover. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
+        "intro": "Up to 15 photos and 3 videos. The first photo is the cover. Photos: JPEG, PNG, or WebP up to 15 MB; they are resized to 2,400 pixels and saved as JPEG without location data. Videos: MP4 up to 25 MB and 60 seconds; export H.264 so every phone can play it.",
         "counts": "{photos} of {maxPhotos} photos · {videos} of {maxVideos} videos",
         "addPhotos": "Add photos",
         "addVideo": "Add a video",
@@ -1307,7 +1386,8 @@
           "confirmed": "Booked",
           "held": "Held",
           "available": "Available",
-          "actions": "Actions"
+          "actions": "Actions",
+          "price": "Price per adult"
         },
         "status": {
           "scheduled": "Scheduled",
@@ -1329,7 +1409,10 @@
           "seats": "Seats per departure",
           "seatsHint": "1 to 500.",
           "submit": "Add departures",
-          "added": "{count, plural, one {# departure added.} other {# departures added.}}"
+          "added": "{count, plural, one {# departure added.} other {# departures added.}}",
+          "adultPrice": "Price per adult (EGP, optional)",
+          "childPrice": "Price per child (EGP, optional)",
+          "pricesHint": "Leave empty to use the trip price, {price}. Bookings keep the price they were made at."
         },
         "edit": {
           "open": "Edit",
@@ -1341,7 +1424,10 @@
           "lockedHint": "Date and time can't change once seats are booked or held.",
           "save": "Save changes",
           "close": "Close",
-          "saved": "Saved."
+          "saved": "Saved.",
+          "adultPrice": "Price per adult (EGP, optional)",
+          "childPrice": "Price per child (EGP, optional)",
+          "pricesHint": "Leave empty to use the trip price, {price}. A new price is for new bookings only: booked and held seats keep their price."
         },
         "cancel": {
           "open": "Cancel departure",
@@ -1353,7 +1439,8 @@
           "doneWithBookings": "Departure cancelled. {brand} was alerted to refund its confirmed bookings."
         },
         "thisDate": "This date",
-        "unlimited": "Unlimited"
+        "unlimited": "Unlimited",
+        "tripPrice": "Trip price"
       }
     },
     "departure": {
@@ -1515,7 +1602,7 @@
       "documentUploading": "Uploading…",
       "documentSaved": "Document saved. Its check was cleared.",
       "documentRemoved": "Document removed.",
-      "documentUploadFailed": "The upload didn't finish. Try again.",
+      "documentUploadFailed": "The upload didn't finish. Check your connection and try again.",
       "documentWrongType": "Choose a PDF, JPEG, PNG, or WebP file.",
       "documentTooLarge": "That file is larger than {max} MB.",
       "banSyncFailed": "Saved, but blocking the agency login did not finish. Save the verification again to retry.",
@@ -1825,7 +1912,7 @@
     },
     "chips": {
       "label": "Trip at a glance",
-      "pickup": "Pickup: <area>{name}</area>",
+      "pickup": "Meeting point: <area>{name}</area>",
       "freeCancellation": "Free cancellation until {hours}h before"
     },
     "inclusion": {
@@ -1843,7 +1930,8 @@
       "missing": "Price not set",
       "perAdult": "per adult",
       "childLine": "{price} per child (up to age {age})",
-      "labelSplit": "Prices"
+      "labelSplit": "Prices",
+      "from": "From"
     },
     "sections": {
       "tabsLabel": "Trip sections",
@@ -1856,7 +1944,7 @@
       "included": "What's included",
       "notIncluded": "Not included",
       "extraCosts": "Extra costs",
-      "pickup": "Pickup",
+      "pickup": "Transportation and meeting point",
       "cancellation": "Cancellation policy",
       "tripDetails": "Trip details",
       "reviews": "Reviews"
@@ -1889,7 +1977,10 @@
       "checkingBrowser": "Checking your browser…",
       "holdHint": "We hold your seats for {minutes} minutes while you enter your details.",
       "showMore": "{count, plural, one {Show {dates} more date} other {Show {dates} more dates}}",
-      "priceEach": "{price} each"
+      "priceEach": "{price} each",
+      "childrenNotAllowed": "Travelers must be {age} or older, so this trip takes no children.",
+      "priceEachFrom": "from {price} each",
+      "totalFrom": "Total from"
     },
     "booking": {
       "checkAvailability": "Check availability",
@@ -1901,7 +1992,10 @@
     },
     "itinerary": {
       "day": "Day {day}",
-      "empty": "The day by day plan is coming soon."
+      "empty": "The day by day plan is coming soon.",
+      "optional": "Optional",
+      "optionalShort": "optional",
+      "optionalPrice": "{amount} per person, paid on the day"
     },
     "lists": {
       "includedEmpty": "Nothing listed yet.",
@@ -1918,10 +2012,17 @@
       "none": "No extra costs. The price per person covers everything listed as included."
     },
     "pickup": {
-      "area": "Pickup area",
-      "instructions": "How to meet",
-      "timeNote": "Pickup time is the departure time.",
-      "timeLabel": "Pickup time"
+      "area": "Meeting point",
+      "instructions": "Meeting point details",
+      "timeNote": "Shown with each date.",
+      "timeLabel": "Departure time",
+      "times": "<clock>{times}</clock> (Egypt time)",
+      "departureLocation": "Departure location",
+      "transportFrom": "Transportation from {place}",
+      "transportTo": "Getting there",
+      "transportAt": "Transportation inside {place}",
+      "map": "Open in Google Maps",
+      "mapNewTab": "(opens in a new tab)"
     },
     "cancellation": {
       "free": "Free cancellation until {hours} hours before departure.",
@@ -1961,7 +2062,7 @@
       "description": "description",
       "price": "price",
       "duration": "duration",
-      "pickupArea": "pickup area",
+      "pickupArea": "meeting point",
       "photo": "photos"
     },
     "related": {
@@ -1979,7 +2080,20 @@
       "cancellation": "Cancellation"
     },
     "helpTitle": "Need help deciding?",
-    "galleryTitle": "Photos"
+    "galleryTitle": "Photos",
+    "audience": {
+      "adults": "Adults",
+      "families": "Families",
+      "solo": "Solo travelers",
+      "couples": "Couples",
+      "groups": "Groups of friends",
+      "label": "Suitable for",
+      "minAge": "Ages {age}+",
+      "adultsOnly": "Adults only ({age}+)"
+    },
+    "notes": {
+      "title": "Good to know"
+    }
   },
   "checkout": {
     "metaTitle": "Your reservation {reference}",
@@ -2054,24 +2168,26 @@
       "message": "Hi, I need help with booking {reference}."
     },
     "errors": {
-      "bot_check_failed": "We couldn't verify your browser. Please try again.",
+      "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again.",
       "rate_limited": "{count, plural, one {Too many attempts. Please try again in {minutes} minute.} other {Too many attempts. Please try again in {minutes} minutes.}}",
       "too_many_holds": "You already have 2 reservations in progress. Finish or cancel one, or try again at {time}.",
       "too_many_holds_later": "You already have 2 reservations in progress. Finish or cancel one, or try again later.",
       "departure_closed": "This date is no longer available. Please pick another one.",
       "invalid_travelers": "Choose 1 to 10 travelers, with at least one adult.",
       "seats_unavailable": "There aren't enough seats left on this date for that many travelers. Choose fewer travelers or another date.",
-      "sold_out": "This date just sold out.",
+      "sold_out": "This date just sold out. Please pick another date.",
       "hold_expired": "Your seat reservation expired. Please check availability again.",
-      "invalid_state": "This reservation can't be changed anymore.",
+      "invalid_state": "This reservation can't be changed anymore. Please check availability to start again.",
       "invalid_name": "Enter the full name.",
       "invalid_email": "Enter a valid email address.",
       "invalid_phone": "Enter the number with + and the country code, for example +20 100 123 4567.",
       "invalid_nationality": "Choose a nationality.",
-      "unexpected": "Something went wrong. Please try again.",
-      "payment_window_too_short": "Not enough time left to pay safely. Please start again.",
-      "payment_attempts_exhausted": "Payment didn't go through {max} times. Please contact support.",
-      "payment_unavailable": "Something went wrong. Your card was not charged. Please try again."
+      "unexpected": "We couldn't continue your booking just now. Please try again in a moment.",
+      "payment_window_too_short": "Your seat reservation is about to expire, so there isn't enough time left to pay. Please check availability and start again.",
+      "payment_attempts_exhausted": "The payment didn't go through after {max} tries. Please contact support for help with this booking.",
+      "payment_unavailable": "We couldn't open the payment page just now. Please try again in a moment.",
+      "cancel_failed": "We couldn't cancel your reservation just now. Please try again.",
+      "children_not_allowed": "This trip takes no children. Remove the children and try again."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {
@@ -2242,7 +2358,7 @@
         "request_pending": "You already have a request open. We're reviewing it.",
         "too_many_requests": "You've sent the most requests for this booking. Please contact support.",
         "not_found": "We couldn't open this booking. Open it again from the link in your email.",
-        "unavailable": "Something went wrong. Please try again."
+        "unavailable": "We couldn't send your request just now. Please try again."
       }
     },
     "allBookings": "See all your bookings",
@@ -2274,7 +2390,7 @@
       "hidden": "{brand} removed your review because it broke the review rules:",
       "errors": {
         "invalid_rating": "Choose 1 to 5 stars.",
-        "invalid_comment": "Write 10 to 1000 characters of plain text.",
+        "invalid_comment": "Write 10 to 1,000 characters of plain text.",
         "contact_details": "Please leave out links, emails, and phone numbers.",
         "reviews_off": "Reviews are not open right now.",
         "booking_not_reviewable": "Only a completed trip can be reviewed.",
@@ -2284,7 +2400,7 @@
         "rate_limited": "That's a lot of changes in a short time. Please try again in an hour.",
         "review_hidden": "This review was removed, so it can't be changed.",
         "not_found": "We couldn't open this booking. Open it again from your booking email.",
-        "unavailable": "Something went wrong. Please try again."
+        "unavailable": "We couldn't save your review just now. Please try again."
       }
     }
   },
@@ -2307,11 +2423,13 @@
       "meals": "Meals",
       "accommodation": "Accommodation",
       "activities": "Main activities",
-      "pickup": "Pickup",
+      "pickup": "Meeting point",
       "inclusions": "Key inclusions",
       "cancellation": "Cancellation policy",
       "dates": "Available dates",
-      "rating": "Rating"
+      "rating": "Rating",
+      "departure": "Departure location",
+      "audience": "Suitable for"
     },
     "included": "Included",
     "notIncluded": "Not included",
@@ -2438,9 +2556,7 @@
     "subject": "Your {brand} sign in code",
     "title": "Your sign in code",
     "intro": "Use this code to sign in to {brand} and see your bookings:",
-    "orButton": "Or sign in with one tap:",
-    "signIn": "Sign in",
-    "validity": "This code and link work for 10 minutes and only once.",
+    "validity": "This code works for 10 minutes and only once.",
     "ignore": "If you did not ask for this, ignore this email.",
     "footer": "You get this email because someone asked to sign in to {brand} with this address."
   },
@@ -2474,19 +2590,17 @@
     "errors": {
       "invalid_email": "Enter a valid email address.",
       "invalid_code": "That code is wrong or has expired. Request a new one.",
-      "bot_check_failed": "We couldn't verify your browser. Please try again.",
+      "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again.",
       "rate_limited": "{count, plural, one {Too many attempts. Please try again in {minutes} minute.} other {Too many attempts. Please try again in {minutes} minutes.}}",
       "busy": "Too many sign in requests right now. Please try again later. The link in your booking email still opens your booking.",
       "verify_limited": "Too many attempts. Please wait a few minutes, then try again.",
-      "unavailable": "Something went wrong. Please try again."
+      "unavailable": "We couldn't sign you in just now. Please try again in a moment."
     },
     "link": {
       "metaTitle": "Sign in · {brand}",
-      "title": "Sign in to see your bookings",
-      "body": "Press the button to sign in on this device.",
-      "button": "Sign in",
-      "expired": "This link has expired or was already used.",
-      "back": "Back to My bookings"
+      "title": "Sign in with your code",
+      "retired": "Sign in emails no longer have a link. Type the code from the email on the page where you asked for it, or ask for a new code.",
+      "signIn": "Go to sign in"
     },
     "bookingLink": {
       "metaTitle": "Sign in · {brand}",
@@ -2496,7 +2610,7 @@
       "button": "Sign in and save my details",
       "expired": "This link has expired or was already used. You can still sign in with your email: we send you a code.",
       "otherAccount": "This device is signed in with another email. Sign out from the account menu first, then open the link in your email again.",
-      "unavailable": "Something went wrong. Sign in with your email instead: we send you a code.",
+      "unavailable": "That link didn't work just now. Sign in with your email instead: we send you a code.",
       "signIn": "Sign in with your email"
     },
     "explore": "Explore destinations",
@@ -2561,7 +2675,7 @@
       "deleteConfirm": "Delete my account",
       "errors": {
         "invalid": "Choose English or Arabic.",
-        "unavailable": "Something went wrong. Please try again."
+        "unavailable": "That didn't go through. Please try again in a moment."
       },
       "tripsHeading": "Your trips",
       "tripsNone": "No upcoming confirmed trips yet.",
@@ -2582,5 +2696,132 @@
     "showMore": "Show more reviews",
     "loading": "Loading…",
     "moreFailed": "We couldn't load more reviews. Please try again."
+  },
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
+  "staffReset": {
+    "forgot": {
+      "metaTitle": "Reset your password",
+      "title": "Reset your password",
+      "intro": "Enter the email you sign in with. If it belongs to a staff account, we'll send a link to set a new password.",
+      "email": "Email",
+      "submit": "Send reset link",
+      "sending": "Sending…",
+      "sent": "If this email belongs to a staff account, we've sent a link to it. It works for {minutes} minutes. Check your spam folder too.",
+      "back": "Back to sign in",
+      "errors": {
+        "invalid_email": "Enter a valid email address.",
+        "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again.",
+        "rate_limited": "{count, plural, one {Too many requests. Try again in {minutes} minute.} other {Too many requests. Try again in {minutes} minutes.}}",
+        "unavailable": "We couldn't send the link just now. Please try again in a moment."
+      }
+    },
+    "reset": {
+      "metaTitle": "Set a new password",
+      "title": "Set a new password",
+      "intro": "Use 12 to 72 characters. A short phrase is easier to remember than random symbols.",
+      "password": "New password",
+      "confirm": "New password again",
+      "submit": "Save new password",
+      "saving": "Saving…",
+      "done": "Your new password is saved, and every device was signed out. Sign in with your new password.",
+      "signIn": "Sign in",
+      "missing": "This page needs the link from your reset email. Open the link from the email again.",
+      "askAgain": "Ask for a new link",
+      "errors": {
+        "weak_password": "Use 12 to 72 characters for your new password.",
+        "mismatch": "The two passwords don't match. Type the same password twice.",
+        "expired": "This link has expired or was already used. Ask for a new link.",
+        "rate_limited": "{count, plural, one {Too many attempts. Try again in {minutes} minute.} other {Too many attempts. Try again in {minutes} minutes.}}",
+        "unavailable": "We couldn't save your new password just now. Please try again in a moment.",
+        "bot_check_failed": "The security check didn't finish. Wait a moment for it to complete, then try again."
+      }
+    }
+  },
+  "recoveryCodes": {
+    "metaTitle": "Recovery codes",
+    "title": "Save your recovery codes",
+    "intro": "If you lose your phone, a recovery code lets you sign in once without the authenticator app. Keep them somewhere safe, like a password manager.",
+    "create": "Show my recovery codes",
+    "creating": "Creating…",
+    "warning": "These codes are shown only once. Each works once. Creating new codes stops these from working.",
+    "copy": "Copy codes",
+    "copied": "Copied.",
+    "download": "Download as a text file",
+    "fileName": "recovery-codes.txt",
+    "continue": "I saved them, continue",
+    "later": "Do this later",
+    "errors": {
+      "two_step_required": "Turn on two step sign in and enter your code first.",
+      "unexpected": "We couldn't create recovery codes just now. Please try again."
+    }
+  },
+  "security": {
+    "title": "Sign in and security",
+    "twoStepTitle": "Two step sign in",
+    "twoStepOn": "On. You enter a code from your authenticator app after your password.",
+    "twoStepOff": "Off. Turn it on so a stolen password alone can't open your account.",
+    "twoStepAdmin": "On, and required for admins.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "turnOffConfirm": "Turn off two step sign in? Your authenticator and recovery codes will stop working.",
+    "turnedOff": "Two step sign in is off.",
+    "recoveryTitle": "Recovery codes",
+    "recoveryLeft": "{count, plural, =0 {You have no recovery codes left.} one {You have # recovery code left.} other {You have # recovery codes left.}}",
+    "recoveryCreate": "Create new recovery codes",
+    "sessionsTitle": "Other sessions",
+    "sessionsIntro": "Signed in on a shared or lost device? Sign out everywhere except here.",
+    "signOutOthers": "Sign out of all other sessions",
+    "signedOutOthers": "{count, plural, =0 {No other sessions were open.} one {# other session was signed out.} other {# other sessions were signed out.}}",
+    "recoveryUsedOff": "You used a recovery code, so two step sign in is now off. Turn it on again to protect your account.",
+    "errors": {
+      "two_step_required": "Enter the code from your authenticator app first.",
+      "unexpected": "That didn't go through. Please try again in a moment."
+    }
+  },
+  "staffEmail": {
+    "footer": "You get this email because it is the sign in email of a {brand} staff account.",
+    "reset": {
+      "subject": "Reset your {brand} password",
+      "title": "Reset your password",
+      "intro": "Someone asked to reset the password of your {brand} staff account. Use this button to set a new one:",
+      "button": "Set a new password",
+      "validity": "{minutes, plural, one {The link works for # minute and only once.} other {The link works for # minutes and only once.}} If your account uses an authenticator, you'll still enter its code when you sign in.",
+      "ignore": "If you didn't ask for this, ignore this email: your password stays the same."
+    },
+    "newDevice": {
+      "subject": "New sign in to your {brand} account",
+      "title": "New sign in",
+      "intro": "Your {brand} staff account was just signed in to from a device it hasn't used before.",
+      "detail": "When: {when} (Cairo time). Device: {device}.",
+      "browserOn": "{browser} on {system}",
+      "unknownDevice": "An unknown browser",
+      "yours": "If this was you, there's nothing to do.",
+      "notYours": "If it wasn't you, reset your password now, then use \"Sign out of all other sessions\" on the Password and security page.",
+      "button": "Reset my password"
+    },
+    "locked": {
+      "subject": "Sign in to your {brand} account was paused",
+      "title": "Sign in paused",
+      "intro": "{minutes, plural, one {Someone entered a wrong password for your staff account several times, so we paused sign in for # minute.} other {Someone entered a wrong password for your staff account several times, so we paused sign in for # minutes.}} Your own browser can still sign in if you used it before.",
+      "notYours": "If it wasn't you, reset your password to be safe.",
+      "button": "Reset my password"
+    },
+    "changed": {
+      "subject": "A security setting of your {brand} account changed",
+      "title": "Security setting changed",
+      "password_reset": "The password of your {brand} staff account was reset with an emailed link, and every session was signed out.",
+      "two_step_off": "Two step sign in was turned off for your {brand} staff account.",
+      "recovery_code_used": "A recovery code was used to sign in to your {brand} staff account, so its authenticator was removed.",
+      "detail": "When: {when} (Cairo time).",
+      "yours": "If this was you, there's nothing to do.",
+      "notYours": "If it wasn't you, reset your password now and tell the {brand} team.",
+      "button": "Reset my password",
+      "password_changed": "The password of your {brand} staff account was changed from the Password and security page.",
+      "two_step_on": "Two step sign in was turned on for your {brand} staff account: an authenticator app now gives its sign in codes.",
+      "recovery_codes_replaced": "New recovery codes were made for your {brand} staff account, so the old ones stopped working."
+    }
   }
 }

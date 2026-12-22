@@ -33,8 +33,22 @@ describe("proxy: locale routing + session refresh", () => {
 
   it("sends the refreshed cookie to the browser", async () => {
     const proxy = await loadProxy();
-    const response = await proxy(new NextRequest("http://localhost/"));
+    const response = await proxy(
+      new NextRequest("http://localhost/", { headers: { cookie: "sb-auth-token=stale" } }),
+    );
     expect(response.cookies.get("sb-auth-token")?.value).toBe("fresh");
+  });
+
+  it("skips the session work when the request has no Supabase cookie", async () => {
+    const proxy = await loadProxy();
+    const { refreshSession } = await import("@/lib/supabase/proxy");
+    vi.mocked(refreshSession).mockClear();
+    const response = await proxy(
+      new NextRequest("http://localhost/", { headers: { cookie: "leal_currency=USD" } }),
+    );
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(response.cookies.get("sb-auth-token")).toBeUndefined();
+    expect(response.status).toBeLessThan(400);
   });
 
   it("still routes locales when Supabase isn't configured", async () => {
@@ -54,7 +68,11 @@ describe("proxy: the admin area is English only (spec 0002 AC-14)", () => {
 
   it("redirects /ar/admin pages to their English path, keeping the query", async () => {
     const proxy = await loadProxy();
-    const response = await proxy(new NextRequest("http://localhost/ar/admin/audit?page=2"));
+    const response = await proxy(
+      new NextRequest("http://localhost/ar/admin/audit?page=2", {
+        headers: { cookie: "sb-auth-token=stale" },
+      }),
+    );
     expect(response.status).toBe(307);
     expect(new URL(response.headers.get("location")!).pathname).toBe("/admin/audit");
     expect(new URL(response.headers.get("location")!).search).toBe("?page=2");

@@ -44,7 +44,7 @@ function seedTrips(): Seeded {
       update public.trips set description = summary where agency_id = v_agency;
       for v_trip in select id, slug from public.trips where agency_id = v_agency order by slug loop
         v_path := 'trips/' || v_trip.id || '/' || gen_random_uuid() || '.jpg';
-        -- Spec 0021: the guard checks the confirmed media ledger (the file itself is never read).
+        -- Spec 0027: the guard checks the confirmed media ledger (the file itself is never read).
         insert into private.media_objects (name, content_type, byte_size, confirmed_at)
           values (v_path, 'image/jpeg', 1000, now());
         insert into public.trip_media (trip_id, kind, storage_path, width, height, position)
@@ -137,8 +137,8 @@ test("a tourist picks trips, the fourth replaces the oldest, compares, removes o
   await expect(cell(page, "Meals", 0)).toHaveText("Included");
   await expect(cell(page, "Accommodation", 2)).toHaveText("Included");
   await expect(cell(page, "Main activities", 0)).toHaveText("Not stated");
-  await expect(cell(page, "Pickup", 0)).toHaveText("Asala");
-  await expect(cell(page, "Pickup", 1)).toHaveText("Desert camp");
+  await expect(cell(page, "Meeting point", 0)).toHaveText("Asala");
+  await expect(cell(page, "Meeting point", 1)).toHaveText("Desert camp");
   await expect(cell(page, "Key inclusions", 0)).toContainText("Transport");
   await expect(cell(page, "Cancellation policy", 0)).toContainText("Free cancellation until");
   // Spec 0019 AC-6: dates and times only, never a seat count, and no "Current availability" row.

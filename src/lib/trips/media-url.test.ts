@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mediaUrl } from "./media-url";
 
-// Spec 0021 (slice review): media files are read from R2's public address, or locally from the
+// Spec 0027 (slice review): media files are read from R2's public address, or locally from the
 // Supabase stand-in's public media path; each path segment is encoded, the slashes kept.
 
 afterEach(() => {

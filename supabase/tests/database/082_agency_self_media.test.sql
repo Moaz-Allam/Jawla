@@ -1,5 +1,5 @@
 -- Spec 0014: an agency login manages its own logo, photos, and videos, and nothing of anyone else's.
--- Uploads (spec 0021: reservations in private.media_objects; new files only, own folder, prepared
+-- Uploads (spec 0027: reservations in private.media_objects; new files only, own folder, prepared
 -- names, no deleting a file in use), agency_media rows
 -- (own agency only; every media guard check still applies; audited with the agency as the actor),
 -- and the logo (own row, logo_path only, a logo name in its own folder). A disabled agency gains nothing.
@@ -215,7 +215,7 @@ reset role;
 select is_empty(
   $$ select policyname from pg_policies
      where schemaname = 'storage' and tablename = 'objects' and policyname like 'media%' $$,
-  'no storage policy opens the old Supabase media bucket (spec 0021)'
+  'no storage policy opens the old Supabase media bucket (spec 0027)'
 );
 
 select * from finish();

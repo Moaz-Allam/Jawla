@@ -2,11 +2,13 @@ import "server-only";
 import { cache } from "react";
 import { platform } from "@/config/platform";
 import { raiseAlert } from "@/lib/observability/alerts";
+import { buildWithoutDatabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/public";
+import { type PriceRange, shownPrice } from "@/lib/departures/prices";
 import { hasMandatoryCosts } from "@/lib/trips/content";
 import type { ExtraCost } from "@/lib/trips/schemas";
 import { type NextDeparture, nextByTrip } from "./cards";
-import type { ListingTrip } from "./listing";
+import { type ListingTrip, type PhotoCredit, photoCredit } from "./listing";
 
 // Discovery reads (spec 0005 AC-14, AC-17). Every read uses the publishable key and no session, so
 // row level security and column grants alone decide what is visible, and every column is named
@@ -57,8 +59,13 @@ type VisibleTripRow = {
   cover: { storage_path: string; caption: string | null }[];
 };
 
-function toListingTrip(row: VisibleTripRow): ListingTrip {
+function toListingTrip(
+  row: VisibleTripRow,
+  range: PriceRange | undefined,
+  credit: PhotoCredit | undefined,
+): ListingTrip {
   const cover = row.cover[0] ?? null;
+  const shown = shownPrice(row.price_per_person_piasters ?? 0, range);
   return {
     id: row.id,
     slug: row.slug,
@@ -66,7 +73,8 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
     titleAr: row.title_ar,
     summary: row.summary,
     summaryAr: row.summary_ar,
-    pricePiasters: row.price_per_person_piasters ?? 0,
+    pricePiasters: shown.piasters,
+    priceFrom: shown.from,
     childPricePiasters: row.child_price_per_person_piasters,
     durationHours: row.duration_hours === null ? null : Number(row.duration_hours),
     durationDays: row.duration_days,
@@ -91,6 +99,7 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
       name: row.destination.name,
       nameAr: row.destination.name_ar,
       imagePath: row.destination.image_path,
+      imageCredit: credit ?? null,
     },
     cover: cover ? { path: cover.storage_path, caption: cover.caption } : null,
   };
@@ -101,7 +110,11 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
  * Stops at `platform.listingLoadCap` and alerts there: past it the listing must move into SQL.
  */
 export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
-  const { data, error } = await createPublicClient()
+  if (buildWithoutDatabase()) return [];
+  const supabase = createPublicClient();
+  const ranges = loadPriceRanges(supabase);
+  const credits = loadDestinationCredits();
+  const { data, error } = await supabase
     .from("trips")
     .select(VISIBLE_TRIP_COLUMNS)
     .eq("cover.kind", "photo")
@@ -118,8 +131,75 @@ export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
     });
   }
   const rows = data as unknown as VisibleTripRow[];
-  return rows.filter((row) => row.price_per_person_piasters !== null).map(toListingTrip);
+  const byTrip = await ranges;
+  const byDestination = await credits;
+  return rows
+    .filter((row) => row.price_per_person_piasters !== null)
+    .map((row) => toListingTrip(row, byTrip.get(row.id), byDestination.get(row.destination.id)));
 });
+
+/**
+ * Spec 0026: the photo credit of every destination that has one. A separate read so that the
+ * pages still build while the credit columns are not on the database yet (42703: Vercel builds a
+ * pull request, and `main` right after a merge, against production before the Supabase
+ * integration applies `destination_image_credit`); photos then show no credit until the next
+ * revalidation. Any other failure throws.
+ */
+export const loadDestinationCredits = cache(async (): Promise<Map<string, PhotoCredit>> => {
+  if (buildWithoutDatabase()) return new Map();
+  const { data, error } = await createPublicClient()
+    .from("destinations")
+    .select("id, image_credit, image_credit_url")
+    .not("image_credit", "is", null);
+  if (error) {
+    if (error.code === "42703") {
+      raiseAlert(
+        "Discovery: destination credit columns are missing; photos show none",
+        {},
+        "warning",
+      );
+      return new Map();
+    }
+    throw new Error(`loadDestinationCredits failed (${error.code ?? "unknown"}).`);
+  }
+  const byId = new Map<string, PhotoCredit>();
+  for (const row of data) {
+    const credit = photoCredit(row.image_credit, row.image_credit_url);
+    if (credit) byId.set(row.id, credit);
+  }
+  return byId;
+});
+
+/**
+ * Spec 0024 AC-5, AC-7: the lowest and highest open adult price of every visible trip with an open
+ * date (dates may have their own prices). One read for the whole listing. A failure fails the page
+ * like the trips read: a card never shows a price no date sells at (rule 2).
+ */
+export async function loadPriceRanges(
+  supabase: ReturnType<typeof createPublicClient>,
+): Promise<Map<string, PriceRange>> {
+  const { data, error } = await supabase
+    .schema("api")
+    .rpc("trip_price_ranges", { p_cutoff_hours: platform.bookingCutoffHours });
+  if (error) {
+    // PGRST202: the function is not on the database yet. Vercel builds a pull request, and `main`
+    // right after a merge, against the production database before the Supabase integration has
+    // applied `date_prices` (AGENTS.md → Git). Cards then show the trip price until the page's next
+    // revalidation; any other failure still throws.
+    if (error.code === "PGRST202") {
+      raiseAlert(
+        "Discovery: api.trip_price_ranges is missing; cards use trip prices",
+        {},
+        "warning",
+      );
+      return new Map();
+    }
+    throw new Error(`loadPriceRanges failed (${error.code ?? "unknown"}).`);
+  }
+  return new Map(
+    data.map((row) => [row.trip_id, { min: row.min_adult_piasters, max: row.max_adult_piasters }]),
+  );
+}
 
 export type DestinationRecord = {
   id: string;
@@ -128,26 +208,34 @@ export type DestinationRecord = {
   /** Spec 0018 AC-12. */
   nameAr: string | null;
   imagePath: string | null;
+  /** Spec 0026. */
+  imageCredit: PhotoCredit | null;
 };
 
 /** Every destination, including those with no visible trip (a destination page still resolves). */
 export const loadDestinations = cache(async (): Promise<DestinationRecord[]> => {
+  // A build with no database (CI) prerenders the home page; it is rebuilt with the real list.
+  if (buildWithoutDatabase()) return [];
+  const credits = loadDestinationCredits();
   const { data, error } = await createPublicClient()
     .from("destinations")
     .select("id, slug, name, name_ar, image_path")
     .order("name");
   if (error) throw new Error(`loadDestinations failed (${error.code ?? "unknown"}).`);
+  const byId = await credits;
   return data.map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
     nameAr: row.name_ar,
     imagePath: row.image_path,
+    imageCredit: row.image_path ? (byId.get(row.id) ?? null) : null,
   }));
 });
 
 /** AC-9: the admin's hero image, or null for the plain brand colour hero. */
 export const loadHeroImagePath = cache(async (): Promise<string | null> => {
+  if (buildWithoutDatabase()) return null;
   const { data, error } = await createPublicClient()
     .from("site_settings")
     .select("hero_image_path")

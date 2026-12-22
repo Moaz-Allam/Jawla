@@ -1001,11 +1001,17 @@ in `project-overview.md` §6).*
   someone sends you signed you in to their account, and since spec 0019 checkout books with the
   account email); fixed by naming the email on the page and refusing a device signed in with another
   email; also the token moves into an httpOnly cookie (`/sign-in/open`), unreadable session claims
-  are refused, used links count, saved name and nationality are kept as at checkout. Open owner calls:
-  the older `/bookings/sign-in` link page has the same CSRF gap (spec 0012 I1, with Q28), and a
-  notice email after each confirmation email sign in. CI: the e2e job pinned to `ubuntu-24.04`
-  (owner yes): the ubuntu-latest image 20261207 lists only Microsoft's apt repository, so
-  `playwright install --with-deps` failed.
+  are refused, used links count, saved name and nationality are kept as at checkout. CI: the e2e job
+  pinned to `ubuntu-24.04` (owner yes): the ubuntu-latest image 20261207 lists only Microsoft's apt
+  repository, so `playwright install --with-deps` failed. PR #43 merged 2026-12-10 (CI green); the
+  migration is on the cloud project (Supabase GitHub integration) and the open route was checked
+  live with a made up token (cookie cleared, no referrer, the expired notice).
+- **2026-12-11, spec 0021** (owner: "continue then", after the recommendation on the two open calls
+  from spec 0020): the "Send code" email carries the code only; its one tap link had the same login
+  CSRF gap and cannot name the account before it is spent. `/bookings/sign-in` stays for links sent
+  before (10 minutes) and only points to the code; `SignInLink` and `method: "link"` are gone. No
+  notice email after a confirmation email sign in (Settings has "Sign out everywhere"). No migration.
+  Branch `fix/code-email-without-link`.
 - **2026-12-11, spec 0022** (owner: "create with me another spec for customer reviews and comments
   on trips and agencies"; decisions in two rounds, spec accepted the same day). Completed bookings
   review (1 to 5 stars and a comment, one per booking) from the booking page however it opens; shown
@@ -1050,20 +1056,79 @@ in `project-overview.md` §6).*
   (`sentryIgnoreErrors` in `sentry.shared.ts`). JAWLA-N and JAWLA-P (`reserveButton is not
   defined`): an unsaved local edit from 2026-12-05, already gone from the tree. PR #48 merged
   2026-12-12 (CI green, no migration); all four issues resolved in Sentry.
+- **2026-12-21, owner feedback round** (11 items, no spec; merged 2026-12-21 in PR #60):
+  the draft and legal review notes are gone from Terms and Privacy (with the "confirm before
+  publication" sentences that went with them); a new page `/cancellation-policy` (Cancellation and
+  Refund Policy) repeats Terms sections 16, 17, 18, 20, and 21 word for word, linked from every
+  footer and in the sitemap; search folds Arabic letter forms and harakat and matches the Arabic
+  trip, destination, and agency names; a suggestions list under every search box (destinations,
+  trips, agencies, from the cached `/api/search/suggestions`); the date and travelers picked on a
+  trip page survive a language switch (sessionStorage); the home page's value proposition and a
+  shorter hero; the trip page's "Transportation and meeting point" section (departure location,
+  transportation to and at the destination, meeting point with a Google Maps link, departure
+  time); per trip audience (adults, families, solo, couples, groups) and minimum age, which hides
+  children in the picker and refuses them in `startCheckout`; Arabic plurals for minutes and
+  wording fixes. Migration `trip_transport_and_audience` (6 trip columns, the contact rule on the 3
+  new texts, a Google Maps only link check). The compare page gained "Departure location" and
+  "Suitable for" rows and the transport details under "Transportation" ("Pickup" now reads "Meeting
+  point"); the editor's new fields have Arabic labels (the rest of the editor still falls back to
+  English). Owner answers: the map stays a pasted link (no place picker, no Maps key); any Google
+  Maps link is accepted, risk accepted for the pilot that a place page shows the agency's phone
+  (admins remove a bad link); merge after CI is green. Live read only checks on `leal.world` after
+  the merge passed (legal pages, footer link, hero, suggestions, Arabic search, picker across a
+  language switch, transport section, compare rows, Arabic plurals). The e2e run on `main` then
+  failed 3 tests, fixed on the same branch: the editor's "Destination" label now also matches the
+  two transport fields (exact match), the Arabic checkout step starts from the 2 adults kept from
+  English, and the stale rates check rebuilds the cached trip page with a staff change (the old pass
+  relied on the other worker's timing). The browser also drops a carried rate past the 3 day limit,
+  so a cached page never shows one (AC-23). The follow up's own run found two more: the hero search
+  is now a combobox (the test looked for a searchbox), and the date picker started from the cached
+  page's seats, so a date sold out since the page was built did not say so; it now reads live seats
+  once on open (one small API call per trip page view; holds always checked the database).
+- **2026-12-21, spec 0024 (a price per date) and spec 0025 (optional activities and notes)** (one
+  branch, merged 2026-12-21 in PR #63, CI green, after fresh slice and security reviews and their
+  fixes; both migrations live with the merge). 0024: a date may carry its own adult and
+  child price (Departures panel, admin and portal); a date without one follows the trip price,
+  including later changes; bookings keep the prices they were held at; cards, the price filter and
+  sort, the trip page, Compare, and the JSON-LD offer use the lowest open date's price with "From"
+  when open dates differ (`AggregateOffer`); each date chip shows its price when dates differ.
+  Migration `date_prices` (two `departures` columns, `private.date_prices`, both conflict checks,
+  the hold and booking guard at the date's price, `api.trip_price_ranges`). 0025 (owner sent a
+  screenshot; built on the assistant's assumptions, listed in the spec): an itinerary step can be an
+  optional activity with a price per person paid on the day (never online, never in a total), and up
+  to 5 highlighted notes ("Good to know"). Migration `optional_activities_and_notes`. Both
+  migrations go live with the merge. Checked locally: pgTAP (new 184, 185), unit tests, typecheck,
+  lint, and the trip page, card, and offer in a browser against the local database; the e2e
+  `date-prices.spec.ts` (needs a staff sign in) passed on CI. Owner 2026-12-21: "From" stays on open
+  dates (a sold out cheapest date may show for up to the cache hour; checkout charges the real price).
+- **2026-12-22, new destinations and spec 0026 (destination photo credits)**: the owner asked for ten
+  destinations with photos. Aswan already existed; the other nine (Wadi Degla Protected Area,
+  Bahariya Oasis, Valley of the Whales, Ras Sedr, Ain Sokhna, Sharm El Sheikh, Nuweiba, Port Said,
+  Alexandria, with Arabic names) were added to production the same day with the Supabase connector at
+  the owner's request (`destination.created` audit entries, no actor). Photos: openly licensed
+  Wikimedia Commons files that ask for author and licence, so the owner chose a small credit over
+  the photo. Branch `claude/destination-photo-credits-1797946167`: migration
+  `destination_image_credit`, `PhotoCredit`, the admin credit form, and `npm run
+  destinations:photos` (`scripts/destination-photos/`), which the owner runs with `--production`
+  after the merge (this session's network cannot reach Commons images or the storage write).
+  Checked locally: pgTAP 186 and the full suite, unit tests, typecheck, lint, and the destination
+  page in English and Arabic. Photos were chosen from Commons ratings and descriptions without seeing
+  most of them (Commons refused this session's image requests): check each page after the run and
+  replace any weak photo in Admin → Destinations.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
   PageSpeed (AC-9, AC-18). Follow ups: the compare bar's stored English title; the "Book us on Leal"
   agency badge slice (15b, owner decision 4).
 
-  Open owner calls: Q28 b to d (tourist sign-in hardening), Q22 (draft the Cancellation and Refund Policy
-  page?), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
+  Open owner calls: Q28 b to d (tourist sign-in hardening; the link gap of spec 0012 I1 is closed by
+  spec 0021), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
   preview branch needs its hostname on the Turnstile widget (free plan: 10).
 
 - **2026-12-12 (branch `claude/practical-darwin-o33jzr`, on `claude/modest-volta-g7bkpj`):**
   migration `cancellation_requests_fk_indexes` (Supabase performance advisor: indexes for
   `requester_user_id` and `decided_by`; pgTAP plan 71 → 73; goes live with its merge). **Media on
-  Cloudflare R2** (owner request; spec 0021 In Progress): bucket `leal-media` created through the
+  Cloudflare R2** (owner request; spec 0027 In Progress): bucket `leal-media` created through the
   Cloudflare API with the owner's token, all 64 files copied under the same keys (checked by size,
   type, and MD5; no database path changed), public at
   `https://pub-c0ef702e6d6e4d5ab6185508ecdc6856.r2.dev` (`leal.world` is not on Cloudflare DNS, so no
@@ -1077,9 +1142,9 @@ in `project-overview.md` §6).*
   Turnstile token (that session's network blocks challenges.cloudflare.com); GitHub Actions runs
   them on the PR. Showcase seed and erase, and the G3 wipe (rolled back), checked locally. Not merged; nothing applied to the
   cloud project. **Owner, before the merge:** an R2 API token (Object Read & Write, `leal-media`) and
-  the five Vercel variables (spec 0021 → Owner steps), then a fresh security review, and the copy
+  the five Vercel variables (spec 0027 → Owner steps), then a fresh security review, and the copy
   re-run for files uploaded since. The verification bucket stays in Supabase Storage.
-  **Same day, reviews and fixes** (`docs/reviews/2026-12-12-0021-security-review.md`,
+  **Same day, reviews and fixes** (`docs/reviews/2026-12-12-0027-security-review.md`,
   `…-slice-review.md`; commit 03ffc80): one Medium (a discard released a reservation while its upload
   URL still worked, so unlimited untracked files) and four Lows, plus the slice review's Major (no
   test of cross-agency releases) and minors, all fixed: a 30 minute hold before any release, URLs of
@@ -1091,7 +1156,7 @@ in `project-overview.md` §6).*
   same 64 (newest 2026-12-11). Checks: unit 1394, pgTAP 1498, lint, typecheck, format, and **e2e 61
   of 61** (Turnstile reachable; this cloud session needs `NODE_USE_ENV_PROXY=1` so the Next server's
   `fetch` uses the proxy). Left for the owner: the R2 token and the five Vercel variables, then the
-  merge (spec 0021 → Owner steps).
+  merge (spec 0027 → Owner steps).
   **Same day, main merged in and draft PR #53** (owner: merge main, re-run the checks, open a draft,
   do not merge): main at 3f2aa12 (customer reviews, next 16.5.1, zod 4.6.7) merged in commit 4e011de;
   conflicts in `AGENTS.md`, `src/lib/trips/actions.ts` and its delete test (R2 folder release kept),
@@ -1177,7 +1242,15 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-21 | **A price per date** (spec 0024): an optional override on each date, following the trip price when empty; edits for new bookings only; "From" the lowest open date. **Optional activities and notes** (spec 0025, assistant's reading of the owner's screenshot, open to change): optional itinerary steps priced per person and paid on the day, never online; up to 5 notes; no USD or nationality prices (EGP only) | Owner (0024), Default (0025 details) | `docs/specs/0024-date-prices.md`, `docs/specs/0025-optional-activities-and-notes.md`, migrations `date_prices`, `optional_activities_and_notes` |
+| 2026-12-21 | **Owner feedback round:** Terms and Privacy lose their draft notes; a Cancellation and Refund Policy page built from the Terms' own sections (closes Q22); a meeting point map link (Google Maps addresses only, pasted by the agency; **partly supersedes** 2026-09-26 "maps dropped": still no geocoding, embedded map, or place picker; any Google Maps link, the risk that a place page shows the agency's phone accepted for the pilot); per trip audience and minimum age; Arabic search and suggestions; picker choices kept across a language switch | Owner | progress-tracker, migration `trip_transport_and_audience` |
+| 2026-12-13 | **Staff sign in follow up** (owner, after the final security review): a temporary password from Admin → Staff also clears the email's sign in lock; admins' security emails get their own budget (3 an hour, 6 a day; reset links 8 → 6 a day; with the tourist cap the total rises from 66 to 70, the limit), so strangers and agency logins can never drop an admin's new device warning; the 7 staff login functions any signed in user can call were checked: each acts only on the caller's own login; recording a device and spending a recovery code now need a live session, and a recovery code works only at the code step (aal1). A fresh code to turn two step off was tried and dropped (Supabase Auth's own endpoint removes a factor at aal2 anyway; spec 0023 Accepted limits). Migration `staff_sign_in_hardening` (goes live with its merge) | Owner | `docs/specs/0023-staff-sign-in-security.md`, `context/architecture.md` → Staff auth |
+| 2026-12-12 | **Media limits raised:** an agency holds at most 25 photos and 5 videos (was 12 and 2), a trip at most 15 photos and 3 videos (was 12 and 2). The limit is on the media rows, so it holds whichever storage keeps the files (Supabase Storage or Cloudflare R2). Migration `media_limits` puts the numbers in one function, `private.media_limit(owner, kind)`, and both guards call it; pgTAP 178 fails if a guard holds its own numbers again (R2's `media_on_r2` replaces both guards with the old literals, so it must call `private.media_limit` when it syncs with main; merge order: `media_limits` first, then #53 renames `20261212110000_media_on_r2` to a timestamp after `20261212170000`, or local resets and the cloud push apply the two in the wrong order and R2 uploads fail with `upload_missing`). The app keeps all four in `src/config/platform.ts` (unit test `src/lib/media/limits.test.ts`); pgTAP 021, 023, 080, 081 moved to the new limits; the EN and AR upload texts and the `media_limit` error name both limits. File size limits unchanged | Owner (voice, via another session) | migration `media_limits` |
+| 2026-12-12 | **Supabase stays on Free** ("I always use Supabase free"): the launch checklist's optional Pro step is dropped. Free has no daily backups and pauses after a week idle. Launch checklist items before the G3 wipe: §1 done (PR #35), §2 covered by CI e2e (all 10 brief scenarios, green on main 2026-12-12), §3 done (Vercel Hobby, Supabase Free). The wipe and every step after it stay with the owner | Owner | `docs/launch-checklist.md` §3 |
+| 2026-12-12 | **Staff sign in security (spec 0023):** show password; sign in on the server behind Turnstile, with a lock after 5 wrong passwords per email from one address in 15 minutes (50 from all addresses; 30 tries per address; a reset clears it) and at most one email a day to the login; staff emails capped (notices 8 a day, reset links 8 a day; with the tourist cap at most 66 a day, so 30 always stay for booking emails); a browser the login used before is never held by the lock across addresses; a "security setting changed" email after a reset, a password change, two step on or off, a recovery code used, or recovery codes replaced; Turnstile on the new password form; "Forgot password?" for admins and agencies (a reset never signs in, so the authenticator still follows; same answer for every email; limited per address and per email); optional two step sign in for agencies (still required for admins); 10 recovery codes for every login with an authenticator; a new device email; "Sign out of all other sessions". Migration `staff_sign_in_security` (goes live with its merge). The "Change password" page is now "Password and security" and holds these settings | Owner | `docs/specs/0023-staff-sign-in-security.md`, `context/architecture.md` → Staff auth |
+| 2026-12-12 | **Error messages reviewed** (owner: "see if it's logical, if it's user friendly... fix all the confused error messages"): every message under `<area>.errors` in EN and AR says what happened and what to do next. Vague "Something went wrong" messages now say what didn't happen ("We couldn't save your review just now"); the payment, sold out, security check, publish (lists what a trip needs), contact details, and reload messages are specific. A page that fails while rendering now shows a localized error page inside the site (`src/app/[locale]/error.tsx`: what happened, Try again, Back to home), reported to Sentry and PostHog, never the error itself; the last resort page got the same text and a home link. The agency portal's errors (the shared `admin.errors`) are now in Arabic; admin only errors stay English (admin is English only). Unit test `src/i18n/error-messages.test.ts`: no internals, no bare "something went wrong", full sentences, Arabic values match English, every customer and agency error in Arabic | Default | `messages/*.json` |
 | 2026-12-12 | **Security dependency update before launch:** next 16.3.6 → 16.5.1 and eslint-config-next to match (critical Next.js advisories: unauthenticated RCE and SSRF in image optimization, `use cache` leaks, server action DoS), zod 4.6.5 → 4.6.7 (high), dompurify (via posthog-js) locked at 3.5.1 (high). `npm audit --omit=dev` left with 2 moderate, build time only (glob and minimatch under the Sentry bundler plugin and the ESLint plugins). Launch check the same day: 24 read only bots on leal.world (pages EN and AR at 390px and desktop, signed out gated routes, anon RLS, RPC, and storage probes, headers, API abuse, client JS secret scan, a 60 visitor burst) found no blocking issue | Default | `AGENTS.md` Stack |
+| 2026-12-11 | **Spec 0021:** the tourist sign in email carries the 8 digit code only; its one tap link is removed (login CSRF: a link someone sends you signed you in to their account, and since spec 0019 checkout books with the account email). `/bookings/sign-in` only points to the code. No notice email after a sign in from the confirmation email | Owner, "continue then" after the recommendation (2026-12-11) | [0021](../docs/specs/0021-sign-in-email-code-only.md) |
 | 2026-12-11 | **Spec 0022 (customer reviews):** completed bookings review once (1 to 5 stars, 10 to 1000 characters, no contact details) from the booking page by link, checkout cookie, or account (rule 9 amended); shown at once, admins hide with a reason, never for being negative; one agency reply; first name and last initial; one request email; ratings on trip and agency pages, cards, comparison, and `aggregateRating` on offer trips (SEO rule amended); edit or delete for 30 days, written until 90 days after the trip; a reviews switch, off until after G3 | Owner (chat) | [0022](../docs/specs/0022-customer-reviews.md) |
 | 2026-12-10 | **Spec 0020:** the confirmation email's "Sign in and save my details" button signs the booking's email in once, within 1 hour (`platform.touristSignIn.bookingLinkHours`), saves the booking's name, phone, and nationality, and lands on the homepage; no sign in from a typed email without proof (rule 9); the usual sign in unchanged. "Explore destinations" on My bookings and Settings with no trip confirmed and ahead | Owner (chat) | [0020](../docs/specs/0020-sign-in-from-confirmation-email.md) |
 | 2026-12-10 | **Spec 0019 (customer feedback round):** no flowers in the home hero; the tagline under the logo; destinations right after the hero as box cards; trip cards without the summary; **no seat counts anywhere a customer looks** (cards, trip page, compare; overrides brief §5 "View live availability" as a number; sold out still shows); the gallery collage back at the top of the trip page; a light blue Reserve box with the total and Reserve Now at the top of the booking card; signed in tourists book with the account email, and their name, phone, and nationality are saved after each booking (name and nationality read only once saved, phone editable; Settings "Your details"); customers ask to cancel with a reason from the email link, the booking browser, or the account, an admin confirms (the existing cancel; the refund line counted from the request's arrival, as Terms 16.5 says) or declines with a note, with WhatsApp support beside it; a request sent with the booking link emails the booking's address (security review guardrail, owner "yes build it"); **rule 9: the link token and the account view and ask to cancel**. Second round the same day: a 3 word header slogan, destinations in one scrolling row, no flowers anywhere, the trip title beside the booking card with the prices in it (no price card), "More trips" at full width | Owner (chat) | [0019](../docs/specs/0019-customer-feedback-cancellation-requests.md), project-overview §4 rule 9 |
@@ -1319,7 +1392,7 @@ they block soonest.
 | Q26 | ~~**New launch date.**~~ **Closed 2026-11-20: November 28, 2026.** 2026-10-21 passed with positions 06b, 08a, 08b, 07, 09, 11, and 12 unbuilt. Owner target 2026-11-16 (06b, 08a, 07, and 09) was missed: only 06b landed (2026-11-10). Target schedule 3 (owner 2026-11-19): 08a by 11-20, 07 by 11-22, 09 by 11-24; then 08b, 11, 12, gate G2, and 13 launch prep. Set the launch date after 09 lands, from the real pace | Launch date in AGENTS.md, project-overview, build-plan |
 | Q25 | **Limits for shared addresses** (G1 review, likely issue 6): hotel Wi-Fi and mobile carriers put many tourists behind one address. Reserve Now allows 5 attempts in 10 minutes and 2 active holds per address, Pay 6 in 10 minutes. Keep these for the pilot, or loosen them (for example key Reserve Now by address and trip)? Booking links no longer share a limit (keyed by booking) | Pilot traffic from hotels and groups |
 | Q24 | ~~**XPay for a marketplace:**~~ **Answered 2026-12-05 (owner checked with XPay): yes, the account may collect for agencies; the account is approved for live payments.** Was: may an Individual account collect money that belongs to agencies? Fees, payout timing, live refunds by API? (owner asks XPay; question list and answer log in `docs/xpay-support-brief.md`, written 2026-10-10; the public docs do not answer it, section 9 lists what is still open; **email sent to XPay 2026-10-12, no reply yet**) | 05 live |
-| Q22 | ~~Terms and privacy published 2026-11-07 (PR #13).~~ Still open: the Terms name a separate "Cancellation and Refund Policy" that does not exist as its own page, and both documents are drafts for legal review. | XPay live review; wording of the "Verified Provider" mark (spec 0006, launch gate for 08b) |
+| Q22 | ~~Terms and privacy published 2026-11-07 (PR #13).~~ **Closed 2026-12-21 (owner): the draft notes are removed and `/cancellation-policy` repeats the Terms' cancellation and refund sections.** Was: the Terms name a separate "Cancellation and Refund Policy" that does not exist as its own page, and both documents are drafts for legal review. | XPay live review; wording of the "Verified Provider" mark (spec 0006, launch gate for 08b) |
 | Q7 | ~~Resolved for 05 (owner 2026-10-09): secret link only.~~ Reference + email/phone lookup comes with 10 | 10 |
 | Q14 | ~~Resolved for admin cancels (spec 0009, 2026-10-17): through the API.~~ Refund execution for tourist self service cancellations (10): manual in the XPay dashboard or via the API? (System refunds go through the API since slice 05, with alerts and a manual fallback after 24 hours) | 10 |
 | Q17 | Admin cancels a whole departure that has bookings: auto-cancel them as `ADMIN_CANCELLED`/`AGENCY_CANCELLED` with full refund? (Spec 0004 refuses the cancel while seats are sold or held) | 10 |

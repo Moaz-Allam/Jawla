@@ -1,9 +1,9 @@
-# Security review: spec 0021 (media on Cloudflare R2)
+# Security review: spec 0027 (media on Cloudflare R2)
 
 **Date**: 2026-12-12
 **Reviewer**: `security-reviewer` agent (fresh context, adversarial, read only, Opus), run on
 `claude/practical-darwin-o33jzr` at 053195c over e9f2c57
-**Read**: `AGENTS.md`, `context/project-overview.md` §4, spec 0021, the migrations
+**Read**: `AGENTS.md`, `context/project-overview.md` §4, spec 0027, the migrations
 `20261212100000_cancellation_requests_fk_indexes.sql` and `20261212110000_media_on_r2.sql`, pgTAP
 `005`, `020`, `082`, `083`, `177`, `src/lib/storage/`, `src/lib/media/`, the media, agency, content,
 and trip actions, the three upload components, `next.config.ts`, `src/lib/security/headers.ts`,
@@ -64,7 +64,7 @@ records only objects that pass the checks and warns with the count of any left o
 - **Signed URLs in Sentry and PostHog:** **fixed.** `X-Amz-Signature` and `X-Amz-Credential` are in
   `SENSITIVE_PARAMS`, which Sentry's span filter, its breadcrumb and event scrubbers (server, edge,
   browser), and PostHog's event and replay scrubbers all read.
-- **Nothing lists R2 to find orphans:** open. Recorded as a known limit in spec 0021.
+- **Nothing lists R2 to find orphans:** open. Recorded as a known limit in spec 0027.
 - **`--env` with no value fell back to the shell's settings in the showcase script:** **fixed**, it
   now refuses.
 

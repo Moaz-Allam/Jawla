@@ -18,7 +18,7 @@ const GUARD_CODES = new Set([
   "trip_was_published",
   "media_limit",
   "upload_missing",
-  // spec 0021 (media on R2): a reservation refused for its name, type, or size, or over the limit
+  // spec 0027 (media on R2): a reservation refused for its name, type, or size, or over the limit
   "upload_refused",
   "upload_limit",
   "last_photo",
@@ -87,6 +87,9 @@ const GUARD_CODES = new Set([
   "review_hidden",
   "invalid_reply",
   "reply_hidden",
+  // spec 0024 (a price per date); date_price_conflict carries {"date"}
+  "no_child_price",
+  "date_price_conflict",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

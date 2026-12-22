@@ -4,6 +4,8 @@
 **Status**: Accepted (merged 2026-12-06, PR #33; accepted by the owner 2026-11-30)
 
 > Amended by [spec 0016](0016-account-menu-settings-currency-window.md) (2026-12-06): sign in moved to `/sign-in`, sign out to the header's account menu (AC-12, AC-13); My bookings lost its "Signed in as" card.
+>
+> Amended by [spec 0021](0021-sign-in-email-code-only.md) (2026-12-11): the sign in email carries the code only (login CSRF, spec 0020 security review); `/bookings/sign-in` only points to the code (AC-4, AC-6).
 
 ## Summary
 

@@ -80,10 +80,19 @@ test("a new admin is forced through setup, then enters a code at each sign in (A
   await expect(pageAlert(page)).toHaveText(WRONG_CODE);
   await expectPath(page, "/account/two-step");
 
-  // AC-3: the right code reaches the admin area and records the setup once.
+  // AC-3: the right code records the setup once, then offers recovery codes (spec 0023 AC-8)
+  // before the admin area.
   await enterTwoStepCode(page, freshKey);
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/account/recovery-codes");
   await expect.poll(() => auditCount("staff.two_step_enrolled", admin.userId)).toBe(1);
+  await page.getByRole("button", { name: "Show my recovery codes" }).click();
+  await expect(page.getByTestId("recovery-codes").locator("li")).toHaveCount(10);
+  await expect(page.getByTestId("recovery-codes").locator("li").first()).toHaveText(
+    /^[a-z0-9]{5}-[a-z0-9]{5}$/,
+  );
+  expect(auditCount("staff.recovery_codes_created", admin.userId)).toBe(1);
+  await page.getByRole("link", { name: "I saved them, continue" }).click();
+  await expectPath(page, "/admin/agencies");
   // AC-6: the session stays aal2 (no code again) after a reload.
   await page.reload();
   await expectPath(page, "/admin/agencies");
@@ -133,18 +142,25 @@ test("a new admin is forced through setup, then enters a code at each sign in (A
   await signIn(afterReset, admin.email, admin.password);
   await expectPath(afterReset, "/account/two-step");
   await expect(afterReset.getByRole("heading", { level: 1 })).toHaveText("Set up two step sign in");
+  // The admin's two step page is English only (spec 0023 keeps /ar for agencies).
+  await afterReset.goto("/ar/account/two-step");
+  await expect(afterReset).toHaveURL(/^https?:\/\/[^/]+\/account\/two-step(?:[?#].*)?$/);
 });
 
-test("agency logins never see the two step page; the Arabic address goes to English (AC-2)", async ({
+test("an agency reaches the two step page only by choice, in its own language (spec 0023 AC-7)", async ({
   page,
 }) => {
   const agency = await freshAgencyLogin("twostep");
   await signIn(page, agency.email, agency.password, "ar");
   await expectPath(page, "/ar/portal");
-  await page.goto("/account/two-step");
-  await expectPath(page, /\/portal$/);
+  await page.goto("/ar/account/two-step");
+  await expectPath(page, "/ar/account/two-step");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("إعداد التحقق بخطوتين");
+  // "Not now" goes back without turning anything on.
+  await page.getByRole("link", { name: "ليس الآن" }).click();
+  await expectPath(page, "/ar/account/password");
 
   const anonymous = await page.context().browser()!.newPage();
   await anonymous.goto("/ar/account/two-step");
-  await expectPath(anonymous, "/login");
+  await expectPath(anonymous, "/ar/login");
 });

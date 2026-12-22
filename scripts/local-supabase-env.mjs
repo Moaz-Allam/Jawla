@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes the LOCAL Supabase stack's URL and keys into .env.development.local, which `next dev`
 // loads ahead of .env.local. Result: `npm run dev` always talks to local Supabase, never production.
-// Spec 0021: media storage points at local Supabase Storage's S3 endpoint, the stand-in for R2.
+// Spec 0027: media storage points at local Supabase Storage's S3 endpoint, the stand-in for R2.
 // Prints variable names only, never values. Run after `npm run db:start`.
 
 import { writeFileSync } from "node:fs";

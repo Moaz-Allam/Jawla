@@ -24,7 +24,7 @@ import { useActionError } from "../../use-action-error";
 
 // Spec 0006 AC-7: upload, replace, or remove the agency's logo. The browser shrinks it to 512
 // pixels (transparent logos stay PNG or WebP, opaque ones become JPEG), the server reserves a fresh
-// path and signs an upload for it (spec 0021: straight to Cloudflare R2), and the save confirms the
+// path and signs an upload for it (spec 0027: straight to Cloudflare R2), and the save confirms the
 // file and lets the database guard check it. A refused save removes the new upload; a replaced
 // logo's old file is removed after it.
 

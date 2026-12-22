@@ -8,8 +8,16 @@ import { Notice } from "@/components/ui/notice";
 import { useFormAction } from "@/components/ui/use-form-action";
 import type { FormState } from "@/lib/actions/result";
 import { SLUG_MAX, slugify } from "@/lib/admin/schemas";
-import { createDestination, renameDestination } from "@/lib/content/actions";
-import { DESTINATION_NAME_MAX } from "@/lib/content/schemas";
+import {
+  createDestination,
+  renameDestination,
+  setDestinationImageCredit,
+} from "@/lib/content/actions";
+import {
+  DESTINATION_NAME_MAX,
+  IMAGE_CREDIT_MAX,
+  IMAGE_CREDIT_URL_MAX,
+} from "@/lib/content/schemas";
 import { useActionError } from "../use-action-error";
 
 // Spec 0005 AC-13 (takes over spec 0003 AC-24): add a destination and rename one.
@@ -149,6 +157,73 @@ export function RenameDestinationForm({
           pendingLabel={tStaff("saving")}
         >
           {t("renameSave")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const CREDIT_CODES = new Set(["invalid_image_credit"]);
+const CREDIT_URL_CODES = new Set(["invalid_image_credit_url"]);
+
+/** Spec 0026: the credit shown over a destination's photo, and its optional source link. */
+export function ImageCreditForm({
+  id,
+  credit,
+  creditUrl,
+}: {
+  id: string;
+  credit: string | null;
+  creditUrl: string | null;
+}) {
+  const t = useTranslations("admin.destinations");
+  const tStaff = useTranslations("staff");
+  const message = useActionError();
+  const { state, pending, onSubmit, ready } = useFormAction<FormState>(
+    setDestinationImageCredit,
+    null,
+  );
+  const error = state && !state.ok ? state.code : null;
+
+  return (
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
+      <input type="hidden" name="id" value={id} />
+      {state?.ok && <Notice tone="success">{t("creditSaved")}</Notice>}
+      {error && !CREDIT_CODES.has(error) && !CREDIT_URL_CODES.has(error) && (
+        <Notice tone="error">{message(error)}</Notice>
+      )}
+      <Field
+        id={`destination-${id}-credit`}
+        label={t("credit")}
+        hint={t("creditHint")}
+        name="credit"
+        defaultValue={credit ?? ""}
+        maxLength={IMAGE_CREDIT_MAX}
+        dir="auto"
+        error={error && CREDIT_CODES.has(error) ? message(error) : undefined}
+      />
+      <Field
+        id={`destination-${id}-credit-url`}
+        label={t("creditUrl")}
+        hint={t("creditUrlHint")}
+        name="creditUrl"
+        type="url"
+        defaultValue={creditUrl ?? ""}
+        maxLength={IMAGE_CREDIT_URL_MAX}
+        dir="ltr"
+        spellCheck={false}
+        autoComplete="off"
+        error={error && CREDIT_URL_CODES.has(error) ? message(error) : undefined}
+      />
+      <div>
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={!ready}
+          pending={pending}
+          pendingLabel={tStaff("saving")}
+        >
+          {t("creditSave")}
         </Button>
       </div>
     </form>

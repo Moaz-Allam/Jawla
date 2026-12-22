@@ -38,20 +38,20 @@ from (
     ('media', 'agencies/a0000000-0000-4000-8000-000000000002/logo-e0000000-0000-4000-8000-000000000001.png', '{"mimetype": "image/png", "size": 50000}')
 ) as f(bucket_id, name, metadata);
 
--- Trip c3: 12 photos and 2 videos uploaded, for the limits.
+-- Trip c3: 16 photos and 4 videos uploaded, for the limits (15 photos and 3 videos, owner 2026-12-12).
 insert into private.media_objects (name, content_type, byte_size, confirmed_at)
 select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
 from (
   select 'media', format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
     '{"mimetype": "image/jpeg", "size": 1000}'
-  from generate_series(1, 13) n
+  from generate_series(1, 16) n
 ) as f(bucket_id, name, metadata);
 insert into private.media_objects (name, content_type, byte_size, confirmed_at)
 select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
 from (
   select 'media', format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s%s', lpad(n::text, 12, '9'), suffix),
     format('{"mimetype": "%s", "size": 1000}', mime)::jsonb
-  from generate_series(1, 3) n,
+  from generate_series(1, 4) n,
     (values ('.mp4', 'video/mp4'), ('-poster.jpg', 'image/jpeg')) as v(suffix, mime)
 ) as f(bucket_id, name, metadata);
 
@@ -274,32 +274,32 @@ select throws_ok(
   '23514', null, 'positions stay small (at most 1000)'
 );
 
--- limits on trip c3: 12 photos, 2 videos
+-- limits on trip c3: 15 photos, 3 videos
 insert into public.trip_media (trip_id, kind, storage_path, width, height)
 select 'c0000000-0000-4000-8000-000000000003', 'photo',
   format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')), 800, 600
-from generate_series(1, 12) n;
+from generate_series(1, 15) n;
 select throws_ok(
   $$ insert into public.trip_media (trip_id, kind, storage_path, width, height)
-     values ('c0000000-0000-4000-8000-000000000003', 'photo', 'trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-000000000013.jpg', 800, 600) $$,
-  'P0001', 'media_limit', 'a trip holds at most 12 photos'
+     values ('c0000000-0000-4000-8000-000000000003', 'photo', 'trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-000000000016.jpg', 800, 600) $$,
+  'P0001', 'media_limit', 'a trip holds at most 15 photos'
 );
 insert into public.trip_media (trip_id, kind, storage_path, poster_path, width, height)
 select 'c0000000-0000-4000-8000-000000000003', 'video',
   format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s.mp4', lpad(n::text, 12, '9')),
   format('trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-%s-poster.jpg', lpad(n::text, 12, '9')), 1280, 720
-from generate_series(1, 2) n;
+from generate_series(1, 3) n;
 select throws_ok(
   $$ insert into public.trip_media (trip_id, kind, storage_path, poster_path, width, height)
      values ('c0000000-0000-4000-8000-000000000003', 'video',
-             'trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-999999999993.mp4',
-             'trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-999999999993-poster.jpg', 1280, 720) $$,
-  'P0001', 'media_limit', 'a trip holds at most 2 videos'
+             'trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-999999999994.mp4',
+             'trips/c0000000-0000-4000-8000-000000000003/e0000000-0000-4000-8000-999999999994-poster.jpg', 1280, 720) $$,
+  'P0001', 'media_limit', 'a trip holds at most 3 videos'
 );
 select results_eq(
   $$ select array_agg(position order by position) from public.trip_media where trip_id = 'c0000000-0000-4000-8000-000000000003' $$,
-  $$ values (array[0,1,2,3,4,5,6,7,8,9,10,11,12,13]::smallint[]) $$,
-  '14 media rows numbered in upload order'
+  $$ values (array[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]::smallint[]) $$,
+  '18 media rows numbered in upload order'
 );
 reset role;
 select throws_ok(

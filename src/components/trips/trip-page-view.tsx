@@ -4,13 +4,14 @@ import { AgencyLogo } from "@/components/agencies/agency-logo";
 import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { SupportLink } from "@/components/checkout/support-line";
 import { CompareToggle } from "@/components/compare/compare-toggle";
-import { estimateText, RatesNote } from "@/components/fx/price-estimate";
+import { PriceEstimate, RatesNote } from "@/components/fx/display-currency";
 import { buttonClasses } from "@/components/ui/button";
 import {
   CheckIcon,
   ChevronEndIcon,
   ClockIcon,
   CrossCircleIcon,
+  PeopleIcon,
   PinIcon,
   ShieldIcon,
 } from "@/components/ui/icons";
@@ -28,8 +29,11 @@ import {
   paragraphs,
   sortExtraCosts,
 } from "@/lib/trips/content";
+import { pricedAsCheapestDate } from "@/lib/departures/prices";
+import { formatDepartureTime } from "@/lib/departures/time";
+import { ADULT_AGE, audienceList, childrenAllowed } from "@/lib/trips/audience";
 import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
-import { durationMessage } from "@/lib/trips/format";
+import { durationMessage, formatEgp } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
 import type { ExtraCost } from "@/lib/trips/schemas";
@@ -136,6 +140,17 @@ export async function TripPageView({
   }));
 
   const nextDeparture = departures[0] ?? null;
+  // Owner 2026-12-21: the departure time is each date's own time (Egypt time), never typed twice.
+  const departureTimes = [
+    ...new Set(departures.map((departure) => formatDepartureTime(departure.departsAt, locale))),
+  ].sort();
+  const audience = audienceList(trip.audience);
+  const ageChip =
+    trip.min_age === null
+      ? null
+      : trip.min_age >= ADULT_AGE
+        ? t("audience.adultsOnly", { age: trip.min_age })
+        : t("audience.minAge", { age: trip.min_age });
   const tCard = await getTranslations({ locale, namespace: "discovery.card" });
 
   const duration = durationMessage(trip, locale);
@@ -150,13 +165,18 @@ export async function TripPageView({
   const feesLine = hasMandatoryCosts(trip.extra_costs);
   // Spec 0004 AC-8: with a child price the adult price reads "per adult" and the child line follows.
   // Shared with the comparison page (spec 0008 AC-5).
-  const { price, child: childPrice, perUnitKey } = priceView(trip, locale);
+  // Spec 0024 AC-6: the lowest open date's prices, with "From" while open dates' prices differ;
+  // with no open date, the trip's own.
+  const priced = pricedAsCheapestDate(trip, departures);
+  const fromPrice = priced.from;
+  const { price, child: childPrice, perUnitKey } = priceView(priced.trip, locale);
   const perUnit = t(perUnitKey);
   // Spec 0005 AC-21: the display currency estimate under the adult price, never in the admin preview.
-  const estimate =
-    preview || trip.price_per_person_piasters === null
-      ? null
-      : await estimateText(trip.price_per_person_piasters, locale);
+  // Drawn in the browser from the visitor's choice (`display-currency.tsx`), so the page can be cached.
+  const estimatePiasters = preview ? null : priced.trip.price_per_person_piasters;
+  const fromLabel = fromPrice ? (
+    <span className="pb-1.5 text-small text-ink-muted">{t("price.from")}</span>
+  ) : null;
 
   const costAmount = (cost: ExtraCost) => {
     const message = extraCostMessage(cost, locale);
@@ -173,6 +193,7 @@ export async function TripPageView({
       </p>
       {price ? (
         <p className="flex flex-wrap items-end gap-x-1">
+          {fromLabel}
           <span
             className="font-display text-section font-semibold tracking-display text-ink"
             dir="ltr"
@@ -184,11 +205,7 @@ export async function TripPageView({
       ) : (
         (missing("price") ?? <p className="text-body text-ink-muted">{t("price.missing")}</p>)
       )}
-      {estimate && (
-        <p className="text-body text-ink-muted" dir="auto">
-          {estimate}
-        </p>
-      )}
+      <PriceEstimate piasters={estimatePiasters} className="text-body text-ink-muted" />
       {price && childPrice && (
         <p className="text-body text-ink" dir="auto">
           {t("price.childLine", childPrice)}
@@ -210,6 +227,11 @@ export async function TripPageView({
       steps={trip.itinerary}
       dayLabel={(day) => t("itinerary.day", { day })}
       emptyLabel={t("itinerary.empty")}
+      optional={{
+        lang: locale,
+        badge: t("itinerary.optional"),
+        price: (amount) => t("itinerary.optionalPrice", { amount: formatEgp(amount, locale) }),
+      }}
     />
   );
 
@@ -318,7 +340,7 @@ export async function TripPageView({
                   from lg the booking card's travelers rows carry them (third round). */}
               <div className="mt-6 flex flex-col gap-3 lg:hidden">
                 {priceBlock()}
-                {estimate && <RatesNote locale={locale} />}
+                {estimatePiasters !== null && <RatesNote />}
               </div>
 
               {/* Round 4 AC-17: the next date, and Compare out of the booking path. Spec 0019 AC-5
@@ -364,6 +386,22 @@ export async function TripPageView({
                   <ShieldIcon className="size-4" />
                   {t("chips.freeCancellation", { hours })}
                 </Chip>
+                {/* Owner 2026-12-21: who the trip suits and the youngest age allowed. */}
+                {ageChip && (
+                  <Chip>
+                    <PeopleIcon className="size-4" />
+                    {ageChip}
+                  </Chip>
+                )}
+                {audience.map((value) => (
+                  <Chip key={value}>
+                    <PeopleIcon className="size-4" />
+                    <span>
+                      <span className="sr-only">{t("audience.label")} </span>
+                      {t(`audience.${value}`)}
+                    </span>
+                  </Chip>
+                ))}
                 {included.map((key) => (
                   <Chip key={key}>
                     <CheckIcon className="size-4 text-success" />
@@ -383,6 +421,22 @@ export async function TripPageView({
                 <div className="mt-6">{missing("summary")}</div>
               )}
             </div>
+
+            {/* Spec 0025: the agency's highlighted notes, in its order. */}
+            {trip.notes.length > 0 && (
+              <section aria-labelledby="notes-title" className="rounded-card bg-butter p-5 md:p-6">
+                <h2 id="notes-title" className="font-display text-lead font-semibold text-ink">
+                  {t("notes.title")}
+                </h2>
+                <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-body text-ink">
+                  {trip.notes.map((note, index) => (
+                    <li key={index} lang="en" dir="auto">
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section aria-labelledby="itinerary-title" className="flex flex-col gap-5">
               <SectionHeading id="itinerary-title">{t("sections.itinerary")}</SectionHeading>
@@ -493,12 +547,53 @@ export async function TripPageView({
               )}
             </section>
 
+            {/* Owner 2026-12-21: where the trip starts, how travelers get there and move around,
+                the meeting point with its Google Maps link, and the departure time. */}
             <section aria-labelledby="pickup-title" className="flex flex-col gap-4">
               <SectionHeading id="pickup-title">{t("sections.pickup")}</SectionHeading>
               <dl className="flex flex-col gap-4 rounded-card bg-muted p-5">
+                {trip.departure_location && (
+                  <div className="flex items-start gap-3">
+                    <PinIcon className="mt-0.5 size-5 text-primary" />
+                    <div>
+                      <dt className="text-small text-ink-muted">{t("pickup.departureLocation")}</dt>
+                      <dd className="text-body font-semibold text-ink" {...CONTENT}>
+                        {trip.departure_location}
+                      </dd>
+                    </div>
+                  </div>
+                )}
+                {trip.transport_to_destination && (
+                  <div className="flex items-start gap-3">
+                    <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
+                    <div>
+                      <dt className="text-small text-ink-muted">
+                        {trip.departure_location
+                          ? t("pickup.transportFrom", { place: trip.departure_location })
+                          : t("pickup.transportTo")}
+                      </dt>
+                      <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
+                        {trip.transport_to_destination}
+                      </dd>
+                    </div>
+                  </div>
+                )}
+                {trip.transport_at_destination && (
+                  <div className="flex items-start gap-3">
+                    <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
+                    <div>
+                      <dt className="text-small text-ink-muted">
+                        {t("pickup.transportAt", { place: place.text })}
+                      </dt>
+                      <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
+                        {trip.transport_at_destination}
+                      </dd>
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-start gap-3">
                   <PinIcon className="mt-0.5 size-5 text-primary" />
-                  <div>
+                  <div className="flex flex-col gap-1">
                     <dt className="text-small text-ink-muted">{t("pickup.area")}</dt>
                     <dd className="text-body font-semibold text-ink">
                       {trip.pickup_area ? (
@@ -507,6 +602,19 @@ export async function TripPageView({
                         missing("pickupArea")
                       )}
                     </dd>
+                    {trip.meeting_point_map_url && (
+                      <dd>
+                        <a
+                          href={trip.meeting_point_map_url}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          {t("pickup.map")}
+                          <span className="sr-only"> {t("pickup.mapNewTab")}</span>
+                        </a>
+                      </dd>
+                    )}
                   </div>
                 </div>
                 {trip.pickup_instructions && (
@@ -524,7 +632,14 @@ export async function TripPageView({
                   <ClockIcon className="mt-0.5 size-5 text-primary" />
                   <div>
                     <dt className="text-small text-ink-muted">{t("pickup.timeLabel")}</dt>
-                    <dd className="text-body text-ink">{t("pickup.timeNote")}</dd>
+                    <dd className="text-body text-ink">
+                      {departureTimes.length > 0
+                        ? t.rich("pickup.times", {
+                            times: departureTimes.join(" · "),
+                            clock: (chunks) => <span dir="ltr">{chunks}</span>,
+                          })
+                        : t("pickup.timeNote")}
+                    </dd>
                   </div>
                 </div>
               </dl>
@@ -641,8 +756,14 @@ export async function TripPageView({
                 tripId: trip.id,
                 initialDepartures: departures,
                 adultPiasters: trip.price_per_person_piasters,
-                childPiasters: childPrice ? trip.child_price_per_person_piasters : null,
+                childPiasters:
+                  trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
                 childMaxAge: childPrice ? trip.child_max_age : null,
+                minAge: trip.min_age,
+                childrenAllowed: childrenAllowed(
+                  trip.min_age,
+                  childPrice ? trip.child_max_age : null,
+                ),
                 fees: costs.mandatory.map((cost) => ({
                   label: cost.label,
                   amount: costAmount(cost),
@@ -653,6 +774,9 @@ export async function TripPageView({
                 <>
                   {price ? (
                     <p className="flex flex-wrap items-baseline gap-x-1.5">
+                      {fromPrice && (
+                        <span className="text-small text-ink-muted">{t("price.from")}</span>
+                      )}
                       <span className="text-body font-bold text-ink" dir="ltr">
                         {price}
                       </span>
@@ -661,11 +785,7 @@ export async function TripPageView({
                   ) : (
                     <p className="text-small text-ink-muted">{t("price.missing")}</p>
                   )}
-                  {estimate && (
-                    <p className="text-small text-ink-muted" dir="auto">
-                      {estimate}
-                    </p>
-                  )}
+                  <PriceEstimate piasters={estimatePiasters} />
                   {feesLine && (
                     <a
                       href="#extra-costs"

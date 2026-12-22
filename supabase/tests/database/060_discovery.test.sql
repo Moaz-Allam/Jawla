@@ -292,7 +292,7 @@ select lives_ok(
   'an admin removes the hero image'
 );
 
--- Media folders (AC-13; spec 0021 reservations): destinations/<uuid>/ and site/hero-<uuid>.jpg join
+-- Media folders (AC-13; spec 0027 reservations): destinations/<uuid>/ and site/hero-<uuid>.jpg join
 -- trips and agencies.
 select lives_ok(
   $$ select api.reserve_media_upload('destinations/88888888-8888-4888-8888-888888888888/99999999-9999-4999-8999-999999999999.jpg', 'image/jpeg', 1000) $$,

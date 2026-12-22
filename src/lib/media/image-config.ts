@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// Where media files are served, and Next.js image resizing settings (spec 0003 AC-17; spec 0021:
+// Where media files are served, and Next.js image resizing settings (spec 0003 AC-17; spec 0027:
 // the files live in Cloudflare R2). Only files under the media address may be resized. Kept free of
 // `@/` imports: next.config.ts loads it.
 

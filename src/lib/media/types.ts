@@ -16,7 +16,7 @@ export type MediaRow = {
 export type MediaOwner = { kind: "trip"; id: string } | { kind: "agency"; id: string };
 
 /**
- * One signed upload (spec 0021): the browser PUTs the file to `url` with exactly these headers; the
+ * One signed upload (spec 0027): the browser PUTs the file to `url` with exactly these headers; the
  * storage refuses any other type or size.
  */
 export type UploadTicket = { path: string; url: string; headers: Record<string, string> };

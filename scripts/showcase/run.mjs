@@ -2,7 +2,7 @@
 // trips in every destination, their photos and departures, and the destinations' photos and Arabic
 // names (scripts/showcase/data.mjs). Runs through the Supabase CLI: `--local` for the local stack, or
 // `--production` for the linked cloud project (checked to be Leal's), with the CLI's own login.
-// Spec 0021: the files live in Cloudflare R2. `--production` reads R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
+// Spec 0027: the files live in Cloudflare R2. `--production` reads R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
 // R2_SECRET_ACCESS_KEY, and R2_BUCKET from `--env <file>` (or the shell); `--local` uses local
 // Supabase Storage's S3 endpoint, the stand-in. Each file is recorded in the media ledger
 // (private.media_objects) as the app records a confirmed upload.
@@ -53,7 +53,7 @@ if (production) {
 }
 console.log(`Target: ${local ? "local Supabase" : `production project ${PROJECT_REF}`}`);
 
-// Spec 0021: checked before anything changes. Never printed.
+// Spec 0027: checked before anything changes. Never printed.
 const envIndex = flags.indexOf("--env");
 const envFile = envIndex >= 0 ? flags[envIndex + 1] : undefined;
 if (envIndex >= 0 && (!envFile || envFile.startsWith("--"))) {
@@ -90,8 +90,18 @@ function query(sql) {
     const detail = `${error.stdout ?? ""}${error.stderr ?? ""}`.trim();
     throw new Error(`SQL failed (a failed block changes nothing):\n${detail}`);
   }
-  const start = out.indexOf("{");
-  return start === -1 ? [] : (JSON.parse(out.slice(start)).rows ?? []);
+  return parseRows(out);
+}
+
+/**
+ * Rows from `supabase db query -o json`: the local stack prints `{ "boundary", "rows" }`, a linked
+ * project a bare array of rows, either after the CLI's own status lines.
+ */
+function parseRows(out) {
+  const starts = [out.indexOf("{"), out.indexOf("[")].filter((i) => i !== -1);
+  if (starts.length === 0) return [];
+  const parsed = JSON.parse(out.slice(Math.min(...starts)));
+  return Array.isArray(parsed) ? parsed : (parsed.rows ?? []);
 }
 
 /** Uploads one file to R2 (a copy from a run that stopped part way is replaced); returns its size. */
@@ -380,7 +390,7 @@ const ERASE_TABLES = [
 
 async function erase() {
   const withDestinations = flags.includes("--with-destinations");
-  // Spec 0021: every media file under the sample agencies and their trips (and, with the flag, the
+  // Spec 0027: every media file under the sample agencies and their trips (and, with the flag, the
   // destination photos this script set), from the media ledger. Removed from the ledger in the
   // block below, then from R2.
   const destinationFiles = [];

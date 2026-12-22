@@ -105,7 +105,7 @@ select throws_ok(
 );
 
 -- ---------------------------------------------------------------- agency login: trip uploads
--- Spec 0021: uploads are reserved (api.reserve_media_upload), then confirmed by the server.
+-- Spec 0027: uploads are reserved (api.reserve_media_upload), then confirmed by the server.
 select lives_ok(
   $$ select api.reserve_media_upload('trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001752.jpg', 'image/jpeg', 3000) $$,
   'an agency uploads a photo into its own trip''s folder'

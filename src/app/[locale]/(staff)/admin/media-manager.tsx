@@ -114,7 +114,7 @@ async function discard(paths: string[]) {
 // Spec 0003 AC-5 (trips) and spec 0006 AC-8 (agencies): add photos (shrunk to 2400px JPEG in the
 // browser) and videos (MP4 with a poster), caption, reorder, delete. A trip's first photo is its
 // cover. Limits and file checks are enforced again by the server action, the signed upload (spec
-// 0021: straight to Cloudflare R2), and the database.
+// 0027: straight to Cloudflare R2), and the database.
 export function MediaManager({
   owner,
   title,

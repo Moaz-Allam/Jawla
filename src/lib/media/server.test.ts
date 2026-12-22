@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Spec 0021: media uploads go to Cloudflare R2. The database reserves and confirms each file and
+// Spec 0027: media uploads go to Cloudflare R2. The database reserves and confirms each file and
 // decides which files may be deleted; these helpers sign the uploads, look the files up in R2, and
 // delete only what the database released. A failure to remove files never throws.
 

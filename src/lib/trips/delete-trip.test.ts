@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Security review 2026-12-11: deleting a trip removes its files through the server's storage door,
-// and only after the caller's own delete (row level security) returned the row. Spec 0021: the door
+// and only after the caller's own delete (row level security) returned the row. Spec 0027: the door
 // asks the database to release the folder, which it does only once the trip row is gone (pgTAP 177).
 
 const TRIP = "c0000000-0000-4000-8000-000000000001";

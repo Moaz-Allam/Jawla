@@ -175,7 +175,10 @@ export function CheckoutHold(props: Props) {
             </span>
           </p>
           <p className="text-small text-ink-muted">
-            {t("timerHint", { minutes: formatNumber(props.holdMinutes, locale) })}
+            {t("timerHint", {
+              count: props.holdMinutes,
+              minutes: formatNumber(props.holdMinutes, locale),
+            })}
           </p>
           <p role="status" className="sr-only">
             {urgent ? t("timerWarning") : ""}
@@ -551,7 +554,7 @@ function CancelReservation({
   return (
     <div className="flex flex-col gap-3 rounded-card border border-danger/30 bg-danger/5 p-4">
       <p className="text-small font-semibold text-ink">{t("cancel.confirm")}</p>
-      {error && <Notice tone="error">{t("errors.payment_unavailable")}</Notice>}
+      {error && <Notice tone="error">{t("errors.cancel_failed")}</Notice>}
       <div className="flex flex-wrap gap-3">
         <Button
           variant="destructive"

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { fail } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin, requireStaff } from "@/lib/auth/session";
@@ -33,7 +34,7 @@ function refusal(error: DbError, operation: string): { ok: false; code: string }
 }
 
 function revalidateReviews() {
-  revalidatePath("/[locale]", "layout");
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
 }
 

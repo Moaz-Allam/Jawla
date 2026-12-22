@@ -1,6 +1,6 @@
 -- Spec 0014 security review fixes: an agency login holds at most 4 unused files in its folder, can
 -- never upload under a name a media row or logo uses, and deletes only unused files of its own.
--- Spec 0021: the same rules, now in api.reserve_media_upload and api.release_media_files. Plus the review's test gaps: a logo of the wrong type or
+-- Spec 0027: the same rules, now in api.reserve_media_upload and api.release_media_files. Plus the review's test gaps: a logo of the wrong type or
 -- size, and a disabled agency against media rows and the logo.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -35,7 +35,7 @@ update public.agencies set disabled_at = now(), disabled_reason = 'Test: disable
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000083b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 
--- Spec 0021: each upload is reserved first (api.reserve_media_upload), one per call.
+-- Spec 0027: each upload is reserved first (api.reserve_media_upload), one per call.
 select lives_ok(
   $$ select api.reserve_media_upload('agencies/a0000000-0000-4000-8000-000000000831/e0000000-0000-4000-8000-000000000001.jpg', 'image/jpeg', 3000) $$,
   'unused file 1 of 4'

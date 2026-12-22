@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireListingEditor } from "@/lib/auth/session";
@@ -23,7 +24,7 @@ import {
   updateMediaCaptionSchema,
 } from "./schemas";
 
-// Trip media actions (spec 0003 AC-5, upload flow; spec 0021: files live in Cloudflare R2).
+// Trip media actions (spec 0003 AC-5, upload flow; spec 0027: files live in Cloudflare R2).
 // prepareMediaUpload checks the limits, reserves a fresh server generated path in the caller's
 // session, and returns an upload signed for exactly that type and size; the browser PUTs the file
 // there; addTripMedia confirms the stored file, then inserts the row, whose guard checks the confirmed
@@ -38,6 +39,7 @@ function refusal(error: DbError, operation: string): { ok: false; code: string }
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
   revalidatePath("/portal", "layout");
 }

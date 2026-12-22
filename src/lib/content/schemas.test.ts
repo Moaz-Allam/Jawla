@@ -7,6 +7,7 @@ import {
   isHeroImagePath,
   prepareContentImageSchema,
   renameDestinationSchema,
+  setDestinationImageCreditSchema,
   setDestinationImageSchema,
   setHeroImageSchema,
 } from "./schemas";
@@ -153,6 +154,49 @@ describe("destination names", () => {
       expect(code(createDestinationSchema.safeParse({ name: "Siwa", nameAr, slug: "siwa" }))).toBe(
         "invalid_name_ar",
       );
+    }
+  });
+});
+
+describe("setDestinationImageCreditSchema (spec 0026)", () => {
+  const parse = (credit: string, creditUrl = "") =>
+    setDestinationImageCreditSchema.safeParse({ id: DESTINATION, credit, creditUrl });
+
+  it("keeps a credit and an https source link, trimmed", () => {
+    const result = parse(
+      "  Jane Doe, CC BY-SA 4.0 ",
+      " https://commons.wikimedia.org/wiki/File:A.jpg ",
+    );
+    expect(result.success && result.data).toEqual({
+      id: DESTINATION,
+      credit: "Jane Doe, CC BY-SA 4.0",
+      creditUrl: "https://commons.wikimedia.org/wiki/File:A.jpg",
+    });
+  });
+
+  it("clears both with blanks, and allows a credit without a link", () => {
+    expect(parse("", "").success && parse("", "").data).toMatchObject({
+      credit: null,
+      creditUrl: null,
+    });
+    expect(parse("Own photo").success).toBe(true);
+  });
+
+  it("refuses a long or multi line credit, and a link without a credit", () => {
+    expect(code(parse("a".repeat(161)))).toBe("invalid_image_credit");
+    expect(code(parse("Jane\nDoe"))).toBe("invalid_image_credit");
+    expect(code(parse("", "https://example.com/a"))).toBe("invalid_image_credit");
+  });
+
+  it("takes only https links with no spaces or markup", () => {
+    for (const url of [
+      "http://example.com/a",
+      "javascript:alert(1)",
+      "https://example.com/a b",
+      'https://example.com/"onmouseover',
+      `https://example.com/${"a".repeat(500)}`,
+    ]) {
+      expect(code(parse("Jane", url))).toBe("invalid_image_credit_url");
     }
   });
 });

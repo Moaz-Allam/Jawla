@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, createHmac } from "node:crypto";
 import { type R2Location, r2Location } from "./r2-location";
 
-// Cloudflare R2 door (rule 4; spec 0021): the one module that reads the R2 keys and signs requests
+// Cloudflare R2 door (rule 4; spec 0027): the one module that reads the R2 keys and signs requests
 // to R2's S3 compatible API. Requests are signed with AWS Signature Version 4 as query parameters (a
 // presigned URL), so a browser uploads one exact object without ever seeing a key, and the server
 // uses the same URLs for HEAD and DELETE. No SDK: node:crypto only.

@@ -83,7 +83,7 @@ describe("stripSensitiveParams", () => {
     expect(stripSensitiveParams("/booking?code=123456&x=1")).toBe("/booking?x=1");
   });
 
-  it("removes the signature and key id of a signed R2 address (spec 0021 security review)", () => {
+  it("removes the signature and key id of a signed R2 address (spec 0027 security review)", () => {
     const signed =
       "https://acct.r2.cloudflarestorage.com/leal-media/trips/t/p.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256" +
       "&X-Amz-Credential=AKID%2F20261212%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261212T000000Z" +

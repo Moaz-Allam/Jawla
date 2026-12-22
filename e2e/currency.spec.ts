@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { localSql } from "./support/db";
 import { freshAgencyLogin, seeded, signIn, expectPath } from "./support/staff";
-import { completeAndPublish, createDraft, overflowX } from "./support/trips";
+import {
+  addDeparture,
+  cairoDate,
+  completeAndPublish,
+  createDraft,
+  overflowX,
+} from "./support/trips";
 
 // Spec 0005 slice 06b (AC-20 to AC-25) at 390px: rates set by SQL (the hourly job is cloud only), a
 // trip at EGP 1,500, the header picker, "about USD 29" on the trip page and the card, the note and
@@ -114,7 +120,11 @@ test("a visitor picks USD and sees estimates under EGP prices and filters in USD
   expect(await overflowX(visitor)).toBe(0);
 
   // Rates older than 3 days hide every estimate (AC-23).
+  // The trip page is cached with the rates it was built with (owner 2026-12-17), so a staff change
+  // rebuilds it here; the hourly rebuild does the same in production, and the browser drops a rate
+  // past the limit even on a page built before (`display-currency.tsx`).
   localSql(`update public.fx_rates set source_updated_at = now() - interval '4 days';`);
+  await addDeparture(page, cairoDate(5), 4);
   await visitor.goto(`/en/trips/${slug}`);
   await expect(visitor.getByText(/about (USD|JPY)/)).toHaveCount(0);
   await visitor

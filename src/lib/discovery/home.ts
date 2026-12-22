@@ -1,8 +1,9 @@
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { localeTag } from "@/lib/trips/format";
-import { durationBucket, type ListingTrip, newestFirst } from "./listing";
+import { durationBucket, type ListingTrip, newestFirst, type PhotoCredit } from "./listing";
 import type { DurationBucket } from "./params";
+import type { DestinationRecord } from "./queries";
 
 // Home page rows and destination chips derived from the visible trips (spec 0005 AC-5, AC-10 to
 // AC-12). Orders are alphabetical or by publish time, never a ranking (rule 2).
@@ -26,6 +27,8 @@ export type DestinationSummary = {
   tripCount: number;
   /** The destination's own image, else the cover of its newest visible trip, else null. */
   imagePath: string | null;
+  /** Spec 0026: the own image's credit; null for a trip cover or an image without one. */
+  imageCredit: PhotoCredit | null;
 };
 
 /** AC-5, AC-11: destinations with at least one visible trip, alphabetical by name. */
@@ -42,6 +45,7 @@ export function destinationsWithTrips(trips: readonly ListingTrip[]): Destinatio
           nameAr: trip.destination.nameAr,
           tripCount: 1,
           imagePath: trip.destination.imagePath,
+          imageCredit: trip.destination.imagePath ? trip.destination.imageCredit : null,
         },
         newest: trip,
       });
@@ -56,6 +60,32 @@ export function destinationsWithTrips(trips: readonly ListingTrip[]): Destinatio
       imagePath: summary.imagePath ?? newest.cover?.path ?? null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
+}
+
+/**
+ * Owner 2026-12-22: the home page shows every destination, also one with no visible trip yet
+ * (its tile reads "No trips yet"). Destinations with trips come first, then the rest; each group
+ * alphabetical, never a ranking (rule 2). Counts and fallback photos come from `destinationsWithTrips`.
+ */
+export function homeDestinations(
+  destinations: readonly DestinationRecord[],
+  trips: readonly ListingTrip[],
+): DestinationSummary[] {
+  const withTrips = destinationsWithTrips(trips);
+  const listed = new Set(withTrips.map((summary) => summary.id));
+  const empty = destinations
+    .filter((destination) => !listed.has(destination.id))
+    .map((destination) => ({
+      id: destination.id,
+      slug: destination.slug,
+      name: destination.name,
+      nameAr: destination.nameAr,
+      tripCount: 0,
+      imagePath: destination.imagePath,
+      imageCredit: destination.imagePath ? destination.imageCredit : null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return [...withTrips, ...empty];
 }
 
 export function agencyDisplayName(

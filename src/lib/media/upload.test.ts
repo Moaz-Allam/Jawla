@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { putUpload } from "./upload";
 
-// Spec 0021 (slice review): the browser PUTs the file with exactly the headers the server signed,
+// Spec 0027 (slice review): the browser PUTs the file with exactly the headers the server signed,
 // and never sends cookies to the storage host.
 
 const ticket = {

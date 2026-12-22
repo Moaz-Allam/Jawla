@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressKey, clientHash, rawClientAddress } from "./client-address";
+import { addressKey, clientHash, isCloudflareAddress, rawClientAddress } from "./client-address";
 
 // Spec 0004 AC-12: the address behind Reserve Now limits, stored only as a keyed hash; IPv6 by its
 // first 64 bits.
@@ -18,6 +18,51 @@ describe("rawClientAddress", () => {
 
   it("is 127.0.0.1 locally, where neither header is set", () => {
     expect(rawClientAddress(headers({}))).toBe("127.0.0.1");
+  });
+
+  // Owner 2026-12-21: Cloudflare in front of the Node host.
+  it("uses CF-Connecting-IP when the connection comes from Cloudflare", () => {
+    expect(
+      rawClientAddress(headers({ "x-real-ip": "172.70.1.2", "cf-connecting-ip": "203.0.113.7" })),
+    ).toBe("203.0.113.7");
+    expect(
+      rawClientAddress(
+        headers({
+          "x-forwarded-for": "203.0.113.7, 2a06:98c1::5",
+          "cf-connecting-ip": "2001:db8:1:2::9",
+        }),
+      ),
+    ).toBe("2001:db8:1:2::9");
+  });
+
+  it("ignores CF-Connecting-IP sent straight to the origin", () => {
+    expect(
+      rawClientAddress(headers({ "x-real-ip": "198.51.100.1", "cf-connecting-ip": "203.0.113.7" })),
+    ).toBe("198.51.100.1");
+    expect(
+      rawClientAddress(
+        headers({ "x-forwarded-for": "104.16.0.1, 198.51.100.1", "cf-connecting-ip": "1.2.3.4" }),
+      ),
+    ).toBe("104.16.0.1");
+  });
+
+  it("falls back to the usual headers when CF-Connecting-IP is missing or not an address", () => {
+    expect(rawClientAddress(headers({ "x-real-ip": "172.70.1.2" }))).toBe("172.70.1.2");
+    expect(
+      rawClientAddress(headers({ "x-real-ip": "172.70.1.2", "cf-connecting-ip": "nonsense" })),
+    ).toBe("172.70.1.2");
+  });
+});
+
+describe("isCloudflareAddress", () => {
+  it("knows Cloudflare's edge ranges, IPv4, mapped IPv4, and IPv6", () => {
+    expect(isCloudflareAddress("104.16.0.1")).toBe(true);
+    expect(isCloudflareAddress("::ffff:162.158.10.1")).toBe(true);
+    expect(isCloudflareAddress("2606:4700:10::1")).toBe(true);
+    expect(isCloudflareAddress("203.0.113.7")).toBe(false);
+    expect(isCloudflareAddress("2001:db8::1")).toBe(false);
+    expect(isCloudflareAddress("not-an-ip")).toBe(false);
+    expect(isCloudflareAddress(undefined)).toBe(false);
   });
 });
 

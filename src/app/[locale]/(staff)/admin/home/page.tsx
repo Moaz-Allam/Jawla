@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ContentImageField } from "../content-image-field";
+import { CopyMediaButton } from "./copy-media-button";
 import { buttonClasses } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { requireStaffPage } from "@/lib/auth/session";
@@ -50,6 +51,14 @@ export default async function AdminHomePage() {
         <Link href="/admin/trips" className={buttonClasses("secondary")}>
           {t("openTrips")}
         </Link>
+      </section>
+
+      <section aria-labelledby="home-media" className={card}>
+        <h2 id="home-media" className={cardTitle}>
+          {t("copyMediaTitle")}
+        </h2>
+        <p className="mb-4 max-w-2xl text-small text-ink-muted">{t("copyMediaBody")}</p>
+        <CopyMediaButton />
       </section>
     </div>
   );

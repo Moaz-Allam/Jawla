@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isLocalHost, mediaBase, mediaImagesConfig } from "./image-config";
 
-// Spec 0003 AC-17: resizing accepts only files under the media address. Spec 0021: that is R2's
+// Spec 0003 AC-17: resizing accepts only files under the media address. Spec 0027: that is R2's
 // public address in deployments, and local Supabase's media bucket (the stand-in) in development and
 // end to end runs; a build without either succeeds.
 

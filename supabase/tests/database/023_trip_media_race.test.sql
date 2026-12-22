@@ -1,4 +1,4 @@
--- Spec 0003 AC-5: two uploads racing for a trip's twelfth photo slot leave exactly 12 photos. The
+-- Spec 0003 AC-5: two uploads racing for a trip's last photo slot (fifteenth) leave exactly 15 photos. The
 -- media guard locks the trip row before counting, so the second upload waits for the first and then
 -- sees the limit.
 --
@@ -28,7 +28,7 @@ insert into race_sql values
   ('cleanup', $$
     begin;
     set local session_replication_role = replica;
-    delete from storage.objects where bucket_id = 'media' and name like 'trips/c0000000-0000-4000-8000-0000000ace01/%';
+    delete from private.media_objects where name like 'trips/c0000000-0000-4000-8000-0000000ace01/%';
     delete from public.trip_media where trip_id = 'c0000000-0000-4000-8000-0000000ace01';
     delete from public.trips where id = 'c0000000-0000-4000-8000-0000000ace01';
     delete from public.agencies where id = 'a0000000-0000-4000-8000-0000000ace01';
@@ -41,14 +41,14 @@ insert into race_sql values
     insert into public.trips (id, agency_id, destination_id, slug, title)
       select 'c0000000-0000-4000-8000-0000000ace01', 'a0000000-0000-4000-8000-0000000ace01', d.id, 'race-trip', 'Race trip'
       from public.destinations d where d.slug = 'dahab';
-    insert into storage.objects (bucket_id, name, metadata)
-      select 'media', format('trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
-        '{"mimetype": "image/jpeg", "size": 1000}'
-      from generate_series(1, 13) n;
+    insert into private.media_objects (name, content_type, byte_size, confirmed_at)
+      select format('trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
+        'image/jpeg', 1000, now()
+      from generate_series(1, 16) n;
     insert into public.trip_media (trip_id, kind, storage_path, width, height, position, byte_size)
       select 'c0000000-0000-4000-8000-0000000ace01', 'photo',
         format('trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')), 800, 600, n - 1, 1000
-      from generate_series(1, 11) n;
+      from generate_series(1, 14) n;
     commit;
   $$);
 
@@ -58,11 +58,11 @@ select extensions.dblink_exec('setup', (select body from race_sql where name = '
 select is(
   (select n from extensions.dblink('setup',
      $$ select count(*)::int from public.trip_media where trip_id = 'c0000000-0000-4000-8000-0000000ace01' $$) as t(n int)),
-  11,
-  'the trip starts with 11 photos'
+  14,
+  'the trip starts with 14 photos'
 );
 
--- First upload: holds the trip row lock, as the guard does, and adds the twelfth photo.
+-- First upload: holds the trip row lock, as the guard does, and adds the fifteenth photo.
 select extensions.dblink_exec('holder', 'begin');
 select * from extensions.dblink('holder',
   $$ select 1 from public.trips where id = 'c0000000-0000-4000-8000-0000000ace01' for update $$) as t(locked int);
@@ -70,7 +70,7 @@ select extensions.dblink_exec('holder', $$
   set local session_replication_role = replica;
   insert into public.trip_media (trip_id, kind, storage_path, width, height, position, byte_size)
   values ('c0000000-0000-4000-8000-0000000ace01', 'photo',
-          'trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-000000000012.jpg', 800, 600, 11, 1000);
+          'trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-000000000015.jpg', 800, 600, 14, 1000);
   set local session_replication_role = origin;
 $$);
 
@@ -78,7 +78,7 @@ $$);
 select extensions.dblink_send_query('racer', $$
   insert into public.trip_media (trip_id, kind, storage_path, width, height)
   values ('c0000000-0000-4000-8000-0000000ace01', 'photo',
-          'trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-000000000013.jpg', 800, 600)
+          'trips/c0000000-0000-4000-8000-0000000ace01/e0000000-0000-4000-8000-000000000016.jpg', 800, 600)
 $$);
 -- Wait (up to 5 s) until the second upload is blocked on a lock, rather than a fixed sleep.
 create temporary table race_wait (blocked boolean);
@@ -92,7 +92,7 @@ begin
     select exists (
       select 1 from pg_stat_activity
       where wait_event_type = 'Lock' and pid <> pg_backend_pid()
-        and query like '%e0000000-0000-4000-8000-000000000013.jpg%'
+        and query like '%e0000000-0000-4000-8000-000000000016.jpg%'
     ) into waiting;
     tries := tries + 1;
   end loop;
@@ -117,8 +117,8 @@ select * from extensions.dblink_get_result('racer', false) as t(status text);
 select is(
   (select n from extensions.dblink('setup',
      $$ select count(*)::int from public.trip_media where trip_id = 'c0000000-0000-4000-8000-0000000ace01' and kind = 'photo' $$) as t(n int)),
-  12,
-  'exactly 12 photos remain'
+  15,
+  'exactly 15 photos remain'
 );
 
 select extensions.dblink_exec('setup', (select body from race_sql where name = 'cleanup'));

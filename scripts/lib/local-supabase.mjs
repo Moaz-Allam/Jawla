@@ -20,7 +20,7 @@ export function readLocalSupabase() {
     url: pick("API_URL"),
     publishableKey: pick("PUBLISHABLE_KEY", "ANON_KEY"),
     secretKey: pick("SECRET_KEY", "SERVICE_ROLE_KEY"),
-    // Spec 0021: local Supabase Storage's S3 endpoint stands in for Cloudflare R2.
+    // Spec 0027: local Supabase Storage's S3 endpoint stands in for Cloudflare R2.
     s3Url: pick("STORAGE_S3_URL"),
     s3AccessKeyId: pick("S3_PROTOCOL_ACCESS_KEY_ID"),
     s3SecretAccessKey: pick("S3_PROTOCOL_ACCESS_KEY_SECRET"),
@@ -40,7 +40,7 @@ export function readLocalSupabase() {
 }
 
 /**
- * Spec 0021: the media storage settings for a local run. The app signs uploads for local Supabase
+ * Spec 0027: the media storage settings for a local run. The app signs uploads for local Supabase
  * Storage's S3 endpoint (the `media` bucket) exactly as it does for Cloudflare R2, and serves the
  * files from the bucket's public path.
  */

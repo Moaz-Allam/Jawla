@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { EmptyState } from "@/components/discovery/listing-view";
 import { DisplayHeading, Eyebrow } from "@/components/public/display-heading";
+import { PhotoCredit } from "@/components/public/photo-credit";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { CtaBand, PageHero } from "@/components/public/story-sections";
@@ -33,7 +33,6 @@ const SECTION = "mx-auto w-full max-w-page px-4 lg:px-8";
 const TINTS = ["bg-butter", "bg-peach", "bg-blush", "bg-sky"] as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  await connection();
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: "destinations" });
@@ -50,7 +49,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function DestinationsPage({ params }: Props) {
-  await connection();
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
@@ -62,8 +60,8 @@ export default async function DestinationsPage({ params }: Props) {
   const destinations = destinationsWithTrips(trips);
   const numbers = homeNumbers(trips);
   const lengths = tripLengthCounts(trips);
-  const firstImage = destinations.find((d) => d.imagePath)?.imagePath;
-  const heroSrc = firstImage ? mediaUrl(firstImage) : standIn.hero;
+  const first = destinations.find((d) => d.imagePath);
+  const heroSrc = first?.imagePath ? mediaUrl(first.imagePath) : standIn.hero;
   const stats = [
     { label: tHome("design.numberPills.destinations"), value: numbers.destinations },
     { label: tHome("design.numberPills.agencies"), value: numbers.agencies },
@@ -78,6 +76,7 @@ export default async function DestinationsPage({ params }: Props) {
           id="destinations-title"
           eyebrow={t("eyebrow")}
           imageSrc={heroSrc}
+          credit={first?.imageCredit}
           intro={t("intro")}
           parts={{
             before: t("title.before"),
@@ -111,6 +110,10 @@ export default async function DestinationsPage({ params }: Props) {
                       fill
                       sizes="(min-width: 1200px) 380px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw"
                       className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                    />
+                    <PhotoCredit
+                      credit={destination.imageCredit}
+                      className="absolute end-3 top-3"
                     />
                     <span className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-3 rounded-pill bg-surface py-2 ps-5 pe-2">
                       <span className="flex flex-col">

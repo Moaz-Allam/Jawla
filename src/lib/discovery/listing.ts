@@ -1,4 +1,5 @@
 import type { DurationBucket, ListingState, SortKey } from "./params";
+import { matchesWords } from "./search-text";
 
 // The listing as pure functions over the visible trips (spec 0005, decision: one anonymous read,
 // filtered in TypeScript). Row level security already decided which trips are in the array; nothing
@@ -12,7 +13,13 @@ export type ListingTrip = {
   titleAr: string | null;
   summary: string | null;
   summaryAr: string | null;
+  /**
+   * The price the card shows, filters, and sorts on: since spec 0024 the lowest open date's adult
+   * price (dates may have their own), else the trip's.
+   */
   pricePiasters: number;
+  /** Spec 0024: open dates' prices differ, so the card reads "From". */
+  priceFrom?: boolean;
   childPricePiasters: number | null;
   durationHours: number | null;
   durationDays: number | null;
@@ -40,9 +47,19 @@ export type ListingTrip = {
     /** Spec 0018 AC-12: the optional Arabic name (`destinationName`). */
     nameAr: string | null;
     imagePath: string | null;
+    /** Spec 0026: the credit for the destination's own image, null when it has none. */
+    imageCredit: PhotoCredit | null;
   };
   cover: { path: string; caption: string | null } | null;
 };
+
+/** Spec 0026: a photo's credit line (plain text) and an optional https link to its source page. */
+export type PhotoCredit = { text: string; url: string | null };
+
+/** Spec 0026: the credit columns of a destination row, or null when no credit is set. */
+export function photoCredit(text: string | null, url: string | null): PhotoCredit | null {
+  return text ? { text, url } : null;
+}
 
 /** Inclusive price bounds in piasters; null means open on that side. */
 export type PiasterBounds = { min: number | null; max: number | null };
@@ -67,17 +84,24 @@ export function durationBucket(
   return trip.durationDays !== null ? "multi" : null;
 }
 
-/** AC-4: every word appears in at least one of title, summary, destination, agency (either name). */
+/**
+ * AC-4: every word appears in at least one of title, summary, destination, agency, in English or
+ * Arabic (owner 2026-12-21: the Arabic title, summary, and destination name count too), folded.
+ */
 export function matchesSearch(trip: ListingTrip, words: readonly string[]): boolean {
-  if (words.length === 0) return true;
-  const fields = [
-    trip.title,
-    trip.summary ?? "",
-    trip.destination.name,
-    trip.agency.name,
-    trip.agency.nameAr ?? "",
-  ].map((field) => field.toLowerCase());
-  return words.every((word) => fields.some((field) => field.includes(word)));
+  return matchesWords(
+    [
+      trip.title,
+      trip.titleAr,
+      trip.summary,
+      trip.summaryAr,
+      trip.destination.name,
+      trip.destination.nameAr,
+      trip.agency.name,
+      trip.agency.nameAr,
+    ],
+    words,
+  );
 }
 
 export function filterTrips(

@@ -1,7 +1,7 @@
 # 0020. Sign in from the confirmation email, and "Explore destinations" with no trips
 
 **Date**: 2026-12-10
-**Status**: In Progress (owner request and decisions 2026-12-10)
+**Status**: Accepted (merged 2026-12-10, PR #43; owner request and decisions 2026-12-10)
 **Branch**: `feat/sign-in-from-confirmation-email`
 
 ## Summary
@@ -113,10 +113,11 @@ fresh token only when the button is pressed, and the server spends it at once.
 
 - Signing in on the confirmation page itself, or before paying.
 - The older spec 0012 link page (`/bookings/sign-in`, 10 minutes) has the same login CSRF gap
-  without naming the email (Supabase's token cannot be read before it is spent): owner's call with
-  Q28.
+  without naming the email (Supabase's token cannot be read before it is spent): closed by
+  [spec 0021](0021-sign-in-email-code-only.md), which removes that link (owner 2026-12-11).
 - A notice email after each sign in from the confirmation email (a forwarded email used within the
-  hour, before its owner, gives a lasting session): owner's call.
+  hour, before its owner, gives a lasting session): not built (owner 2026-12-11, spec 0021
+  decision 2; Settings has "Sign out everywhere").
 
 ## Tests
 

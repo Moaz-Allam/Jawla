@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin } from "@/lib/auth/session";
@@ -16,6 +17,7 @@ import {
   createDestinationSchema,
   prepareContentImageSchema,
   renameDestinationSchema,
+  setDestinationImageCreditSchema,
   setDestinationImageSchema,
   setHeroImageSchema,
 } from "./schemas";
@@ -24,7 +26,7 @@ import {
 // home hero image. Each runs requireAdmin first, writes with the admin's own session (RLS, guards,
 // and the audit log apply), and returns expected refusals as codes. Images upload straight from the
 // browser to Cloudflare R2 with an upload signed here for a path reserved in the admin's session
-// (spec 0021); the file is confirmed in storage before the path is saved, and the guard checks it.
+// (spec 0027); the file is confirmed in storage before the path is saved, and the guard checks it.
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -38,6 +40,7 @@ function field(formData: FormData, name: string): string {
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
 }
 
@@ -66,7 +69,7 @@ export async function prepareContentImageUpload(
     path = `destinations/${data.id}/${name}.jpg`;
   }
 
-  // Spec 0021 security review: replaced or abandoned images are held 30 minutes, then swept here.
+  // Spec 0027 security review: replaced or abandoned images are held 30 minutes, then swept here.
   await removeStaleUploads(guard.supabase);
   const reserved = await reserveUploads(
     guard.supabase,
@@ -180,6 +183,38 @@ export async function setDestinationImage(input: unknown): Promise<ActionResult>
   if (current.image_path && current.image_path !== path) {
     await removeFiles(guard.supabase, [current.image_path], "setDestinationImage");
   }
+  revalidateAdmin();
+  return ok(undefined);
+}
+
+/**
+ * Spec 0026: sets or clears the credit of a destination's photo. Refused without a photo (the
+ * guard would drop it anyway); the audit log records the change.
+ */
+export async function setDestinationImageCredit(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = setDestinationImageCreditSchema.safeParse({
+    id: field(formData, "id"),
+    credit: field(formData, "credit"),
+    creditUrl: field(formData, "creditUrl"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  const { id, credit, creditUrl } = parsed.data;
+
+  const { data, error } = await guard.supabase
+    .from("destinations")
+    .update({ image_credit: credit, image_credit_url: creditUrl })
+    .eq("id", id)
+    .not("image_path", "is", null)
+    .select("id");
+  if (error) return refusal(error, "setDestinationImageCredit");
+  if (data.length === 0) return fail("not_found");
+
   revalidateAdmin();
   return ok(undefined);
 }

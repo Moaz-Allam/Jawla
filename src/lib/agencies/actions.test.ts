@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Spec 0006 AC-7, AC-8: the profile form never writes refused text; a refused logo or media save
-// hands its uploads back for removal (spec 0021: the database releases only files nothing uses,
+// hands its uploads back for removal (spec 0027: the database releases only files nothing uses,
 // pgTAP 177); a replaced logo's old file is removed after the new path is saved; limits are checked
 // before a path is reserved; a saved upload is confirmed in storage first.
 
@@ -19,7 +19,7 @@ const state = {
   insertError: null as { code: string; message: string } | null,
 };
 const updates = vi.fn<(table: string, values: Row) => void>();
-// Spec 0021: the storage door. reserveUploads signs one ticket per file it is given.
+// Spec 0027: the storage door. reserveUploads signs one ticket per file it is given.
 const removed = vi.fn<(paths: string[]) => void>();
 const confirmed = vi.fn<(paths: string[]) => void>();
 const reserved =
@@ -187,7 +187,7 @@ describe("logo uploads (AC-7)", () => {
     expect(reserved).toHaveBeenCalledWith([
       { path: png.ok ? png.data.path : "", contentType: "image/png", byteSize: 4000 },
     ]);
-    // Spec 0021 security review: an admin sweeps too; the database takes only rows past the
+    // Spec 0027 security review: an admin sweeps too; the database takes only rows past the
     // 30 minute hold, so the agency's own pending uploads stay.
     expect(staleRemoved).toHaveBeenCalledOnce();
     const webp = await prepareAgencyLogoUpload({
@@ -269,7 +269,7 @@ describe("setAgencyLogo cleanup (AC-7)", () => {
 
 describe("agency media (AC-8)", () => {
   it("checks the limit before reserving a path, with a poster for videos", async () => {
-    state.mediaCount = 12;
+    state.mediaCount = 25;
     await expect(
       prepareAgencyMediaUpload({
         agencyId: AGENCY,
@@ -279,7 +279,18 @@ describe("agency media (AC-8)", () => {
       }),
     ).resolves.toEqual({ ok: false, code: "media_limit" });
     expect(reserved).not.toHaveBeenCalled();
-    state.mediaCount = 1;
+    state.mediaCount = 5;
+    await expect(
+      prepareAgencyMediaUpload({
+        agencyId: AGENCY,
+        kind: "video",
+        contentType: "video/mp4",
+        byteSize: 1000,
+        posterBytes: 300,
+      }),
+    ).resolves.toEqual({ ok: false, code: "media_limit" });
+    expect(reserved).not.toHaveBeenCalled();
+    state.mediaCount = 4;
     const video = await prepareAgencyMediaUpload({
       agencyId: AGENCY,
       kind: "video",

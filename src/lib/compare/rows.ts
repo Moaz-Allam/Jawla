@@ -1,11 +1,13 @@
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
+import { pricedAsCheapestDate } from "@/lib/departures/prices";
 import type { PublicDeparture } from "@/lib/departures/queries";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { type ContentLang, destinationName, tripText } from "@/lib/discovery/localized";
 import { formatRating } from "@/lib/reviews/format";
 import type { Rating } from "@/lib/reviews/queries";
+import { ADULT_AGE, audienceList } from "@/lib/trips/audience";
 import { galleryOrder, groupItinerary, inclusionsWith } from "@/lib/trips/content";
 import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
 import { durationMessage, formatNumber } from "@/lib/trips/format";
@@ -39,6 +41,12 @@ export type CompareTrip = {
   itinerary: ItineraryStep[];
   extra_costs: ExtraCost[];
   pickup_area: string | null;
+  /** Owner 2026-12-21 (migration `trip_transport_and_audience`). */
+  departure_location: string | null;
+  transport_to_destination: string | null;
+  transport_at_destination: string | null;
+  audience: string[];
+  min_age: number | null;
   agency: { slug: string; name: string; name_ar: string | null };
   destination: { slug: string; name: string; name_ar: string | null };
   media: {
@@ -188,9 +196,13 @@ export function buildCompareRows(
       id: "price",
       label: t("compare.rows.price"),
       cells: trips.map((trip, index) => {
-        const view = priceView(trip, locale);
+        // Spec 0024 AC-8: the card's price, the lowest open date's ("From" when dates differ).
+        const result = dates[index];
+        const priced = pricedAsCheapestDate(trip, result && !result.failed ? result.rows : []);
+        const view = priceView(priced.trip, locale);
         if (!view.price) return text(t("trip.price.missing"));
-        const lines: CompareLine[] = [{ text: `${view.price} ${t(`trip.${view.perUnitKey}`)}` }];
+        const shown = priced.from ? `${t("trip.price.from")} ${view.price}` : view.price;
+        const lines: CompareLine[] = [{ text: `${shown} ${t(`trip.${view.perUnitKey}`)}` }];
         const estimate = estimates[index];
         if (estimate) lines.push({ text: estimate });
         if (view.child) lines.push({ text: t("trip.price.childLine", view.child) });
@@ -230,9 +242,43 @@ export function buildCompareRows(
       }),
     },
     {
+      id: "departure",
+      label: t("compare.rows.departure"),
+      cells: trips.map((trip) =>
+        trip.departure_location ? text(trip.departure_location, true) : notStated(),
+      ),
+    },
+    {
       id: "transport",
       label: t("compare.rows.transport"),
-      cells: trips.map((trip) => inclusionText(trip.incl_transport, t)),
+      // Owner 2026-12-21: the inclusion, then the agency's own words on getting there and around,
+      // each under the trip page's label.
+      cells: trips.map((trip) => {
+        const inclusion = inclusionText(trip.incl_transport, t);
+        const extra: CompareLine[] = [];
+        if (trip.transport_to_destination) {
+          extra.push(
+            {
+              text: trip.departure_location
+                ? t("trip.pickup.transportFrom", { place: trip.departure_location })
+                : t("trip.pickup.transportTo"),
+            },
+            { text: trip.transport_to_destination, content: true },
+          );
+        }
+        if (trip.transport_at_destination) {
+          extra.push(
+            {
+              text: t("trip.pickup.transportAt", {
+                place: destinationName(trip.destination, locale).text,
+              }),
+            },
+            { text: trip.transport_at_destination, content: true },
+          );
+        }
+        if (extra.length === 0 || inclusion.type !== "lines") return inclusion;
+        return { type: "lines", lines: [...inclusion.lines, ...extra] };
+      }),
     },
     {
       id: "meals",
@@ -250,7 +296,10 @@ export function buildCompareRows(
       cells: trips.map((trip) => {
         const groups = groupItinerary(trip.itinerary);
         const titles = [...groups.undated, ...groups.days.flatMap((day) => day.steps)]
-          .map((step) => step.title)
+          // Spec 0025 AC-3: an optional activity says so.
+          .map((step) =>
+            step.optional ? `${step.title} (${t("trip.itinerary.optionalShort")})` : step.title,
+          )
           .slice(0, platform.compareActivitiesShown);
         if (titles.length === 0) return notStated();
         return { type: "lines", lines: titles.map((title) => ({ text: title, content: true })) };
@@ -260,6 +309,25 @@ export function buildCompareRows(
       id: "pickup",
       label: t("compare.rows.pickup"),
       cells: trips.map((trip) => (trip.pickup_area ? text(trip.pickup_area, true) : notStated())),
+    },
+    {
+      id: "audience",
+      label: t("compare.rows.audience"),
+      // Owner 2026-12-21: who the agency says the trip suits and its minimum age, as on the trip page.
+      cells: trips.map((trip) => {
+        const lines: CompareLine[] = audienceList(trip.audience).map((value) => ({
+          text: t(`trip.audience.${value}`),
+        }));
+        if (trip.min_age !== null) {
+          lines.push({
+            text:
+              trip.min_age >= ADULT_AGE
+                ? t("trip.audience.adultsOnly", { age: trip.min_age })
+                : t("trip.audience.minAge", { age: trip.min_age }),
+          });
+        }
+        return lines.length === 0 ? notStated() : { type: "lines", lines };
+      }),
     },
     {
       id: "inclusions",

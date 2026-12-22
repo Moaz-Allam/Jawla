@@ -11,7 +11,9 @@ import type { AppLocale } from "@/i18n/routing";
 import { startCheckout } from "@/lib/bookings/actions";
 import { type ReserveError, reserveErrorMessage } from "@/lib/bookings/messages";
 import { bookingTotal, childUnitPiasters } from "@/lib/bookings/pricing";
+import { cheapestOpenDate, openPriceRange, openPricesDiffer } from "@/lib/departures/prices";
 import { DATES_SHOWN_FIRST } from "@/lib/departures/booking-bar";
+import { readPickerChoice, savePickerChoice } from "@/lib/departures/picker-memory";
 import { maxTravelers, seatState } from "@/lib/departures/seats";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { anonymousId, track } from "@/lib/observability/analytics";
@@ -26,7 +28,14 @@ import { platform } from "@/config/platform";
 // The total is display only (rule 2). Times are always Egypt (Cairo) time. Reserve Now runs the
 // Turnstile check, the server makes the hold, and the browser opens the checkout page.
 
-export type PickerDeparture = { id: string; departsAt: string; available: number };
+/** Spec 0024: each date carries the prices it sells at (its own, else the trip's), in piasters. */
+export type PickerDeparture = {
+  id: string;
+  departsAt: string;
+  available: number;
+  adultPiasters: number;
+  childPiasters: number;
+};
 
 /** What the booking widget's sticky bar shows (spec 0013 round 4, AC-14). Display only. */
 export type PickerSummary = {
@@ -42,6 +51,9 @@ type Props = {
   adultPiasters: number | null;
   childPiasters: number | null;
   childMaxAge: number | null;
+  /** Owner 2026-12-21: the trip's minimum age; without any child age the children row is gone. */
+  minAge?: number | null;
+  childrenAllowed?: boolean;
   /** Mandatory fees paid on site: English label and the formatted amount with its unit. */
   fees: { label: string; amount: string }[];
   /** False in the admin preview: no fetching, the numbers stay as rendered. */
@@ -64,6 +76,8 @@ export function DeparturePicker({
   adultPiasters,
   childPiasters,
   childMaxAge,
+  minAge = null,
+  childrenAllowed = true,
   fees,
   live,
   checkout,
@@ -102,7 +116,11 @@ export function DeparturePicker({
     }
   }, [live, tripId]);
 
+  // The trip page is cached (owner 2026-12-17), so the dates it carries may be up to an hour old:
+  // read live seats once on open, so a date that sold out since says so (spec 0004 AC-7).
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set after the fetch answers, from outside React (the seats API)
+    void refresh();
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
@@ -113,20 +131,56 @@ export function DeparturePicker({
     };
   }, [refresh]);
 
+  // Owner 2026-12-21: the date and travelers chosen before a language switch or a reload come back
+  // (this tab only). Read after the first render so the server's page and the browser's match.
+  const restored = useRef(!live);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const choice = readPickerChoice(tripId);
+    if (!choice) return;
+    const index = initialDepartures.findIndex((departure) => departure.id === choice.departureId);
+    /* eslint-disable react-hooks/set-state-in-effect -- a one time restore from sessionStorage, which the server render cannot read */
+    if (index >= 0) {
+      setSelectedId(choice.departureId);
+      if (index >= DATES_SHOWN_FIRST) setShowAll(true);
+    }
+    setAdults(choice.adults);
+    setChildren(childrenAllowed ? choice.children : 0);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [tripId, initialDepartures, childrenAllowed]);
+
+  useEffect(() => {
+    if (!restored.current || !live) return;
+    savePickerChoice(tripId, { departureId: selectedId, adults, children });
+  }, [live, tripId, selectedId, adults, children]);
+
   const selected = departures.find((departure) => departure.id === selectedId) ?? null;
   // The chosen date vanished or sold out after a refresh.
   const selectionGone =
     selectedId !== null && (selected === null || seatState(selected.available).kind === "sold_out");
   const active = selectionGone ? null : selected;
 
+  // Spec 0024 AC-6: the chosen date's prices; before a choice, the lowest open date's (the "From"
+  // price), else the trip's.
+  const priced = active ?? cheapestOpenDate(departures);
+  const unit =
+    priced !== null
+      ? { adultPiasters: priced.adultPiasters, childPiasters: priced.childPiasters }
+      : adultPiasters === null
+        ? null
+        : { adultPiasters, childPiasters };
+  // A total before a date is chosen reads "From" while open dates' prices differ.
+  const fromPrice = active === null && openPricesDiffer(departures);
+  // Each date chip shows its adult price while open dates' adult prices differ (AC-6).
+  const openRange = openPriceRange(departures);
+  const datePrices = openRange !== null && openRange.min !== openRange.max;
+
   const travelers = adults + children;
   const limit = active ? maxTravelers(active.available) : platform.maxTravelersPerBooking;
   const atLimit = travelers >= limit;
   const overLimit = travelers > limit;
-  const totalPiasters =
-    adultPiasters === null
-      ? null
-      : bookingTotal(adults, children, { adultPiasters, childPiasters });
+  const totalPiasters = unit === null ? null : bookingTotal(adults, children, unit);
 
   useEffect(() => {
     onSummary?.({ departure: active, travelers, totalPiasters });
@@ -199,16 +253,17 @@ export function DeparturePicker({
   const childrenLabel = t("children");
   // Owner (2026-12-10, third round): no price block in the booking card, so each travelers row
   // carries its price per person (rule 2: the child price stays visible), after its age range.
-  const each = (piasters: number) => t("priceEach", { price: formatEgp(piasters, locale) });
+  const each = (piasters: number) =>
+    t(fromPrice ? "priceEachFrom" : "priceEach", { price: formatEgp(piasters, locale) });
   const hintOf = (age: string | undefined, piasters: number | null) =>
     [age, piasters === null ? undefined : each(piasters)].filter(Boolean).join(" · ") || undefined;
   const adultHint = hintOf(
     childMaxAge !== null ? t("adultsHint", { age: childMaxAge + 1 }) : undefined,
-    adultPiasters,
+    unit?.adultPiasters ?? null,
   );
   const childHint = hintOf(
     childMaxAge !== null ? t("childrenHint", { age: childMaxAge }) : undefined,
-    adultPiasters === null ? null : childUnitPiasters({ adultPiasters, childPiasters }),
+    unit === null ? null : childUnitPiasters(unit),
   );
 
   const shown = showAll ? departures : departures.slice(0, DATES_SHOWN_FIRST);
@@ -249,6 +304,12 @@ export function DeparturePicker({
                       {formatDepartureTime(departure.departsAt, locale)}
                     </span>
                   </time>
+                  {/* Spec 0024 AC-6: each date's price while dates' prices differ. */}
+                  {datePrices && (
+                    <span className="text-small font-semibold" dir="ltr">
+                      {formatEgp(departure.adultPiasters, locale)}
+                    </span>
+                  )}
                   {/* Spec 0019 AC-5 (owner 2026-12-10): never a seat count; a full date says so. */}
                   {state.kind === "sold_out" && (
                     <span className="text-small text-ink-muted">{t("soldOut")}</span>
@@ -288,18 +349,26 @@ export function DeparturePicker({
           increaseLabel={t("more", { type: adultsLabel })}
           onChange={(value) => change(setAdults, value)}
         />
-        <Stepper
-          id="children"
-          label={childrenLabel}
-          hint={childHint}
-          value={children}
-          locale={locale}
-          canDecrease={children > 0}
-          canIncrease={!atLimit}
-          decreaseLabel={t("fewer", { type: childrenLabel })}
-          increaseLabel={t("more", { type: childrenLabel })}
-          onChange={(value) => change(setChildren, value)}
-        />
+        {childrenAllowed ? (
+          <Stepper
+            id="children"
+            label={childrenLabel}
+            hint={childHint}
+            value={children}
+            locale={locale}
+            canDecrease={children > 0}
+            canIncrease={!atLimit}
+            decreaseLabel={t("fewer", { type: childrenLabel })}
+            increaseLabel={t("more", { type: childrenLabel })}
+            onChange={(value) => change(setChildren, value)}
+          />
+        ) : (
+          minAge !== null && (
+            <p className="text-small text-ink-muted">
+              {t("childrenNotAllowed", { age: formatNumber(minAge, locale) })}
+            </p>
+          )
+        )}
         {atLimit && (
           <p
             role="status"
@@ -335,7 +404,9 @@ export function DeparturePicker({
           <div className="flex min-w-0 flex-col" aria-live="polite">
             {totalPiasters !== null && (
               <>
-                <span className="text-small text-ink-muted">{t("total")}</span>
+                <span className="text-small text-ink-muted">
+                  {t(fromPrice ? "totalFrom" : "total")}
+                </span>
                 <span
                   className="font-display text-h3 font-semibold tracking-display text-ink"
                   dir="ltr"
@@ -382,7 +453,10 @@ export function DeparturePicker({
               ? t("pickDate")
               : token === "" && !pending
                 ? t("checkingBrowser")
-                : t("holdHint", { minutes: formatNumber(platform.holdTtlMinutes, locale) })}
+                : t("holdHint", {
+                    count: platform.holdTtlMinutes,
+                    minutes: formatNumber(platform.holdTtlMinutes, locale),
+                  })}
         </p>
       </div>
     </div>

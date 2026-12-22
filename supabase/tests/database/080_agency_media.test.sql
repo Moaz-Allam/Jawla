@@ -24,14 +24,14 @@ insert into public.staff_members (user_id, role, agency_id, email, display_name,
   ('00000000-0000-4000-8000-0000000080b1', 'agency', 'a0000000-0000-4000-8000-000000000801', 'agency.media@test.local', 'Agency Media', false);
 
 -- Files "uploaded" to the bucket (the Storage API writes these rows).
--- Agency 801: photos 1 to 13 (size 1000 + n), wrong files, four videos (the fourth without a poster
+-- Agency 801: photos 1 to 26 (size 1000 + n), wrong files, seven videos (b4 without a poster
 -- file), a file with a logo name, and a logo.
 insert into private.media_objects (name, content_type, byte_size, confirmed_at)
 select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
 from (
   select 'media', format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')),
     format('{"mimetype": "image/jpeg", "size": %s}', 1000 + n)::jsonb
-  from generate_series(1, 13) n
+  from generate_series(1, 26) n
 ) as f(bucket_id, name, metadata);
 insert into private.media_objects (name, content_type, byte_size, confirmed_at)
 select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size')::bigint, now()
@@ -48,7 +48,7 @@ select f.name, f.metadata::jsonb ->> 'mimetype', (f.metadata::jsonb ->> 'size'):
 from (
   select 'media', format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b%s%s', n, suffix),
     format('{"mimetype": "%s", "size": %s}', mime, size)::jsonb
-  from generate_series(1, 3) n,
+  from (values (1), (2), (3), (5), (6), (7)) as s(n),
     (values ('.mp4', 'video/mp4', 900000), ('-poster.jpg', 'image/jpeg', 900)) as v(suffix, mime, size)
 ) as f(bucket_id, name, metadata);
 -- One photo each for agencies 802 and 803.
@@ -266,25 +266,26 @@ select throws_ok(
   '23514', null, 'positions stay small (at most 1000)'
 );
 
--- limits (AC-8): fill agency 801 to 12 photos and 2 videos
+-- limits (AC-8; 25 photos and 5 videos, owner 2026-12-12): fill agency 801 to the limits
 insert into public.agency_media (agency_id, kind, storage_path, width, height)
 select 'a0000000-0000-4000-8000-000000000801', 'photo',
   format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-%s.jpg', lpad(n::text, 12, '0')), 800, 600
-from generate_series(3, 12) n;
-insert into public.agency_media (agency_id, kind, storage_path, poster_path, width, height) values
-  ('a0000000-0000-4000-8000-000000000801', 'video',
-   'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b2.mp4',
-   'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b2-poster.jpg', 1280, 720);
+from generate_series(3, 25) n;
+insert into public.agency_media (agency_id, kind, storage_path, poster_path, width, height)
+select 'a0000000-0000-4000-8000-000000000801', 'video',
+  format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b%s.mp4', n),
+  format('agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b%s-poster.jpg', n), 1280, 720
+from (values (2), (3), (5), (6)) as s(n);
 select throws_ok(
   $$ insert into public.agency_media (agency_id, kind, storage_path, width, height)
-     values ('a0000000-0000-4000-8000-000000000801', 'photo', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-000000000013.jpg', 800, 600) $$,
-  'P0001', 'media_limit', 'an agency holds at most 12 photos'
+     values ('a0000000-0000-4000-8000-000000000801', 'photo', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-000000000026.jpg', 800, 600) $$,
+  'P0001', 'media_limit', 'an agency holds at most 25 photos'
 );
 select throws_ok(
   $$ insert into public.agency_media (agency_id, kind, storage_path, poster_path, width, height)
-     values ('a0000000-0000-4000-8000-000000000801', 'video', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b3.mp4',
-             'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b3-poster.jpg', 1280, 720) $$,
-  'P0001', 'media_limit', 'an agency holds at most 2 videos'
+     values ('a0000000-0000-4000-8000-000000000801', 'video', 'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b7.mp4',
+             'agencies/a0000000-0000-4000-8000-000000000801/e0000000-0000-4000-8000-0000000000b7-poster.jpg', 1280, 720) $$,
+  'P0001', 'media_limit', 'an agency holds at most 5 videos'
 );
 select lives_ok(
   $$ insert into public.agency_media (id, agency_id, kind, storage_path, width, height)

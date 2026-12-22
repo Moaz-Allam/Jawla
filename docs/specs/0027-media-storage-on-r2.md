@@ -1,8 +1,8 @@
-# 0021. Media storage on Cloudflare R2
+# 0027. Media storage on Cloudflare R2
 
 **Date**: 2026-12-12
-**Status**: In Progress (owner request 2026-12-12; built on the branch, waiting on the owner's Vercel
-settings, fresh reviews, and the merge)
+**Status**: Accepted (owner request 2026-12-12; owner's R2 settings set and merge asked for
+2026-12-22)
 **Branch**: `claude/practical-darwin-o33jzr` (on top of `claude/modest-volta-g7bkpj`)
 
 ## Summary
@@ -93,16 +93,34 @@ Supabase Storage. Same day, also asked: indexes for the two unindexed foreign ke
    the R2 settings from `--env <file>`. G3: `2-wipe.sql` clears the ledger's `trips/` and
    `agencies/` rows; the files go in the Cloudflare dashboard (`docs/launch-checklist.md`).
 
-Security review 2026-12-12 (`docs/reviews/2026-12-12-0021-security-review.md`): one Medium
+Security review 2026-12-12 (`docs/reviews/2026-12-12-0027-security-review.md`): one Medium
 (a discard released a reservation while its URL still worked, so an agency could place unlimited
 files R2 had no record of) and four Lows (a URL could overwrite a confirmed file; unsigned served
 headers; a release racing a registration; a backfill that could stop the migration), all fixed as
 described above, with pgTAP for each rule. Slice review the same day
-(`docs/reviews/2026-12-12-0021-slice-review.md`): its findings are fixed too.
+(`docs/reviews/2026-12-12-0027-slice-review.md`): its findings are fixed too.
 
 Known limits, accepted: an upload that is still arriving 30 minutes after its URL was signed (a
 deliberately slow one) could land after the sweep removed its record. Nothing lists the bucket to
 find such orphans yet; the count of stored files is on the Cloudflare dashboard.
+
+## Rebased and merged (2026-12-22)
+
+- Renumbered from 0021 (that number went to the sign in email spec on `main`); the migrations are
+  renamed `20261222160000_cancellation_requests_fk_indexes` and `20261222160100_media_on_r2` so they
+  run after every migration already live. The media guards are the live bodies with only their
+  storage lookups moved to the ledger: they keep `private.media_limit` (migration `media_limits`)
+  and the photo credit rule (migration `destination_image_credit`, spec 0026). pgTAP 023, 081, and
+  186 now set up files in the ledger.
+- A production build on either host needs the R2 settings (`VERCEL_ENV` or `DEPLOY_ENV`).
+- `npm run destinations:photos` uploads to R2 and records the ledger (`--env <file>` with
+  `--production`).
+- 42 files uploaded to Supabase after the first copy were not in R2. Admin → Home page → Photo
+  storage → "Copy files to R2" copies every file the site uses from the old public bucket to R2,
+  server to server (`src/lib/media/legacy-copy.ts`): it only adds (the signed PUT carries
+  `If-None-Match: *`), changes nothing in the database, and copies nothing when run again.
+- Owner 2026-12-22: the R2 token (Object Read & Write, `leal-media` only) and the five settings are
+  on Hostinger and Vercel (Production).
 
 ## Owner steps
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireStaff } from "@/lib/auth/session";
@@ -30,7 +31,7 @@ import {
 // Agency profile, logo, and media actions (spec 0006 API surface, AC-7, AC-8). Each checks the
 // caller first, writes with the caller's own session (RLS, the guards, and the audit log apply), and
 // returns expected refusals as codes. Files upload straight from the browser to Cloudflare R2 with an
-// upload signed here for a path reserved in the caller's session (spec 0021); the file is confirmed in
+// upload signed here for a path reserved in the caller's session (spec 0027); the file is confirmed in
 // storage before the path is saved, and the guard checks the confirmed file. The service role is used
 // only to record what storage holds (confirmUploads).
 // Spec 0014: the logo and media actions also serve an agency login, for its own agency only (checked
@@ -49,6 +50,7 @@ function field(formData: FormData, name: string): string {
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
   revalidatePath("/portal", "layout");
 }

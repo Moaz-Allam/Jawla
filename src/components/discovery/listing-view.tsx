@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { RatesNote } from "@/components/fx/price-estimate";
+import { RatesNote } from "@/components/fx/display-currency";
 import { buttonClasses } from "@/components/ui/button";
 import { CloseIcon, SearchIcon, SlidersIcon } from "@/components/ui/icons";
 import { platform } from "@/config/platform";
@@ -24,6 +24,7 @@ import {
 import { formatEgp, formatNumber } from "@/lib/trips/format";
 import { BROWSE_BODY, SEARCH_INPUT, SEARCH_PILL } from "@/components/public/layout";
 import { ApplyOnChange } from "./apply-on-change";
+import { SearchSuggest } from "./search-suggest";
 import { ListingPagination } from "./listing-pagination";
 import { TripGrid } from "./trip-grid";
 
@@ -156,10 +157,9 @@ export async function ListingView({
             {t("searchLabel")}
           </label>
           <SearchIcon className="ms-2 size-5 text-ink-muted" />
-          <input
+          <SearchSuggest
+            key={state.q}
             id="listing-search"
-            type="search"
-            name="q"
             defaultValue={state.q}
             maxLength={platform.searchMaxLength}
             placeholder={t("searchPlaceholder")}
@@ -394,7 +394,7 @@ export async function ListingView({
           <p className="text-small text-ink-muted">
             {t("count", { count: page.total, number: formatNumber(page.total, locale) })}
           </p>
-          <RatesNote locale={locale} />
+          <RatesNote />
           {filterDropped && (
             <p role="status" className="text-small text-ink">
               {tFx("filterDropped")}

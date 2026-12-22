@@ -6,6 +6,8 @@ import {
   scrubSpan,
   sentryDataCollection,
   sentryIgnoreErrors,
+  SERVER_PAGE_TRACE_RATE,
+  serverTracesSampler,
 } from "./sentry.shared";
 
 // Rule 3: tourist PII never reaches Sentry.
@@ -130,5 +132,30 @@ describe("sentryIgnoreErrors", () => {
     expect(ignored("ReferenceError: reserveButton is not defined")).toBe(false);
     expect(ignored("Loading chunk /_next/static/chunks/app.js failed")).toBe(false);
     expect(ignored("No link element found for chunk /_next/static/chunks/app.js")).toBe(false);
+  });
+});
+
+// Owner 2026-12-17: server traces cost function CPU, so only money paths and jobs are always traced.
+describe("serverTracesSampler", () => {
+  it("always traces payments, checkout, bookings, and background jobs", () => {
+    for (const name of [
+      "POST /api/webhooks/xpay",
+      "GET /api/checkout/[reference]/status",
+      "POST /api/cron/reconcile-payments",
+      "GET /[locale]/checkout/[reference]",
+      "GET /[locale]/bookings/[reference]",
+    ]) {
+      expect(serverTracesSampler({ name })).toBe(1);
+    }
+  });
+
+  it("samples page renders and never traces HEAD requests", () => {
+    expect(serverTracesSampler({ name: "GET /[locale]/trips/[slug]" })).toBe(
+      SERVER_PAGE_TRACE_RATE,
+    );
+    expect(serverTracesSampler({ name: "GET /[locale]" })).toBe(SERVER_PAGE_TRACE_RATE);
+    expect(SERVER_PAGE_TRACE_RATE).toBeLessThan(0.2);
+    expect(serverTracesSampler({ name: "HEAD /[locale]" })).toBe(0);
+    expect(serverTracesSampler({ name: "HEAD /api/webhooks/xpay" })).toBe(0);
   });
 });

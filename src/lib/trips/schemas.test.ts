@@ -47,10 +47,17 @@ function editor(overrides: Partial<UpdateTripInput> = {}): UpdateTripInput {
     },
     includedOther: [],
     notIncludedOther: [],
+    notes: [],
     itinerary: [],
     extraCosts: [],
     pickupArea: "",
     pickupInstructions: "",
+    departureLocation: "",
+    transportToDestination: "",
+    transportAtDestination: "",
+    meetingPointMapUrl: "",
+    audience: [],
+    minAge: "",
     isFeatured: false,
     unlimitedSeats: false,
     ...overrides,
@@ -226,6 +233,74 @@ describe("updateTripSchema (AC-3)", () => {
     );
   });
 
+  it("stores transport details, a Google Maps link, the audience, and a minimum age (owner 2026-12-21)", () => {
+    expect(updateTripSchema.parse(editor()).row).toMatchObject({
+      departure_location: null,
+      transport_to_destination: null,
+      transport_at_destination: null,
+      meeting_point_map_url: null,
+      audience: [],
+      min_age: null,
+    });
+    expect(
+      updateTripSchema.parse(
+        editor({
+          departureLocation: " Cairo ",
+          transportToDestination: "Minibus from Cairo",
+          transportAtDestination: "4x4 cars inside Siwa",
+          meetingPointMapUrl: " https://maps.app.goo.gl/AbCd123 ",
+          audience: ["solo", "families", "solo"],
+          minAge: "8",
+        }),
+      ).row,
+    ).toMatchObject({
+      departure_location: "Cairo",
+      transport_to_destination: "Minibus from Cairo",
+      transport_at_destination: "4x4 cars inside Siwa",
+      meeting_point_map_url: "https://maps.app.goo.gl/AbCd123",
+      audience: ["families", "solo"],
+      min_age: 8,
+    });
+    for (const url of [
+      "http://maps.app.goo.gl/x",
+      "https://example.com/maps",
+      "https://www.google.com.evil.example/maps",
+      "https://www.google.com/search?q=x",
+      "maps.app.goo.gl/x",
+    ]) {
+      expect(code(updateTripSchema.safeParse(editor({ meetingPointMapUrl: url })))).toBe(
+        "invalid_map_url",
+      );
+    }
+    expect(code(updateTripSchema.safeParse(editor({ audience: ["pets"] as never })))).toBe(
+      "invalid_audience",
+    );
+    for (const age of ["0", "100", "2.5", "abc"]) {
+      expect(code(updateTripSchema.safeParse(editor({ minAge: age })))).toBe("invalid_min_age");
+    }
+    expect(
+      code(updateTripSchema.safeParse(editor({ transportAtDestination: "x".repeat(501) }))),
+    ).toBe("invalid_transport_at_destination");
+    // A child price no child could pay (every child is under the minimum age).
+    expect(
+      code(
+        updateTripSchema.safeParse(
+          editor({
+            pricePerPersonEgp: "1000",
+            childPriceEgp: "500",
+            childMaxAge: "11",
+            minAge: "12",
+          }),
+        ),
+      ),
+    ).toBe("min_age_above_child_age");
+    expect(
+      updateTripSchema.safeParse(
+        editor({ pricePerPersonEgp: "1000", childPriceEgp: "500", childMaxAge: "11", minAge: "6" }),
+      ).success,
+    ).toBe(true);
+  });
+
   it("limits text lengths", () => {
     expect(code(updateTripSchema.safeParse(editor({ summary: "x".repeat(161) })))).toBe(
       "invalid_summary",
@@ -285,6 +360,45 @@ describe("updateTripSchema (AC-3)", () => {
         ),
       ),
     ).toBe("invalid_itinerary");
+  });
+
+  it("keeps optional activities and their price per person (spec 0025)", () => {
+    const { row } = updateTripSchema.parse(
+      editor({
+        itinerary: [
+          { day: "", time: "", title: "Kayaking", details: "", optional: true, amountEgp: "350" },
+          { day: "", time: "", title: "Abu Simbel", details: "", optional: true, amountEgp: "" },
+          { day: "", time: "", title: "Lunch", details: "", optional: false, amountEgp: "" },
+        ],
+      }),
+    );
+    expect(row.itinerary).toEqual([
+      { title: "Kayaking", optional: true, amount_piasters: 35000 },
+      { title: "Abu Simbel", optional: true },
+      { title: "Lunch" },
+    ]);
+    for (const step of [
+      { day: "", time: "", title: "Lunch", details: "", optional: false, amountEgp: "350" },
+      { day: "", time: "", title: "Lunch", details: "", amountEgp: "350" },
+      { day: "", time: "", title: "Balloon", details: "", optional: true, amountEgp: "0" },
+      { day: "", time: "", title: "Balloon", details: "", optional: true, amountEgp: "3.5" },
+    ]) {
+      expect(code(updateTripSchema.safeParse(editor({ itinerary: [step] })))).toBe(
+        "invalid_step_amount",
+      );
+    }
+  });
+
+  it("keeps up to 5 notes of up to 200 characters, dropping empty ones (spec 0025)", () => {
+    expect(
+      updateTripSchema.parse(editor({ notes: [" Bring a passport copy ", "", "  "] })).row.notes,
+    ).toEqual(["Bring a passport copy"]);
+    expect(code(updateTripSchema.safeParse(editor({ notes: Array(6).fill("Note") })))).toBe(
+      "invalid_trip_notes",
+    );
+    expect(code(updateTripSchema.safeParse(editor({ notes: ["x".repeat(201)] })))).toBe(
+      "invalid_trip_notes",
+    );
   });
 
   it("requires an amount on mandatory extra costs and stores amounts in piasters (rule 2)", () => {
@@ -415,7 +529,7 @@ describe("media inputs (AC-5)", () => {
         }),
       ),
     ).toBe("too_large");
-    // Spec 0021: a video's poster is signed for its size too, and stays within 1 MB.
+    // Spec 0027: a video's poster is signed for its size too, and stays within 1 MB.
     expect(
       prepareMediaUploadSchema.safeParse({
         ...base,

@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { slugSchema } from "@/lib/admin/schemas";
+import { platform } from "@/config/platform";
+import {
+  AUDIENCE_VALUES,
+  childrenAllowed,
+  isMapUrl,
+  MIN_AGE_HIGHEST,
+  MIN_AGE_LOWEST,
+} from "./audience";
 
 // Trip inputs (spec 0003 AC-2, AC-3, AC-5, AC-6). Each issue message is the action's result code.
 // The database enforces the same rules (check constraints, guard triggers); element shapes inside
@@ -14,10 +22,15 @@ export const OTHER_ITEM_MAX = 100;
 export const ITINERARY_MAX = 30;
 export const STEP_TITLE_MAX = 100;
 export const STEP_DETAILS_MAX = 500;
+/** Spec 0025: highlighted notes on the trip page. */
+export const NOTES_MAX = 5;
+export const NOTE_MAX = 200;
 export const EXTRA_COSTS_MAX = 15;
 export const EXTRA_COST_LABEL_MAX = 100;
 export const PICKUP_AREA_MAX = 120;
 export const PICKUP_INSTRUCTIONS_MAX = 1000;
+export const DEPARTURE_LOCATION_MAX = 120;
+export const TRANSPORT_TEXT_MAX = 500;
 export const DURATION_DAYS_MAX = 30;
 export const CAPTION_MAX = 160;
 export const CHILD_AGE_MAX = 17;
@@ -33,7 +46,16 @@ export const INCLUSION_KEYS = [
 export type InclusionKey = (typeof INCLUSION_KEYS)[number];
 export type InclusionValue = "included" | "not_included" | null;
 
-export type ItineraryStep = { day?: number; time?: string; title: string; details?: string };
+export type ItineraryStep = {
+  day?: number;
+  time?: string;
+  title: string;
+  details?: string;
+  /** Spec 0025: an optional activity, paid to the agency on the day (never online). */
+  optional?: true;
+  /** Spec 0025: its price per person in piasters, only on an optional step. */
+  amount_piasters?: number;
+};
 export type ExtraCost = {
   label: string;
   mandatory: boolean;
@@ -81,7 +103,7 @@ function requiredText(max: number, code: string) {
 const uuid = (code: string) => z.uuid(code);
 
 /** Whole EGP from 1 to 1,000,000, typed as text (commas allowed) or a number; empty → null. */
-function optionalWholeEgp(code: string) {
+export function optionalWholeEgp(code: string) {
   return z
     .union([z.string(), z.number(), z.null()], { message: code })
     .optional()
@@ -113,6 +135,34 @@ const optionalChildAge = z
     }
     return age;
   });
+
+/** Owner 2026-12-21: the youngest age allowed, a whole number 1 to 99; empty → null. */
+const optionalMinAge = z
+  .union([z.string(), z.number(), z.null()], { message: "invalid_min_age" })
+  .optional()
+  .transform((value, context) => {
+    if (value === null || value === undefined) return null;
+    const text = typeof value === "string" ? value.trim() : null;
+    if (text === "") return null;
+    const age = text === null ? (value as number) : Number(text);
+    if (!Number.isInteger(age) || age < MIN_AGE_LOWEST || age > MIN_AGE_HIGHEST) {
+      context.addIssue({ code: "custom", message: "invalid_min_age" });
+      return z.NEVER;
+    }
+    return age;
+  });
+
+/** Owner 2026-12-21: a Google Maps link for the meeting point; empty → null. */
+const optionalMapUrl = z
+  .string("invalid_map_url")
+  .transform((value) => value.trim())
+  .refine((value) => value === "" || isMapUrl(value), "invalid_map_url")
+  .transform((value) => (value === "" ? null : value));
+
+/** Owner 2026-12-21: who the trip suits, each value once, in the fixed order. */
+const audienceSchema = z
+  .array(z.enum(AUDIENCE_VALUES, { message: "invalid_audience" }), "invalid_audience")
+  .transform((values) => AUDIENCE_VALUES.filter((value) => values.includes(value)));
 
 export const tripTitleSchema = requiredText(TITLE_MAX, "invalid_title");
 
@@ -183,6 +233,8 @@ const itineraryStepSchema = z
     time: z.union([z.null(), z.undefined(), z.string()]),
     title: z.string("invalid_itinerary"),
     details: z.union([z.null(), z.undefined(), z.string()]),
+    optional: z.boolean("invalid_itinerary").optional(),
+    amountEgp: optionalWholeEgp("invalid_step_amount"),
   })
   .transform((step, context): ItineraryStep => {
     const title = step.title.trim();
@@ -200,11 +252,19 @@ const itineraryStepSchema = z
       context.addIssue({ code: "custom", message: "invalid_itinerary" });
       return z.NEVER;
     }
+    // Spec 0025: only an optional step has a price (a price on any other step would be a cost the
+    // trip price leaves out).
+    if (step.amountEgp !== null && step.optional !== true) {
+      context.addIssue({ code: "custom", message: "invalid_step_amount" });
+      return z.NEVER;
+    }
     return {
       ...(day !== null ? { day } : {}),
       ...(time !== "" ? { time } : {}),
       title,
       ...(details !== "" ? { details } : {}),
+      ...(step.optional === true ? { optional: true as const } : {}),
+      ...(step.amountEgp !== null ? { amount_piasters: egpToPiasters(step.amountEgp) } : {}),
     };
   });
 
@@ -263,6 +323,15 @@ export const updateTripSchema = z
     ),
     includedOther: otherItemsSchema("invalid_included_items"),
     notIncludedOther: otherItemsSchema("invalid_not_included_items"),
+    // Spec 0025: up to 5 highlighted notes of up to 200 characters (empty rows are dropped).
+    notes: z
+      .array(z.string("invalid_trip_notes"), "invalid_trip_notes")
+      .transform((items) => items.map((item) => item.trim()).filter((item) => item !== ""))
+      .pipe(
+        z
+          .array(z.string().max(NOTE_MAX, "invalid_trip_notes"))
+          .max(NOTES_MAX, "invalid_trip_notes"),
+      ),
     itinerary: z
       .array(itineraryStepSchema, "invalid_itinerary")
       .max(ITINERARY_MAX, "invalid_itinerary"),
@@ -271,6 +340,13 @@ export const updateTripSchema = z
       .max(EXTRA_COSTS_MAX, "invalid_extra_costs"),
     pickupArea: optionalText(PICKUP_AREA_MAX, "invalid_pickup_area"),
     pickupInstructions: optionalText(PICKUP_INSTRUCTIONS_MAX, "invalid_pickup_instructions"),
+    // Owner 2026-12-21: transport details, the meeting point's map link, and who the trip suits.
+    departureLocation: optionalText(DEPARTURE_LOCATION_MAX, "invalid_departure_location"),
+    transportToDestination: optionalText(TRANSPORT_TEXT_MAX, "invalid_transport_to_destination"),
+    transportAtDestination: optionalText(TRANSPORT_TEXT_MAX, "invalid_transport_at_destination"),
+    meetingPointMapUrl: optionalMapUrl,
+    audience: audienceSchema,
+    minAge: optionalMinAge,
     // Spec 0005 AC-10: featured on the home page; changes order and the card mark only.
     isFeatured: z.boolean("invalid_input"),
     // Owner 2026-12-11: no seat cap on any departure of this trip (seats sold are still counted).
@@ -286,6 +362,10 @@ export const updateTripSchema = z
       input.childPriceEgp > input.pricePerPersonEgp
     ) {
       context.addIssue({ code: "custom", message: "child_price_above_adult" });
+    }
+    // Owner 2026-12-21: a child price no child could ever pay is a mistake, not a choice.
+    if (input.childMaxAge !== null && !childrenAllowed(input.minAge, input.childMaxAge)) {
+      context.addIssue({ code: "custom", message: "min_age_above_child_age" });
     }
   })
   .transform((input) => ({
@@ -313,10 +393,17 @@ export const updateTripSchema = z
       incl_entry_tickets: input.inclusions.entry_tickets,
       included_other: input.includedOther,
       not_included_other: input.notIncludedOther,
+      notes: input.notes,
       itinerary: input.itinerary,
       extra_costs: input.extraCosts,
       pickup_area: input.pickupArea,
       pickup_instructions: input.pickupInstructions,
+      departure_location: input.departureLocation,
+      transport_to_destination: input.transportToDestination,
+      transport_at_destination: input.transportAtDestination,
+      meeting_point_map_url: input.meetingPointMapUrl,
+      audience: input.audience,
+      min_age: input.minAge,
       is_featured: input.isFeatured,
       unlimited_seats: input.unlimitedSeats,
     },
@@ -342,8 +429,11 @@ export const MEDIA_RULES = {
   poster: { contentType: "image/jpeg", maxBytes: 1024 * 1024 },
 } as const;
 
-/** Per trip limits, also enforced by the database (media_limit). */
-export const MEDIA_LIMITS = { photo: 12, video: 2 } as const;
+/** Per trip limits, also enforced by the database (`private.media_limit`), whichever storage is used. */
+export const MEDIA_LIMITS = {
+  photo: platform.tripMediaPhotosMax,
+  video: platform.tripMediaVideosMax,
+} as const;
 
 export type MediaKind = "photo" | "video";
 
@@ -371,7 +461,7 @@ export const prepareMediaUploadSchema = z
     kind: z.enum(["photo", "video"], { message: "invalid_type" }),
     contentType: z.string("invalid_type"),
     byteSize: z.number("too_large").int("too_large").min(1, "too_large"),
-    /** A video's poster (spec 0021: each upload is signed for its exact size). */
+    /** A video's poster (spec 0027: each upload is signed for its exact size). */
     posterBytes: z.number("too_large").int("too_large").min(1, "too_large").optional(),
   })
   .superRefine(checkUploadSize);

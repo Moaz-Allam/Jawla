@@ -26,6 +26,7 @@ import { pageMetadata } from "@/lib/discovery/seo";
 import { parseCompareSlugs } from "@/lib/compare/params";
 import { loadCompareDates, loadComparedTrips } from "@/lib/compare/queries";
 import { buildCompareRows, type Translate } from "@/lib/compare/rows";
+import { pricedAsCheapestDate } from "@/lib/departures/prices";
 import { logger } from "@/lib/observability/logger";
 import { type Rating, reviewsEnabled, tripRatings } from "@/lib/reviews/queries";
 import { formatNumber } from "@/lib/trips/format";
@@ -72,17 +73,19 @@ export default async function ComparePage({ params, searchParams }: Props) {
 
   const slugs = parseCompareSlugs((await searchParams).trips);
   const { trips, dropped } = await loadComparedTrips(slugs);
-  const [dates, estimates, ratings] = await Promise.all([
+  const [dates, ratings] = await Promise.all([
     loadCompareDates(trips),
-    Promise.all(
-      trips.map((trip) =>
-        trip.price_per_person_piasters === null
-          ? null
-          : estimateText(trip.price_per_person_piasters, locale),
-      ),
-    ),
     compareRatings(trips.map((trip) => trip.id)),
   ]);
+  // Spec 0024 AC-8: the estimate of the price the row shows (the lowest open date's).
+  const estimates = await Promise.all(
+    trips.map((trip, index) => {
+      const result = dates[index];
+      const piasters = pricedAsCheapestDate(trip, result && !result.failed ? result.rows : []).trip
+        .price_per_person_piasters;
+      return piasters === null ? null : estimateText(piasters, locale);
+    }),
+  );
   const tAll = await getTranslations({ locale });
   const t = await getTranslations({ locale, namespace: "compare" });
   const rows = buildCompareRows(

@@ -17,7 +17,7 @@
 -- accounts), rate limits, and every other audit and auth log entry. One
 -- audit entry records the wipe with its counts.
 --
--- Files are not removed here: the media files live in Cloudflare R2 (spec 0021) and the verification
+-- Files are not removed here: the media files live in Cloudflare R2 (spec 0027) and the verification
 -- documents in Supabase Storage, which refuses SQL deletes; see docs/launch-checklist.md for the
 -- dashboard steps. The media ledger's records of the trips/ and agencies/ files go here.
 --
@@ -116,7 +116,7 @@ alter table public.agencies disable trigger user;
 delete from public.agencies;
 alter table public.agencies enable trigger user;
 
--- 3b. The media ledger (spec 0021): the records of the trip and agency files in Cloudflare R2. The
+-- 3b. The media ledger (spec 0027): the records of the trip and agency files in Cloudflare R2. The
 --     files themselves are deleted in the Cloudflare dashboard (docs/launch-checklist.md). Destination
 --     and site images stay.
 delete from private.media_objects where name like 'trips/%' or name like 'agencies/%';

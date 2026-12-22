@@ -33,7 +33,7 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 | Postgres + RLS + DB functions | Yes: the enforcement layer | Rules 1, 3, 5, 7 live here and are proven by pgTAP |
 | Service-role client (`src/lib/supabase/admin.ts`) | Bypasses RLS | Server-only; only where a spec justifies it: checkout actions, payment webhooks, the recheck route, the status route, the booking page (spec 0004), plus the staff auth cases of spec 0002. Writes to booking, payment, and refund tables only through `api.*` functions |
 | Payment provider callbacks | No until verified | `XPay-Signature` (HMAC-SHA256 over `<t>.<raw body>`, 5 minutes, mode must match) verified before parsing; idempotent by event id and by state; or a server lookup with our secret key |
-| Media storage (Cloudflare R2, spec 0021) | No | Public bucket `leal-media`: trip, agency, destination, and hero media. Uploads only through URLs the server signs for a key the database reserved; the database decides every delete |
+| Media storage (Cloudflare R2, spec 0027) | No | Public bucket `leal-media`: trip, agency, destination, and hero media. Uploads only through URLs the server signs for a key the database reserved; the database decides every delete |
 | Supabase Storage | Per bucket | Private bucket `verification`: verification documents, admin-only. The old public `media` bucket is emptied after the R2 move |
 | Agency/admin-entered content | No | Rendered escaped |
 
@@ -44,7 +44,7 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 | Payment provider (EGP) | `src/lib/payments/` (adapter interface + XPay impl; fake provider for tests) | **XPay** (owner 2026-10-09; test mode first, Individual track live); Paymob possible later behind the same adapter |
 | Supabase service role | `src/lib/supabase/admin.ts` | Position 00 |
 | Email provider | `src/lib/email/` | Resend REST API through `fetch` (no SDK) with `Idempotency-Key`; `outbox` mode (JSON files under `.outbox/`) on local machines and CI only (spec 0004 slice 05) |
-| Media storage (Cloudflare R2) | `src/lib/storage/r2.ts` (server-only: the token's keys, SigV4 signing, HEAD, DELETE) and `src/lib/storage/r2-location.ts` (account, bucket, local endpoint; read by `next.config.ts` for the CSP) | Spec 0021. Lint allows `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` only in `r2.ts` and the location names only in `r2-location.ts`; the scripts' own signer (`scripts/lib/r2.mjs`) is the one documented exception |
+| Media storage (Cloudflare R2) | `src/lib/storage/r2.ts` (server-only: the token's keys, SigV4 signing, HEAD, DELETE) and `src/lib/storage/r2-location.ts` (account, bucket, local endpoint; read by `next.config.ts` for the CSP) | Spec 0027. Lint allows `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` only in `r2.ts` and the location names only in `r2-location.ts`; the scripts' own signer (`scripts/lib/r2.mjs`) is the one documented exception |
 
 **Other services:** Sentry (errors, EU), PostHog (US cloud; analytics events + masked session replay via `posthog-js` through a `/ingest` proxy; server logs via OpenTelemetry from `instrumentation.ts`), Cloudflare
 Turnstile (bot check on start-checkout), uptime monitor.
@@ -124,10 +124,46 @@ commission rate at time of booking.
   setting passwords, bans, clearing the password mark. Admin writes otherwise use the admin's own
   session so the audit names them. Plain Node scripts (`db:seed`, `admin:create`, `test:e2e`) are
   documented lint exceptions.
-- **Routes:** `src/app/[locale]/(staff)/` (login, staff router, access disabled, account/password,
-  account/two-step, portal, admin). Admin and the two step page are English only: `proxy.ts`
-  redirects `/ar/admin/*` → `/admin/*` (and `/ar/account/two-step` → `/account/two-step`) and never
-  auto detects Arabic there. Staff pages are `noindex` and never session recorded.
+- **Routes:** `src/app/[locale]/(staff)/` (login, login/forgot, login/reset, staff router, access
+  disabled, account/password, account/two-step, account/recovery-codes, portal, admin). Admin is
+  English only: `proxy.ts` redirects `/ar/admin/*` → `/admin/*` and never auto detects Arabic on
+  `/admin` or `/account/two-step`; the two step page sends an admin on `/ar` to English and keeps an
+  agency's language (spec 0023). Staff pages are `noindex` and never session recorded.
+- **Staff sign in security (spec 0023):** sign in runs in a server action
+  (`src/lib/auth/sign-in-actions.ts`) behind Turnstile (`staff_sign_in`), limited per address
+  (`ssign:ip:`) and locked per email and address after `platform.staffSignIn.failuresPerEmail`
+  wrong passwords in the window (`ssign:fail:<email HMAC>:<address HMAC>`), and per email
+  everywhere after `failuresAllAddresses` (`ssign:failall:<email HMAC>`); a password reset clears
+  both (`api.clear_staff_sign_in_lock`), and so does a temporary password from Admin → Staff
+  (`issueTemporaryPassword`); a known device (`api.is_known_staff_device`) is held only
+  by its own address's lock. The lock emails the staff login itself, at most once a day. Every
+  staff email goes through `src/lib/auth/staff-mail.ts`, capped across all staff where Resend sends
+  (`platform.staffEmails`: notices `smail:notice:*`, admins' notices `smail:admin:*` so others can
+  never drop an admin's warning, reset links `smail:reset:*`; with the tourist sign in cap at most
+  70 a day, so 30 stay for booking emails); recording a device or spending a recovery code needs a
+  live session (`private.has_live_session()`, migration `staff_sign_in_hardening`), and a recovery
+  code works only at `aal1`; password, two step, and recovery
+  code changes send a "security setting changed" email. The new password form has its own
+  Turnstile action (`staff_password_set`). Supabase's
+  own Auth endpoint is still reachable directly and is not counted; the authenticator protects
+  admins. "Forgot password?" (`reset-actions.ts`): Turnstile, limits per
+  address and per email, a fixed answer time, and the link (`/login/reset#token=`, Supabase
+  `generateLink` recovery) sent in `after()` only to a staff account with access; the reset checks
+  the token on a stateless client, sets the password with the secret key, then
+  `api.record_password_reset` (service role) clears the mark, ends every session, and audits. It
+  never signs the browser in, so the authenticator still follows. Two step sign in is optional for
+  agencies: `current_staff()` needs `aal2` once a login has a verified factor (any role), and
+  `private.two_step_staff()` gates the security functions (`api.create_recovery_codes`,
+  `recovery_codes_left`, `turn_off_two_step` agency only, and `record_two_step_enrolled`). Recovery
+  codes: 10, sha256 of `user id:code` in `private.staff_recovery_codes`, shown once;
+  `api.use_recovery_code` (at aal1, 5 tries per 15 minutes) removes the factors, the codes, and
+  every other session (admins then set up again). `api.note_staff_device` keeps 20 device ids per
+  login (cookie `leal_staff_device`, `__Host-` on deployments) and the action emails a new device
+  sign in after the first. `api.end_my_other_sessions` ends every session but the caller's; an
+  agency's other access tokens stay valid until they expire (up to an hour), admin ones fail at
+  once (`is_admin` checks the session row). Audit actions: `staff.recovery_codes_created`,
+  `staff.recovery_code_used`, `staff.two_step_disabled`, `staff.other_sessions_ended`,
+  `staff.password_reset`.
 - **Admin two step login (gate G2, spec 0011):** admins sign in with a password, then a 6 digit code
   from an authenticator app (Supabase Auth TOTP; factors live in Supabase's `auth.mfa_factors`, no
   table of ours). `private.is_admin()` also requires `coalesce(auth.jwt() ->> 'aal', 'aal1') =
@@ -172,15 +208,15 @@ commission rate at time of booking.
   column (`src/lib/trips/queries.ts`); the admin preview passes its own session to the same loader.
 - **Guards** (`private.guard_trips`, `guard_trip_media`, `guard_destinations`, `guard_agency_contacts`,
   extended `guard_agencies`) hold the publish checks (required fields, at least one photo, agency
-  active), the slug lock, pinned publish times, the transition list, the media limits (12 photos,
-  2 videos), and "a published trip keeps a photo". Media inserts and deletes lock the parent trip row
+  active), the slug lock, pinned publish times, the transition list, the media limits (15 photos,
+  3 videos per trip, read from `private.media_limit()` since migration `media_limits`, owner 2026-12-12), and "a published trip keeps a photo". Media inserts and deletes lock the parent trip row
   (`for update`), which serializes uploads with each other and with publishing (pgTAP `023` races two
   sessions).
-- **Guards read the media ledger** `private.media_objects` (spec 0021; before it, Storage's own
+- **Guards read the media ledger** `private.media_objects` (spec 0027; before it, Storage's own
   `storage.objects`) to accept a media row only when its file is in that folder, **confirmed** in
   storage, with the right type and size. They are `security definer` owned by `postgres`, so they
   work for any session. pgTAP `021` and `177` cover them.
-- **Media pipeline (spec 0021: Cloudflare R2):** one public bucket `leal-media` served at
+- **Media pipeline (spec 0027: Cloudflare R2):** one public bucket `leal-media` served at
   `NEXT_PUBLIC_MEDIA_BASE_URL` (25 MiB, JPEG/PNG/WebP/MP4 only; anyone fetches by URL; paths are
   random uuids, never reused). The browser shrinks photos to 2400px JPEG (drops location data) and
   reads MP4s (60 s max, poster frame) before upload; `prepareMediaUpload` reserves the key in the
@@ -203,8 +239,10 @@ commission rate at time of booking.
   bookings and payments later. Contacts are audited by `updated_at` only (never values). The audit page
   names each subject (trip title, parent trip title for media, destination, agency for contacts; a
   deleted draft's title comes from its own entries) and shows piasters as EGP.
-- **Public trip page** `/[locale]/trips/[slug]` renders on every request (`connection()`), so an
-  unpublish is a 404 at once; unknown, draft, unpublished, and hidden trips all render the same
+- **Optional activities and notes (spec 0025, migration `optional_activities_and_notes`):** an itinerary step may hold `optional: true` and then `amount_piasters` (whole EGP, price per person paid to the agency on the day; `trips_itinerary_optional`); nothing that prices, holds, or totals a booking reads it. `trips.notes` (up to 5, 1 to 200 characters, `trips_notes_items` via `private.text_items_fit`) is under the contact rule and read by anon; the trip page shows it in a "Good to know" box.
+- **Transport, meeting point, audience (owner 2026-12-21, migration `trip_transport_and_audience`):** `trips.departure_location`, `transport_to_destination`, `transport_at_destination` (under the contact rule like the other trip text), `meeting_point_map_url` (a check allows Google Maps addresses only: `google.com/maps`, `google.com.eg/maps`, `maps.google.com`, `maps.app.goo.gl`, `goo.gl/maps`; mirrored by `isMapUrl` in `src/lib/trips/audience.ts`), `audience` (subset of adults, families, solo, couples, groups) and `min_age` (1 to 99). `childrenAllowed(min_age, child_max_age)` hides the children stepper and `startCheckout` refuses children (`children_not_allowed`) before the hold. The picker's date and travelers are kept per trip in sessionStorage (`src/lib/departures/picker-memory.ts`) so a language switch keeps them.
+- **Public trip page** `/[locale]/trips/[slug]` is cached (since 2026-12-17, see Caching and CPU)
+  and rebuilt at once by staff changes, so an unpublish is a 404 at once; unknown, draft, unpublished, and hidden trips all render the same
   localized 404. Metadata: title, description = summary, canonical, `en`/`ar`/`x-default`
   alternates, Open Graph image = cover at 1200px; `metadataBase` from `VERCEL_PROJECT_PRODUCTION_URL`
   (`src/lib/site.ts`). Trip pages are indexable; staff pages stay `noindex`.
@@ -217,8 +255,9 @@ commission rate at time of booking.
 - **The `api` schema** (owner decision 2026-10-09): security definer functions that the API may call live in a separate exposed schema `api`, so `public` keeps no definer function (pgTAP 010) and `private` stays unexposed. `api` holds functions only; pgTAP `005` lists every `api` function with exactly the roles that may execute it. Server code calls them with `supabase.schema("api").rpc(...)`. Every Supabase project must expose `api` (local `config.toml`, the cloud dashboard's API settings, `jawla-staging` at G3); `npm run db:types` generates both schemas.
 - **Reads:** `api.trip_departures(trip, cutoff)` (anon): scheduled departures of a visible trip after now + the 24 hour sales cutoff, with available seats only. `api.admin_trip_departures(trip)` (admins, else no rows): every departure with all counts and a `departed` flag from the database clock. Admin writes go through `public.create_departures` (several dates, all or nothing) and `public.update_departure`, both security invoker so RLS and the guard apply.
 - **Refusal details:** guards put JSON in the error detail when the message needs a value (`{"date": ...}`, `{"floor": n}`); `dbError()` in `src/lib/db/errors.ts` returns the code and that detail.
-- **Public page:** the Dates section (`DeparturePicker`) reads seats on every page load and fetches `GET /api/trips/<id>/departures` (no store) again on select, traveler change, and tab focus. Totals there are display only; the hold (04) recomputes everything in the database.
+- **Public page:** the Dates section (`DeparturePicker`) starts from the dates the page carries (the trip page is cached up to an hour since 2026-12-17) and fetches `GET /api/trips/<id>/departures` (no store) once on open, then again on select, traveler change, and tab focus, so a date that sold out since says so. Totals there are display only; the hold (04) recomputes everything in the database.
 - **Audit:** `departure.created`, `departure.updated` (time or seats, the brief's "inventory changed"), `departure.cancelled`; the audit page names a departure by its trip title and Cairo time.
+- **A price per date (spec 0024, migration `date_prices`):** `departures.adult_price_piasters` and `child_price_piasters` (whole EGP, optional; a child price only on a trip with one). `private.date_prices(trip, departure)` is the one rule: the date's own adult price, else the trip's; children pay the adult price on a trip without a child price, else the date's child price, else the trip's. `checkout_create_hold` snapshots those prices and `guard_bookings` refuses any other (`invalid_snapshot`). Child ≤ adult holds for every scheduled date not yet left, checked from the date side (`guard_departures`) and the trip side (`private.check_trip_date_prices`, an AFTER trigger on the trip's prices and child age), both `date_price_conflict {date}`, each reading the other's row FOR SHARE. Prices change with holds and bookings (they keep theirs) and are audited in `departure.updated`. Reads: `api.trip_departures` returns each date's selling prices, `api.admin_trip_departures` the date's own, `api.trip_price_ranges` (anon) the lowest and highest adult price of each visible trip's open dates (with a free seat). `src/lib/departures/prices.ts` mirrors the rule for display (`sellingPrices`) and picks the "From" price (`openPriceRange`, `shownPrice`, `pricedAsCheapestDate`) for cards, filter and sort, the trip page, Compare, and the `AggregateOffer`.
 
 ## Checkout, payment, and booking (positions 04 and 05, spec 0004 slices 04 and 05)
 
@@ -229,7 +268,7 @@ commission rate at time of booking.
 - **Payment seam** (`src/lib/payments/`, rule 4): `createCheckout`, `expireCheckout`, `getCheckout`, `refund`, `getRefund`, `listRefunds`, `verifyCallback`. XPay adapter: `fetch` to `https://api.xpay.app`, Bearer secret key, `Idempotency-Key` on creates (payment id for sessions, refund id for refunds), 10 second timeout, one retry for reads and keyed creates; cards and ValU only; 30 minute sessions; captured amount from the payment intent's `amountReceived`, else the session total; refunds listed by the session's latest charge. The fake provider speaks the same JSON and signs the same way with a public secret, serves a local hosted page (`/api/payments/fake/<session>`), and is refused on deployments. Only the payments door reads `XPAY_*` (lint rule).
 - **Payment flow** (`src/lib/bookings/payment-flow.ts`): Pay saves details and starts one payment (`checkout_start_payment`: one hold extension, 3 minute minimum window afterwards, 3 attempts that reached XPay, one open payment), creates the session, stores its URL, and redirects. Before a new attempt or a cancel, an open payment is settled: expire the session, look it up, apply the answer. Every verified result goes through `api.apply_payment_result` (confirm, fail, or refund for exactly what was captured: late with seats gone, departure cancelled, left, or moved, amount mismatch, duplicate payment). Work after the commit (refund request, emails, server analytics) never undoes the database; failures alert and are retried.
 - **Webhooks:** `/api/webhooks/xpay` (and `/api/webhooks/fake` locally): raw body verified first; 400 on a bad signature, stale time, or wrong mode; 200 once the database committed (outside work runs in `after()`); 500 when no payment matches or the database fails, so XPay delivers again (it retries: 5 times in test mode, 13 over 3 days live).
-- **Two scheduled jobs (pg_cron):** the daily purge of abandoned checkout details (7 days, skips money in motion) and `private.reconcile_tick()` every 10 minutes, which posts `/api/cron/reconcile-payments` through `pg_net` with `CRON_SECRET` when the Vault entries `reconcile_url` and `reconcile_secret` exist (cloud only). The recheck asks XPay about stale pending payments and payments we failed ourselves (reasons `provider_error`, `replaced`, `cancelled`, 48 hours back), completes or alerts on refunds (always listing XPay's refunds first, then same key retries only within XPay's 24 hours from `requested_at`, else `created_at`), sends emails still due, and emails ops a summary when it changed anything.
+- **Two scheduled jobs (pg_cron):** the daily purge of abandoned checkout details (7 days, skips money in motion) and `private.reconcile_tick()` hourly at minute 7 (every 10 minutes until 2026-12-17), which posts `/api/cron/reconcile-payments` through `pg_net` with `CRON_SECRET` when the Vault entries `reconcile_url` and `reconcile_secret` exist (cloud only) and `private.recheck_has_work()` finds something the route would act on (the same reads, in SQL). The signed webhook is the primary path; the recheck is its backup. The recheck asks XPay about stale pending payments and payments we failed ourselves (reasons `provider_error`, `replaced`, `cancelled`, 48 hours back), completes or alerts on refunds (always listing XPay's refunds first, then same key retries only within XPay's 24 hours from `requested_at`, else `created_at`), sends emails still due, and emails ops a summary when it changed anything.
 - **Tourist access (Q2 rules approved 2026-10-09, hardened at G1 2026-10-11):** three 256 bit HMACs with `APP_HMAC_SECRET` and distinct labels, never stored. The checkout token (httpOnly cookie `leal_ck_<reference>`) can save, pay, cancel, and read the status route. The link token (booking id and `token_version`) is in the email as `/bookings/<ref>/open?token=`: that route checks it, sets the httpOnly view cookie `leal_bv_<reference>` (60 days), and answers 303 to the clean `/bookings/<ref>`, so the token never stays in the address bar, history, replay, or request logs; an old `?token=` link is sent through `/open` first. The view cookie can only view. A payment's cancel URL carries a third HMAC (`paymentCancelToken`, of the payment id) so a cross site GET cannot expire an open session. On deployments both cookies take the `__Host-` prefix. Wrong or missing token: the 404 page; 30 failed checks in 10 minutes for one address and reference block further checks there (`api.rate_limit_retry_after` peek, then `consume_rate_limit` on failure), so a shared address never locks others out of their own booking. Booking pages: `noindex`, `Referrer-Policy: no-referrer`; PostHog, Sentry, and Vercel Analytics drop the token from URLs and from replay Meta events (`scrubRecordingEvent`).
 - **Payment attempts:** besides 3 attempts per booking, at most 6 per address in 10 minutes (`platform.paymentRateLimit`, counted before `checkout_start_payment`) against card testing. The browser is sent only to `https://` XPay pages (`isXpayPage`: `xpay.app` or a subdomain; S1 confirms the host).
 - **Security headers** (`src/lib/security/headers.ts`, every response): a full Content Security Policy (self, Supabase, Turnstile, Vercel's toolbar; `'unsafe-inline'` scripts for Next's bootstrap, `'unsafe-eval'` only in dev; `frame-ancestors 'none'`, `form-action 'self'`, `object-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, a Permissions-Policy, HSTS.
@@ -242,9 +281,10 @@ commission rate at time of booking.
 ## Tourist accounts (position 14, spec 0012)
 
 - **Optional, view only, guest checkout unchanged.** A tourist signs in with only their email at
-  `/sign-in` (since spec 0016; `/bookings` sends a signed out visitor there): an 8 digit code and a
-  one tap link, both made by Supabase Auth and sent by us. Nothing
-  in checkout reads a tourist session; the booking link and cookies work as before.
+  `/sign-in` (since spec 0016; `/bookings` sends a signed out visitor there): an 8 digit code made by
+  Supabase Auth and sent by us (the email's one tap link was removed by spec 0021: a link someone
+  sends you could sign you in to their account). Since spec 0019 checkout fills the account's email
+  and saved details for a signed in tourist; the booking link and cookies work as before.
 - **Who is a tourist:** an `auth.users` row with `app_metadata.account = "tourist"` (only the secret
   key writes it) and no `staff_members` row. Sign up also stores `app_metadata.tourist_email`, the
   address it proved. The guard trigger `staff_members_tourist_guard` refuses a
@@ -260,15 +300,15 @@ commission rate at time of booking.
   user is created unconfirmed with the mark (an existing one is fine only when `is_tourist_email`;
   a plain user `generateLink` made because the purge raced the request is deleted again),
   `auth.admin.generateLink({ type: "magiclink" })` gives `email_otp` and `hashed_token` (it sends no
-  email), and the email door sends the code and `/<locale>/bookings/sign-in?token=<hashed_token>`
-  (`Idempotency-Key` `tourist-sign-in:<user id>:<sha256 prefix>`). A new request replaces the last
-  code.
-- **Checking a code or link** happens in the browser (`verifyOtp`, type `email` for both, so
+  email), and the email door sends the code only (spec 0021; `Idempotency-Key`
+  `tourist-sign-in:<user id>:<sha256 prefix of hashed_token>`). A new request replaces the last
+  code. `/bookings/sign-in` stays for links sent before spec 0021: it reads nothing and points to
+  the code.
+- **Checking a code** happens in the browser (`verifyOtp`, type `email`, so
   Supabase's per address limit applies to the real visitor and `@supabase/ssr` sets the cookies;
   the one exception is spec 0020's confirmation email link, verified on the server, see below);
-  `confirmTouristSession` then signs out (this browser only) any session without the mark. The link
-  page spends the token only when its button is pressed (mail scanners open links). Code sessions
-  carry `amr` `otp`, which is why staff need `password` (Staff auth above).
+  `confirmTouristSession` then signs out (this browser only) any session without the mark. Code
+  sessions carry `amr` `otp`, which is why staff need `password` (Staff auth above).
 - **Reading bookings** is decided in Postgres under the tourist's own session: `private.tourist_email()`
   (the caller's lowercased email when confirmed, marked, not banned, not deleted, not staff, and still
   equal to `app_metadata.tourist_email`, so moving the account to another address matches nothing),
@@ -286,8 +326,8 @@ commission rate at time of booking.
   (`tourist.purged_unconfirmed`, count only). Confirmed accounts are kept (the tourist deletes their
   own in Settings since spec 0016, or the owner on request in the dashboard; bookings stay). The G3
   wipe removes every pre-launch tourist account (owner 2026-12-06, spec 0017).
-- **Privacy:** events `tourist_code_requested`, `tourist_signed_in` (`method` `code`, `link`, or
-  `booking_email` since spec 0020), `my_bookings_viewed` (count
+- **Privacy:** events `tourist_code_requested`, `tourist_signed_in` (`method` `code`, or
+  `booking_email` since spec 0020; `link` until spec 0021), `my_bookings_viewed` (count
   bucket), `tourist_signed_out`, never with the email, user id, or a reference; inputs are masked in
   replay and the shown email is `data-ph-mask`; `/bookings` pages are `noindex`, `no-referrer`. The
   sensitive address keys are stripped from a parameter style fragment too (`#access_token=…`).
@@ -304,7 +344,7 @@ commission rate at time of booking.
   (native `popover`: email masked in replay, My bookings, Match marked Soon and `aria-disabled`,
   Settings, Sign out), or "Staff area" for any other session. The checkout header has none of it.
   The Sign in link's `next` (`headerSignInNext`) drops `token`, `access_token`, `refresh_token`, and
-  `code`, and is left out on both sign in pages, so the emailed link's token never reaches a link.
+  `code`, and is left out on both sign in pages, so a link's token never reaches a link.
   `/account` is a public page for recording: `isStaffPath` matches only `account/password` and
   `account/two-step` (the staff layout's `StaffPrivacy` guards those).
 - **`next`.** `afterSignInPath` (`src/lib/tourists/paths.ts`) keeps a same site path (`safeNextPath`:
@@ -339,24 +379,26 @@ commission rate at time of booking.
 - **One anonymous read, filtered in TypeScript.** `/`, `/trips`, `/destinations/<slug>`, and the sitemap read every visible trip once per request (`loadVisibleTrips` in `src/lib/discovery/queries.ts`: explicit columns, the agency, the destination, the first photo; React `cache()` per request) through `createPublicClient()`, so row level security alone decides visibility. Search, filters, sort, paging, destination tiles, partner agencies, price bounds, and sitemap entries are pure functions in `src/lib/discovery/` over that array. The read stops at `platform.listingLoadCap` (500) and raises an alert there: past it the listing must move into SQL.
 - **Next open dates** come from `api.trips_next_departures(p_trip_ids, p_cutoff_hours)`, security definer, anon only: one row per visible trip among at most 48 ids, the earliest scheduled date after the sales cutoff (clamped 0 to 168 hours) with a free seat, chosen among the same 60 earliest open dates the trip page lists, counted by `private.departure_seat_counts` (rule 1). A page asks once for its own cards.
 - **URL state** (`src/lib/discovery/params.ts`): `q`, `min`, `max`, `dur` (repeated or comma list), `sort`, `page`; a value counts only when valid and not its default, so a GET form sent without JavaScript equals a tidy link. Destinations are routes, not a parameter. A page past the end redirects (307) to the last page; page 1 never redirects. Searched, filtered, or sorted lists and empty destination pages are `noindex, follow`; every page's canonical is itself.
-- **Content admins set:** `trips.is_featured` (home row: flagged trips newest first, then the newest others, 6 in all), `destinations.image_path` (`destinations/<id>/<uuid>.jpg`), `agencies.tagline`, and the one row table `site_settings` (`hero_image_path`, `site/hero-<uuid>.jpg`; seeded by the migration, never added or removed). Image guards check the confirmed file in the media ledger (JPEG, 5 MiB) as the logo guard does; reservation accepts those two folders for admins only (spec 0021). Actions live in `src/lib/content/` (destinations, hero) and `src/lib/admin/actions.ts` (`setAgencyTagline`); a refused save removes only its own new upload, a replaced file is removed after the save.
+- **Content admins set:** `trips.is_featured` (home row: flagged trips newest first, then the newest others, 6 in all), `destinations.image_path` (`destinations/<id>/<uuid>.jpg`), `agencies.tagline`, and the one row table `site_settings` (`hero_image_path`, `site/hero-<uuid>.jpg`; seeded by the migration, never added or removed). Image guards check the confirmed file in the media ledger (JPEG, 5 MiB) as the logo guard does; reservation accepts those two folders for admins only (spec 0027). Actions live in `src/lib/content/` (destinations, hero) and `src/lib/admin/actions.ts` (`setAgencyTagline`); a refused save removes only its own new upload, a replaced file is removed after the save.
 - **Who reads `site_settings`:** anonymous visitors read `hero_image_path` only; signed in users read `id` and `hero_image_path` (migration `site_settings_read_grants`), never `updated_by` or `updated_at`: who changed it is the audit log's job. If the dates call fails, `loadCardDepartures` alerts and the cards render without a date line (never "No dates available yet").
 - **Search text stays private:** `q` joins the parameters `stripSensitiveParams` removes from what PostHog, session replay, and Sentry receive (the Sentry `Referer` header is denied and scrubbed too; PostHog heatmaps are off and object keys that are addresses are rewritten); the analytics events (`homepage_viewed`, `search_submitted`, `filters_applied`) carry counts and codes only.
 - **Header and footer:** `PublicHeader` takes `search` (`full` on trip pages: an inline field from 1024px and an icon below; `icon` on destination and agency pages; `none` on home, listings, checkout, and booking pages) and, since 08a, `nav` and `currency` as opt-ins. `LocaleSwitch` keeps only the listing parameters when it switches language, never tokens. `PublicFooter` closes the discovery pages.
-- **Audit:** `trip.updated` (featured), `destination.updated` (image; a name change stays `destination.renamed`), `agency.updated` (title), `site_settings.updated` (hero), each in the same transaction; the audit page shows "Site settings" with the subject "Home page".
+- **Search matching and suggestions (owner 2026-12-21):** `foldSearchText` (`src/lib/discovery/search-text.ts`) folds case, Latin accents, Arabic harakat and tatweel, and the letter forms أإآٱ→ا, ى→ي, ة→ه, ؤ→و, ئ→ي on both sides, and every query word must start a word of the English or Arabic title, summary, destination, or agency name. `/api/search/suggestions` (static, `revalidate` 3600, rebuilt by `revalidatePublicPages`) serves a small index built by `buildSuggestIndex` from `loadVisibleTrips`; the `SearchSuggest` combobox loads it once and ranks in the browser (`suggest`: 2 letters at least, prefix before word start before contains; 3 destinations, 5 trips, 2 agencies). It holds only public listing text.
+- **Photo credits (spec 0026):** `destinations.image_credit` (one line, 160 characters) and `image_credit_url` (https, only with a credit), set by admins (Admin → Destinations) or `npm run destinations:photos` (Wikimedia Commons photos in `scripts/destination-photos/data.mjs`, shrunk to 2400px). The guard clears both when the image goes or changes without a new credit. Pages read them with a separate cached read (`loadDestinationCredits`) that builds without them (42703, before the migration is live); `PhotoCredit` shows "Photo: <credit>" over the photo (linked in heroes, plain text in cards), only for the destination's own photo, never for a trip cover standing in.
+- **Audit:** `trip.updated` (featured), `destination.updated` (image and its credit; a name change stays `destination.renamed`), `agency.updated` (title), `site_settings.updated` (hero), each in the same transaction; the audit page shows "Site settings" with the subject "Home page".
 
 ## Display currency (position 06b, spec 0005 slice 06b)
 
 - **Display only.** Visitors pick EGP or one of 31 currencies (`platform.displayCurrencies`; Popular row EGP, USD, EUR, GBP, SAR, AED; spec 0016) in the currency window (`CurrencyPicker` opens `CurrencyWindow`, a native modal `<dialog>` the size of the screen less a margin, with names from `Intl.DisplayNames`; discovery, trip, and Settings pages only, never checkout, payment return, booking, staff, or the admin preview). It needs JavaScript since spec 0016. The choice is a cookie `leal_currency` (`__Host-` on deployments, httpOnly, one year) set by the server action `setDisplayCurrency`, which goes back to a same site path without `min`, `max`, `cur`, and `page` (`safeReturnPath`). Estimates ("about USD 29") sit under the EGP price on cards and the trip page price block and bar; EGP is always shown and always charged. No booking, payment, email, or admin screen carries a converted amount.
 - **Integer maths only.** `fx_rates.per_egp_e10` is units per EGP times 10^10; `convertPiasters` rounds half up with BigInt (`floor((p × r + 5×10^11) / 10^12)`), and the listing's price filter in a display currency turns typed bounds into piaster bounds with the same rounding (`piasterBounds`), so a card showing "about USD 29" is found by a minimum of 29 and not by 30. The URL's `cur` decides how `min` and `max` are read (EGP without it); `cur` without a bound never reaches a link; a `cur` without a fresh rate drops the price filter with a notice (`priceFilter` in `src/lib/fx/filter.ts`).
-- **Rates.** `fx_rates` (the 31 codes; public read, no direct writes) is written only by `api.apply_fx_rates` (service role): all or nothing, allowlist and every configured code, whole positive values, plausibility band (0.2 to 5 times the stored rate, or, with none stored, one tenth to ten times that currency's rate in the 2026-12-06 feed, listed in migration `account_settings`), older answers ignored (and answers as new as the stored ones, once every currency is stored: while some are missing such an answer adds them), future times clamped. Pages read it once per request (`displayContext`, React `cache()`); rates older than `platform.ratesMaxAgeDays` (3) hide every estimate and the picker says they are unavailable.
+- **Rates.** `fx_rates` (the 31 codes; public read, no direct writes) is written only by `api.apply_fx_rates` (service role): all or nothing, allowlist and every configured code, whole positive values, plausibility band (0.2 to 5 times the stored rate, or, with none stored, one tenth to ten times that currency's rate in the 2026-12-06 feed, listed in migration `account_settings`), older answers ignored (and answers as new as the stored ones, once every currency is stored: while some are missing such an answer adds them), future times clamped. Per-request pages read it once per request (`displayContext`, React `cache()`); cached pages carry the fresh rates from the public layout and the browser draws the estimate (see Caching and CPU); rates older than `platform.ratesMaxAgeDays` (3) hide every estimate and the picker says they are unavailable.
 - **Refresh.** pg_cron `refresh-fx-rates` at minute 25 runs `private.fx_refresh_tick()`, which posts `/api/cron/refresh-rates` with the `CRON_SECRET` bearer when the Vault secrets `fx_refresh_url` and `reconcile_secret` exist (cloud only; quietly nothing otherwise). The route fetches `https://open.er-api.com/v6/latest/EGP` only when a currency is missing or the feed's next update passed (GET, 5 second timeout, no credentials), parses strictly, and applies with the secret key; a failure keeps the old rates and warns, and once stored rates are older than the limit each failure is a Sentry error. The feed's terms require the credit link "Rates by Exchange Rate API", shown in the note and the picker.
 
 ## Agency pages (position 08a, spec 0006 slice 08a)
 
 - **Derived, not a new read.** `/agencies` lists every active agency with a visible trip, straight from the discovery pages' `loadVisibleTrips` array (its agency embed gained `slug` and `office_area`): distinct agencies, trip counts, the page language's collator on the shown name (`name_ar` on Arabic pages when set), ties by slug, search over name, Arabic name, title, and office area (`src/lib/agencies/listing.ts`). URL state is `q` and `page` only (`params.ts`), paged with the shared generic `pageOf`. No definer function was added.
 - **The profile** `/agencies/<slug>` adds two anonymous reads (`src/lib/agencies/queries.ts`): the agency's public columns (row level security returns no row for a disabled agency, so the page is the 404) and its `agency_media` rows in order. Its trips are the same array filtered by agency id, shown through `ListingView` with no destination chips and `h3` card titles. Pages render on every request (`connection()`). Metadata: About's first 150 characters cut at a word (`descriptionFromAbout`), else a fixed sentence; Open Graph image = first agency photo, else the logo; `noindex` for a searched, filtered, sorted, or tripless profile and a searched list. The sitemap adds `/agencies` and every listed agency, dated by its newest visible trip.
-- **`agency_media`** (migration `agency_media`) mirrors `trip_media`: paths `agencies/<agency id>/<uuid>.jpg` / `.mp4` + `-poster.jpg` (a logo is `logo-<uuid>.<ext>`, so the two never clash), 12 photos and 2 videos counted under a row lock on the agency (`private.guard_agency_media`, pgTAP `081` races two sessions), only `position` and `caption` change, editable while the agency is disabled. Anon reads rows of active agencies (the policy reads `agencies` under anon's own RLS), never `created_by`; agency logins read nothing; the secret key has no right. Audited `agency_media.created` / `.deleted` (moves and captions are not), named by agency on the audit page.
+- **`agency_media`** (migration `agency_media`) mirrors `trip_media`: paths `agencies/<agency id>/<uuid>.jpg` / `.mp4` + `-poster.jpg` (a logo is `logo-<uuid>.<ext>`, so the two never clash), 25 photos and 5 videos (`private.media_limit()`, migration `media_limits`, owner 2026-12-12) counted under a row lock on the agency (`private.guard_agency_media`, pgTAP `081` races two sessions), only `position` and `caption` change, editable while the agency is disabled. Anon reads rows of active agencies (the policy reads `agencies` under anon's own RLS), never `created_by`; agency logins read nothing; the secret key has no right. Audited `agency_media.created` / `.deleted` (moves and captions are not), named by agency on the audit page.
 - **No contact details in public agency text** (AC-7, rule 3): About, the title, the office area, both names (Q27), and photo captions refuse an email address, a web address (a scheme, `www.`, or a common web suffix such as `.com` or `.eg`), or 9 or more digits with up to 3 separators between each (spaces, dots, any dash, brackets, slashes, underscores, pipes, plus, quotes, bullets; never commas or colons), plus social handles, a space before the dot, and spelled out `[at]`, `(dot)`, `[.]`, `dot com`. Bidi overrides and a direction mark beside `.` or `@` are refused; invisible characters and combining marks are removed, NFKC applied, and full stop lookalikes read as `.` before matching; phones are checked with spaces removed (migration `contact_rule_hardening`). Known gaps, accepted: Cyrillic lookalike letters in a domain, digits newer than Postgres' Unicode tables. The rule lives twice and must stay in step: `containsContact` (`src/lib/agencies/contact.ts`, in the Zod schemas) and `private.contact_in_text`, called by `guard_agencies` (migration `agency_contact_rule_names` adds the area and names) and `guard_agency_media` (security definer) rather than a check constraint, so no writing role needs execute rights and text saved before the rule never blocks an unrelated change. Refusals are `contact_in_text`.
 - **Admin writes** (`src/lib/agencies/actions.ts`, admin session only): `updateAgencyProfile`, `prepareAgencyLogoUpload` + `setAgencyLogo` (the browser shrinks a logo to 512px: opaque → JPEG, transparent → PNG or WebP, over 1 MiB → WebP, else refused), and the five media actions. File cleanup is shared with trips in `src/lib/media/server.ts`: a refused registration removes only uploads nothing uses (`unreferencedFiles`, which for agencies also counts every logo), a replaced logo's old file goes after the save. The admin `MediaManager` serves both owners (`owner: { kind: "trip" | "agency", id }`).
 - **Links:** the home partner row items and "See all agencies", the trip page agency block (logo, name, area, "Operating since", link; spec 0003 AC-21), the footer's "All agencies", and `PublicHeader`'s opt-in `nav` ("Agencies" from 640px; off on checkout, payment return, and booking pages). `agency_viewed` (slug and locale only) fires once per profile load.
@@ -383,6 +425,7 @@ commission rate at time of booking.
 
 - **No new database surface.** `/compare?trips=<slug>,<slug>[,<slug>]` renders on every request: `parseCompareSlugs` (`src/lib/compare/params.ts`: first parameter only, trimmed, lowercased, deduplicated, slug pattern, first 3 in order), one anonymous trips read (`loadComparedTrips`, RLS decides visibility; unknown, unpublished, or disabled agency slugs come back as `dropped` and show a notice), and `api.trip_departures` per trip with `Promise.allSettled` (`loadCompareDates`; a failed call shows "Dates unavailable right now" for that trip and raises an alert).
 - **One wording.** `buildCompareRows` (`src/lib/compare/rows.ts`, pure, takes the root translator) builds the AC-5 rows from the same helpers as the trip page and card: `priceView`, `extraCostMessage`, `CANCELLATION_RULES` (`src/lib/trips/display.ts`, extracted from `TripPageView`), `durationMessage`, `inclusionsWith`, `groupItinerary`, `galleryOrder`, `seatState`, and the `trip.*` and `discovery.card.*` messages. The 06b estimate sits under the adult price. Columns keep the address order; nothing is sorted, scored, or coloured (rule 2). The unit test's translator fails on any key missing from `messages/en.json`.
+- **Rows added 2026-12-21 (owner):** "Departure location", the agency's transport texts under "Transportation" (each under the trip page's label), and "Suitable for" (audience, then the minimum age); "Pickup" reads "Meeting point". The map link is not shown here.
 - **Picks live in the browser** (`localStorage["leal_compare"]`, at most 3 `{ slug, title }`, Zod checked in `src/lib/compare/picks.ts`; a fourth replaces the oldest). One module store (`src/components/compare/compare-store.ts`, `useSyncExternalStore`, empty server snapshot, `storage` event for other tabs, memory fallback) feeds `CompareToggle` (card cover corner, trip page Dates heading), `CompareBar` (mounted after the footer on home, `/trips`, destination, agency, and trip pages; one polite status region), and `CompareReserveRow` (the trip page's phone Reserve bar). Only slugs leave the browser, in the address. `compare_started` fires on this tab's first pick, `compare_viewed` once per slug list with 2 or more trips.
 - **The table** (`CompareTable`) is a real `<table>`: below 1024 pixels it scrolls in a focusable region with a sticky header, a sticky 96 pixel label column at the start edge, 144 pixel columns, and snapping; from 1024 pixels equal columns and a header sticky to the page. `/compare` is `noindex`, canonical without parameters, out of the sitemap; the language switch keeps `trips` there only. The page refreshes when its tab is shown again.
 
@@ -568,6 +611,34 @@ commission rate at time of booking.
   (`LEAL_E2E_INGEST`, `e2e/support/ingest-sink.mjs`, a second Playwright web server); tests read it
   through `e2e/support/analytics.ts`, matching on the visitor's distinct id. No PostHog host there, so
   server events stay off in e2e and are covered by unit tests.
+
+## Caching and CPU (owner 2026-12-17)
+
+Vercel Hobby allows 4 hours of function CPU a month. Background work stays well under 1 hour and CPU
+is spent only for real traffic:
+
+- **Jobs call the app only with work.** `reconcile_tick` posts hourly only when
+  `private.recheck_has_work()` is true; `fx_refresh_tick` only once the stored
+  `source_next_update_at` has passed (the feed updates daily); `review_requests_tick` only when
+  `api.due_review_requests(1)` returns a row (migration `background_jobs_only_with_work`, pgTAP 182).
+- **Customer pages are cached.** The public layout sets `revalidate = 3600`; pages that read no
+  cookies and no search text (home, trip pages, destinations, about, contact, terms, privacy) are
+  served from Vercel's cache: built at deploy (trip pages on their first visit,
+  `generateStaticParams` returns `[]`), rebuilt at most hourly. CI's build check has no database:
+  discovery reads return nothing there (`buildWithoutDatabase`, never on Vercel). Staff actions call
+  `revalidatePublicPages()` (`src/lib/cache/public-pages.ts`: every `/[locale]` page and the
+  sitemap) so a change shows at once. Listings with filters, agency and destination pages (price
+  filter by currency), compare, checkout, booking, and account pages stay per request.
+- **Per-visitor bits are drawn in the browser.** The header's account control reads the Supabase
+  session cookie's claims unverified, only to pick the control (`src/lib/auth/session-cookie.ts`);
+  every page and action behind it checks the session on the server. Currency estimates use the
+  fresh rates the page carries and the `leal_currency` cookie (no longer httpOnly: a display
+  preference) through `src/components/fx/display-currency.tsx`. Server and first render show EGP
+  only and "Sign in"; the browser corrects them after hydration.
+- **The proxy skips Supabase without an auth cookie** (`sb-*`), so bots and signed out visitors cost
+  only locale routing.
+- **Server traces are sampled** (`serverTracesSampler` in `sentry.shared.ts`): webhooks, checkout,
+  bookings, payments, and jobs always; pages at 5%; HEAD requests never.
 
 ## Search visibility (position 15, spec 0018)
 

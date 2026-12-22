@@ -42,7 +42,7 @@ describe("contentSecurityPolicy", () => {
     expect(policy.get("frame-src")).toContain("https://challenges.cloudflare.com");
   });
 
-  it("shows media from the media address and uploads only to the upload origin (spec 0021)", () => {
+  it("shows media from the media address and uploads only to the upload origin (spec 0027)", () => {
     const r2 = directives(
       contentSecurityPolicy({
         supabaseUrl,

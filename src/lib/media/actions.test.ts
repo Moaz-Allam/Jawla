@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Spec 0021 (slice review): the browser hands back uploads it could not finish. Only a listing
+// Spec 0027 (slice review): the browser hands back uploads it could not finish. Only a listing
 // editor may, with one or two paths, and the release runs in the caller's own session, so the
 // database decides what the caller may delete.
 

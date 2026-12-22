@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Spec 0005 AC-13: a refused save removes only the upload it just made, a replaced file is removed
-// after the new path is saved, and a path the row already uses is never removed. Spec 0021: a new
+// after the new path is saved, and a path the row already uses is never removed. Spec 0027: a new
 // upload is confirmed in storage before it is saved, and removals go through the storage door (the
 // database releases only files nothing uses, pgTAP 177).
 
@@ -238,7 +238,7 @@ describe("prepareContentImageUpload", () => {
     expect(isHeroImagePath(first.data.path)).toBe(true);
     expect(first.data.path).not.toBe(second.data.path);
     expect(first.data.url).toBe("https://r2.test/signed");
-    // Spec 0021 security review: replaced or abandoned images past the hold are swept first.
+    // Spec 0027 security review: replaced or abandoned images past the hold are swept first.
     expect(staleRemoved).toHaveBeenCalledTimes(2);
   });
 

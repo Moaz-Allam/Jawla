@@ -15,7 +15,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 
-// Server side of media uploads (spec 0003 AC-5, spec 0006 AC-7 and AC-8, spec 0014; spec 0021: the
+// Server side of media uploads (spec 0003 AC-5, spec 0006 AC-7 and AC-8, spec 0014; spec 0027: the
 // files live in Cloudflare R2). The flow for every upload:
 //
 //   1. reserveUploads   the caller's own session reserves each key in the database, which checks the
@@ -177,7 +177,7 @@ export async function removeMediaFiles(
 }
 
 /**
- * Spec 0014 security review: removes unused uploads reserved more than 30 minutes ago (spec 0021
+ * Spec 0014 security review: removes unused uploads reserved more than 30 minutes ago (spec 0027
  * security review: no release takes a younger one). An agency login sweeps its own folder, its
  * trips' folders, and deleted trips' folders it reserved in; an admin every folder. Called before
  * every upload, since the database lets an agency login hold only 4 unused files. Best effort:

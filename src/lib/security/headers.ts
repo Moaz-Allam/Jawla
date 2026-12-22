@@ -3,7 +3,7 @@
 //
 // The Content Security Policy allows only what the app loads: its own origin (pages, Next's inline
 // bootstrap scripts, the /ingest PostHog proxy, the /monitoring Sentry tunnel, Vercel's /_vercel
-// scripts), Supabase (sign in and data), the media address (spec 0021: trip photos, videos, and
+// scripts), Supabase (sign in and data), the media address (spec 0027: trip photos, videos, and
 // logos on Cloudflare R2's public address), R2's upload endpoint (signed uploads), Cloudflare Turnstile
 // (script and iframe), and Vercel's preview toolbar. Next's inline scripts need 'unsafe-inline'
 // without nonces; development also needs 'unsafe-eval' for fast refresh, and Vercel Analytics and Speed

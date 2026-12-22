@@ -6,8 +6,18 @@ import { SENSITIVE_PARAMS, stripSensitiveParams } from "./src/lib/observability/
 
 export const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
+// Vercel's environment name, else the plain Node host's (Hostinger: DEPLOY_ENV, inlined into the
+// browser bundle as NEXT_PUBLIC_DEPLOY_ENV by next.config.ts), else NODE_ENV.
 export const sentryEnvironment =
-  process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? process.env.NODE_ENV;
+  process.env.NEXT_PUBLIC_VERCEL_ENV ??
+  process.env.VERCEL_ENV ??
+  (process.env.NEXT_PUBLIC_DEPLOY_ENV || undefined) ??
+  process.env.DEPLOY_ENV ??
+  process.env.NODE_ENV;
+
+// Which host served the event ("vercel" or "node"), so the two hosts can be told apart in Sentry
+// while both run (owner 2026-12-21: Hostinger main, Vercel standby).
+export const sentryHosting = process.env.NEXT_PUBLIC_HOSTING || "node";
 
 // Messages that are never the app's own errors, so Sentry drops them (client `ignoreErrors`).
 // Sentry JAWLA-3: Turbopack's development hot reload client rejects when it reloads a CSS chunk
@@ -103,4 +113,18 @@ export function scrubSpan<T extends ScrubbableSpan>(span: T): T {
     }
   }
   return span;
+}
+
+// Server traces cost function CPU on every request they cover (owner 2026-12-17: Vercel's free plan
+// has 4 hours a month). Money paths and background jobs are always traced; page renders are sampled;
+// HEAD requests (uptime checks and bots) never are. The browser's own decision is not inherited, or a
+// fully sampled browser would trace every server render again.
+const ALWAYS_TRACED =
+  /^[A-Z]+ \/(?:api\/(?:webhooks|checkout|cron|payments)|\[locale\]\/(?:checkout|bookings))(?:\/|$)/;
+export const SERVER_PAGE_TRACE_RATE = 0.05;
+
+export function serverTracesSampler({ name }: { name: string }): number {
+  if (name.startsWith("HEAD ")) return 0;
+  if (ALWAYS_TRACED.test(name)) return 1;
+  return SERVER_PAGE_TRACE_RATE;
 }

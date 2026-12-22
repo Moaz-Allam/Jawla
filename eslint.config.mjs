@@ -28,7 +28,7 @@ const xpaySyntax = settingSyntax(
 const resendSyntax = settingSyntax(["RESEND_API_KEY"], "src/lib/email/");
 // Spec 0018: the IndexNow key is public by protocol, but read from env in one module (owner).
 const indexNowSyntax = settingSyntax(["INDEXNOW_KEY"], "src/lib/seo/indexnow.ts");
-// Spec 0021: the R2 keys are read only in the storage door, where the bucket is only in its
+// Spec 0027: the R2 keys are read only in the storage door, where the bucket is only in its
 // location module (not secret; next.config.ts uses it for the upload origin in the CSP).
 const r2KeySyntax = settingSyntax(
   ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"],
@@ -159,7 +159,7 @@ export default defineConfig([
       "no-restricted-syntax": ["error", ...secretKeySyntax, ...xpaySyntax, ...everywhereSyntax],
     },
   },
-  // The storage door (spec 0021) reads the R2 keys, its location module the bucket's place; their
+  // The storage door (spec 0027) reads the R2 keys, its location module the bucket's place; their
   // test names both. Every other door rule stays.
   {
     files: ["src/lib/storage/r2.ts"],
@@ -226,7 +226,7 @@ export default defineConfig([
       "no-restricted-imports": ["error", { patterns: doorImportPatterns }],
     },
   },
-  // Documented exception (spec 0021): owner scripts can't load the server-only R2 door, so the
+  // Documented exception (spec 0027): owner scripts can't load the server-only R2 door, so the
   // showcase script's R2 client reads the R2 settings from the env file the owner passes (or, for
   // --local, writes the local stand-in's); local-supabase.mjs names the stand-in's settings for
   // db:env and e2e. The Supabase, XPay, and Resend rules stay.

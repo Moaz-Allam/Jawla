@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { localMediaEnv, readLocalSupabase } from "./lib/local-supabase.mjs";
 
 // Storage stays on: the trip journeys upload photos to the `media` bucket (spec 0003), through its
-// S3 endpoint, the local stand-in for Cloudflare R2 (spec 0021).
+// S3 endpoint, the local stand-in for Cloudflare R2 (spec 0027).
 function localSupabase() {
   try {
     return readLocalSupabase();
@@ -37,7 +37,7 @@ const env = {
   NEXT_PUBLIC_SUPABASE_URL: local.url,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.publishableKey,
   SUPABASE_SECRET_KEY: local.secretKey,
-  // Spec 0021: uploads are signed for local Supabase Storage's S3 endpoint, never the real R2.
+  // Spec 0027: uploads are signed for local Supabase Storage's S3 endpoint, never the real R2.
   ...localMediaEnv(local),
   // Empty values still take precedence over .env files: no errors or source maps leave.
   // Spec 0010 AC-4: PostHog runs in the browser with a fake token, and the `/ingest` proxy goes to

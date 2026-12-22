@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { platform } from "@/config/platform";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { syncAccessBans } from "@/lib/auth/access-sync";
@@ -41,6 +42,7 @@ function field(formData: FormData, name: string): string {
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
 }
 

@@ -95,9 +95,11 @@ select is_empty(
   $$ update public.staff_members set display_name = 'Taken over' where user_id = '00000000-0000-4000-8000-0000000110a2' returning user_id $$,
   'aal1: cannot change another staff row'
 );
-select throws_ok(
-  $$ update public.staff_members set phone = '+20 100 000 0009' where user_id = '00000000-0000-4000-8000-0000000110a1' $$,
-  '42501', 'two_step_required', 'aal1 with an authenticator: cannot edit their own row through the Data API (C2)'
+-- Spec 0023 AC-7: below aal2 a login with an authenticator has no staff row at all, so the update
+-- matches nothing (the two step guard stays as a backstop).
+select is_empty(
+  $$ update public.staff_members set phone = '+20 100 000 0009' where user_id = '00000000-0000-4000-8000-0000000110a1' returning user_id $$,
+  'aal1 with an authenticator: cannot edit their own row through the Data API (C2)'
 );
 select is_empty(
   $$ select id from api.admin_trip_departures('c0000000-0000-4000-8000-0000000110a1') $$,
@@ -225,13 +227,14 @@ select throws_ok(
   $$ select api.end_user_sessions('00000000-0000-4000-8000-0000000110c1') $$,
   'not_found', 'a user without a staff row is refused'
 );
-select throws_ok(
-  $$ select api.end_user_sessions('00000000-0000-4000-8000-0000000110b1') $$,
-  'not_admin', 'an agency login is refused'
+-- Spec 0023 AC-7: agencies can have an authenticator too, so the owner can reset an agency login.
+select is(
+  (select api.end_user_sessions('00000000-0000-4000-8000-0000000110b1')), 0,
+  'an agency login can be reset too (spec 0023): no session to end here'
 );
-select throws_ok(
-  $$ select api.record_two_step_reset('00000000-0000-4000-8000-0000000110b1', 1, 1) $$,
-  'not_admin', 'no reset entry for an agency login'
+select lives_ok(
+  $$ select api.record_two_step_reset('00000000-0000-4000-8000-0000000110b1', 1, 0) $$,
+  'a reset entry for an agency login once nothing is left (spec 0023)'
 );
 select throws_ok(
   $$ select api.record_two_step_reset('00000000-0000-4000-8000-0000000110a3', 1, 2) $$,

@@ -58,8 +58,8 @@ Everything else: tests land with the code, in the same change.
 ## Validation and errors
 
 - Every server action and route handler parses input with Zod before use.
-- Customer-facing errors are plain and actionable, never raw codes (brief §37), e.g. "Something went
-  wrong. Your card was not charged. Please try again." / "Your seat reservation expired. Please check
+- Customer-facing errors are plain and actionable, never raw codes (brief §37), e.g. "We couldn't open
+  the payment page just now. Please try again in a moment." / "Your seat reservation expired. Please check
   availability again." Log the technical detail server-side.
 
 ## Naming and layout
@@ -232,7 +232,7 @@ Set at position 00 (2026-09-27):
 ## Agency pages (position 08a)
 
 - Public agency text (About, the title, the office area, both names, photo captions) goes through `containsContact` (`src/lib/agencies/contact.ts`) in its Zod schema; the database refuses the same text (`private.contact_in_text` in the agency and agency media guards, code `contact_in_text`). Change one, change the other, and keep the examples in `agencies.test.ts` and pgTAP `080` in step.
-- Media actions for any owner share `src/lib/media/server.ts`: a refused registration hands its files to `removeMediaFiles(supabase, paths, context)`, which calls `api.release_media_files` in the caller's own session and deletes in R2 only the keys the database released: never a file in use (a media row, a logo, a poster, a destination or hero image), never another agency's, and never one reserved under 30 minutes ago (spec 0021 security review; the sweep takes those later). Never delete an R2 object the database did not release. The admin `MediaManager` takes an `owner`; add an owner kind there instead of copying the component.
+- Media actions for any owner share `src/lib/media/server.ts`: a refused registration hands its files to `removeMediaFiles(supabase, paths, context)`, which calls `api.release_media_files` in the caller's own session and deletes in R2 only the keys the database released: never a file in use (a media row, a logo, a poster, a destination or hero image), never another agency's, and never one reserved under 30 minutes ago (spec 0027 security review; the sweep takes those later). Never delete an R2 object the database did not release. The admin `MediaManager` takes an `owner`; add an owner kind there instead of copying the component.
 - Agency lists and pages stay pure functions over `loadVisibleTrips()` plus the two profile reads; the agency list's URL state goes through `parseAgencyListParams` and out through `listingQuery(agencyListLink(state))`.
 - A positioned element placed with logical insets (`start-*`, `end-*`) never carries its own `dir`: its start would follow that `dir`, not the page's. Put `dir="ltr"` on an inner span (the gallery counter sat under the Gallery button on Arabic pages until 08a).
 - `PublicHeader` options are opt in (`currency`, `nav`): checkout, payment return, and booking pages pass neither, so they keep the minimal header.

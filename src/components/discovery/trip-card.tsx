@@ -2,7 +2,7 @@ import Image from "next/image";
 import { CompareToggle } from "@/components/compare/compare-toggle";
 import { getTranslations } from "next-intl/server";
 import { VerifiedBadge } from "@/components/agencies/verified-badge";
-import { PriceEstimate } from "@/components/fx/price-estimate";
+import { PriceEstimate } from "@/components/fx/display-currency";
 import { RatingLine } from "@/components/reviews/stars";
 import { CalendarIcon } from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
@@ -159,6 +159,8 @@ export async function TripCard({
         <span aria-hidden="true" className="h-px w-full border-t border-dashed border-ink/30" />
         <div className="flex items-end justify-between gap-2.5">
           <p className="flex flex-wrap items-end gap-1">
+            {/* Spec 0024 AC-7: "From" while the trip's open dates have different prices. */}
+            {trip.priceFrom && <span className="pb-1 text-small text-ink">{t("priceFrom")}</span>}
             <span className="font-display text-h3 font-semibold tracking-display text-ink">
               {formatEgp(trip.pricePiasters, locale)}
             </span>
@@ -170,7 +172,7 @@ export async function TripCard({
             </span>
           )}
         </div>
-        <PriceEstimate piasters={trip.pricePiasters} locale={locale} />
+        <PriceEstimate piasters={trip.pricePiasters} />
         {trip.hasMandatoryFees && (
           <p className="-mt-2 text-small text-ink-muted md:-mt-4">{t("fees")}</p>
         )}

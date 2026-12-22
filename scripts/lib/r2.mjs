@@ -1,4 +1,4 @@
-// Cloudflare R2 for owner scripts (spec 0021): uploads and deletes media files with SigV4 signed
+// Cloudflare R2 for owner scripts (spec 0027): uploads and deletes media files with SigV4 signed
 // requests, as the app does in src/lib/storage/r2.ts (which scripts cannot import: it is
 // server-only TypeScript). The same AWS example vector tests both signers. Never prints a key.
 //
@@ -94,7 +94,7 @@ export function cloudR2Settings(envFile) {
     settings.secretAccessKey ? null : "R2_SECRET_ACCESS_KEY",
   ].filter(Boolean);
   if (missing.length) {
-    throw new Error(`Missing or invalid R2 settings: ${missing.join(", ")} (spec 0021).`);
+    throw new Error(`Missing or invalid R2 settings: ${missing.join(", ")} (spec 0027).`);
   }
   return settings;
 }

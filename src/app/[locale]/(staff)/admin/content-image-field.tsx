@@ -28,7 +28,7 @@ import { useActionError } from "./use-action-error";
 
 // Spec 0005 AC-13: upload, replace, or remove the home hero image or a destination image. The
 // browser shrinks the picture to JPEG, the server reserves a fresh path and signs an upload for it
-// (spec 0021: straight to Cloudflare R2), and the save action confirms the file and lets the
+// (spec 0027: straight to Cloudflare R2), and the save action confirms the file and lets the
 // database guard check it. A refused save removes the new upload; a replaced image's old file is
 // removed after the save.
 

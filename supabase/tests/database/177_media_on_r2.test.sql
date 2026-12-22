@@ -1,4 +1,4 @@
--- Spec 0021 (media on Cloudflare R2): the record of media files in private.media_objects. A file is
+-- Spec 0027 (media on Cloudflare R2): the record of media files in private.media_objects. A file is
 -- reserved in the caller's session with the type and size each kind of file may have, confirmed only
 -- by the server (service role) with the same type and size, and only a confirmed file satisfies a
 -- guard. Releases return the keys the server then deletes in R2: never a file in use, never a row

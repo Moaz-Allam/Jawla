@@ -12,6 +12,7 @@ const COMPARE_COLUMNS = `
   duration_hours, duration_days, duration_nights,
   incl_transport, incl_guide, incl_meals, incl_accommodation, incl_equipment, incl_entry_tickets,
   included_other, itinerary, extra_costs, pickup_area,
+  departure_location, transport_to_destination, transport_at_destination, audience, min_age,
   agency:agencies!inner(slug, name, name_ar),
   destination:destinations!inner(slug, name, name_ar),
   media:trip_media(id, kind, storage_path, position, caption, created_at)

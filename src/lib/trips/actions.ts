@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { redirect } from "@/i18n/navigation";
@@ -31,7 +32,9 @@ export type TripActionResult<T = undefined> =
   | ActionResult<T>
   | { ok: false; code: "trip_incomplete"; missing: ReadinessItem[] }
   // Switching unlimited seats off: the seats a departure already sold or holds.
-  | { ok: false; code: "allocation_below_floor"; floor: number };
+  | { ok: false; code: "allocation_below_floor"; floor: number }
+  // Spec 0024: a price change that would make a date ask more for a child than for an adult.
+  | { ok: false; code: "date_price_conflict"; date: string };
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -45,6 +48,7 @@ function field(formData: FormData, name: string): string {
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
   revalidatePath("/portal", "layout");
 }
@@ -183,6 +187,9 @@ export async function updateTrip(input: UpdateTripInput): Promise<TripActionResu
         floor: typeof floor === "number" ? floor : 0,
       };
     }
+    if (known?.code === "date_price_conflict" && typeof known.detail.date === "string") {
+      return { ok: false, code: "date_price_conflict", date: known.detail.date };
+    }
     const result = refusal(error, "updateTrip");
     if (result.code === "trip_incomplete") {
       return {
@@ -283,7 +290,7 @@ export async function deleteTrip(_previous: unknown, formData: FormData): Promis
   if (data.length === 0) return fail("not_found");
 
   // The caller's own delete proved the trip was theirs. Its files go through the server's storage
-  // door (spec 0021): the database releases the folder only once the trip row is gone.
+  // door (spec 0027): the database releases the folder only once the trip row is gone.
   await releaseTripFolder(id.data);
   revalidateAdmin();
   // Sentry JAWLA-5: returning here made the action re-render the deleted trip's page while the

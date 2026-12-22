@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Spec 0003 AC-5, security review 02a #1: a refused media insert hands its uploads back for removal,
-// and the database releases only files no media row uses (spec 0021, pgTAP 177), so a replayed or
-// crafted call can never delete a live photo. Spec 0021: a prepared upload is reserved for its exact
+// and the database releases only files no media row uses (spec 0027, pgTAP 177), so a replayed or
+// crafted call can never delete a live photo. Spec 0027: a prepared upload is reserved for its exact
 // type and size (a video with its poster), and a file is confirmed in storage before it is recorded.
 
 const TRIP = "c0000000-0000-4000-8000-000000000001";
@@ -96,7 +96,7 @@ describe("prepareMediaUpload", () => {
       { path, contentType: "video/mp4", byteSize: 2000 },
       { path: path.replace(/\.mp4$/, "-poster.jpg"), contentType: "image/jpeg", byteSize: 300 },
     ]);
-    // Spec 0021 security review: an admin sweeps too (every folder, only rows past the hold).
+    // Spec 0027 security review: an admin sweeps too (every folder, only rows past the hold).
     expect(staleRemoved).toHaveBeenCalledOnce();
   });
 

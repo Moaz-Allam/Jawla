@@ -71,7 +71,14 @@ function trip(agency: Partial<ListingTrip["agency"]> = {}, overrides: Partial<Li
       verifiedAt: null,
       ...agency,
     },
-    destination: { id: "d1", slug: "dahab", name: "Dahab", nameAr: null, imagePath: null },
+    destination: {
+      id: "d1",
+      slug: "dahab",
+      name: "Dahab",
+      nameAr: null,
+      imagePath: null,
+      imageCredit: null,
+    },
     cover: null,
     ...overrides,
   };
@@ -277,7 +284,7 @@ describe("logo and media inputs (AC-7, AC-8)", () => {
     expect(issue(parse("photo", "image/png", 1000))).toBe("invalid_type");
     expect(parse("video", "video/mp4", 25 * 1024 * 1024, 1024 * 1024).success).toBe(true);
     expect(issue(parse("video", "video/quicktime", 1000, 10))).toBe("invalid_type");
-    // Spec 0021: a video's poster is signed for its size too, and stays within 1 MB.
+    // Spec 0027: a video's poster is signed for its size too, and stays within 1 MB.
     expect(issue(parse("video", "video/mp4", 1000))).toBe("invalid_input");
     expect(issue(parse("video", "video/mp4", 1000, 1024 * 1024 + 1))).toBe("too_large");
   });
@@ -421,7 +428,14 @@ describe("the agency list (AC-1 to AC-3)", () => {
   });
 
   it("filters by destination and by the Verified Provider mark", () => {
-    const luxor = { id: "d2", slug: "luxor", name: "Luxor", nameAr: null, imagePath: null };
+    const luxor = {
+      id: "d2",
+      slug: "luxor",
+      name: "Luxor",
+      nameAr: null,
+      imagePath: null,
+      imageCredit: null,
+    };
     const trips = [
       trip(zed),
       trip(nile, { destination: luxor }),

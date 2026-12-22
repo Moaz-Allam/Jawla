@@ -13,7 +13,9 @@ import type { AppLocale } from "@/i18n/routing";
 import type { AgencySpotlight, HomeNumbers } from "@/lib/discovery/home";
 import { formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
+import type { PhotoCredit as PhotoCreditData } from "@/lib/discovery/listing";
 import { Carousel } from "./carousel";
+import { PhotoCredit } from "./photo-credit";
 import { DisplayHeading, Eyebrow, type HeadingParts } from "./display-heading";
 
 // Spec 0013 round 2: sections the reference repeats across its pages (page hero, numbers band,
@@ -35,9 +37,12 @@ export function PageHero({
   intro,
   imageSrc,
   breadcrumb,
+  credit,
   children,
 }: {
   id: string;
+  /** Spec 0026: the photo's credit, linked, in the hero's bottom corner. */
+  credit?: PhotoCreditData | null;
   /** A `nav` above the eyebrow (the destination page, spec 0005 AC-18). */
   breadcrumb?: ReactNode;
   eyebrow?: string;
@@ -64,6 +69,7 @@ export function PageHero({
         {intro && <p className="max-w-150 text-body text-ink-faint md:text-lead">{intro}</p>}
         {children}
       </div>
+      <PhotoCredit credit={credit ?? null} linked className="absolute end-5 bottom-4" />
     </section>
   );
 }

@@ -12,7 +12,7 @@ const TONE = {
 } as const;
 
 /**
- * Terms and privacy links. `newTab` keeps a checkout or booking page open behind them, so the hold
+ * Terms, privacy, and cancellation policy links. `newTab` keeps a checkout or booking page open behind them, so the hold
  * countdown and the booking stay where the tourist left them.
  */
 export async function LegalLinks({
@@ -33,6 +33,9 @@ export async function LegalLinks({
       </Link>
       <Link href={LEGAL_PATHS.privacy} className={`${LINK} ${TONE[tone]}`} {...target}>
         {t("privacyLink")}
+      </Link>
+      <Link href={LEGAL_PATHS.cancellation} className={`${LINK} ${TONE[tone]}`} {...target}>
+        {t("cancellationLink")}
       </Link>
     </nav>
   );

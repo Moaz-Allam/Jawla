@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { syncAccessBans } from "@/lib/auth/access-sync";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import { requireAdmin, requireListingEditor } from "@/lib/auth/session";
+import { normalizeStaffEmail, staffEmailHash } from "@/lib/auth/staff-email";
 import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
@@ -37,6 +39,7 @@ function field(formData: FormData, name: string): string {
 }
 
 function revalidateAdmin() {
+  revalidatePublicPages();
   revalidatePath("/admin", "layout");
   revalidatePath("/portal", "layout");
 }
@@ -294,7 +297,8 @@ export async function createStaffUser(
 /**
  * AC-7: a new temporary password, shown once. The "must change password" mark is set first (with the
  * admin's session, audited as staff.password_issued), so a failure afterwards can never leave a
- * temporary password without the forced change.
+ * temporary password without the forced change. It also clears the email's sign in lock (spec 0023,
+ * security review 2026-12-13), so a login strangers keep locked can sign in with it on any browser.
  */
 export async function issueTemporaryPassword(
   _previous: unknown,
@@ -320,6 +324,19 @@ export async function issueTemporaryPassword(
     password: temporaryPassword,
   });
   if (error) throw new Error(`Setting the temporary password failed (${error.code ?? "unknown"}).`);
+
+  // The password is set: a failed unlock is logged, never thrown, so the admin still sees it once.
+  const email = normalizeStaffEmail(target.email);
+  if (email) {
+    const { error: clearError } = await createAdminClient()
+      .schema("api")
+      .rpc("clear_staff_sign_in_lock", { p_email_hash: staffEmailHash(email) });
+    if (clearError) {
+      logger.error("issueTemporaryPassword: clearing the sign in lock failed", {
+        code: clearError.code,
+      });
+    }
+  }
 
   revalidateAdmin();
   return ok({ email: target.email, temporaryPassword });

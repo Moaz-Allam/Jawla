@@ -19,12 +19,6 @@
           },
           {
             "text": "Contact: info@leal.world"
-          },
-          {
-            "text": "\n"
-          },
-          {
-            "text": "Prepared as a working draft for Egyptian legal review."
           }
         ]
       },
@@ -1526,7 +1520,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "For this pilot, Leal is operated by the individual identified in Section 1, who uses an individual XPay merchant account to facilitate Customer payments for third-party Experiences. The name appearing on a bank statement may therefore differ from the Leal trading name. The precise merchant/payment arrangement must be confirmed with XPay and reviewed for applicable legal compliance before publication."
+            "text": "For this pilot, Leal is operated by the individual identified in Section 1, who uses an individual XPay merchant account to facilitate Customer payments for third-party Experiences. The name appearing on a bank statement may therefore differ from the Leal trading name."
           }
         ]
       },
@@ -4520,7 +4514,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "For operations governed primarily by Egyptian law, the Arabic version is intended to prevail in the event of an irreconcilable discrepancy between the Arabic and English versions, provided this is permissible under applicable law and the final bilingual text has been legally reviewed."
+            "text": "For operations governed primarily by Egyptian law, the Arabic version is intended to prevail in the event of an irreconcilable discrepancy between the Arabic and English versions, to the extent permitted by applicable law."
           }
         ]
       },
@@ -4611,12 +4605,6 @@
           },
           {
             "text": "البريد الإلكتروني: info@leal.world"
-          },
-          {
-            "text": "\n"
-          },
-          {
-            "text": "مسودة عمل تخضع للمراجعة القانونية المصرية."
           }
         ]
       },
@@ -4687,7 +4675,7 @@
             "text": "\n"
           },
           {
-            "text": "صفة التشغيل: مشغل فردي؛ لم يتم تأسيس شركة باسم Leal حتى تاريخ هذه المسودة"
+            "text": "صفة التشغيل: مشغل فردي؛ لم يتم تأسيس شركة باسم Leal حتى تاريخه"
           },
           {
             "text": "\n"
@@ -6098,7 +6086,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "في هذه المرحلة التجريبية، يتم تشغيل Leal بواسطة الشخص الطبيعي المحدد في البند (1)، ويتم استخدام حساب تاجر فردي لدى XPay لتسهيل مدفوعات العملاء الخاصة بتجارب مقدمي الخدمات المستقلين. لذلك قد يختلف الاسم الظاهر في كشف الحساب البنكي عن اسم Leal التجاري. ويجب تأكيد ترتيبات التاجر والدفع مع XPay ومراجعة مطابقتها للقانون قبل النشر."
+            "text": "في هذه المرحلة التجريبية، يتم تشغيل Leal بواسطة الشخص الطبيعي المحدد في البند (1)، ويتم استخدام حساب تاجر فردي لدى XPay لتسهيل مدفوعات العملاء الخاصة بتجارب مقدمي الخدمات المستقلين. لذلك قد يختلف الاسم الظاهر في كشف الحساب البنكي عن اسم Leal التجاري."
           }
         ]
       },
@@ -9088,7 +9076,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "وبالنسبة للعمليات التي تخضع أساساً للقانون المصري، يُقصد أن تسود النسخة العربية عند وجود تعارض لا يمكن التوفيق بينه وبين النسخة الإنجليزية، شريطة جواز ذلك قانوناً واستكمال المراجعة القانونية النهائية للنسختين."
+            "text": "وبالنسبة للعمليات التي تخضع أساساً للقانون المصري، يُقصد أن تسود النسخة العربية عند وجود تعارض لا يمكن التوفيق بينه وبين النسخة الإنجليزية، وذلك في الحدود التي يسمح بها القانون."
           }
         ]
       },

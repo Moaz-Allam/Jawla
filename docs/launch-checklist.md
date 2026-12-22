@@ -35,8 +35,9 @@ and the admin and agency logins you already have.
 
 - Vercel stays on **Hobby** for now (owner 2026-12-06). Its terms are for non-commercial sites, so
   move to Pro when you can.
-- [ ] Optional: Supabase → move the Jawla org to **Pro** (daily backups, no pause when idle). The
-  current project is production; there is no staging copy.
+- Supabase stays on **Free** (owner 2026-12-12: always Free). Free has no daily backups and pauses a
+  project after a week with no activity, so keep the site in use. The current project is production;
+  there is no staging copy.
 
 ## 4. Wipe the test data (gate G3)
 
@@ -56,14 +57,14 @@ Don't create staff or agencies while it runs.
    - Success: a table of before and after counts. **Send** it.
    - An error: run `rollback;` on its own, then `1-count.sql` to see nothing changed, and **send**
      the error. A "lock timeout" only means a table was busy: run it again a minute later.
-3. [ ] Cloudflare dashboard → R2 → bucket `leal-media` (spec 0021): delete the folders `trips` and
+3. [ ] Cloudflare dashboard → R2 → bucket `leal-media` (spec 0027): delete the folders `trips` and
    `agencies`. Keep `destinations` and `site`. (2-wipe.sql already removed their records from the
    media ledger.) If the old Supabase Storage bucket `media` still holds files, empty it too.
 4. [ ] Storage → bucket `verification`: select everything and delete it.
 5. [ ] SQL editor: run `scripts/g3/1-count.sql` again. Every "wiped" and "files" row should be 0.
    **Send** it. The media rows count the database's records, which step 2 already cleared, so they
    read 0 either way: in the Cloudflare dashboard, check that bucket `leal-media` shows no `trips` or
-   `agencies` folder any more (spec 0021 slice review). Run it once more just before step 7: until then the site is still in XPay test mode
+   `agencies` folder any more (spec 0027 slice review). Run it once more just before step 7: until then the site is still in XPay test mode
    and anyone can sign up, so any new row is test data to remove.
 6. [ ] Open https://leal.world and sign in to `/login` as admin (with your authenticator): the site
    shows no trips, the admin works.
@@ -74,7 +75,7 @@ Don't create staff or agencies while it runs.
    Expeditions and Nile Lantern Travel, with 12 bookable trips, for demos while XPay is in test
    mode). Step 4 removes them if it ran after 2026-12-08. Otherwise ask Claude, or run
    `npm run showcase:erase -- --production --env <file>` (the file holds `R2_ACCOUNT_ID`, `R2_BUCKET`,
-   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: the photos are in Cloudflare R2, spec 0021; add
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: the photos are in Cloudflare R2, spec 0027; add
    `--with-destinations` to clear the destination photos too). It also removes any test bookings on
    those trips. Then https://leal.world/agencies
    shows neither agency. **Never take live payments while they are listed.**
