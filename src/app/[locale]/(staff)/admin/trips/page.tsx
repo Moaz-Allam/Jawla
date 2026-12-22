@@ -63,6 +63,9 @@ export default async function TripsPage({ searchParams }: Props) {
       </header>
 
       <form
+        // Keyed by the query: Clear is a client side navigation, and the uncontrolled boxes would
+        // keep their old values.
+        key={JSON.stringify(query)}
         method="get"
         aria-label={t("filters.label")}
         className="flex flex-wrap items-end gap-4 rounded-card bg-surface p-4 shadow-card"

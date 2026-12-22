@@ -117,6 +117,9 @@ export default async function AnalyticsPage({ searchParams }: Props) {
       </header>
 
       <form
+        // Keyed by the filters: Clear is a client side navigation, and the uncontrolled boxes
+        // would keep their old values.
+        key={JSON.stringify(filterQuery)}
         method="get"
         aria-label={t("filters.label")}
         className="grid gap-4 rounded-card bg-surface p-4 shadow-card sm:grid-cols-2 lg:grid-cols-4"

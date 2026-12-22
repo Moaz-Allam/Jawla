@@ -47,7 +47,8 @@ test("an admin finds, notes, and cancels a booking with a refund, and marks anot
 
   // Search (AC-1): by reference without BK- in lower case, and by the lead email.
   await page.goto(`/admin/bookings?reference=${cancelled.slice(3).toLowerCase()}`);
-  await expect(page.getByRole("heading", { name: "1 booking" })).toBeVisible();
+  // Admin dashboard phase 1 (#69): the count reads "results", holds included.
+  await expect(page.getByRole("heading", { name: "1 result", exact: true })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: cancelled });
   await expect(row).toContainText("Confirmed");
   await expect(row).toContainText(trip.title);
@@ -148,7 +149,8 @@ test.describe("desktop", () => {
     await nav.getByRole("link", { name: /^Bookings/ }).click();
     await expectPath(page, "/admin/bookings");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bookings");
-    await expect(page.getByLabel("Status")).toBeVisible();
+    // Exact: the "Quick status" navigation (#69) also has "status" in its name.
+    await expect(page.getByLabel("Status", { exact: true })).toBeVisible();
     await nav.getByRole("link", { name: "Payments" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payments");
     await expect(page.getByRole("link", { name: /^All \(\d+\)$/ })).toHaveAttribute(
@@ -204,6 +206,6 @@ test.describe("desktop", () => {
       .getByRole("link", { name: "Confirmed" })
       .click();
     await expect(page).toHaveURL(/status=CONFIRMED/);
-    await expect(page.getByLabel("Status")).toHaveValue("CONFIRMED");
+    await expect(page.getByLabel("Status", { exact: true })).toHaveValue("CONFIRMED");
   });
 });

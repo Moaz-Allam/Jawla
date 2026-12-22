@@ -94,6 +94,9 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
       </section>
 
       <form
+        // Keyed by the query: the summary cards link here with another status on the client, and
+        // the uncontrolled boxes would keep their old values.
+        key={JSON.stringify(query)}
         method="get"
         className="grid gap-4 rounded-card bg-surface p-5 shadow-card sm:grid-cols-2 lg:grid-cols-5"
       >
