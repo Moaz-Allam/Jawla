@@ -614,6 +614,7 @@ async function TopLists({ period }: { period: Period }) {
         >
           <BarList
             label={t(list.key)}
+            emptyValue={money(0)}
             items={list.ranked.map((row) => ({
               key: row.key,
               label: row.key === "other" ? t("other") : row.label,

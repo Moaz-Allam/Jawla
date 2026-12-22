@@ -79,14 +79,18 @@ export function TimeChart({
   label: string;
 }) {
   const rows = data.map((point) => ({ label: point.label, ...point.values }));
-  const max = Math.max(
-    1,
+  const highest = Math.max(
+    0,
     ...data.map((point) =>
       kind === "stacked"
         ? series.reduce((sum, s) => sum + (point.values[s.key] ?? 0), 0)
         : Math.max(...series.map((s) => point.values[s.key] ?? 0)),
     ),
   );
+  // An empty period still draws its frame: a fixed scale (EGP 1,000, 4 bookings, or 100%) so the
+  // axis reads 0 and up, with the line flat at zero, instead of repeating "EGP 0" down the side.
+  const emptyTop = format === "egp" ? 100_000 : format === "percent" ? 1 : 4;
+  const max = highest === 0 ? emptyTop : Math.max(1, highest);
   const axis = {
     stroke: "var(--color-chart-axis)",
     tick: { fill: "var(--color-ink-muted)", fontSize: 12 },
@@ -116,7 +120,7 @@ export function TimeChart({
       axisLine={false}
       width={format === "egp" ? 84 : 44}
       allowDecimals={false}
-      domain={[0, "auto"]}
+      domain={highest === 0 ? [0, emptyTop] : [0, "auto"]}
       tickFormatter={(value: number) => formatTick(value, format, max)}
     />
   );
