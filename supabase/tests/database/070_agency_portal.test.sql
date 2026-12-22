@@ -30,6 +30,9 @@ insert into public.staff_members (user_id, role, agency_id, email, display_name,
   ('00000000-0000-4000-8000-0000000070b2', 'agency', 'a0000000-0000-4000-8000-000000000702', 'two.portal@test.local', 'Two', false),
   ('00000000-0000-4000-8000-0000000070b3', 'agency', 'a0000000-0000-4000-8000-000000000703', 'temp.portal@test.local', 'Temp', true),
   ('00000000-0000-4000-8000-0000000070b4', 'agency', 'a0000000-0000-4000-8000-000000000704', 'off.portal@test.local', 'Off', false);
+-- Spec 0028: an agency login sells only once its payout details exist (sample number, nobody's).
+insert into public.agency_payout_details (agency_id, method, account_name, account, created_by) values
+  ('a0000000-0000-4000-8000-000000000701', 'vodafone_cash', 'Sample Agency', '01000000000', '00000000-0000-4000-8000-0000000070b1');
 
 insert into public.agency_contacts (agency_id, phone, whatsapp, email, contact_person, notes) values
   ('a0000000-0000-4000-8000-000000000701', '+20 100 000 0101', '+20 100 000 0102', 'one@agency.test', 'Mona', 'Internal: slow to answer');

@@ -16,7 +16,7 @@ import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatCairo } from "@/lib/admin/audit-format";
-import { requireStaffPage } from "@/lib/auth/session";
+import { requirePortalPage } from "@/lib/portal/session";
 import { adminTripDepartures } from "@/lib/departures/queries";
 import { cairoToday, salesCloseBefore } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PortalTripEditor({ params }: Props) {
   const { locale, id: rawId } = await params;
   setRequestLocale(locale);
-  const staff = await requireStaffPage("portal", locale);
+  const staff = await requirePortalPage(locale);
   const id = tripIdSchema.safeParse(rawId);
   if (!id.success) notFound();
 

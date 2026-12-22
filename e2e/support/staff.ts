@@ -35,8 +35,11 @@ export function unique(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** A new agency with an active login (no forced password change), created through the admin API. */
-export async function freshAgencyLogin(label: string) {
+/**
+ * A new agency with an active login (no forced password change), created through the admin API, with
+ * the required payout step done unless `payout: false` (spec 0028).
+ */
+export async function freshAgencyLogin(label: string, options: { payout?: boolean } = {}) {
   const id = unique();
   const login = {
     slug: `e2e-${label}-${id}`,
@@ -45,7 +48,10 @@ export async function freshAgencyLogin(label: string) {
     displayName: `E2E ${label} staff`,
     password: `e2e-${id}-passphrase`,
   };
-  const created = (await seedAgencyWithLogin(login)) as { agencyId: string; userId: string };
+  const created = (await seedAgencyWithLogin({ ...login, ...options })) as {
+    agencyId: string;
+    userId: string;
+  };
   return { ...login, ...created };
 }
 

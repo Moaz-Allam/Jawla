@@ -15,6 +15,9 @@ insert into public.agencies (id, slug, name) values
 insert into public.staff_members (user_id, role, agency_id, email, display_name, must_change_password) values
   ('00000000-0000-4000-8000-0000000175a1', 'admin', null, 'self.admin@test.local', 'Admin', false),
   ('00000000-0000-4000-8000-0000000175b1', 'agency', 'a0000000-0000-4000-8000-000000001751', 'self.agency@test.local', 'Agency', false);
+-- Spec 0028: an agency login sells only once its payout details exist (sample number, nobody's).
+insert into public.agency_payout_details (agency_id, method, account_name, account, created_by) values
+  ('a0000000-0000-4000-8000-000000001751', 'vodafone_cash', 'Sample Agency', '01000000000', '00000000-0000-4000-8000-0000000175b1');
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
   ('00000000-0000-4000-8000-0000000175a1', '00000000-0000-4000-8000-0000000175a1', now(), now(), 'aal2');
 

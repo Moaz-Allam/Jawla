@@ -487,6 +487,27 @@ export function opsRecheckEmail(data: { changes: Record<string, number> }): Rend
   };
 }
 
+/** Spec 0028: an agency replaced its payout details. The number itself is only shown in Admin. */
+export function opsPayoutChangedEmail(data: {
+  agencyName: string;
+  adminUrl: string;
+}): RenderedEmail {
+  const subject = opsT("payoutChangedSubject", { agency: data.agencyName });
+  const body = opsT("payoutChangedBody", { agency: data.agencyName, brand: brand.name.en });
+  const footer = opsT("footer", { brand: brand.name.en });
+  return {
+    subject,
+    html: layout({
+      locale: "en",
+      title: subject,
+      brand: brand.name.en,
+      bodyHtml: paragraph(body) + button(opsT("payoutChangedOpen"), data.adminUrl),
+      footer,
+    }),
+    text: [body, "", `${opsT("payoutChangedOpen")}: ${data.adminUrl}`, "", footer].join("\n"),
+  };
+}
+
 export function opsAlertEmail(data: OpsAlertEmailData): RenderedEmail {
   const detail = data.detail ?? "unknown";
   const amount = data.amount ? formatMoney(data.amount, "en") : "the captured amount";
