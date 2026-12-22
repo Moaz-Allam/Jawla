@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Pagination } from "@/components/admin/pagination";
+import { PayoutBlock, PayoutCell } from "@/components/payouts/admin-payout";
 import { buttonClasses } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -10,6 +11,7 @@ import { openRequestReferences } from "@/lib/admin/cancellation-requests";
 import { parseSettlementQuery, SETTLEMENT_STATUSES } from "@/lib/admin/operations-params";
 import { filterOptions, listSettlements } from "@/lib/admin/operations-queries";
 import { requireStaffPage } from "@/lib/auth/session";
+import { payoutDetailsByAgency } from "@/lib/payouts/queries";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
@@ -38,10 +40,11 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
   await requireStaffPage("admin", "en");
   const query = parseSettlementQuery(await searchParams);
   const supabase = await createClient();
-  const [{ rows, total, totalAmountPiasters }, options, open] = await Promise.all([
+  const [{ rows, total, totalAmountPiasters }, options, open, payTo] = await Promise.all([
     listSettlements(supabase, query),
     filterOptions(supabase),
     openSettlements(supabase),
+    payoutDetailsByAgency(supabase),
   ]);
   const owed = owedTotals(open);
   const requested = await openRequestReferences(
@@ -119,6 +122,17 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
         </div>
       </form>
 
+      {agencyName && query.agency && (
+        <section
+          aria-labelledby="settlements-pay-to"
+          className="flex flex-col gap-3 rounded-card bg-surface p-5 shadow-card"
+        >
+          <h2 id="settlements-pay-to" className="text-h2 font-bold text-ink">
+            {t("payTo", { agency: agencyName })}
+          </h2>
+          <PayoutBlock details={payTo.get(query.agency)} />
+        </section>
+      )}
       {agencyName && (
         <p className="text-body font-semibold text-ink">
           {t("total", {
@@ -137,7 +151,7 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
       ) : (
         <>
           <div className="overflow-x-auto rounded-card bg-surface shadow-card">
-            <table className="w-full min-w-[72rem] text-start text-small">
+            <table className="w-full min-w-[78rem] text-start text-small">
               <thead className="border-b border-ink-muted/20 text-ink-muted">
                 <tr>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
@@ -184,8 +198,12 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
                         {row.reference}
                       </Link>
                     </td>
-                    <td className={cell} dir="auto">
-                      {row.agencyName}
+                    <td className={`${cell} max-w-60 min-w-52`}>
+                      <span dir="auto" className="block font-semibold">
+                        {row.agencyName}
+                      </span>
+                      {/* With one agency picked, the card above the list says it once. */}
+                      {!query.agency && <PayoutCell details={payTo.get(row.agencyId)} />}
                     </td>
                     <td className={cell} lang="en" dir="auto">
                       {row.tripTitle}

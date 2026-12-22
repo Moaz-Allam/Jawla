@@ -25,6 +25,8 @@ import {
   reasonText,
   RefundsList,
 } from "../../booking-money";
+import { PayoutBlock } from "@/components/payouts/admin-payout";
+import { payoutDetailsOf } from "@/lib/payouts/queries";
 import { SettlementActionForm } from "../../settlement-action-form";
 import { CancelPanel } from "./cancel-panel";
 import { DeclineRequestForm } from "./decline-request-form";
@@ -83,6 +85,16 @@ export default async function AdminBookingPage({ params }: Props) {
   if (!booking) notFound();
   // Spec 0019 AC-14: the tourist's cancellation requests, newest first.
   const requests = await bookingRequests(supabase, booking.id);
+  // Spec 0028: a failed read leaves "pay to" out; cancelling and refunding happen on this page.
+  const payTo = booking.settlement
+    ? await payoutDetailsOf(supabase, booking.agency.id).catch((error: unknown) => {
+        logger.warn("admin.booking_payout_read_failed", {
+          reference,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+        return undefined;
+      })
+    : null;
   // Spec 0022 AC-11: the booking's review, if any (hidden too). A failed read leaves the section
   // out: cancelling and refunding happen on this page.
   const review = await adminReviews(supabase, {
@@ -460,6 +472,15 @@ export default async function AdminBookingPage({ params }: Props) {
                   reference: booking.settlement.payoutReference,
                 })}
               </p>
+            )}
+            {/* Spec 0028: where to pay, right above the buttons that record the payout. */}
+            {booking.settlement.status !== "SETTLED" && payTo !== undefined && (
+              <div className="rounded-control bg-bg p-4">
+                <h3 className="mb-3 text-body font-bold text-ink">
+                  {tSettlement("payTo", { agency: booking.agency.name })}
+                </h3>
+                <PayoutBlock details={payTo} />
+              </div>
             )}
             {/* Always mounted, so the result stays after a final action leaves none to offer. */}
             <SettlementActionForm

@@ -122,10 +122,33 @@ export function localPublicClient() {
 }
 
 /**
- * A fresh agency with an active login that needs no password change. For e2e journeys, which each
- * create their own agency so they can run in parallel and change data freely.
+ * The required payout step (spec 0028) with sample details nobody owns, so journeys start with the
+ * portal open. The function is the one the portal's own save uses.
  */
-export async function seedAgencyWithLogin({ slug, name, email, displayName, password }) {
+async function seedPayoutDetails(admin, userId) {
+  const { error } = await admin.schema("api").rpc("save_agency_payout_details", {
+    p_user_id: userId,
+    p_method: "vodafone_cash",
+    p_provider: "",
+    p_account_name: "Sample Agency",
+    p_account: "01000000000",
+  });
+  if (error) throw error;
+}
+
+/**
+ * A fresh agency with an active login that needs no password change. For e2e journeys, which each
+ * create their own agency so they can run in parallel and change data freely. `payout: false` leaves the
+ * required payout step (spec 0028) open.
+ */
+export async function seedAgencyWithLogin({
+  slug,
+  name,
+  email,
+  displayName,
+  password,
+  payout = true,
+}) {
   const admin = localAdminClient();
   const { data: agency, error } = await admin
     .from("agencies")
@@ -141,6 +164,7 @@ export async function seedAgencyWithLogin({ slug, name, email, displayName, pass
     email,
     display_name: displayName,
   });
+  if (payout) await seedPayoutDetails(admin, userId);
   return { agencyId: agency.id, userId };
 }
 
@@ -203,6 +227,7 @@ export async function seed({ adminPassword, agencyPassword } = {}) {
     email: SEED.agencyUser.email,
     display_name: SEED.agencyUser.displayName,
   });
+  await seedPayoutDetails(admin, agencyUserId);
 
   // Sample display currency rates (spec 0005 slice 06b; all 31 since spec 0016, which the database
   // requires), so local pages can show estimates without the hourly job (cloud only): the 2026-12-06

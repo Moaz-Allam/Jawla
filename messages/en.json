@@ -513,6 +513,7 @@
       "dashboard": "Dashboard",
       "trips": "Trips",
       "bookings": "Bookings",
+      "payout": "Payout details",
       "profile": "Agency",
       "reviews": "Reviews"
     },
@@ -715,6 +716,77 @@
         "not_found": "We couldn't find this review. Reload the page.",
         "forbidden": "Your account can't reply to reviews.",
         "unavailable": "We couldn't update the reply just now. Please try again."
+      }
+    },
+    "payout": {
+      "metaTitle": "Payout details",
+      "requiredLabel": "Required step",
+      "headingFirst": "Tell us where to pay you",
+      "heading": "Payout details",
+      "introFirst": "{brand} sends your money here after each settlement. Fill this in once to open your trips, reviews, and agency page.",
+      "intro": "{brand} sends your settlements here. Tourists never see these details.",
+      "banner": "Add your payout details to open the rest of your portal. {brand} pays your settlements there.",
+      "bannerLink": "Add payout details",
+      "currentTitle": "We pay you here",
+      "savedOn": "Saved {date} (Egypt time)",
+      "formTitle": "Your payout details",
+      "changeTitle": "Change payout details",
+      "method": "How should we pay you?",
+      "methodLabel": "Method",
+      "methods": {
+        "instapay": "InstaPay",
+        "vodafone_cash": "Vodafone Cash",
+        "wallet": "Another mobile wallet",
+        "bank": "Bank account"
+      },
+      "fields": {
+        "walletName": "Wallet name",
+        "walletHint": "For example Orange Cash or WE Pay.",
+        "bankName": "Bank name",
+        "accountName": "Name on the account",
+        "accountNameHint": "Exactly as it is registered, so the transfer reaches you.",
+        "password": "Your portal password",
+        "passwordHint": "We ask again so nobody else can change where your money goes."
+      },
+      "accountLabel": {
+        "instapay": "InstaPay address or mobile number",
+        "vodafone_cash": "Vodafone Cash number",
+        "wallet": "Wallet number",
+        "bank": "IBAN"
+      },
+      "accountHint": {
+        "instapay": "An address ending in @instapay, or the mobile number registered with InstaPay.",
+        "vodafone_cash": "11 digits, starting with 01.",
+        "wallet": "11 digits, starting with 01.",
+        "bank": "EG and 27 digits. Your bank app shows it."
+      },
+      "accountAgain": {
+        "instapay": "Type the InstaPay address or number again",
+        "vodafone_cash": "Type the number again",
+        "wallet": "Type the number again",
+        "bank": "Type the IBAN again"
+      },
+      "save": "Save payout details",
+      "saveChange": "Save new details",
+      "toDashboard": "Go to your dashboard",
+      "saved": {
+        "created": "Saved. The rest of your portal is open now.",
+        "changed": "Saved. Your next settlement goes to the new details.",
+        "unchanged": "These are already your payout details, so nothing changed."
+      },
+      "errors": {
+        "invalid_payout_method": "Pick how we should pay you.",
+        "invalid_payout_provider": "Enter the name of the wallet or bank.",
+        "invalid_payout_name": "Enter the name on the account (2 to 120 characters).",
+        "account": {
+          "instapay": "Enter an address ending in @instapay, or an 11 digit mobile number starting with 01.",
+          "vodafone_cash": "Enter an 11 digit mobile number starting with 01.",
+          "wallet": "Enter an 11 digit mobile number starting with 01.",
+          "bank": "That IBAN isn't right. Check it against your bank app: EG and 27 digits."
+        },
+        "payout_account_mismatch": "The two don't match. Type it again.",
+        "wrong_current_password": "That password isn't right. Check it and try again.",
+        "rate_limited": "Too many attempts. Wait a few minutes, then try again."
       }
     }
   },
@@ -936,7 +1008,7 @@
     },
     "audit": {
       "title": "Audit log",
-      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, agency verification, departures, bookings, payments, refunds, settlements, the home page settings, and deleted tourist accounts, newest first. Times are Cairo time; amounts are in EGP.",
+      "intro": "Every change to agencies, staff accounts, trips, their media, destinations, agency contacts, agency verification, agency payout details, departures, bookings, payments, refunds, settlements, the home page settings, and deleted tourist accounts, newest first. Times are Cairo time; amounts are in EGP.",
       "filter": "Show",
       "filterAll": "All changes",
       "entities": {
@@ -957,7 +1029,8 @@
         "settlement": "Settlements",
         "tourist": "Tourist accounts",
         "review": "Reviews",
-        "review_reply": "Review replies"
+        "review_reply": "Review replies",
+        "agency_payout": "Payout details"
       },
       "entity": {
         "agency": "Agency",
@@ -975,7 +1048,8 @@
         "agency_verification": "Verification",
         "agency_verification_item": "Verification item",
         "settlement": "Settlement",
-        "tourist": "Tourist account"
+        "tourist": "Tourist account",
+        "agency_payout": "Payout details"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -1041,7 +1115,9 @@
         "reviews_enabled": "Reviews on",
         "with_review": "Removed with its review",
         "edited": "Edited",
-        "without_checks": "Without checks"
+        "without_checks": "Without checks",
+        "method": "Paid by",
+        "account_ending": "Account ending in"
       },
       "bookingFilter": "Showing every change to booking {reference}, its payments, refunds, and settlement."
     },
@@ -1168,7 +1244,8 @@
       "invalid_step_amount": "Only an optional activity has a price, in whole pounds from 1 to 1,000,000.",
       "invalid_image_credit": "Keep the credit to one line of 160 characters. A source link needs a credit.",
       "invalid_image_credit_url": "Enter a link that starts with https:// (500 characters at most).",
-      "already_approved": "This agency is already approved."
+      "already_approved": "This agency is already approved.",
+      "payout_details_required": "Add your payout details first, then publish or add dates."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1568,7 +1645,10 @@
       },
       "footer": "Sent to the {brand} team. No tourist contact details are included.",
       "recheckSubject": "Payment recheck: {count} changes",
-      "recheckBody": "The 10 minute payment recheck changed {count} records: {details}."
+      "recheckBody": "The 10 minute payment recheck changed {count} records: {details}.",
+      "payoutChangedOpen": "Open the agency in admin",
+      "payoutChangedSubject": "{agency} changed its payout details",
+      "payoutChangedBody": "{agency} replaced the payout details {brand} pays its settlements to. Call the agency on a number you already know before the next payout. Admin shows the new details and the earlier ones."
     },
     "verification": {
       "title": "Verification",
@@ -1750,7 +1830,8 @@
         "apply": "Apply",
         "done": "{count, plural, one {Settlement updated.} other {# settlements updated.}}",
         "noMoney": "These buttons only record what you did by hand. No money moves.",
-        "cancellationRequested": "Open cancellation request: answer it before paying out."
+        "cancellationRequested": "Open cancellation request: answer it before paying out.",
+        "payTo": "Pay {agency} here"
       },
       "notes": {
         "title": "Internal notes",
@@ -1830,7 +1911,7 @@
         "selected": "{count, plural, =0 {Nothing selected} one {# selected} other {# selected}}",
         "columns": {
           "reference": "Booking",
-          "agency": "Agency",
+          "agency": "Agency and where to pay",
           "trip": "Trip",
           "departure": "Departure",
           "gross": "Gross",
@@ -1846,7 +1927,8 @@
           "upcoming": "Becomes due later",
           "held": "Held",
           "line": "{amount}, {count, plural, one {# booking} other {# bookings}}"
-        }
+        },
+        "payTo": "Pay {agency} here"
       },
       "requests": {
         "listTitle": "Open cancellation requests",
@@ -2211,6 +2293,14 @@
       "otherTrips": "Other trips",
       "bookings": "{count, plural, one {# booking} other {# bookings}}",
       "loading": "Loading…"
+    },
+    "payout": {
+      "title": "Payout details",
+      "missing": "No payout details yet",
+      "missingBody": "No payout details yet. The agency is asked for them the next time it opens its portal.",
+      "saved": "Saved {date}.",
+      "changed": "Changed {date}. Check with the agency before you pay.",
+      "earlier": "{count, plural, one {# earlier set of details} other {# earlier sets of details}}"
     }
   },
   "trip": {
@@ -3137,7 +3227,8 @@
       "button": "Reset my password",
       "password_changed": "The password of your {brand} staff account was changed from the Password and security page.",
       "two_step_on": "Two step sign in was turned on for your {brand} staff account: an authenticator app now gives its sign in codes.",
-      "recovery_codes_replaced": "New recovery codes were made for your {brand} staff account, so the old ones stopped working."
+      "recovery_codes_replaced": "New recovery codes were made for your {brand} staff account, so the old ones stopped working.",
+      "payout_details": "The payout details of your agency on {brand} were saved. Settlements now go to the details shown in your portal."
     }
   }
 }

@@ -17,6 +17,9 @@ insert into public.agencies (id, slug, name) values
 insert into public.staff_members (user_id, role, agency_id, email, display_name, must_change_password) values
   ('00000000-0000-4000-8000-0000000000a1', 'admin', null, 'admin.a@test.local', 'Admin A', false),
   ('00000000-0000-4000-8000-0000000000b1', 'agency', 'a0000000-0000-4000-8000-000000000001', 'user.one@test.local', 'User One', false);
+-- Spec 0028: an agency login sells only once its payout details exist (sample number, nobody's).
+insert into public.agency_payout_details (agency_id, method, account_name, account, created_by) values
+  ('a0000000-0000-4000-8000-000000000001', 'vodafone_cash', 'Sample Agency', '01000000000', '00000000-0000-4000-8000-0000000000b1');
 
 -- c1 published (agency one), c2 draft (agency one), c4 published by agency three, then disabled.
 insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,

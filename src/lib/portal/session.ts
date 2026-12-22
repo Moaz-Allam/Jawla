@@ -1,0 +1,35 @@
+import "server-only";
+import { redirect } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import type { Staff } from "@/lib/auth/access";
+import { requireStaffPage } from "@/lib/auth/session";
+import { logger } from "@/lib/observability/logger";
+import { payoutDetailsOf } from "@/lib/payouts/queries";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Whether this agency still has to say how Leal pays it (spec 0028). A failed read answers no: the
+ * portal never locks an agency out over it, and the database still refuses to publish a trip or add
+ * a date without the details.
+ */
+export async function payoutStepOpen(staff: Staff): Promise<boolean> {
+  if (!staff.agency) return false;
+  try {
+    return (await payoutDetailsOf(await createClient(), staff.agency.id)) === null;
+  } catch (error) {
+    logger.warn("portal.payout_step_read_failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return false;
+  }
+}
+
+/**
+ * For portal pages that wait for the required payout step (spec 0028): all of them except Bookings
+ * (travelers may already be on their way) and the step itself.
+ */
+export async function requirePortalPage(locale: AppLocale): Promise<Staff> {
+  const staff = await requireStaffPage("portal", locale);
+  if (await payoutStepOpen(staff)) redirect({ href: "/portal/payout", locale });
+  return staff;
+}

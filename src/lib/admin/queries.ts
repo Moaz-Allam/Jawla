@@ -184,6 +184,7 @@ export const AUDIT_ENTITIES = [
   "trip_media",
   "destination",
   "agency_contact",
+  "agency_payout",
   "departure",
   "booking",
   "payment",
@@ -365,6 +366,7 @@ export async function listAudit(
     if (
       row.entity_type === "agency" ||
       row.entity_type === "agency_contact" ||
+      row.entity_type === "agency_payout" ||
       row.entity_type === "agency_verification"
     ) {
       agencyIds.add(row.entity_id);
@@ -422,6 +424,7 @@ export async function listAudit(
     switch (row.entity_type) {
       case "agency":
       case "agency_contact":
+      case "agency_payout":
       case "agency_verification":
         return agencyName.get(row.entity_id) ?? null;
       case "agency_verification_item": {

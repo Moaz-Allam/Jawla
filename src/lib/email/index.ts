@@ -10,6 +10,7 @@ export {
   confirmationEmail,
   opsAlertEmail,
   opsBookingEmail,
+  opsPayoutChangedEmail,
   opsRecheckEmail,
   refundEmail,
   reviewRequestEmail,

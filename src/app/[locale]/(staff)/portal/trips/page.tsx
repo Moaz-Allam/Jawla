@@ -5,7 +5,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { requireStaffPage } from "@/lib/auth/session";
+import { requirePortalPage } from "@/lib/portal/session";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { loadPortalTrips, type PortalTrip } from "@/lib/portal/queries";
 import { formatEgp, formatNumber } from "@/lib/trips/format";
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PortalTrips({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  await requireStaffPage("portal", locale);
+  await requirePortalPage(locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   const trips = await loadPortalTrips();
 

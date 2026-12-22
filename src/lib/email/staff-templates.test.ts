@@ -71,6 +71,7 @@ describe("staff security emails", () => {
         "two_step_off",
         "recovery_code_used",
         "recovery_codes_replaced",
+        "payout_details",
       ] as const) {
         const email = staffSecurityChangedEmail({
           locale,

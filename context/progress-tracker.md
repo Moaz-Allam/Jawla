@@ -1124,6 +1124,10 @@ in `project-overview.md` §6).*
   Open owner calls: Q28 b to d (tourist sign-in hardening; the link gap of spec 0012 I1 is closed by
   spec 0021), and S2/Q27 (audit agency reads of tourist contacts, or accept for the pilot). Each new
   preview branch needs its hostname on the Turnstile widget (free plan: 10).
+- **2026-12-22, spec 0028 (agency payout details)**: owner (voice call): a required step in the agency
+  portal for an InstaPay, Vodafone Cash, wallet, or other account to pay settlements to. Branch
+  `claude/agency-payout-details`, migration `agency_payout_details`. Built during the freeze at the
+  owner's request; the merge (which applies the migration) waits for the owner's yes.
 
 - **2026-12-12 (branch `claude/practical-darwin-o33jzr`, on `claude/modest-volta-g7bkpj`):**
   migration `cancellation_requests_fk_indexes` (Supabase performance advisor: indexes for

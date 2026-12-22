@@ -8,7 +8,7 @@ import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { parsePage } from "@/lib/admin/paging";
-import { requireStaffPage } from "@/lib/auth/session";
+import { requirePortalPage } from "@/lib/portal/session";
 import type { SearchParams } from "@/lib/discovery/params";
 import { PORTAL_REVIEWS_PAGE, portalReviews, reviewsEnabled } from "@/lib/reviews/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +31,7 @@ const tab =
 export default async function PortalReviews({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  await requireStaffPage("portal", locale);
+  await requirePortalPage(locale);
   const t = await getTranslations({ locale, namespace: "portal.reviews" });
   const tReviews = await getTranslations({ locale, namespace: "reviews" });
   const raw = await searchParams;

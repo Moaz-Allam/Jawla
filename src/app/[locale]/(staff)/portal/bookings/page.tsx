@@ -5,12 +5,14 @@ import { PortalPagination } from "@/components/portal/portal-pagination";
 import { portalTable as tbl } from "@/components/portal/portal-table";
 import { buttonClasses } from "@/components/ui/button";
 import { CloseIcon } from "@/components/ui/icons";
+import { Notice } from "@/components/ui/notice";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { requireStaffPage } from "@/lib/auth/session";
+import { payoutStepOpen } from "@/lib/portal/session";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import type { SearchParams } from "@/lib/discovery/params";
 import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
@@ -53,7 +55,9 @@ const EMPTY_PAGE: Page<PortalBooking> = {
 export default async function PortalBookings({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  await requireStaffPage("portal", locale);
+  const staff = await requireStaffPage("portal", locale);
+  // Spec 0028: the one page that stays open before the payout step, so no traveler is missed.
+  const payoutOpen = await payoutStepOpen(staff);
   const raw = await searchParams;
   const trips = await loadPortalTrips();
 
@@ -96,6 +100,18 @@ export default async function PortalBookings({ params, searchParams }: Props) {
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("bookings.heading")}</h1>
         <p className="max-w-prose text-body text-ink-muted">{t("bookings.intro")}</p>
       </div>
+
+      {payoutOpen && (
+        <Notice tone="info">
+          {t("payout.banner", { brand: brand.name[locale] })}{" "}
+          <Link
+            href="/portal/payout"
+            className="font-bold text-primary underline underline-offset-4"
+          >
+            {t("payout.bannerLink")}
+          </Link>
+        </Notice>
+      )}
 
       <FilterForm
         filters={filters}

@@ -13,6 +13,11 @@ export const platform = {
    * the same 24 hours in the settlement guard (spec 0009; a unit test and pgTAP pin both).
    */
   settlementEligibleHoursBeforeDeparture: 24,
+  /**
+   * Spec 0028: how long admins see "changed" beside an agency's replaced payout details, so they
+   * check a new number with the agency before paying it.
+   */
+  payoutChangeWarningDays: 14,
   /** "It can take up to N days" in the cancellation email (spec 0009 AC-13; XPay timing is Q24). */
   refundDaysEstimate: 14,
   /** Online sales for a departure close this long before it leaves (spec 0004 AC-7). */

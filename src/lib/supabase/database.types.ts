@@ -201,6 +201,11 @@ export type Database = {
 "note_staff_device":
 { Args: { "p_device": string }; Returns: boolean
                            },
+"payout_details":
+{ Args: { "p_agency_id"?: string,"p_history"?: boolean }; Returns: {
+              "account": string,"account_name": string,"agency_id": string,"is_current": boolean,"is_first": boolean,"method": string,"provider": string,"saved_at": string
+            }[]
+                           },
 "rate_limit_retry_after":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },
@@ -261,6 +266,9 @@ export type Database = {
 { Args: { "p_agency_id": string,"p_limit": number,"p_offset": number }; Returns: {
               "comment": string,"created_at": string,"edited_at": string,"id": string,"locale": string,"rating": number,"reply_body": string,"reply_created_at": string,"reply_edited_at": string,"reviewer_name": string,"trip_month": string,"trip_public": boolean,"trip_slug": string,"trip_title": string,"trip_title_ar": string
             }[]
+                           },
+"save_agency_payout_details":
+{ Args: { "p_account": string,"p_account_name": string,"p_method": string,"p_provider": string,"p_user_id": string }; Returns: string
                            },
 "save_my_details":
 { Args: { "p_full_name": string,"p_nationality": string,"p_phone": string }; Returns: undefined
@@ -371,6 +379,25 @@ isOneToOne: true
                   Relationships: [
                     {
       foreignKeyName: "agency_media_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"agency_payout_details": {
+                  Row: {
+                    "account": string,"account_name": string,"agency_id": string,"created_at": string,"created_by": string,"id": number,"method": string,"provider": string | null
+                  }
+                  Insert: {
+                    "account": string,"account_name": string,"agency_id": string,"created_at"?: string,"created_by": string,"id"?: never,"method": string,"provider"?: string | null
+                  }
+                  Update: {
+                    "account"?: string,"account_name"?: string,"agency_id"?: string,"created_at"?: string,"created_by"?: string,"id"?: never,"method"?: string,"provider"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agency_payout_details_agency_id_fkey"
       columns: ["agency_id"]
 isOneToOne: false
       referencedRelation: "agencies"
