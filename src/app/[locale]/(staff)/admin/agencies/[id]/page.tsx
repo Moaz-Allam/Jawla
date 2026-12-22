@@ -24,6 +24,7 @@ import { AgencyLogoField } from "./logo-field";
 import { AgencyProfileForm } from "./profile-form";
 import { RenameAgencyForm } from "./rename-form";
 import { AgencyTaglineForm } from "./tagline-form";
+import { ApproveWithoutChecks } from "./approve-without-checks";
 import { VerificationForm } from "./verification-form";
 import { VerificationItem } from "./verification-item";
 
@@ -149,6 +150,9 @@ export default async function AgencyPage({ params }: Props) {
             <span className="text-small font-semibold text-ink">
               {t("verification.checkedCount", { checked, total })}
             </span>
+            {verification.approvedWithoutChecks && (
+              <StatusBadge tone="info">{t("verification.withoutChecks.badge")}</StatusBadge>
+            )}
           </div>
           <p className="mb-2 max-w-2xl text-small text-ink-muted">{t("verification.intro")}</p>
           <p className="mb-4 text-small text-ink-muted">
@@ -173,6 +177,7 @@ export default async function AgencyPage({ params }: Props) {
             total={total}
             upcomingBookings={upcomingBookings}
           />
+          {verification.status !== "approved" && <ApproveWithoutChecks agencyId={agency.id} />}
 
           <h3 className="mt-8 text-body font-bold text-ink">
             {t("verification.requirementsTitle")}

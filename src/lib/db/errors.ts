@@ -58,6 +58,8 @@ const GUARD_CODES = new Set([
   // amended 2026-11-20: Approved needs every requirement checked, and locks checked items
   "unchecked_items",
   "verification_approved",
+  // owner 2026-12-22: approving without checks
+  "already_approved",
   // spec 0009 (admin operations); settlement refusals carry {"reference"}, outcome_changed {"percent"}
   "settlement_refunded",
   "invalid_reference",

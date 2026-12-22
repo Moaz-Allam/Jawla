@@ -153,6 +153,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "addAgencyMedia",
       "addBookingNote",
       "addTripMedia",
+      "approveAgencyWithoutChecks",
       "cancelBooking",
       "cancelDeparture",
       "changeOwnPassword",

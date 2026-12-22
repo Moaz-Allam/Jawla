@@ -331,7 +331,7 @@
     "verified": {
       "mark": "Verified Provider",
       "infoLabel": "What Verified Provider means",
-      "explanation": "{brand} reviewed this agency's business documents and approved it as a provider. It is not a rating of its trips."
+      "explanation": "{brand} reviewed this agency and approved it as a provider. It is not a rating of its trips."
     },
     "agencyDesign": {
       "kicker": "Local agency",
@@ -1164,7 +1164,8 @@
       "date_price_conflict": "{date}: the child price would be higher than the adult price. Lower the child price or raise the adult price for that date.",
       "invalid_step_amount": "Only an optional activity has a price, in whole pounds from 1 to 1,000,000.",
       "invalid_image_credit": "Keep the credit to one line of 160 characters. A source link needs a credit.",
-      "invalid_image_credit_url": "Enter a link that starts with https:// (500 characters at most)."
+      "invalid_image_credit_url": "Enter a link that starts with https:// (500 characters at most).",
+      "already_approved": "This agency is already approved."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1617,7 +1618,15 @@
       "documentWrongType": "Choose a PDF, JPEG, PNG, or WebP file.",
       "documentTooLarge": "That file is larger than {max} MB.",
       "banSyncFailed": "Saved, but blocking the agency login did not finish. Save the verification again to retry.",
-      "approvalNeedsChecks": "Approving needs all {total} requirements checked ({checked} of {total} now). Check them below first."
+      "approvalNeedsChecks": "Approving needs all {total} requirements checked ({checked} of {total} now). Check them below first.",
+      "withoutChecks": {
+        "title": "Approve without checks",
+        "intro": "Approves this agency now and shows the Verified Provider mark, without ticking the five requirements. The audit log records that it was approved without checks.",
+        "confirm": "I have confirmed this agency myself and want to approve it without the requirement checks.",
+        "button": "Approve without checks",
+        "done": "Approved without checks.",
+        "badge": "Approved without checks"
+      }
     },
     "ops": {
       "bookings": {

@@ -11,7 +11,10 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "admin_bookings_on_cancelled_departures":
+            "admin_approve_agency_without_checks":
+{ Args: { "p_agency_id": string }; Returns: undefined
+                           },
+"admin_bookings_on_cancelled_departures":
 { Args: Record<PropertyKey, never>; Returns: {
               "agency_name": string,"departs_at": string,"id": string,"reference": string,"trip_title": string
             }[]
@@ -385,13 +388,13 @@ isOneToOne: false
                   ]
                 },"agency_verifications": {
                   Row: {
-                    "agency_id": string,"created_at": string,"created_by": string | null,"notes": string | null,"status": string,"updated_at": string,"updated_by": string | null
+                    "agency_id": string,"approved_without_checks": boolean,"created_at": string,"created_by": string | null,"notes": string | null,"status": string,"updated_at": string,"updated_by": string | null
                   }
                   Insert: {
-                    "agency_id": string,"created_at"?: string,"created_by"?: string | null,"notes"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "agency_id": string,"approved_without_checks"?: boolean,"created_at"?: string,"created_by"?: string | null,"notes"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "agency_id"?: string,"created_at"?: string,"created_by"?: string | null,"notes"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "agency_id"?: string,"approved_without_checks"?: boolean,"created_at"?: string,"created_by"?: string | null,"notes"?: string | null,"status"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
