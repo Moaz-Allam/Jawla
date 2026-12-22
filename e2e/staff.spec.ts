@@ -75,6 +75,18 @@ test("agency first sign in: temporary password, forced change, then the portal (
   await agency.locator('input[name="currentPassword"]').fill(temporaryPassword);
   await agency.locator('input[name="newPassword"]').fill(`my own passphrase ${id}`);
   await agency.getByRole("button", { name: "حفظ كلمة المرور الجديدة" }).click();
+  // Spec 0028 (#75): a new agency says where to be paid before the rest of the portal opens.
+  await expectPath(agency, "/ar/portal/payout");
+  await expect(agency.getByRole("heading", { level: 1 })).toHaveText("أخبرنا أين نحوّل مستحقاتك");
+  const payout = agency.locator("form", { has: agency.locator('input[name="accountAgain"]') });
+  await payout.locator('input[name="method"][value="vodafone_cash"]').check();
+  await payout.locator('input[name="account"]').fill("01000000000");
+  await payout.locator('input[name="accountAgain"]').fill("01000000000");
+  await payout.locator('input[name="accountName"]').fill(agencyName);
+  await payout.locator('input[name="currentPassword"]').fill(`my own passphrase ${id}`);
+  await payout.locator('button[type="submit"]').click();
+  await expect(payout.getByRole("status")).toBeVisible();
+  await agency.goto("/ar/portal");
   await expectPath(agency, "/ar/portal");
   await expect(agency.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(agency.locator("header")).toContainText(agencyName);
@@ -152,7 +164,10 @@ test("each role is sent to its own area, anonymous visitors to the login page (A
 
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, seeded.admin.email, seeded.admin.password());
-  await expectPath(admin, "/admin/agencies");
+  // Admin dashboard phase 1 (#69): admins land on the Overview.
+  await expectPath(admin, "/admin");
+  await expect(admin.getByRole("heading", { level: 1 })).toHaveText("Overview");
   await admin.goto("/portal");
-  await expectPath(admin, "/admin/agencies");
+  await expectPath(admin, "/admin");
+  await expect(admin.getByRole("heading", { level: 1 })).toHaveText("Overview");
 });

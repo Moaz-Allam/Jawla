@@ -107,7 +107,9 @@ test("a new admin is forced through setup, then enters a code at each sign in (A
   await expect(second.getByRole("heading", { level: 1 })).toHaveText("Enter your code");
   await expect(second.getByTestId("two-step-key")).toHaveCount(0);
   await enterTwoStepCode(second, freshKey);
-  await expectPath(second, "/admin/agencies");
+  // Admin dashboard phase 1 (#69): the code leads to the Overview, then on to Agencies.
+  await expectPath(second, "/admin");
+  await second.goto("/admin/agencies");
   await expect(second.getByRole("button", { name: "Create agency" })).toBeEnabled();
 
   // AC-2, AC-10: a password only session is refused by admin pages and by admin server actions.
