@@ -109,3 +109,26 @@ points at the page's text (the guide) or at links, not at the markup.
 - IndexNow pings (Bing, Yandex) when a trip is published, edited, or hidden, or an agency is disabled
   or enabled; production only, with `INDEXNOW_KEY`.
 - AI crawlers stay allowed (owner decision 5); no `llms.txt` (Google ignores it).
+
+## 6. SEO and GEO plan, code part (owner 2026-12-22)
+
+The owner's SEO and GEO plan (a Claude Doc, "Jawla SEO and GEO plan and workflow", §10) listed code
+work; built on 2026-12-22:
+
+- **IndexNow on every public change:** a date added, edited, or cancelled (and its price), a trip
+  photo or video added, captioned, moved, or removed, and an agency's names, title, profile, logo, or
+  media (`src/lib/seo/indexnow-pages.ts`). Only a published trip of an active agency, or an active
+  agency, is announced; production only (`VERCEL_ENV` or `DEPLOY_ENV`, with `INDEXNOW_KEY`).
+- **Accurate sitemap dates:** a trip's last changed date is the newest of its own edit, a date's
+  change, and its newest photo (`api.trip_last_changes`, migration `trip_last_changes`); its
+  destination, agency, and the lists follow it. A removed photo is not seen; the trip edit still is.
+- **Offer dates:** `priceValidUntil` (the last open date with a seat, Cairo calendar day) on the
+  trip's offer, and `offerCount` on a price range.
+
+Not built, each needs the owner first: a facts block redesign of the trip page (the first screen
+already shows duration, pickup, audience, and minimum age as chips beside the booking card, and the
+page lists what is included and the cancellation terms), redirecting a replaced trip to its successor
+(needs a field for the successor and an admin control), destination guides (own spec), a sitemap index
+(only near 20,000 trips), and the Google Things to do feed (own spec). Owner steps of the plan stay in
+§1 and in the Doc's §12.
+

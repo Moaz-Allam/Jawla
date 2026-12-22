@@ -225,6 +225,29 @@ describe("tripJsonLd (AC-2 to AC-4, AC-7)", () => {
     expect(same).toMatchObject({ offers: { "@type": "Offer", price: "1600.00" } });
   });
 
+  it("dates the offer to the last open date in Cairo and counts the open dates (SEO plan §5)", () => {
+    const [range] = tripJsonLd({
+      ...tripInput(),
+      departures: [
+        { available: 2, adultPiasters: 160000, departsAt: "2027-01-10T05:00:00Z" },
+        // 23:30 UTC is already the next day in Cairo.
+        { available: 1, adultPiasters: 200000, departsAt: "2027-02-14T23:30:00Z" },
+        { available: 0, adultPiasters: 150000, departsAt: "2027-03-01T05:00:00Z" },
+      ],
+    });
+    expect(range).toMatchObject({
+      offers: { "@type": "AggregateOffer", offerCount: 2, priceValidUntil: "2027-02-15" },
+    });
+    const [one] = tripJsonLd({
+      ...tripInput(),
+      departures: [{ available: 4, adultPiasters: 160000, departsAt: "2027-01-10T05:00:00Z" }],
+    });
+    expect(one).toMatchObject({ offers: { "@type": "Offer", priceValidUntil: "2027-01-10" } });
+    expect((one as unknown as { offers: object }).offers).not.toHaveProperty("offerCount");
+    const [none] = tripJsonLd({ ...tripInput(), departures: [] });
+    expect((none as unknown as { offers: object }).offers).not.toHaveProperty("priceValidUntil");
+  });
+
   it("says OutOfStock when no bookable departure has a seat, or there is none", () => {
     const full = tripJsonLd({
       ...tripInput(),

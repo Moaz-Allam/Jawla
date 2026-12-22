@@ -118,13 +118,42 @@ export type TripJsonLdInput = {
     agency: { slug: string; name: string; name_ar: string | null };
   };
   /** The page's own `publicTripDepartures` read (booking cutoff applied), with each date's price. */
-  departures: readonly { available: number; adultPiasters: number }[];
+  departures: readonly { available: number; adultPiasters: number; departsAt?: string }[];
   /**
    * Spec 0022 AC-9: the trip's published reviews, the same numbers the page shows; null when it has
    * none or reviews are off. Only a trip with an offer (a `Product`) carries `aggregateRating`.
    */
   rating?: { average: number; count: number } | null;
 };
+
+/**
+ * SEO and GEO plan §5: the offer is valid until the last open date with a free seat (Google may
+ * hide a product snippet whose `priceValidUntil` has passed), as a Cairo calendar date; and how many
+ * such dates an `AggregateOffer` covers. Dates without a time are left out.
+ */
+function openDates(departures: TripJsonLdInput["departures"]): {
+  count: number;
+  lastDay: string | null;
+} {
+  let count = 0;
+  let last: number | null = null;
+  for (const date of departures) {
+    if (date.available <= 0) continue;
+    count += 1;
+    const at = date.departsAt ? Date.parse(date.departsAt) : Number.NaN;
+    if (!Number.isNaN(at) && (last === null || at > last)) last = at;
+  }
+  const lastDay =
+    last === null
+      ? null
+      : new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Africa/Cairo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(last));
+  return { count, lastDay };
+}
 
 /** Pounds with two decimals from integer piasters: 185000 → "1850.00". */
 function pounds(piasters: number): string {
@@ -154,6 +183,8 @@ export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
     ? "https://schema.org/InStock"
     : "https://schema.org/OutOfStock";
   const sellerRef = { "@id": organizationId(base) };
+  const open = openDates(input.departures);
+  const validUntil = open.lastDay ? { priceValidUntil: open.lastDay } : {};
   const offer: Offer | AggregateOffer | null =
     !offered || price === null
       ? null
@@ -162,7 +193,9 @@ export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
             "@type": "AggregateOffer",
             lowPrice: pounds(range.min),
             highPrice: pounds(range.max),
+            offerCount: open.count,
             priceCurrency: "EGP",
+            ...validUntil,
             availability,
             url,
             seller: sellerRef,
@@ -171,6 +204,7 @@ export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
             "@type": "Offer",
             price: pounds(price),
             priceCurrency: "EGP",
+            ...validUntil,
             availability,
             url,
             seller: sellerRef,

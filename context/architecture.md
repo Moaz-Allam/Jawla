@@ -677,14 +677,18 @@ is spent only for real traffic:
 - **IndexNow** (`src/lib/seo/indexnow.ts`, the only reader of `INDEXNOW_KEY`, lint enforced): the key
   (8 to 128 letters, digits, hyphens) is served at `/indexnow-key.txt` (a route handler outside the
   i18n proxy; 404 without a valid key) and named in `keyLocation`. `pingIndexNow(paths)` sends one POST
-  to `https://api.indexnow.org/indexnow` through Next's `after()`, only when `VERCEL_ENV` is
-  `production` and the key is valid, with both language URLs on `siteUrl()`, a 5 second timeout, and
+  to `https://api.indexnow.org/indexnow` through Next's `after()`, only on a production deployment
+  (`VERCEL_ENV` or, on Hostinger, `DEPLOY_ENV`) with a valid key, with both language URLs on `siteUrl()`, a 5 second timeout, and
   a key free warning on any failure; it never throws into the action. Callers: `setTripStatus` (trip,
   destination, and agency pages), `updateTrip` when the saved trip is published (same pages), and
   `setAgencyDisabled` when the state changes (agency page and its published trips); a published trip
   moved to another destination also names the old destination page. The slugs come back from the
   write itself (`.select(...)`). A `setTripStatus` call with the status the trip already has pings
-  again: accepted, every URL was already public.
+  again: accepted, every URL was already public. Since 2026-12-22 (SEO and GEO plan): `pingTripPagesById` and
+  `pingAgencyPageById` (`src/lib/seo/indexnow-pages.ts`) also announce date and price changes, trip and
+  agency media changes, and agency name, title, profile, and logo edits, after reading the page's slugs
+  with the caller's session (production only; a draft trip or a disabled agency is not announced). The
+  sitemap's trip dates come from `api.trip_last_changes` (the trip, its dates, its newest photo).
 - **Raw HTML** (rule 11): only `src/components/seo/json-ld.tsx` may use `dangerouslySetInnerHTML`
   (lint: the JSX attribute, the same object key, `innerHTML`/`outerHTML` writes, and
   `insertAdjacentHTML`, in every lint block); it writes `serializeJsonLd`, which escapes every `<`.

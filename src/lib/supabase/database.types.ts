@@ -270,6 +270,11 @@ export type Database = {
               "adult_price_piasters": number,"available_seats": number,"child_price_piasters": number,"departs_at": string,"id": string
             }[]
                            },
+"trip_last_changes":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "changed_at": string,"trip_id": string
+            }[]
+                           },
 "trip_price_ranges":
 { Args: { "p_cutoff_hours": number }; Returns: {
               "max_adult_piasters": number,"min_adult_piasters": number,"trip_id": string
