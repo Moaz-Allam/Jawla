@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cairoParts } from "@/lib/departures/time";
 import type { Database } from "@/lib/supabase/database.types";
 import { addDays } from "./period";
+import { type Filters, matches, type MonthRow, monthTable } from "./breakdowns";
 import type {
   BookingDetail,
   DepartureLoad,
@@ -425,4 +426,82 @@ export async function menuCounts(
     supabase.from("settlements").select("id", head).eq("status", "ELIGIBLE"),
   ]);
   return { openRequests: requests.count ?? 0, eligibleSettlements: eligible.count ?? 0 };
+}
+
+export type Activity = { bookings: number; value: number };
+
+/**
+ * Confirmed bookings and booked value per agency and per trip over the last `days` days (Cairo),
+ * for the list pages' columns.
+ */
+export async function recentActivity(
+  supabase: Client,
+  today: string,
+  days: number,
+): Promise<{ agencies: Map<string, Activity>; trips: Map<string, Activity> }> {
+  const from = addDays(today, -(days - 1));
+  const bookings = await bookingDetails(supabase, from, today);
+  const agencies = new Map<string, Activity>();
+  const trips = new Map<string, Activity>();
+  for (const booking of bookings) {
+    if (!booking.confirmedDate || booking.confirmedDate < from || booking.confirmedDate > today) {
+      continue;
+    }
+    for (const [map, key] of [
+      [agencies, booking.agencyId],
+      [trips, booking.tripId],
+    ] as const) {
+      const entry = map.get(key) ?? { bookings: 0, value: 0 };
+      entry.bookings += 1;
+      entry.value += booking.totalPiasters;
+      map.set(key, entry);
+    }
+  }
+  return { agencies, trips };
+}
+
+/**
+ * The Analytics month table: every month from three years back to this one (so the last 24 can
+ * each show the same month a year before), for bookings matching the filters.
+ */
+export async function monthRows(
+  supabase: Client,
+  today: string,
+  filters: Filters,
+): Promise<MonthRow[]> {
+  const [y, m] = today.split("-").map(Number);
+  const first = new Date(Date.UTC(y! - 3, m!, 1)).toISOString().slice(0, 10);
+  const [bookings, settlements, refunds] = await Promise.all([
+    bookingDetails(supabase, first, today),
+    settlementFacts(supabase, first, today),
+    refundFacts(supabase, first, today),
+  ]);
+  const kept = bookings.filter((b) => matches(b, filters));
+  const ids = new Set(kept.map((b) => b.id));
+  return monthTable(
+    { from: first, to: today },
+    kept,
+    settlements.filter((s) => ids.has(s.bookingId)),
+    refunds.filter((r) => ids.has(r.bookingId)),
+  );
+}
+
+/** The month table as CSV (amounts in EGP, plain numbers): no names, no personal data. */
+export function monthCsv(rows: readonly MonthRow[]): string {
+  const egp = (piasters: number) => (piasters / 100).toFixed(2);
+  const lines = [
+    "month,booked_value_egp,refunded_egp,commission_kept_egp,take_rate,bookings,travellers",
+    ...rows.map((row) =>
+      [
+        row.month.slice(0, 7),
+        egp(row.bookedValue),
+        egp(row.refunded),
+        egp(row.commissionKept),
+        row.takeRate === null ? "" : row.takeRate.toFixed(4),
+        row.confirmedBookings,
+        row.travellers,
+      ].join(","),
+    ),
+  ];
+  return `${lines.join("\r\n")}\r\n`;
 }
