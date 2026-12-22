@@ -36,7 +36,7 @@ test("an admin finds, notes, and cancels a booking with a refund, and marks anot
 
   const agency = await freshAgencyLogin("ops");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "ops");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(5), 10);
@@ -143,9 +143,9 @@ test.describe("desktop", () => {
     page,
   }) => {
     await signIn(page, seeded.admin.email, seeded.admin.password());
-    await expectPath(page, "/admin/agencies");
+    await expectPath(page, "/admin");
     const nav = page.getByRole("navigation", { name: "Admin" });
-    await nav.getByRole("link", { name: "Bookings" }).click();
+    await nav.getByRole("link", { name: /^Bookings/ }).click();
     await expectPath(page, "/admin/bookings");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bookings");
     await expect(page.getByLabel("Status")).toBeVisible();
@@ -155,8 +155,55 @@ test.describe("desktop", () => {
       "aria-current",
       "page",
     );
-    await nav.getByRole("link", { name: "Settlements" }).click();
+    await nav.getByRole("link", { name: /^Settlements/ }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settlements");
     await expect(page.getByLabel("Status")).toHaveValue("ELIGIBLE");
+    await expect(page.getByRole("region", { name: "Totals across all agencies" })).toContainText(
+      "Owed now",
+    );
+  });
+
+  // Admin dashboard plan, phase 1: the Overview home, its period links, and the bookings quick status.
+  test("the Overview shows key numbers, what needs attention, and what agencies are owed", async ({
+    page,
+  }) => {
+    await signIn(page, seeded.admin.email, seeded.admin.password());
+    await expectPath(page, "/admin");
+    const nav = page.getByRole("navigation", { name: "Admin" });
+    await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    const numbers = page.getByRole("region", { name: "Key numbers" });
+    for (const label of [
+      "Booked value",
+      "Commission kept",
+      "Confirmed bookings",
+      "Average booking",
+      "Checkout conversion",
+      "Cancellation rate",
+    ]) {
+      await expect(numbers.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(numbers.getByRole("link", { name: "30 days" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await numbers.getByRole("link", { name: "7 days" }).click();
+    await expect(page).toHaveURL(/\/admin\?range=7d$/);
+    await expect(numbers.getByRole("link", { name: "7 days" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("region", { name: "Needs attention" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Owed to agencies" })).toContainText("Owed now");
+
+    await nav.getByRole("link", { name: /^Bookings/ }).click();
+    await page
+      .getByRole("navigation", { name: "Quick status" })
+      .getByRole("link", { name: "Confirmed" })
+      .click();
+    await expect(page).toHaveURL(/status=CONFIRMED/);
+    await expect(page.getByLabel("Status")).toHaveValue("CONFIRMED");
   });
 });

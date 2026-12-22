@@ -59,13 +59,14 @@ export default async function AdminPaymentsPage({ searchParams }: Props) {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-card bg-surface shadow-card">
-          <table className="w-full min-w-[52rem] text-start text-small">
+          <table className="w-full min-w-[56rem] text-start text-small">
             <thead className="border-b border-ink-muted/20 text-ink-muted">
               <tr>
                 {(
                   [
                     "reference",
-                    "amount",
+                    "requested",
+                    "paid",
                     "provider",
                     "status",
                     "created",
@@ -90,7 +91,10 @@ export default async function AdminPaymentsPage({ searchParams }: Props) {
                       {row.reference}
                     </Link>
                   </td>
-                  <td className={`${cell} whitespace-nowrap`}>{money(row.amount)}</td>
+                  <td className={`${cell} whitespace-nowrap`}>{money(row.requested)}</td>
+                  <td className={`${cell} whitespace-nowrap font-semibold`}>
+                    {row.paid ? money(row.paid) : "—"}
+                  </td>
                   <td className={cell}>{row.provider}</td>
                   <td className={`${cell} whitespace-nowrap`}>
                     {tStatus(`paymentStatuses.${row.status}` as Parameters<typeof tStatus>[0])}

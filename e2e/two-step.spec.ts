@@ -92,12 +92,12 @@ test("a new admin is forced through setup, then enters a code at each sign in (A
   );
   expect(auditCount("staff.recovery_codes_created", admin.userId)).toBe(1);
   await page.getByRole("link", { name: "I saved them, continue" }).click();
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   // AC-6: the session stays aal2 (no code again) after a reload.
   await page.reload();
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   await page.goto("/account/two-step");
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   expect(auditCount("staff.two_step_enrolled", admin.userId)).toBe(1);
 
   // AC-4: a second sign in (another browser) asks only for the code.

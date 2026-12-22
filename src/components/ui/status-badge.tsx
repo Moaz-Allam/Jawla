@@ -1,12 +1,13 @@
 // Small status label. Tone colours always come with the text itself (never colour alone).
 
-export type StatusTone = "success" | "danger" | "neutral" | "warning";
+export type StatusTone = "success" | "danger" | "neutral" | "warning" | "info";
 
 const tones: Record<StatusTone, string> = {
   success: "border-success/40 text-success",
   danger: "border-danger/40 text-danger",
   warning: "border-accent bg-accent/15 text-ink",
   neutral: "border-ink-muted/40 text-ink-muted",
+  info: "border-primary/40 text-primary",
 };
 
 export function StatusBadge({ tone, children }: { tone: StatusTone; children: string }) {

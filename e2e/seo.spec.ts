@@ -29,7 +29,7 @@ test("a trip page's structured data matches the page in both languages, the agen
 }) => {
   const agency = await freshAgencyLogin("seo");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
 
   const trip = await createDraft(page, agency.name, "seo");
   await completeAndPublish(page);

@@ -28,7 +28,7 @@ async function paidBookingDepartingSoon(
 ): Promise<Setup> {
   const agency = await freshAgencyLogin(label);
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, label);
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(5), 10);

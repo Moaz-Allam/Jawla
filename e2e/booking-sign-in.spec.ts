@@ -52,7 +52,7 @@ test("the confirmation email signs the guest in once, keeps their details, and l
 
   const agency = await freshAgencyLogin("blink");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "blink");
   await completeAndPublish(page);
   await addDeparture(page, cairoDate(6), 10);

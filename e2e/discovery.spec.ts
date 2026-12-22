@@ -20,7 +20,7 @@ test("admin adds a destination with an image and features a trip; tourists find 
 }) => {
   const agency = await freshAgencyLogin("discovery");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
 
   // Admin: a new destination (slug prefilled from the name) with its image (AC-13).
   const id = unique();

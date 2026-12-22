@@ -5,6 +5,7 @@ import { Field, SelectField } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { CAIRO_TIME_ZONE, formatCairo } from "@/lib/admin/audit-format";
+import { openSettlements, owedTotals } from "@/lib/admin/analytics/queries";
 import { openRequestReferences } from "@/lib/admin/cancellation-requests";
 import { parseSettlementQuery, SETTLEMENT_STATUSES } from "@/lib/admin/operations-params";
 import { filterOptions, listSettlements } from "@/lib/admin/operations-queries";
@@ -12,7 +13,17 @@ import { requireStaffPage } from "@/lib/auth/session";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
+import type { StatusTone } from "@/components/ui/status-badge";
 import { SettlementActionForm } from "../settlement-action-form";
+
+// Admin dashboard plan: each state its own tone, so the rows to pay (Eligible) stand out.
+const SETTLEMENT_TONES: Record<string, StatusTone> = {
+  NOT_ELIGIBLE: "neutral",
+  ELIGIBLE: "warning",
+  PROCESSING: "info",
+  SETTLED: "success",
+  HELD: "danger",
+};
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -27,10 +38,12 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
   await requireStaffPage("admin", "en");
   const query = parseSettlementQuery(await searchParams);
   const supabase = await createClient();
-  const [{ rows, total, totalAmountPiasters }, options] = await Promise.all([
+  const [{ rows, total, totalAmountPiasters }, options, open] = await Promise.all([
     listSettlements(supabase, query),
     filterOptions(supabase),
+    openSettlements(supabase),
   ]);
+  const owed = owedTotals(open);
   const requested = await openRequestReferences(
     supabase,
     rows.map((row) => row.reference),
@@ -55,6 +68,27 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("title")}</h1>
         <p className="mt-2 max-w-2xl text-body text-ink-muted">{t("intro")}</p>
       </header>
+
+      <section aria-label={t("summary.label")} className="grid gap-4 sm:grid-cols-3">
+        {(
+          [
+            ["now", owed.owedNow, "ELIGIBLE"],
+            ["upcoming", owed.upcoming, "NOT_ELIGIBLE"],
+            ["held", owed.held, "HELD"],
+          ] as const
+        ).map(([key, sum, status]) => (
+          <Link
+            key={key}
+            href={{ pathname: "/admin/settlements", query: { status } }}
+            className="flex flex-col gap-1 rounded-card bg-surface p-4 shadow-card hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span className="text-small font-semibold text-ink-muted">{t(`summary.${key}`)}</span>
+            <span className="text-body font-bold text-ink tabular-nums">
+              {t("summary.line", { amount: formatEgp(sum.amount, "en"), count: sum.count })}
+            </span>
+          </Link>
+        ))}
+      </section>
 
       <form
         method="get"
@@ -169,15 +203,7 @@ export default async function AdminSettlementsPage({ searchParams }: Props) {
                       {formatEgp(row.amountPiasters, "en")}
                     </td>
                     <td className={cell}>
-                      <StatusBadge
-                        tone={
-                          row.status === "HELD"
-                            ? "warning"
-                            : row.status === "SETTLED"
-                              ? "success"
-                              : "neutral"
-                        }
-                      >
+                      <StatusBadge tone={SETTLEMENT_TONES[row.status] ?? "neutral"}>
                         {tSettlement(`statuses.${row.status as "HELD"}`)}
                       </StatusBadge>
                       {row.holdReason && (

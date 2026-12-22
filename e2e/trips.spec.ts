@@ -13,7 +13,7 @@ test("admin publishes a trip; tourists see it in English and Arabic; unpublishin
 }) => {
   const agency = await freshAgencyLogin("publish");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "publish");
 
   // A draft is invisible to the public.
@@ -81,7 +81,7 @@ test("disabling the agency hides its published trip; enabling shows it again (AC
 }) => {
   const agency = await freshAgencyLogin("hide");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const trip = await createDraft(page, agency.name, "hide");
   await completeAndPublish(page);
 
@@ -114,7 +114,7 @@ test("anonymous Data API callers see no drafts or contacts, and select=* is refu
 }) => {
   const agency = await freshAgencyLogin("probe");
   await signIn(page, seeded.admin.email, seeded.admin.password());
-  await expectPath(page, "/admin/agencies");
+  await expectPath(page, "/admin");
   const draft = await createDraft(page, agency.name, "probe");
 
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL!;
