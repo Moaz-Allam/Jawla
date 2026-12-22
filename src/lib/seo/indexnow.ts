@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { routing } from "@/i18n/routing";
 import { publicPath } from "@/lib/discovery/seo";
 import { logger } from "@/lib/observability/logger";
-import { siteUrl } from "@/lib/site";
+import { deployEnv, siteUrl } from "@/lib/site";
 
 // IndexNow (spec 0018 AC-14 to AC-16): tells Bing, Yandex, and the other IndexNow engines that a
 // public page changed, the moment an admin publishes, edits, or hides a trip. The key is public by
@@ -28,7 +28,7 @@ export function indexNowKey(env: Env = process.env): string | null {
 
 /** Previews share the production database but must never announce URLs: production only. */
 export function shouldPing(env: Env = process.env): boolean {
-  return env.VERCEL_ENV === "production" && indexNowKey(env) !== null;
+  return deployEnv(env) === "production" && indexNowKey(env) !== null;
 }
 
 export type IndexNowRequest = {

@@ -22,12 +22,12 @@ export function supabasePublishableKey(): string {
 /**
  * A build with no Supabase settings and no deployment behind it: CI's build check. Customer pages
  * are prerendered at build (owner 2026-12-17: cached pages cost no function CPU), so their public
- * reads return nothing here instead of failing the check. Never true on Vercel, where a missing
+ * reads return nothing here instead of failing the check. Never true on Vercel or a DEPLOY_ENV host, where a missing
  * setting still fails loudly.
  */
 export function buildWithoutDatabase(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  if (env.VERCEL_ENV) return false;
+  if (env.VERCEL_ENV || env.DEPLOY_ENV) return false;
   return env.NEXT_PHASE === "phase-production-build" && !env.NEXT_PUBLIC_SUPABASE_URL;
 }

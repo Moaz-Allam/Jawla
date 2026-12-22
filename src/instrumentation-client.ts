@@ -8,6 +8,7 @@ import {
   sentryDataCollection,
   sentryDsn,
   sentryEnvironment,
+  sentryHosting,
   sentryIgnoreErrors,
 } from "../sentry.shared";
 import { isStaffPath } from "./lib/auth/paths";
@@ -37,6 +38,7 @@ const onSensitiveAddress = hasSensitiveParams(window.location.href);
 Sentry.init({
   dsn: sentryDsn,
   environment: sentryEnvironment,
+  initialScope: { tags: { hosting: sentryHosting } },
   ignoreErrors: sentryIgnoreErrors,
 
   // Replay integration defaults mask all text and block all media.

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { VercelInsights } from "@/components/analytics/vercel-insights";
 import { brand } from "@/config/brand";
 import { localeDirection, routing } from "@/i18n/routing";
-import { siteUrl } from "@/lib/site";
+import { hostingName, siteUrl } from "@/lib/site";
 import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -43,7 +43,8 @@ export default async function LocaleLayout({ children, params }: Props) {
     >
       <body className="min-h-dvh font-sans text-body antialiased">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
-        <VercelInsights />
+        {/* Vercel's analytics scripts are served only by Vercel (owner 2026-12-21: Hostinger main). */}
+        {hostingName() === "vercel" ? <VercelInsights /> : null}
       </body>
     </html>
   );

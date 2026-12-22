@@ -1,5 +1,5 @@
 import "server-only";
-import { appOrigin, isDeployment } from "@/lib/site";
+import { appOrigin, deployEnv, isDeployment } from "@/lib/site";
 import { createFakeProvider, FAKE_ACTIONS, type FakeAction, type FakeConsole } from "./fake";
 import type { PaymentProvider, ProviderName } from "./types";
 import { createXpayProvider, readXpayConfig } from "./xpay";
@@ -22,7 +22,7 @@ export function resolvePaymentProviderName(env: Env): ProviderName {
   // events. Local machines and CI only; deployments use XPay (test mode until G3, AC-35).
   if (name === "fake" && isDeployment(env)) {
     throw new Error(
-      `The fake payment provider is not allowed on ${env.VERCEL_ENV} deployments. Set PAYMENT_PROVIDER=xpay.`,
+      `The fake payment provider is not allowed on ${deployEnv(env) ?? "production"} deployments. Set PAYMENT_PROVIDER=xpay.`,
     );
   }
   if (name !== "fake" && name !== "xpay") throw new Error(`Unknown PAYMENT_PROVIDER "${name}".`);
