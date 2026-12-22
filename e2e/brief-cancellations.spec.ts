@@ -74,9 +74,9 @@ async function expectDepartureSeats(
 ) {
   await page.goto(editorUrl);
   const row = page.getByRole("region", { name: "Departures" }).locator("tbody tr").first();
-  // Columns: departure, status, seats, booked, held, available.
-  await expect(row.locator("td").nth(3)).toHaveText(seats.booked);
-  await expect(row.locator("td").nth(5)).toHaveText(seats.available);
+  // Columns: departure, status, price (spec 0024), seats, booked, held, available.
+  await expect(row.locator("td").nth(4)).toHaveText(seats.booked);
+  await expect(row.locator("td").nth(6)).toHaveText(seats.available);
 }
 
 test("brief test 8: a tourist cancelling inside 24 hours gets no refund (admin cancel for the tourist)", async ({

@@ -6,6 +6,7 @@ import { TripPageView } from "@/components/trips/trip-page-view";
 import { Link } from "@/i18n/navigation";
 import { platform } from "@/config/platform";
 import { requireStaffPage } from "@/lib/auth/session";
+import { sellingPrices } from "@/lib/departures/prices";
 import { adminTripDepartures } from "@/lib/departures/queries";
 import { salesCloseBefore } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,19 @@ export default async function TripPreviewPage({ params }: Props) {
   const cutoff = salesCloseBefore(new Date(), platform.bookingCutoffHours).getTime();
   const departures = (await adminTripDepartures(supabase, trip.id))
     .filter((d) => d.status === "scheduled" && Date.parse(d.departsAt) > cutoff)
-    .map((d) => ({ id: d.id, departsAt: d.departsAt, available: d.available }));
+    .flatMap((d) => {
+      // Spec 0024: each date at the price it would sell at (an unpriced draft shows no dates).
+      const prices = sellingPrices(
+        {
+          adultPiasters: trip.price_per_person_piasters,
+          childPiasters: trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
+        },
+        d,
+      );
+      return prices
+        ? [{ id: d.id, departsAt: d.departsAt, available: d.available, ...prices }]
+        : [];
+    });
   const t = await getTranslations({ locale: "en", namespace: "admin.trips" });
 
   return (

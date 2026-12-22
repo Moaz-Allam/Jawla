@@ -4,6 +4,7 @@ import { platform } from "@/config/platform";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { buildWithoutDatabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/public";
+import { type PriceRange, shownPrice } from "@/lib/departures/prices";
 import { hasMandatoryCosts } from "@/lib/trips/content";
 import type { ExtraCost } from "@/lib/trips/schemas";
 import { type NextDeparture, nextByTrip } from "./cards";
@@ -58,8 +59,9 @@ type VisibleTripRow = {
   cover: { storage_path: string; caption: string | null }[];
 };
 
-function toListingTrip(row: VisibleTripRow): ListingTrip {
+function toListingTrip(row: VisibleTripRow, range: PriceRange | undefined): ListingTrip {
   const cover = row.cover[0] ?? null;
+  const shown = shownPrice(row.price_per_person_piasters ?? 0, range);
   return {
     id: row.id,
     slug: row.slug,
@@ -67,7 +69,8 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
     titleAr: row.title_ar,
     summary: row.summary,
     summaryAr: row.summary_ar,
-    pricePiasters: row.price_per_person_piasters ?? 0,
+    pricePiasters: shown.piasters,
+    priceFrom: shown.from,
     childPricePiasters: row.child_price_per_person_piasters,
     durationHours: row.duration_hours === null ? null : Number(row.duration_hours),
     durationDays: row.duration_days,
@@ -103,7 +106,9 @@ function toListingTrip(row: VisibleTripRow): ListingTrip {
  */
 export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
   if (buildWithoutDatabase()) return [];
-  const { data, error } = await createPublicClient()
+  const supabase = createPublicClient();
+  const ranges = loadPriceRanges(supabase);
+  const { data, error } = await supabase
     .from("trips")
     .select(VISIBLE_TRIP_COLUMNS)
     .eq("cover.kind", "photo")
@@ -120,8 +125,42 @@ export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
     });
   }
   const rows = data as unknown as VisibleTripRow[];
-  return rows.filter((row) => row.price_per_person_piasters !== null).map(toListingTrip);
+  const byTrip = await ranges;
+  return rows
+    .filter((row) => row.price_per_person_piasters !== null)
+    .map((row) => toListingTrip(row, byTrip.get(row.id)));
 });
+
+/**
+ * Spec 0024 AC-5, AC-7: the lowest and highest open adult price of every visible trip with an open
+ * date (dates may have their own prices). One read for the whole listing. A failure fails the page
+ * like the trips read: a card never shows a price no date sells at (rule 2).
+ */
+export async function loadPriceRanges(
+  supabase: ReturnType<typeof createPublicClient>,
+): Promise<Map<string, PriceRange>> {
+  const { data, error } = await supabase
+    .schema("api")
+    .rpc("trip_price_ranges", { p_cutoff_hours: platform.bookingCutoffHours });
+  if (error) {
+    // PGRST202: the function is not on the database yet. Vercel builds a pull request, and `main`
+    // right after a merge, against the production database before the Supabase integration has
+    // applied `date_prices` (AGENTS.md → Git). Cards then show the trip price until the page's next
+    // revalidation; any other failure still throws.
+    if (error.code === "PGRST202") {
+      raiseAlert(
+        "Discovery: api.trip_price_ranges is missing; cards use trip prices",
+        {},
+        "warning",
+      );
+      return new Map();
+    }
+    throw new Error(`loadPriceRanges failed (${error.code ?? "unknown"}).`);
+  }
+  return new Map(
+    data.map((row) => [row.trip_id, { min: row.min_adult_piasters, max: row.max_adult_piasters }]),
+  );
+}
 
 export type DestinationRecord = {
   id: string;

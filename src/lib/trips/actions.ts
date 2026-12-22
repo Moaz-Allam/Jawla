@@ -32,7 +32,9 @@ export type TripActionResult<T = undefined> =
   | ActionResult<T>
   | { ok: false; code: "trip_incomplete"; missing: ReadinessItem[] }
   // Switching unlimited seats off: the seats a departure already sold or holds.
-  | { ok: false; code: "allocation_below_floor"; floor: number };
+  | { ok: false; code: "allocation_below_floor"; floor: number }
+  // Spec 0024: a price change that would make a date ask more for a child than for an adult.
+  | { ok: false; code: "date_price_conflict"; date: string };
 
 function refusal(error: DbError, operation: string): { ok: false; code: string } {
   const code = dbErrorCode(error);
@@ -184,6 +186,9 @@ export async function updateTrip(input: UpdateTripInput): Promise<TripActionResu
         code: "allocation_below_floor",
         floor: typeof floor === "number" ? floor : 0,
       };
+    }
+    if (known?.code === "date_price_conflict" && typeof known.detail.date === "string") {
+      return { ok: false, code: "date_price_conflict", date: known.detail.date };
     }
     const result = refusal(error, "updateTrip");
     if (result.code === "trip_incomplete") {

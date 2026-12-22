@@ -24,7 +24,7 @@ const TRIP_PAGE_COLUMNS = `
   child_price_per_person_piasters, child_max_age,
   duration_hours, duration_days, duration_nights,
   incl_transport, incl_guide, incl_meals, incl_accommodation, incl_equipment, incl_entry_tickets,
-  included_other, not_included_other, itinerary, extra_costs, pickup_area, pickup_instructions,
+  included_other, not_included_other, notes, itinerary, extra_costs, pickup_area, pickup_instructions,
   departure_location, transport_to_destination, transport_at_destination, meeting_point_map_url,
   audience, min_age,
   status, published_at, updated_at,
@@ -61,6 +61,8 @@ export type TripPage = {
   incl_entry_tickets: "included" | "not_included" | null;
   included_other: string[];
   not_included_other: string[];
+  /** Spec 0025: highlighted notes, in the agency's order. */
+  notes: string[];
   itinerary: ItineraryStep[];
   extra_costs: ExtraCost[];
   pickup_area: string | null;

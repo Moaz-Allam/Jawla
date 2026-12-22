@@ -28,6 +28,8 @@ describe("createDeparturesSchema (AC-2)", () => {
       dates: ["2026-10-16"],
       time: "07:00",
       seats: 10,
+      adultPriceEgp: null,
+      childPriceEgp: null,
     });
     expect(createDeparturesSchema.parse({ ...input, seats: 500 }).seats).toBe(500);
   });

@@ -47,6 +47,7 @@ function editor(overrides: Partial<UpdateTripInput> = {}): UpdateTripInput {
     },
     includedOther: [],
     notIncludedOther: [],
+    notes: [],
     itinerary: [],
     extraCosts: [],
     pickupArea: "",
@@ -359,6 +360,45 @@ describe("updateTripSchema (AC-3)", () => {
         ),
       ),
     ).toBe("invalid_itinerary");
+  });
+
+  it("keeps optional activities and their price per person (spec 0025)", () => {
+    const { row } = updateTripSchema.parse(
+      editor({
+        itinerary: [
+          { day: "", time: "", title: "Kayaking", details: "", optional: true, amountEgp: "350" },
+          { day: "", time: "", title: "Abu Simbel", details: "", optional: true, amountEgp: "" },
+          { day: "", time: "", title: "Lunch", details: "", optional: false, amountEgp: "" },
+        ],
+      }),
+    );
+    expect(row.itinerary).toEqual([
+      { title: "Kayaking", optional: true, amount_piasters: 35000 },
+      { title: "Abu Simbel", optional: true },
+      { title: "Lunch" },
+    ]);
+    for (const step of [
+      { day: "", time: "", title: "Lunch", details: "", optional: false, amountEgp: "350" },
+      { day: "", time: "", title: "Lunch", details: "", amountEgp: "350" },
+      { day: "", time: "", title: "Balloon", details: "", optional: true, amountEgp: "0" },
+      { day: "", time: "", title: "Balloon", details: "", optional: true, amountEgp: "3.5" },
+    ]) {
+      expect(code(updateTripSchema.safeParse(editor({ itinerary: [step] })))).toBe(
+        "invalid_step_amount",
+      );
+    }
+  });
+
+  it("keeps up to 5 notes of up to 200 characters, dropping empty ones (spec 0025)", () => {
+    expect(
+      updateTripSchema.parse(editor({ notes: [" Bring a passport copy ", "", "  "] })).row.notes,
+    ).toEqual(["Bring a passport copy"]);
+    expect(code(updateTripSchema.safeParse(editor({ notes: Array(6).fill("Note") })))).toBe(
+      "invalid_trip_notes",
+    );
+    expect(code(updateTripSchema.safeParse(editor({ notes: ["x".repeat(201)] })))).toBe(
+      "invalid_trip_notes",
+    );
   });
 
   it("requires an amount on mandatory extra costs and stores amounts in piasters (rule 2)", () => {

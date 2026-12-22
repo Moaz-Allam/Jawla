@@ -22,6 +22,9 @@ export const OTHER_ITEM_MAX = 100;
 export const ITINERARY_MAX = 30;
 export const STEP_TITLE_MAX = 100;
 export const STEP_DETAILS_MAX = 500;
+/** Spec 0025: highlighted notes on the trip page. */
+export const NOTES_MAX = 5;
+export const NOTE_MAX = 200;
 export const EXTRA_COSTS_MAX = 15;
 export const EXTRA_COST_LABEL_MAX = 100;
 export const PICKUP_AREA_MAX = 120;
@@ -43,7 +46,16 @@ export const INCLUSION_KEYS = [
 export type InclusionKey = (typeof INCLUSION_KEYS)[number];
 export type InclusionValue = "included" | "not_included" | null;
 
-export type ItineraryStep = { day?: number; time?: string; title: string; details?: string };
+export type ItineraryStep = {
+  day?: number;
+  time?: string;
+  title: string;
+  details?: string;
+  /** Spec 0025: an optional activity, paid to the agency on the day (never online). */
+  optional?: true;
+  /** Spec 0025: its price per person in piasters, only on an optional step. */
+  amount_piasters?: number;
+};
 export type ExtraCost = {
   label: string;
   mandatory: boolean;
@@ -91,7 +103,7 @@ function requiredText(max: number, code: string) {
 const uuid = (code: string) => z.uuid(code);
 
 /** Whole EGP from 1 to 1,000,000, typed as text (commas allowed) or a number; empty → null. */
-function optionalWholeEgp(code: string) {
+export function optionalWholeEgp(code: string) {
   return z
     .union([z.string(), z.number(), z.null()], { message: code })
     .optional()
@@ -221,6 +233,8 @@ const itineraryStepSchema = z
     time: z.union([z.null(), z.undefined(), z.string()]),
     title: z.string("invalid_itinerary"),
     details: z.union([z.null(), z.undefined(), z.string()]),
+    optional: z.boolean("invalid_itinerary").optional(),
+    amountEgp: optionalWholeEgp("invalid_step_amount"),
   })
   .transform((step, context): ItineraryStep => {
     const title = step.title.trim();
@@ -238,11 +252,19 @@ const itineraryStepSchema = z
       context.addIssue({ code: "custom", message: "invalid_itinerary" });
       return z.NEVER;
     }
+    // Spec 0025: only an optional step has a price (a price on any other step would be a cost the
+    // trip price leaves out).
+    if (step.amountEgp !== null && step.optional !== true) {
+      context.addIssue({ code: "custom", message: "invalid_step_amount" });
+      return z.NEVER;
+    }
     return {
       ...(day !== null ? { day } : {}),
       ...(time !== "" ? { time } : {}),
       title,
       ...(details !== "" ? { details } : {}),
+      ...(step.optional === true ? { optional: true as const } : {}),
+      ...(step.amountEgp !== null ? { amount_piasters: egpToPiasters(step.amountEgp) } : {}),
     };
   });
 
@@ -301,6 +323,15 @@ export const updateTripSchema = z
     ),
     includedOther: otherItemsSchema("invalid_included_items"),
     notIncludedOther: otherItemsSchema("invalid_not_included_items"),
+    // Spec 0025: up to 5 highlighted notes of up to 200 characters (empty rows are dropped).
+    notes: z
+      .array(z.string("invalid_trip_notes"), "invalid_trip_notes")
+      .transform((items) => items.map((item) => item.trim()).filter((item) => item !== ""))
+      .pipe(
+        z
+          .array(z.string().max(NOTE_MAX, "invalid_trip_notes"))
+          .max(NOTES_MAX, "invalid_trip_notes"),
+      ),
     itinerary: z
       .array(itineraryStepSchema, "invalid_itinerary")
       .max(ITINERARY_MAX, "invalid_itinerary"),
@@ -362,6 +393,7 @@ export const updateTripSchema = z
       incl_entry_tickets: input.inclusions.entry_tickets,
       included_other: input.includedOther,
       not_included_other: input.notIncludedOther,
+      notes: input.notes,
       itinerary: input.itinerary,
       extra_costs: input.extraCosts,
       pickup_area: input.pickupArea,

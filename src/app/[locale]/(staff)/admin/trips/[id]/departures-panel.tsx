@@ -15,8 +15,15 @@ import {
   type DepartureActionResult,
   updateDeparture,
 } from "@/lib/departures/actions";
+import type { TripPriceBase } from "@/lib/departures/prices";
 import type { AdminDeparture } from "@/lib/departures/queries";
-import { DEPARTURE_DATES_MAX, DEPARTURE_SEATS_MAX } from "@/lib/departures/schemas";
+import {
+  type CreateDeparturesInput,
+  DEPARTURE_DATES_MAX,
+  DEPARTURE_SEATS_MAX,
+  type UpdateDepartureInput,
+} from "@/lib/departures/schemas";
+import { formatEgp } from "@/lib/trips/format";
 import { cairoParts, formatDepartureDateTime, formatLocalDate } from "@/lib/departures/time";
 import { brand } from "@/config/brand";
 import type { AppLocale } from "@/i18n/routing";
@@ -40,6 +47,11 @@ type Props = {
   unlimited?: boolean;
   /** Where a departure's bookings page lives (`<base><departure id>`), or null for no link. */
   departureBase?: string | null;
+  /**
+   * Spec 0024: the trip's own prices in piasters (adult null on an unpriced draft; child null when
+   * the trip has no child price, so dates take no child price either).
+   */
+  tripPrices: TripPriceBase;
 };
 
 type Feedback = { tone: "success" | "error"; text: string } | null;
@@ -59,6 +71,7 @@ export function DeparturesPanel({
   cutoffHours,
   unlimited = false,
   departureBase = `/admin/trips/${tripId}/departures/`,
+  tripPrices,
 }: Props) {
   const t = useTranslations("admin.trips.departures");
   const brandName = brand.name[useLocale() as AppLocale];
@@ -130,6 +143,7 @@ export function DeparturesPanel({
           salesCloseBefore={salesCloseBefore}
           unlimited={unlimited}
           departureBase={departureBase}
+          tripPrices={tripPrices}
           actions={(departure) => (
             <div className="flex flex-wrap gap-2">
               <Button
@@ -161,6 +175,7 @@ export function DeparturesPanel({
               return (
                 <EditDepartureForm
                   departure={departure}
+                  tripPrices={tripPrices}
                   today={today}
                   pending={pending}
                   ready={ready}
@@ -235,6 +250,7 @@ export function DeparturesPanel({
               salesCloseBefore={salesCloseBefore}
               unlimited={unlimited}
               departureBase={departureBase}
+              tripPrices={tripPrices}
             />
           )}
         </div>
@@ -242,6 +258,7 @@ export function DeparturesPanel({
 
       <AddDeparturesForm
         tripId={tripId}
+        tripPrices={tripPrices}
         today={today}
         pending={pending}
         ready={ready}
@@ -275,6 +292,7 @@ function DepartureTable({
   salesCloseBefore,
   unlimited,
   departureBase,
+  tripPrices,
   actions,
   below,
 }: {
@@ -282,13 +300,16 @@ function DepartureTable({
   salesCloseBefore: string;
   unlimited: boolean;
   departureBase: string | null;
+  tripPrices: TripPriceBase;
   actions?: (departure: AdminDeparture) => ReactNode;
   below?: (departure: AdminDeparture) => ReactNode;
 }) {
   const t = useTranslations("admin.trips.departures.columns");
+  const td = useTranslations("admin.trips.departures");
+  const locale = useLocale() as AppLocale;
   return (
     <div className="overflow-x-auto rounded-card border border-ink-muted/20">
-      <table className="w-full min-w-[44rem] text-start text-body">
+      <table className="w-full min-w-[52rem] text-start text-body">
         <thead className="border-b border-ink-muted/20 text-small text-ink-muted">
           <tr>
             <th scope="col" className={headerCell}>
@@ -296,6 +317,9 @@ function DepartureTable({
             </th>
             <th scope="col" className={headerCell}>
               {t("status")}
+            </th>
+            <th scope="col" className={`${headerCell} text-end`}>
+              {t("price")}
             </th>
             <th scope="col" className={`${headerCell} text-end`}>
               {t("allocated")}
@@ -320,7 +344,7 @@ function DepartureTable({
           {rows.map((departure) => {
             const extra = below?.(departure);
             return (
-              <DepartureRows key={departure.id} extra={extra} columns={actions ? 7 : 6}>
+              <DepartureRows key={departure.id} extra={extra} columns={actions ? 8 : 7}>
                 <td className={`${cell} font-semibold whitespace-nowrap`}>
                   {/* Spec 0004 AC-19: each departure's bookings live on its own page. */}
                   {departureBase ? (
@@ -340,6 +364,19 @@ function DepartureTable({
                 </td>
                 <td className={cell}>
                   <StatusCell departure={departure} salesCloseBefore={salesCloseBefore} />
+                </td>
+                <td className={`${cell} text-end whitespace-nowrap tabular-nums`}>
+                  {/* Spec 0024 AC-10: the date's own price, or "Trip price". */}
+                  {departure.adultPricePiasters === null ? (
+                    <span className="text-ink-muted">{td("tripPrice")}</span>
+                  ) : (
+                    <span dir="ltr">{formatEgp(departure.adultPricePiasters, locale)}</span>
+                  )}
+                  {departure.childPricePiasters !== null && tripPrices.childPiasters !== null && (
+                    <span className="block text-small text-ink-muted" dir="ltr">
+                      {formatEgp(departure.childPricePiasters, locale)}
+                    </span>
+                  )}
                 </td>
                 <td className={`${cell} text-end tabular-nums`}>{departure.allocated}</td>
                 <td className={`${cell} text-end tabular-nums`}>{departure.confirmed}</td>
@@ -382,6 +419,7 @@ function DepartureRows({
 
 function EditDepartureForm({
   departure,
+  tripPrices,
   today,
   pending,
   ready,
@@ -389,24 +427,34 @@ function EditDepartureForm({
   onSave,
 }: {
   departure: AdminDeparture;
+  tripPrices: TripPriceBase;
   today: string;
   pending: boolean;
   ready: boolean;
   onClose: () => void;
-  onSave: (input: { id: string; date: string; time: string; seats: string }) => void;
+  onSave: (input: UpdateDepartureInput) => void;
 }) {
   const t = useTranslations("admin.trips.departures.edit");
   const local = cairoParts(departure.departsAt);
   const [date, setDate] = useState(local.date);
   const [time, setTime] = useState(local.time);
   const [seats, setSeats] = useState(String(departure.allocated));
+  const [adultPrice, setAdultPrice] = useState(egpText(departure.adultPricePiasters));
+  const [childPrice, setChildPrice] = useState(egpText(departure.childPricePiasters));
   const floor = departure.confirmed + departure.held;
   const locked = floor > 0;
   const prefix = `edit-${departure.id}`;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSave({ id: departure.id, date, time, seats });
+    onSave({
+      id: departure.id,
+      date,
+      time,
+      seats,
+      adultPriceEgp: adultPrice,
+      childPriceEgp: tripPrices.childPiasters === null ? null : childPrice,
+    });
   }
 
   return (
@@ -458,6 +506,19 @@ function EditDepartureForm({
         />
       </div>
       {locked && <p className="text-small text-ink-muted">{t("lockedHint")}</p>}
+      <PriceFields
+        prefix={prefix}
+        tripPrices={tripPrices}
+        labels={{
+          adult: t("adultPrice"),
+          child: t("childPrice"),
+          hint: (price) => t("pricesHint", { price }),
+        }}
+        adult={adultPrice}
+        child={childPrice}
+        onAdult={setAdultPrice}
+        onChild={setChildPrice}
+      />
       <div>
         <Button type="submit" disabled={!ready || pending} pending={pending}>
           {t("save")}
@@ -471,21 +532,25 @@ type DateRow = { key: string; value: string };
 
 function AddDeparturesForm({
   tripId,
+  tripPrices,
   today,
   pending,
   ready,
   onAdd,
 }: {
   tripId: string;
+  tripPrices: TripPriceBase;
   today: string;
   pending: boolean;
   ready: boolean;
-  onAdd: (input: { tripId: string; dates: string[]; time: string; seats: string }) => void;
+  onAdd: (input: CreateDeparturesInput & { dates: string[] }) => void;
 }) {
   const t = useTranslations("admin.trips.departures.add");
   const [dates, setDates] = useState<DateRow[]>([{ key: "d0", value: "" }]);
   const [time, setTime] = useState("");
   const [seats, setSeats] = useState("");
+  const [adultPrice, setAdultPrice] = useState("");
+  const [childPrice, setChildPrice] = useState("");
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -494,6 +559,8 @@ function AddDeparturesForm({
       dates: dates.map((row) => row.value).filter((value) => value !== ""),
       time,
       seats,
+      adultPriceEgp: adultPrice,
+      childPriceEgp: tripPrices.childPiasters === null ? null : childPrice,
     });
   }
 
@@ -576,11 +643,91 @@ function AddDeparturesForm({
           onChange={(event) => setSeats(event.target.value)}
         />
       </div>
+      <PriceFields
+        prefix="add"
+        tripPrices={tripPrices}
+        labels={{
+          adult: t("adultPrice"),
+          child: t("childPrice"),
+          hint: (price) => t("pricesHint", { price }),
+        }}
+        adult={adultPrice}
+        child={childPrice}
+        onAdult={setAdultPrice}
+        onChild={setChildPrice}
+      />
       <div>
         <Button type="submit" disabled={!ready || pending} pending={pending}>
           {t("submit")}
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Whole pounds for a price field, or empty. */
+function egpText(piasters: number | null): string {
+  return piasters === null ? "" : String(piasters / 100);
+}
+
+/**
+ * Spec 0024 AC-10: a date's own prices, both optional (empty uses the trip price). The child price
+ * shows only for a trip with a child price.
+ */
+function PriceFields({
+  prefix,
+  tripPrices,
+  labels,
+  adult,
+  child,
+  onAdult,
+  onChild,
+}: {
+  prefix: string;
+  tripPrices: TripPriceBase;
+  labels: { adult: string; child: string; hint: (price: string) => string };
+  adult: string;
+  child: string;
+  onAdult: (value: string) => void;
+  onChild: (value: string) => void;
+}) {
+  const locale = useLocale() as AppLocale;
+  const tripPrice =
+    tripPrices.adultPiasters === null
+      ? null
+      : [tripPrices.adultPiasters, tripPrices.childPiasters]
+          .filter((value): value is number => value !== null)
+          .map((value) => formatEgp(value, locale))
+          .join(" / ");
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          id={`${prefix}-adult-price`}
+          label={labels.adult}
+          name="adultPriceEgp"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={adult}
+          onChange={(event) => onAdult(event.target.value)}
+        />
+        {tripPrices.childPiasters !== null && (
+          <Field
+            id={`${prefix}-child-price`}
+            label={labels.child}
+            name="childPriceEgp"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={child}
+            onChange={(event) => onChild(event.target.value)}
+          />
+        )}
+      </div>
+      {tripPrice !== null && <p className="text-small text-ink-muted">{labels.hint(tripPrice)}</p>}
+    </div>
   );
 }

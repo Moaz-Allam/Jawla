@@ -84,6 +84,9 @@ const GUARD_CODES = new Set([
   "review_hidden",
   "invalid_reply",
   "reply_hidden",
+  // spec 0024 (a price per date); date_price_conflict carries {"date"}
+  "no_child_price",
+  "date_price_conflict",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

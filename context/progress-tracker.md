@@ -1085,6 +1085,22 @@ in `project-overview.md` §6).*
   is now a combobox (the test looked for a searchbox), and the date picker started from the cached
   page's seats, so a date sold out since the page was built did not say so; it now reads live seats
   once on open (one small API call per trip page view; holds always checked the database).
+- **2026-12-21, spec 0024 (a price per date) and spec 0025 (optional activities and notes)** (one
+  branch, merged 2026-12-21 in PR #63, CI green, after fresh slice and security reviews and their
+  fixes; both migrations live with the merge). 0024: a date may carry its own adult and
+  child price (Departures panel, admin and portal); a date without one follows the trip price,
+  including later changes; bookings keep the prices they were held at; cards, the price filter and
+  sort, the trip page, Compare, and the JSON-LD offer use the lowest open date's price with "From"
+  when open dates differ (`AggregateOffer`); each date chip shows its price when dates differ.
+  Migration `date_prices` (two `departures` columns, `private.date_prices`, both conflict checks,
+  the hold and booking guard at the date's price, `api.trip_price_ranges`). 0025 (owner sent a
+  screenshot; built on the assistant's assumptions, listed in the spec): an itinerary step can be an
+  optional activity with a price per person paid on the day (never online, never in a total), and up
+  to 5 highlighted notes ("Good to know"). Migration `optional_activities_and_notes`. Both
+  migrations go live with the merge. Checked locally: pgTAP (new 184, 185), unit tests, typecheck,
+  lint, and the trip page, card, and offer in a browser against the local database; the e2e
+  `date-prices.spec.ts` (needs a staff sign in) passed on CI. Owner 2026-12-21: "From" stays on open
+  dates (a sold out cheapest date may show for up to the cache hour; checkout charges the real price).
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and
@@ -1172,6 +1188,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-21 | **A price per date** (spec 0024): an optional override on each date, following the trip price when empty; edits for new bookings only; "From" the lowest open date. **Optional activities and notes** (spec 0025, assistant's reading of the owner's screenshot, open to change): optional itinerary steps priced per person and paid on the day, never online; up to 5 notes; no USD or nationality prices (EGP only) | Owner (0024), Default (0025 details) | `docs/specs/0024-date-prices.md`, `docs/specs/0025-optional-activities-and-notes.md`, migrations `date_prices`, `optional_activities_and_notes` |
 | 2026-12-21 | **Owner feedback round:** Terms and Privacy lose their draft notes; a Cancellation and Refund Policy page built from the Terms' own sections (closes Q22); a meeting point map link (Google Maps addresses only, pasted by the agency; **partly supersedes** 2026-09-26 "maps dropped": still no geocoding, embedded map, or place picker; any Google Maps link, the risk that a place page shows the agency's phone accepted for the pilot); per trip audience and minimum age; Arabic search and suggestions; picker choices kept across a language switch | Owner | progress-tracker, migration `trip_transport_and_audience` |
 | 2026-12-13 | **Staff sign in follow up** (owner, after the final security review): a temporary password from Admin → Staff also clears the email's sign in lock; admins' security emails get their own budget (3 an hour, 6 a day; reset links 8 → 6 a day; with the tourist cap the total rises from 66 to 70, the limit), so strangers and agency logins can never drop an admin's new device warning; the 7 staff login functions any signed in user can call were checked: each acts only on the caller's own login; recording a device and spending a recovery code now need a live session, and a recovery code works only at the code step (aal1). A fresh code to turn two step off was tried and dropped (Supabase Auth's own endpoint removes a factor at aal2 anyway; spec 0023 Accepted limits). Migration `staff_sign_in_hardening` (goes live with its merge) | Owner | `docs/specs/0023-staff-sign-in-security.md`, `context/architecture.md` → Staff auth |
 | 2026-12-12 | **Media limits raised:** an agency holds at most 25 photos and 5 videos (was 12 and 2), a trip at most 15 photos and 3 videos (was 12 and 2). The limit is on the media rows, so it holds whichever storage keeps the files (Supabase Storage or Cloudflare R2). Migration `media_limits` puts the numbers in one function, `private.media_limit(owner, kind)`, and both guards call it; pgTAP 178 fails if a guard holds its own numbers again (R2's `media_on_r2` replaces both guards with the old literals, so it must call `private.media_limit` when it syncs with main; merge order: `media_limits` first, then #53 renames `20261212110000_media_on_r2` to a timestamp after `20261212170000`, or local resets and the cloud push apply the two in the wrong order and R2 uploads fail with `upload_missing`). The app keeps all four in `src/config/platform.ts` (unit test `src/lib/media/limits.test.ts`); pgTAP 021, 023, 080, 081 moved to the new limits; the EN and AR upload texts and the `media_limit` error name both limits. File size limits unchanged | Owner (voice, via another session) | migration `media_limits` |

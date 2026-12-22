@@ -10,6 +10,7 @@ import { alertConfirmedBookingsOfCancelledDeparture } from "./cancel-alerts";
 import {
   type CreateDeparturesInput,
   createDeparturesSchema,
+  datePricePiasters,
   departureIdSchema,
   firstDuplicate,
   type UpdateDepartureInput,
@@ -41,7 +42,7 @@ function revalidateAdmin() {
   revalidatePath("/portal", "layout");
 }
 
-/** AC-2: several Cairo dates at one time and seat count, all or nothing. */
+/** AC-2: several Cairo dates at one time, seat count, and (spec 0024) optional prices, all or nothing. */
 export async function createDepartures(
   input: CreateDeparturesInput,
 ): Promise<DepartureActionResult<{ count: number }>> {
@@ -58,6 +59,8 @@ export async function createDepartures(
     p_dates: parsed.data.dates,
     p_local_time: parsed.data.time,
     p_seats: parsed.data.seats,
+    p_adult_price: datePricePiasters(parsed.data.adultPriceEgp),
+    p_child_price: datePricePiasters(parsed.data.childPriceEgp),
   });
   if (error) return refusal(error, "createDepartures");
 
@@ -65,7 +68,7 @@ export async function createDepartures(
   return ok({ count: data.length });
 }
 
-/** AC-3, AC-4: new date, time, and seats for one departure; the database decides what may change. */
+/** AC-3, AC-4: new date, time, seats, and (spec 0024) prices for one departure; the database decides what may change. */
 export async function updateDeparture(input: UpdateDepartureInput): Promise<DepartureActionResult> {
   const guard = await requireListingEditor();
   if (!guard.ok) return guard;
@@ -78,6 +81,10 @@ export async function updateDeparture(input: UpdateDepartureInput): Promise<Depa
     p_local_date: parsed.data.date,
     p_local_time: parsed.data.time,
     p_seats: parsed.data.seats,
+    // Spec 0024: empty prices follow the trip again (allowed with holds and bookings; they keep
+    // the prices they were held at).
+    p_adult_price: datePricePiasters(parsed.data.adultPriceEgp),
+    p_child_price: datePricePiasters(parsed.data.childPriceEgp),
   });
   if (error) return refusal(error, "updateDeparture");
 

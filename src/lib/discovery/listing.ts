@@ -13,7 +13,13 @@ export type ListingTrip = {
   titleAr: string | null;
   summary: string | null;
   summaryAr: string | null;
+  /**
+   * The price the card shows, filters, and sorts on: since spec 0024 the lowest open date's adult
+   * price (dates may have their own), else the trip's.
+   */
   pricePiasters: number;
+  /** Spec 0024: open dates' prices differ, so the card reads "From". */
+  priceFrom?: boolean;
   childPricePiasters: number | null;
   durationHours: number | null;
   durationDays: number | null;

@@ -259,6 +259,7 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
   const t = await getTranslations({ locale, namespace: "booking" });
   const summary = await getTranslations({ locale, namespace: "checkout.summary" });
   const costs = await getTranslations({ locale, namespace: "trip.extraCosts" });
+  const tItinerary = await getTranslations({ locale, namespace: "trip.itinerary" });
   const shareUrl = bookingLinkUrl({
     id: booking.id,
     tokenVersion: booking.tokenVersion,
@@ -370,6 +371,11 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
             steps={booking.trip.itinerary}
             dayLabel={(day) => t("day", { day: formatNumber(day, locale) })}
             emptyLabel={t("itineraryEmpty")}
+            optional={{
+              lang: locale,
+              badge: tItinerary("optional"),
+              price: (amount) => tItinerary("optionalPrice", { amount: formatEgp(amount, locale) }),
+            }}
           />
         </Card>
       </div>

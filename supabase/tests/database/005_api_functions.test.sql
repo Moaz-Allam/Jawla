@@ -81,6 +81,7 @@ select is(
     'save_review_by_token(p_booking_id uuid, p_via text, p_rating integer, p_comment text): service_role',
     'save_review_reply(p_review_id uuid, p_body text): authenticated',
     'trip_departures(p_trip_id uuid, p_cutoff_hours integer): anon,authenticated',
+    'trip_price_ranges(p_cutoff_hours integer): anon',
     'trip_ratings(p_trip_ids uuid[]): anon,authenticated,service_role',
     'trip_reviews(p_trip_id uuid, p_limit integer, p_offset integer): anon,authenticated,service_role',
     'trips_next_departures(p_trip_ids uuid[], p_cutoff_hours integer): anon',

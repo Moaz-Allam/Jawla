@@ -1,5 +1,6 @@
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
+import { pricedAsCheapestDate } from "@/lib/departures/prices";
 import type { PublicDeparture } from "@/lib/departures/queries";
 import { formatDepartureDay, formatDepartureTime } from "@/lib/departures/time";
 import { agencyDisplayName } from "@/lib/discovery/home";
@@ -195,9 +196,13 @@ export function buildCompareRows(
       id: "price",
       label: t("compare.rows.price"),
       cells: trips.map((trip, index) => {
-        const view = priceView(trip, locale);
+        // Spec 0024 AC-8: the card's price, the lowest open date's ("From" when dates differ).
+        const result = dates[index];
+        const priced = pricedAsCheapestDate(trip, result && !result.failed ? result.rows : []);
+        const view = priceView(priced.trip, locale);
         if (!view.price) return text(t("trip.price.missing"));
-        const lines: CompareLine[] = [{ text: `${view.price} ${t(`trip.${view.perUnitKey}`)}` }];
+        const shown = priced.from ? `${t("trip.price.from")} ${view.price}` : view.price;
+        const lines: CompareLine[] = [{ text: `${shown} ${t(`trip.${view.perUnitKey}`)}` }];
         const estimate = estimates[index];
         if (estimate) lines.push({ text: estimate });
         if (view.child) lines.push({ text: t("trip.price.childLine", view.child) });
@@ -291,7 +296,10 @@ export function buildCompareRows(
       cells: trips.map((trip) => {
         const groups = groupItinerary(trip.itinerary);
         const titles = [...groups.undated, ...groups.days.flatMap((day) => day.steps)]
-          .map((step) => step.title)
+          // Spec 0025 AC-3: an optional activity says so.
+          .map((step) =>
+            step.optional ? `${step.title} (${t("trip.itinerary.optionalShort")})` : step.title,
+          )
           .slice(0, platform.compareActivitiesShown);
         if (titles.length === 0) return notStated();
         return { type: "lines", lines: titles.map((title) => ({ text: title, content: true })) };

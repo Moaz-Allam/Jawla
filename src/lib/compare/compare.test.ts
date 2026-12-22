@@ -57,10 +57,12 @@ function trip(overrides: Partial<CompareTrip> = {}): CompareTrip {
   };
 }
 
-const departure = (id: string, available: number, day = 1) => ({
+const departure = (id: string, available: number, day = 1, adultPiasters = 150000) => ({
   id,
   departsAt: `2026-12-0${day}T05:00:00Z`,
   available,
+  adultPiasters,
+  childPiasters: adultPiasters,
 });
 
 function lines(cell: CompareCell | undefined): string[] {
@@ -98,6 +100,30 @@ describe("parseCompareSlugs (AC-4)", () => {
 });
 
 describe("shared trip wording (build plan 1)", () => {
+  it("shows the lowest open date's price, From when dates differ (spec 0024 AC-8)", () => {
+    const rows = buildCompareRows(
+      [trip(), trip({ id: "t2", slug: "t2" }), trip({ id: "t3", slug: "t3" })],
+      [
+        {
+          failed: false,
+          rows: [
+            departure("a", 0, 1, 90000),
+            departure("b", 2, 2, 120000),
+            departure("c", 1, 3, 160000),
+          ],
+        },
+        { failed: false, rows: [departure("x", 2, 1, 170000)] },
+        { failed: true },
+      ],
+      "en",
+      t,
+    );
+    const cells = row(rows, "price").cells;
+    expect(lines(cells[0])).toEqual(["trip.price.from EGP 1,200 trip.price.perPerson"]);
+    expect(lines(cells[1])).toEqual(["EGP 1,700 trip.price.perPerson"]);
+    expect(lines(cells[2])).toEqual(["EGP 1,500 trip.price.perPerson"]);
+  });
+
   it("says per adult and the child line only with a child price", () => {
     expect(plain(priceView(trip(), "en"))).toEqual({
       price: "EGP 1,500",

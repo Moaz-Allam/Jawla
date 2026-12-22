@@ -159,6 +159,8 @@ export async function TripCard({
         <span aria-hidden="true" className="h-px w-full border-t border-dashed border-ink/30" />
         <div className="flex items-end justify-between gap-2.5">
           <p className="flex flex-wrap items-end gap-1">
+            {/* Spec 0024 AC-7: "From" while the trip's open dates have different prices. */}
+            {trip.priceFrom && <span className="pb-1 text-small text-ink">{t("priceFrom")}</span>}
             <span className="font-display text-h3 font-semibold tracking-display text-ink">
               {formatEgp(trip.pricePiasters, locale)}
             </span>
