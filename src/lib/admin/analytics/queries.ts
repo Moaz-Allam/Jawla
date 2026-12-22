@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cairoParts } from "@/lib/departures/time";
 import type { Database } from "@/lib/supabase/database.types";
 import { addDays } from "./period";
-import { type Filters, matches, type MonthRow, monthTable } from "./breakdowns";
+import { type Filters, matches, type MonthRow, monthTable, type ReviewStatRow } from "./breakdowns";
 import type {
   BookingDetail,
   DepartureLoad,
@@ -272,6 +272,54 @@ export async function destinationOptions(supabase: Client) {
   const { data, error } = await supabase.from("destinations").select("id, name").order("name");
   if (error) failed("destinationOptions", error);
   return data;
+}
+
+/**
+ * Published reviews per Cairo month and star rating (`api.admin_review_stats`, admins only). Reviews
+ * have no direct readers, so this is the one door to their numbers; no review text comes back.
+ */
+export async function reviewStats(
+  supabase: Client,
+  from: string,
+  to: string,
+  filters: Filters,
+): Promise<ReviewStatRow[]> {
+  const { data, error } = await supabase.schema("api").rpc("admin_review_stats", {
+    p_from: from,
+    p_to: to,
+    p_agency_id: filters.agency ?? undefined,
+    p_destination_id: filters.destination ?? undefined,
+    p_trip_id: filters.trip ?? undefined,
+  });
+  if (error) failed("reviewStats", error);
+  return (data ?? []).map((row) => ({
+    month: row.month,
+    rating: Number(row.rating),
+    reviews: Number(row.reviews),
+  }));
+}
+
+/**
+ * Customers (by lead email, counted in the database) with a paid booking confirmed in the range, and
+ * how many of them have two or more paid bookings by its end (`api.admin_repeat_customers`). Counts
+ * only: no email leaves the database.
+ */
+export async function repeatCustomers(
+  supabase: Client,
+  from: string,
+  to: string,
+  filters: Filters,
+): Promise<{ customers: number; repeat: number }> {
+  const { data, error } = await supabase.schema("api").rpc("admin_repeat_customers", {
+    p_from: from,
+    p_to: to,
+    p_agency_id: filters.agency ?? undefined,
+    p_destination_id: filters.destination ?? undefined,
+    p_trip_id: filters.trip ?? undefined,
+  });
+  if (error) failed("repeatCustomers", error);
+  const row = data?.[0];
+  return { customers: Number(row?.customers ?? 0), repeat: Number(row?.repeat_customers ?? 0) };
 }
 
 // ---------------------------------------------------------------------------- needs attention

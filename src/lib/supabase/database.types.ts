@@ -30,11 +30,21 @@ export type Database = {
 "admin_hide_review_reply":
 { Args: { "p_reason": string,"p_review_id": string }; Returns: undefined
                            },
+"admin_repeat_customers":
+{ Args: { "p_agency_id"?: string,"p_destination_id"?: string,"p_from": string,"p_to": string,"p_trip_id"?: string }; Returns: {
+              "customers": number,"repeat_customers": number
+            }[]
+                           },
 "admin_restore_review":
 { Args: { "p_review_id": string }; Returns: undefined
                            },
 "admin_restore_review_reply":
 { Args: { "p_review_id": string }; Returns: undefined
+                           },
+"admin_review_stats":
+{ Args: { "p_agency_id"?: string,"p_destination_id"?: string,"p_from": string,"p_to": string,"p_trip_id"?: string }; Returns: {
+              "month": string,"rating": number,"reviews": number
+            }[]
                            },
 "admin_reviews":
 { Args: { "p_booking_id"?: string,"p_filter"?: string,"p_limit"?: number,"p_offset"?: number }; Returns: {
