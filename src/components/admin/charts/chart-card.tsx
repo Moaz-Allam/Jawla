@@ -3,6 +3,8 @@ import { Link } from "@/i18n/navigation";
 
 // A chart's frame (admin dashboard plan): title, a one line subtitle, the legend for two or more
 // series, the chart, and "Show as table" with every value, so nothing rests on colour or hover.
+// With nothing to plot, the chart still draws at zero (its axes, dates, and empty bars) under a
+// short note that says so, so an empty period never looks like a page that failed to load.
 
 export type LegendItem = { label: string; color: string };
 
@@ -23,7 +25,7 @@ export function ChartCard({
   /** The same numbers as a table. */
   table?: { headers: string[]; rows: (string | number)[][] };
   tableLabel: string;
-  /** Shown in place of the chart when there is nothing to plot. */
+  /** Shown above the chart, drawn at zero, when there is nothing to plot; hides the table. */
   empty?: string | null;
   children: ReactNode;
 }) {
@@ -38,63 +40,56 @@ export function ChartCard({
         </h3>
         {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
       </div>
-      {empty ? (
-        <p className="rounded-control border border-dashed border-ink-muted/40 p-4 text-small text-ink-muted">
-          {empty}
-        </p>
-      ) : (
-        <>
-          {legend.length > 1 && (
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted">
-              {legend.map((item) => (
-                <li key={item.label} className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block h-0.5 w-4 rounded-full"
-                    style={{ background: item.color, height: 4 }}
-                  />
-                  {item.label}
-                </li>
-              ))}
-            </ul>
-          )}
-          {children}
-          {table && table.rows.length > 0 && (
-            <details className="text-small">
-              <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary">
-                {tableLabel}
-              </summary>
-              <div className="mt-2 max-h-80 overflow-auto">
-                <table className="w-full text-start">
-                  <thead className="border-b border-ink-muted/20 text-ink-muted">
-                    <tr>
-                      {table.headers.map((header) => (
-                        <th key={header} scope="col" className="px-2 py-2 text-start font-semibold">
-                          {header}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {table.rows.map((row, index) => (
-                      <tr key={index} className="border-b border-ink-muted/10 last:border-b-0">
-                        {row.map((cell, cellIndex) => (
-                          <td
-                            key={cellIndex}
-                            className={`px-2 py-1.5 ${cellIndex > 0 ? "tabular-nums" : ""}`}
-                            dir="auto"
-                          >
-                            {cell}
-                          </td>
-                        ))}
-                      </tr>
+      {empty && <p className="text-small font-semibold text-ink-muted">{empty}</p>}
+      {legend.length > 1 && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted">
+          {legend.map((item) => (
+            <li key={item.label} className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="inline-block h-0.5 w-4 rounded-full"
+                style={{ background: item.color, height: 4 }}
+              />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      )}
+      {children}
+      {!empty && table && table.rows.length > 0 && (
+        <details className="text-small">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary">
+            {tableLabel}
+          </summary>
+          <div className="mt-2 max-h-80 overflow-auto">
+            <table className="w-full text-start">
+              <thead className="border-b border-ink-muted/20 text-ink-muted">
+                <tr>
+                  {table.headers.map((header) => (
+                    <th key={header} scope="col" className="px-2 py-2 text-start font-semibold">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {table.rows.map((row, index) => (
+                  <tr key={index} className="border-b border-ink-muted/10 last:border-b-0">
+                    {row.map((cell, cellIndex) => (
+                      <td
+                        key={cellIndex}
+                        className={`px-2 py-1.5 ${cellIndex > 0 ? "tabular-nums" : ""}`}
+                        dir="auto"
+                      >
+                        {cell}
+                      </td>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          )}
-        </>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
     </section>
   );
@@ -107,6 +102,7 @@ export function ChartCard({
 export function BarList({
   items,
   label,
+  emptyValue = "0",
 }: {
   items: {
     key: string;
@@ -117,7 +113,25 @@ export function BarList({
     note?: string;
   }[];
   label: string;
+  /** With no items: the value shown on the placeholder rows (zero in the list's unit). */
+  emptyValue?: string;
 }) {
+  if (items.length === 0) {
+    // Nothing ranked yet: three empty rows at zero, read as "nothing yet", not a loading shimmer.
+    return (
+      <ul aria-label={label} className="flex flex-col gap-2">
+        {[0, 1, 2].map((index) => (
+          <li key={index} className="flex flex-col gap-1" aria-hidden="true">
+            <div className="flex items-baseline justify-between gap-3 text-small text-ink-muted">
+              <span>—</span>
+              <span className="tabular-nums">{emptyValue}</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-chart-grid" />
+          </li>
+        ))}
+      </ul>
+    );
+  }
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
     <ul aria-label={label} className="flex flex-col gap-2">

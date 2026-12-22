@@ -491,6 +491,7 @@ async function PeriodBreakdowns({ period, filters }: { period: Period; filters: 
         >
           <BarList
             label={t("seats.title")}
+            emptyValue={percent.format(0)}
             items={seats.map((row) => ({
               key: row.key,
               label: row.title,
@@ -567,6 +568,7 @@ async function PeriodBreakdowns({ period, filters }: { period: Period; filters: 
         >
           <BarList
             label={tTop("agencies")}
+            emptyValue={money(0)}
             items={agencies.map((row) => ({
               key: row.key,
               label: row.key === "other" ? tTop("other") : row.label,
