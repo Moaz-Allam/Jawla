@@ -3,7 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cairoParts } from "@/lib/departures/time";
 import type { Database } from "@/lib/supabase/database.types";
 import { addDays } from "./period";
-import type { BookingFact, SettlementFact } from "./metrics";
+import type {
+  BookingDetail,
+  DepartureLoad,
+  PaymentFact,
+  RefundFact,
+  SettlementDetail,
+} from "./breakdowns";
+import type { BookingFact } from "./metrics";
 
 // Dashboard reads with the admin's own session: row level security lets only admins read bookings,
 // payments, refunds, settlements, cancellation requests, and verifications, so anyone else gets
@@ -50,40 +57,49 @@ export function instantWindow(from: string, to: string): { start: string; end: s
   return { start: `${addDays(from, -1)}T00:00:00Z`, end: `${addDays(to, 2)}T00:00:00Z` };
 }
 
+const BOOKING_COLUMNS =
+  "id, created_at, confirmed_at, departs_at, cancelled_at, cancelled_by, total_piasters, adults, children, departure_id, trip_id, agency_id, lead_nationality, locale, trip:trips(title, destination_id, destination:destinations(name)), agency:agencies(name)";
+
 /**
- * Bookings confirmed or created between `from` and `to` (Cairo dates), as facts. Two reads, merged
- * by id, so a booking created before the window but confirmed inside it still counts.
+ * Bookings confirmed, created, or departing between `from` and `to` (Cairo dates), with what the
+ * breakdowns group by. Three reads merged by id, so a booking created before the window but
+ * confirmed inside it still counts. Never reads contacts or traveller names.
  */
-export async function bookingFacts(
+export async function bookingDetails(
   supabase: Client,
   from: string,
   to: string,
-): Promise<BookingFact[]> {
+): Promise<BookingDetail[]> {
   const { start, end } = instantWindow(from, to);
-  const columns =
-    "id, created_at, confirmed_at, departs_at, cancelled_at, cancelled_by, total_piasters, adults, children";
-  const [confirmed, created] = await Promise.all([
-    readAll("bookingFacts confirmed", (a, b) =>
+  const read = (column: "confirmed_at" | "created_at" | "departs_at") =>
+    readAll(`bookingDetails ${column}`, (a, b) =>
       supabase
         .from("bookings")
-        .select(columns)
-        .gte("confirmed_at", start)
-        .lt("confirmed_at", end)
+        .select(BOOKING_COLUMNS)
+        .gte(column, start)
+        .lt(column, end)
         .order("id")
         .range(a, b),
-    ),
-    readAll("bookingFacts created", (a, b) =>
-      supabase
-        .from("bookings")
-        .select(columns)
-        .gte("created_at", start)
-        .lt("created_at", end)
-        .order("id")
-        .range(a, b),
-    ),
+    );
+  const [confirmed, created, departing] = await Promise.all([
+    read("confirmed_at"),
+    read("created_at"),
+    read("departs_at"),
   ]);
-  const byId = new Map([...confirmed, ...created].map((row) => [row.id, row]));
+  const byId = new Map([...confirmed, ...created, ...departing].map((row) => [row.id, row]));
   return [...byId.values()].map((row) => ({
+    id: row.id,
+    departureId: row.departure_id,
+    tripId: row.trip_id,
+    tripTitle: row.trip?.title ?? "",
+    agencyId: row.agency_id,
+    agencyName: row.agency?.name ?? "",
+    destinationId: row.trip?.destination_id ?? null,
+    destinationName: row.trip?.destination?.name ?? "",
+    nationality: row.lead_nationality,
+    locale: row.locale,
+    adults: row.adults,
+    children: row.children,
     createdDate: cairoDate(row.created_at),
     confirmedDate: row.confirmed_at ? cairoDate(row.confirmed_at) : null,
     departsDate: cairoDate(row.departs_at),
@@ -94,17 +110,28 @@ export async function bookingFacts(
   }));
 }
 
+/** The key numbers' facts: the same bookings as `bookingDetails`. */
+export async function bookingFacts(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<BookingFact[]> {
+  return bookingDetails(supabase, from, to);
+}
+
 /** Settlements whose booking was confirmed between `from` and `to` (Cairo dates). */
 export async function settlementFacts(
   supabase: Client,
   from: string,
   to: string,
-): Promise<SettlementFact[]> {
+): Promise<SettlementDetail[]> {
   const { start, end } = instantWindow(from, to);
   const rows = await readAll("settlementFacts", (a, b) =>
     supabase
       .from("settlements")
-      .select("id, commission_piasters, booking_refunded_at, booking:bookings!inner(confirmed_at)")
+      .select(
+        "id, booking_id, commission_piasters, booking_refunded_at, booking:bookings!inner(confirmed_at)",
+      )
       .gte("booking.confirmed_at", start)
       .lt("booking.confirmed_at", end)
       .order("id")
@@ -114,6 +141,7 @@ export async function settlementFacts(
     row.booking?.confirmed_at
       ? [
           {
+            bookingId: row.booking_id,
             confirmedDate: cairoDate(row.booking.confirmed_at),
             commissionPiasters: row.commission_piasters,
             refunded: row.booking_refunded_at !== null,
@@ -121,6 +149,128 @@ export async function settlementFacts(
         ]
       : [],
   );
+}
+
+/** Refunds completed between `from` and `to` (Cairo dates). */
+export async function refundFacts(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<RefundFact[]> {
+  const { start, end } = instantWindow(from, to);
+  const rows = await readAll("refundFacts", (a, b) =>
+    supabase
+      .from("refunds")
+      .select("id, booking_id, amount_piasters, refunded_at")
+      .eq("status", "REFUNDED")
+      .gte("refunded_at", start)
+      .lt("refunded_at", end)
+      .order("id")
+      .range(a, b),
+  );
+  return rows.flatMap((row) =>
+    row.refunded_at
+      ? [
+          {
+            bookingId: row.booking_id,
+            refundedDate: cairoDate(row.refunded_at),
+            amountPiasters: row.amount_piasters,
+          },
+        ]
+      : [],
+  );
+}
+
+/** Payment attempts started between `from` and `to` (Cairo dates). */
+export async function paymentFacts(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<PaymentFact[]> {
+  const { start, end } = instantWindow(from, to);
+  const rows = await readAll("paymentFacts", (a, b) =>
+    supabase
+      .from("payments")
+      .select("id, booking_id, status, failure_reason, created_at")
+      .gte("created_at", start)
+      .lt("created_at", end)
+      .order("id")
+      .range(a, b),
+  );
+  return rows.map((row) => ({
+    bookingId: row.booking_id,
+    createdDate: cairoDate(row.created_at),
+    status: row.status,
+    failureReason: row.failure_reason,
+  }));
+}
+
+/**
+ * Departures (not cancelled) between `from` and `to` (Cairo dates), with seats sold: confirmed and
+ * completed bookings, the same seats the inventory rule counts as taken (holds left out).
+ */
+export async function departureLoads(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<DepartureLoad[]> {
+  const { start, end } = instantWindow(from, to);
+  const departures = await readAll("departureLoads departures", (a, b) =>
+    supabase
+      .from("departures")
+      .select(
+        "id, departs_at, allocated_seats, trip_id, trip:trips(title, unlimited_seats, agency:agencies(name))",
+      )
+      .eq("status", "scheduled")
+      .gte("departs_at", start)
+      .lt("departs_at", end)
+      .order("id")
+      .range(a, b),
+  );
+  const inside = departures.filter((d) => {
+    const date = cairoDate(d.departs_at);
+    return date >= from && date <= to;
+  });
+  const sold = new Map<string, number>();
+  const ids = inside.map((d) => d.id);
+  for (let i = 0; i < ids.length; i += 200) {
+    const chunk = ids.slice(i, i + 200);
+    const bookings = await readAll("departureLoads bookings", (a, b) =>
+      supabase
+        .from("bookings")
+        .select("id, departure_id, adults, children")
+        .in("departure_id", chunk)
+        .in("status", ["CONFIRMED", "COMPLETED"])
+        .order("id")
+        .range(a, b),
+    );
+    for (const booking of bookings) {
+      sold.set(
+        booking.departure_id,
+        (sold.get(booking.departure_id) ?? 0) + booking.adults + booking.children,
+      );
+    }
+  }
+  return inside
+    .map((d) => ({
+      departureId: d.id,
+      departsAt: d.departs_at,
+      tripId: d.trip_id,
+      tripTitle: d.trip?.title ?? "",
+      agencyName: d.trip?.agency?.name ?? "",
+      allocated: d.trip?.unlimited_seats ? null : d.allocated_seats,
+      sold: sold.get(d.id) ?? 0,
+    }))
+    .sort(
+      (a, b) => a.departsAt.localeCompare(b.departsAt) || a.tripTitle.localeCompare(b.tripTitle),
+    );
+}
+
+/** Destinations for the Analytics filter. */
+export async function destinationOptions(supabase: Client) {
+  const { data, error } = await supabase.from("destinations").select("id, name").order("name");
+  if (error) failed("destinationOptions", error);
+  return data;
 }
 
 // ---------------------------------------------------------------------------- needs attention

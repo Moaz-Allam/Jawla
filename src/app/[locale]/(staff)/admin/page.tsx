@@ -4,15 +4,34 @@ import { KpiCard, KpiSkeleton, type ChangeLabels } from "@/components/admin/kpi-
 import { PeriodBar } from "@/components/admin/period-bar";
 import { Link } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
+import { BarList, ChartCard } from "@/components/admin/charts/chart-card";
+import { formatValue } from "@/components/admin/charts/format";
+import { TimeChart } from "@/components/admin/charts/time-chart";
+import {
+  outcomeSeries,
+  rankBy,
+  seatsFilled,
+  type SeriesPoint,
+  valueSeries,
+} from "@/lib/admin/analytics/breakdowns";
 import { amountChange, computeKpis, rateChange } from "@/lib/admin/analytics/metrics";
-import { type Period, parsePeriod } from "@/lib/admin/analytics/period";
+import {
+  addDays,
+  bucketLabel,
+  type Grain,
+  type Period,
+  parsePeriod,
+  periodQuery,
+} from "@/lib/admin/analytics/period";
 import {
   attention,
-  bookingFacts,
+  bookingDetails,
+  departureLoads,
   openSettlements,
   owedTotals,
   settlementFacts,
 } from "@/lib/admin/analytics/queries";
+import { formatDepartureDateTime } from "@/lib/departures/time";
 import { requireStaffPage } from "@/lib/auth/session";
 import { cairoToday } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +43,15 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 // before, what needs an admin now, and what Leal owes agencies. Each section loads on its own.
 
 const loadOpenSettlements = cache(async () => openSettlements(await createClient()));
+const loadBookings = cache(async (from: string, to: string) =>
+  bookingDetails(await createClient(), from, to),
+);
+const loadSettlements = cache(async (from: string, to: string) =>
+  settlementFacts(await createClient(), from, to),
+);
+
+const DEPARTURE_DAYS = 14;
+const DEPARTURE_ROWS = 10;
 
 const money = (piasters: number) => formatEgp(piasters, "en");
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
@@ -33,7 +61,9 @@ export default async function AdminOverviewPage({ searchParams }: Props) {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const today = cairoToday();
-  const period = parsePeriod(await searchParams, today);
+  const raw = await searchParams;
+  const period = parsePeriod(raw, today);
+  const basis = raw.basis === "travel" ? "travel" : "booked";
   const t = await getTranslations({ locale: "en", namespace: "admin.overview" });
 
   return (
@@ -56,7 +86,12 @@ export default async function AdminOverviewPage({ searchParams }: Props) {
         <h2 id="overview-kpis" className="text-h2 font-bold text-ink md:text-h2-lg">
           {t("kpis.title")}
         </h2>
-        <PeriodBar period={period} path="/admin" today={today} />
+        <PeriodBar
+          period={period}
+          path="/admin"
+          today={today}
+          query={basis === "travel" ? { basis } : {}}
+        />
         <Suspense
           fallback={
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -67,6 +102,41 @@ export default async function AdminOverviewPage({ searchParams }: Props) {
           }
         >
           <KeyNumbers period={period} />
+        </Suspense>
+      </section>
+
+      <section aria-labelledby="overview-trends" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="overview-trends" className="text-h2 font-bold text-ink md:text-h2-lg">
+            {t("charts.title")}
+          </h2>
+          <Link
+            href="/admin/analytics"
+            className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t("analyticsLink")}
+          </Link>
+        </div>
+        <Suspense fallback={<KpiSkeleton label={t("loading")} />}>
+          <Trends period={period} basis={basis} />
+        </Suspense>
+      </section>
+
+      <section aria-labelledby="overview-departures">
+        <h2 id="overview-departures" className={sectionTitle}>
+          {t("departures.title")}
+        </h2>
+        <Suspense fallback={<KpiSkeleton label={t("loading")} />}>
+          <NextDepartures today={today} />
+        </Suspense>
+      </section>
+
+      <section aria-labelledby="overview-top" className="flex flex-col gap-4">
+        <h2 id="overview-top" className="sr-only">
+          {t("top.trips")}
+        </h2>
+        <Suspense fallback={<KpiSkeleton label={t("loading")} />}>
+          <TopLists period={period} />
         </Suspense>
       </section>
 
@@ -84,10 +154,9 @@ export default async function AdminOverviewPage({ searchParams }: Props) {
 
 async function KeyNumbers({ period }: { period: Period }) {
   const t = await getTranslations({ locale: "en", namespace: "admin.overview.kpis" });
-  const supabase = await createClient();
   const [bookings, settlements] = await Promise.all([
-    bookingFacts(supabase, period.previous.from, period.to),
-    settlementFacts(supabase, period.previous.from, period.to),
+    loadBookings(period.previous.from, period.to),
+    loadSettlements(period.previous.from, period.to),
   ]);
   const now = computeKpis(period, bookings, settlements);
   const before = computeKpis(period.previous, bookings, settlements);
@@ -302,6 +371,248 @@ async function OwedToAgencies() {
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+function chartPoints(points: SeriesPoint[], grain: Grain) {
+  return points.map((point) => ({
+    bucket: point.bucket,
+    label: bucketLabel(point.bucket, grain),
+    values: point.values,
+  }));
+}
+
+function tableRows(
+  points: SeriesPoint[],
+  grain: Grain,
+  keys: string[],
+  format: "egp" | "count",
+  weekOf: (date: string) => string,
+) {
+  return points.map((point) => [
+    grain === "week" ? weekOf(bucketLabel(point.bucket, grain)) : bucketLabel(point.bucket, grain),
+    ...keys.map((key) => formatValue(point.values[key] ?? 0, format)),
+  ]);
+}
+
+async function Trends({ period, basis }: { period: Period; basis: "booked" | "travel" }) {
+  const t = await getTranslations({ locale: "en", namespace: "admin.overview.charts" });
+  const [bookings, settlements] = await Promise.all([
+    loadBookings(period.previous.from, period.to),
+    loadSettlements(period.previous.from, period.to),
+  ]);
+  const values = valueSeries(period, period.grain, bookings, settlements, basis);
+  const outcomes = outcomeSeries(period, period.grain, bookings);
+  const hasValue = values.some((p) => Object.values(p.values).some((v) => v > 0));
+  const hasOutcomes = outcomes.some((p) => p.values.kept! + p.values.cancelled! > 0);
+  const valueSeriesKeys =
+    basis === "booked"
+      ? [
+          { key: "value", label: t("value.value"), color: "var(--color-chart-1)" },
+          { key: "commission", label: t("value.commission"), color: "var(--color-chart-2)" },
+        ]
+      : [{ key: "value", label: t("value.travelValue"), color: "var(--color-chart-1)" }];
+  const outcomeKeys = [
+    { key: "kept", label: t("outcomes.kept"), color: "var(--color-chart-1)" },
+    { key: "cancelled", label: t("outcomes.cancelled"), color: "var(--color-chart-2)" },
+  ];
+  const weekOf = (date: string) => t("weekOf", { date });
+  const query = periodQuery(period);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <nav aria-label={t("basis.label")} className="flex flex-wrap items-center gap-1">
+        <span className="me-2 text-small font-semibold text-ink-muted">{t("basis.label")}</span>
+        {(["booked", "travel"] as const).map((option) => (
+          <Link
+            key={option}
+            href={{
+              pathname: "/admin",
+              query: { ...query, ...(option === "travel" ? { basis: "travel" } : {}) },
+            }}
+            aria-current={basis === option ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+              basis === option ? "bg-primary text-surface" : "bg-surface text-primary shadow-card"
+            }`}
+          >
+            {t(`basis.${option}`)}
+          </Link>
+        ))}
+      </nav>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <ChartCard
+          id="chart-value"
+          title={t("value.title")}
+          subtitle={basis === "booked" ? t("value.subtitle") : t("value.subtitleTravel")}
+          legend={valueSeriesKeys}
+          tableLabel={t("showTable")}
+          empty={hasValue ? null : t("empty")}
+          table={{
+            headers: [t("bucket"), ...valueSeriesKeys.map((s) => s.label)],
+            rows: tableRows(
+              values,
+              period.grain,
+              valueSeriesKeys.map((s) => s.key),
+              "egp",
+              weekOf,
+            ),
+          }}
+        >
+          <TimeChart
+            label={t("value.title")}
+            data={chartPoints(values, period.grain)}
+            series={valueSeriesKeys}
+            format="egp"
+          />
+        </ChartCard>
+        <ChartCard
+          id="chart-outcomes"
+          title={t("outcomes.title")}
+          subtitle={t("outcomes.subtitle")}
+          legend={outcomeKeys}
+          tableLabel={t("showTable")}
+          empty={hasOutcomes ? null : t("empty")}
+          table={{
+            headers: [t("bucket"), ...outcomeKeys.map((s) => s.label)],
+            rows: tableRows(outcomes, period.grain, ["kept", "cancelled"], "count", weekOf),
+          }}
+        >
+          <TimeChart
+            label={t("outcomes.title")}
+            data={chartPoints(outcomes, period.grain)}
+            series={outcomeKeys}
+            format="count"
+            kind="stacked"
+          />
+        </ChartCard>
+      </div>
+    </div>
+  );
+}
+
+async function NextDepartures({ today }: { today: string }) {
+  const t = await getTranslations({ locale: "en", namespace: "admin.overview.departures" });
+  const loads = await departureLoads(
+    await createClient(),
+    today,
+    addDays(today, DEPARTURE_DAYS - 1),
+  );
+  if (loads.length === 0) {
+    return (
+      <p className="rounded-card border border-dashed border-ink-muted/40 bg-surface p-5 text-body text-ink-muted">
+        {t("empty")}
+      </p>
+    );
+  }
+  const filled = seatsFilled(loads);
+  const shown = loads.slice(0, DEPARTURE_ROWS);
+  return (
+    <div className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-card md:p-5">
+      <p className="text-small text-ink-muted">{t("subtitle")}</p>
+      <ul className="flex flex-col gap-3">
+        {shown.map((load) => {
+          const share = load.allocated ? Math.min(1, load.sold / load.allocated) : null;
+          return (
+            <li key={load.departureId} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-small">
+                <span className="min-w-0 text-ink">
+                  <Link
+                    href={`/admin/trips/${load.tripId}/departures/${load.departureId}`}
+                    className="font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    dir="auto"
+                  >
+                    {load.tripTitle}
+                  </Link>
+                  <span className="text-ink-muted">
+                    {" "}
+                    · {formatDepartureDateTime(load.departsAt)} ·{" "}
+                    <span dir="auto">{load.agencyName}</span>
+                  </span>
+                </span>
+                <span className="font-semibold text-ink tabular-nums">
+                  {load.allocated === null
+                    ? t("soldUnlimited", { sold: load.sold })
+                    : t("sold", { sold: load.sold, allocated: load.allocated })}
+                </span>
+              </div>
+              {share !== null && (
+                <div className="h-2 w-full rounded-full bg-chart-grid" aria-hidden="true">
+                  <div
+                    className="h-2 rounded-full bg-chart-1"
+                    style={{ width: `${Math.max(load.sold > 0 ? 2 : 0, share * 100)}%` }}
+                  />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {loads.length > shown.length && (
+        <p className="text-small text-ink-muted">
+          {t("more", { count: loads.length - shown.length })}
+        </p>
+      )}
+      {filled !== null && (
+        <p className="text-small font-semibold text-ink">
+          {t("filled", { rate: percent.format(filled) })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+async function TopLists({ period }: { period: Period }) {
+  const t = await getTranslations({ locale: "en", namespace: "admin.overview.top" });
+  const tCharts = await getTranslations({ locale: "en", namespace: "admin.overview.charts" });
+  const bookings = await loadBookings(period.previous.from, period.to);
+  const lists = [
+    {
+      key: "trips",
+      ranked: rankBy(period, bookings, (b) => ({ key: b.tripId, label: b.tripTitle }), 6),
+      href: (key: string) => `/admin/trips/${key}`,
+    },
+    {
+      key: "agencies",
+      ranked: rankBy(period, bookings, (b) => ({ key: b.agencyId, label: b.agencyName }), 6),
+      href: (key: string) => `/admin/agencies/${key}`,
+    },
+    {
+      key: "destinations",
+      ranked: rankBy(
+        period,
+        bookings,
+        (b) => ({ key: b.destinationId ?? "none", label: b.destinationName }),
+        6,
+      ),
+      href: null,
+    },
+  ] as const;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      {lists.map((list) => (
+        <ChartCard
+          key={list.key}
+          id={`top-${list.key}`}
+          title={t(list.key)}
+          subtitle={t("subtitle")}
+          tableLabel={tCharts("showTable")}
+          empty={list.ranked.length === 0 ? t("empty") : null}
+        >
+          <BarList
+            label={t(list.key)}
+            items={list.ranked.map((row) => ({
+              key: row.key,
+              label: row.key === "other" ? t("other") : row.label,
+              value: row.value,
+              display: money(row.value),
+              note: t("bookings", { count: row.count }),
+              href: row.key !== "other" && list.href ? list.href(row.key) : undefined,
+            }))}
+          />
+        </ChartCard>
+      ))}
     </div>
   );
 }

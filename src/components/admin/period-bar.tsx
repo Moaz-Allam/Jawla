@@ -2,7 +2,12 @@ import { getTranslations } from "next-intl/server";
 import { buttonClasses } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { formatLocalDate } from "@/lib/departures/time";
-import { type Period, RANGE_PRESETS, DEFAULT_RANGE } from "@/lib/admin/analytics/period";
+import {
+  type Period,
+  RANGE_PRESETS,
+  DEFAULT_RANGE,
+  type RangePreset,
+} from "@/lib/admin/analytics/period";
 
 // The period links of the dashboard pages: presets as plain links, custom dates as a GET form, so
 // both work without JavaScript and every view is a link that can be shared.
@@ -12,12 +17,15 @@ export async function PeriodBar({
   path,
   today,
   query = {},
+  defaultRange = DEFAULT_RANGE,
 }: {
   period: Period;
   path: string;
   today: string;
   /** Other filters kept in every link. */
   query?: Record<string, string>;
+  /** The preset the page shows with no `range` (its link carries none). */
+  defaultRange?: RangePreset;
 }) {
   const t = await getTranslations({ locale: "en", namespace: "admin.overview.period" });
   return (
@@ -33,7 +41,7 @@ export async function PeriodBar({
               <Link
                 href={{
                   pathname: path,
-                  query: { ...query, ...(preset === DEFAULT_RANGE ? {} : { range: preset }) },
+                  query: { ...query, ...(preset === defaultRange ? {} : { range: preset }) },
                 }}
                 aria-current={current ? "page" : undefined}
                 className={`inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${

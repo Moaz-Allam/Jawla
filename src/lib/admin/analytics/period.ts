@@ -87,20 +87,27 @@ function build(range: Period["range"], from: string, to: string): Period {
  * The period from the URL. A valid `from` and `to` (from on or before to, at most about three years,
  * not after today) make a custom period; otherwise the `range` preset, else 30 days.
  */
-export function parsePeriod(raw: Raw, today: string): Period {
+export function parsePeriod(
+  raw: Raw,
+  today: string,
+  defaultRange: RangePreset = DEFAULT_RANGE,
+): Period {
   const from = calendarDate(first(raw, "from"));
   const to = calendarDate(first(raw, "to"));
   if (from && to && from <= to && to <= today && daySpan(from, to) <= MAX_CUSTOM_DAYS) {
     return build("custom", from, to);
   }
-  const range = RANGE_PRESETS.find((value) => value === first(raw, "range")) ?? DEFAULT_RANGE;
+  const range = RANGE_PRESETS.find((value) => value === first(raw, "range")) ?? defaultRange;
   return build(range, presetStart(range, today), today);
 }
 
 /** The URL query that reproduces the period (the default preset adds nothing). */
-export function periodQuery(period: Period): Record<string, string> {
+export function periodQuery(
+  period: Period,
+  defaultRange: RangePreset = DEFAULT_RANGE,
+): Record<string, string> {
   if (period.range === "custom") return { from: period.from, to: period.to };
-  return period.range === DEFAULT_RANGE ? {} : { range: period.range };
+  return period.range === defaultRange ? {} : { range: period.range };
 }
 
 /** The start date of the bucket a date falls in: the day, its Monday, or the 1st of its month. */
@@ -125,4 +132,17 @@ export function bucketStarts(from: string, to: string, grain: Grain): string[] {
     }
   }
   return starts;
+}
+
+const dayLabel = new Intl.DateTimeFormat("en", { timeZone: "UTC", day: "numeric", month: "short" });
+const monthLabel = new Intl.DateTimeFormat("en", {
+  timeZone: "UTC",
+  month: "short",
+  year: "numeric",
+});
+
+/** A bucket's axis label: "Dec 22", "Dec 21" (the week's Monday), or "Dec 2026". */
+export function bucketLabel(bucket: string, grain: Grain): string {
+  const date = new Date(`${bucket}T12:00:00Z`);
+  return grain === "month" ? monthLabel.format(date) : dayLabel.format(date);
 }
