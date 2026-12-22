@@ -127,7 +127,7 @@ test("an admin verifies an agency: the mark shows on all five surfaces while App
   const info = header.getByRole("button", { name: "What Verified Provider means" });
   await expect(info).toHaveAttribute("aria-expanded", "false");
   await info.click();
-  await expect(header.getByText(/reviewed this agency's business documents/)).toBeVisible();
+  await expect(header.getByText(/reviewed this agency and approved it/)).toBeVisible();
   await expect(visitor.getByRole("article").filter({ hasText: trip.title })).toContainText(MARK);
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
@@ -143,9 +143,9 @@ test("an admin verifies an agency: the mark shows on all five surfaces while App
   await agencyBlock.getByRole("button", { name: "What Verified Provider means" }).focus();
   await visitor.keyboard.press("Tab");
   await visitor.keyboard.press("Shift+Tab");
-  await expect(agencyBlock.getByText(/reviewed this agency's business documents/)).toBeVisible();
+  await expect(agencyBlock.getByText(/reviewed this agency and approved it/)).toBeVisible();
   await visitor.keyboard.press("Escape");
-  await expect(agencyBlock.getByText(/reviewed this agency's business documents/)).toBeHidden();
+  await expect(agencyBlock.getByText(/reviewed this agency and approved it/)).toBeHidden();
 
   // The home agencies spotlight (spec 0013 round 4 moved the partner row's mark here, AC-21).
   await visitor.goto("/");

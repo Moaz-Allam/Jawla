@@ -96,3 +96,6 @@ export const setDocumentSchema = z
 
 /** Removing or opening one requirement's document. */
 export const documentRefSchema = z.object({ agencyId, requirement });
+
+/** Owner 2026-12-22: approve an agency without its requirement checks. */
+export const approveWithoutChecksSchema = z.object({ agencyId });

@@ -11,6 +11,7 @@ import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { approvalBlocked, checkedCount, matchesDocumentType } from "./logic";
 import {
+  approveWithoutChecksSchema,
   DOCUMENT_EXTENSIONS,
   documentRefSchema,
   prepareDocumentSchema,
@@ -168,6 +169,30 @@ export async function saveAgencyVerification(
     if (!synced) return fail("ban_sync_failed");
   }
   return ok({ status });
+}
+
+/**
+ * Owner 2026-12-22: approves an agency without its five requirement checks
+ * (`api.admin_approve_agency_without_checks`). The record says so, no item is marked checked, and
+ * the audit action is `agency_verification.approved_without_checks`.
+ */
+export async function approveAgencyWithoutChecks(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult<{ approved: true }>> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+  const parsed = approveWithoutChecksSchema.safeParse({ agencyId: field(formData, "agencyId") });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  if (field(formData, "confirm") !== "yes") return fail("confirm_required");
+
+  const { error } = await guard.supabase
+    .schema("api")
+    .rpc("admin_approve_agency_without_checks", { p_agency_id: parsed.data.agencyId });
+  if (error) return refusal(error, "approveAgencyWithoutChecks");
+
+  revalidateAdmin();
+  return ok({ approved: true });
 }
 
 // ------------------------------------------------------------------------------- items

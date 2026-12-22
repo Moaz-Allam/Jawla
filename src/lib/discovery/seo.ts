@@ -1,7 +1,7 @@
 import type { Metadata, MetadataRoute } from "next";
 import { type AppLocale, routing } from "@/i18n/routing";
 import { agenciesFromTrips, sortAgencies } from "@/lib/agencies/listing";
-import { LEGAL_EFFECTIVE_DATE, LEGAL_PATHS } from "@/lib/legal/content";
+import { LEGAL_EFFECTIVE_DATE, LEGAL_PATHS, TERMS_UPDATED_DATE } from "@/lib/legal/content";
 import { previewImage, twitterCard } from "@/lib/seo/share-image";
 import { localePath } from "@/lib/site";
 import { destinationsWithTrips } from "./home";
@@ -102,7 +102,7 @@ export function sitemapEntries(trips: readonly ListingTrip[], base: URL): Metada
     add(`/agencies/${agency.slug}`, agency.lastModified);
   }
   for (const trip of trips) add(`/trips/${trip.slug}`, trip.updatedAt);
-  add(LEGAL_PATHS.terms, LEGAL_EFFECTIVE_DATE);
+  add(LEGAL_PATHS.terms, TERMS_UPDATED_DATE);
   add(LEGAL_PATHS.privacy, LEGAL_EFFECTIVE_DATE);
   add(LEGAL_PATHS.cancellation, LEGAL_EFFECTIVE_DATE);
   return entries;

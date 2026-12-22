@@ -6,7 +6,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "Version 1.2 | Effective date: 6 November 2026"
+            "text": "Version 1.3 | Last updated: 22 December 2026 (section 7) | Version 1.2 effective: 6 November 2026"
           },
           {
             "text": "\n"
@@ -772,7 +772,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "Leal may display labels such as “Verified Provider” only after completing and recording the verification checks represented by that label. The checks and any limitations should be accurately described to Customers."
+            "text": "Leal may display labels such as “Verified Provider” only after reviewing the Provider and recording its approval. What the review covers and any limitations should be accurately described to Customers."
           }
         ]
       },
@@ -4592,7 +4592,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "الإصدار: 1.2 | تاريخ السريان: 6 نوفمبر 2026"
+            "text": "الإصدار: 1.3 | آخر تحديث: 22 ديسمبر 2026 (القسم 7) | سريان الإصدار 1.2: 6 نوفمبر 2026"
           },
           {
             "text": "\n"
@@ -5352,7 +5352,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "يجوز لـ Leal استخدام عبارات مثل «مقدم خدمة موثق» فقط بعد إجراء وتوثيق الفحوصات التي يعبر عنها هذا الوصف، مع توضيح طبيعة الفحص وحدوده للعملاء بصورة صحيحة."
+            "text": "يجوز لـ Leal استخدام عبارات مثل «مقدم خدمة موثق» فقط بعد مراجعة مقدم الخدمة وتسجيل الموافقة عليه، مع توضيح ما تشمله المراجعة وحدودها للعملاء بصورة صحيحة."
           }
         ]
       },

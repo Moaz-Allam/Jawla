@@ -12,6 +12,8 @@ type Client = SupabaseClient<Database>;
 export type VerificationRecord = {
   status: VerificationStatus;
   notes: string | null;
+  /** Owner 2026-12-22: Approved through "Approve without checks". */
+  approvedWithoutChecks: boolean;
   updatedAt: string;
   items: VerificationItem[];
 };
@@ -33,7 +35,7 @@ export async function getVerification(
   const [record, items] = await Promise.all([
     supabase
       .from("agency_verifications")
-      .select("status, notes, updated_at")
+      .select("status, notes, approved_without_checks, updated_at")
       .eq("agency_id", agencyId)
       .maybeSingle(),
     supabase
@@ -47,6 +49,7 @@ export async function getVerification(
   return {
     status: asVerificationStatus(record.data.status),
     notes: record.data.notes,
+    approvedWithoutChecks: record.data.approved_without_checks,
     updatedAt: record.data.updated_at,
     items: items.data.map((item) => ({
       id: item.id,
