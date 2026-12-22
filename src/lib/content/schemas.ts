@@ -52,6 +52,38 @@ export const renameDestinationSchema = z.object({
   nameAr: destinationNameAr,
 });
 
+/** Spec 0026: the database's limits for a photo credit and its source link. */
+export const IMAGE_CREDIT_MAX = 160;
+export const IMAGE_CREDIT_URL_MAX = 500;
+
+/**
+ * Spec 0026: a destination photo's credit (one line of plain text, blank clears it) and an
+ * optional https link to the photo's source page; a link needs a credit. The database checks the
+ * same (the guard also clears a credit when its image changes).
+ */
+export const setDestinationImageCreditSchema = z
+  .object({
+    id: z.uuid("not_found"),
+    credit: z
+      .string()
+      .trim()
+      .max(IMAGE_CREDIT_MAX, "invalid_image_credit")
+      .refine((value) => !/\p{Cc}/u.test(value), "invalid_image_credit")
+      .transform((value) => (value === "" ? null : value)),
+    creditUrl: z
+      .string()
+      .trim()
+      .max(IMAGE_CREDIT_URL_MAX, "invalid_image_credit_url")
+      .refine(
+        (value) => value === "" || /^https:\/\/[^\s\p{Cc}<>"]+$/u.test(value),
+        "invalid_image_credit_url",
+      )
+      .transform((value) => (value === "" ? null : value)),
+  })
+  .refine((value) => value.creditUrl === null || value.credit !== null, {
+    message: "invalid_image_credit",
+  });
+
 export const setDestinationImageSchema = z
   .object({ id: z.uuid("not_found"), path: z.string("upload_missing").nullable() })
   .refine((value) => value.path === null || isDestinationImagePath(value.id, value.path), {

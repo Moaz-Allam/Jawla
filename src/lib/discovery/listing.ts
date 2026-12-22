@@ -47,9 +47,19 @@ export type ListingTrip = {
     /** Spec 0018 AC-12: the optional Arabic name (`destinationName`). */
     nameAr: string | null;
     imagePath: string | null;
+    /** Spec 0026: the credit for the destination's own image, null when it has none. */
+    imageCredit: PhotoCredit | null;
   };
   cover: { path: string; caption: string | null } | null;
 };
+
+/** Spec 0026: a photo's credit line (plain text) and an optional https link to its source page. */
+export type PhotoCredit = { text: string; url: string | null };
+
+/** Spec 0026: the credit columns of a destination row, or null when no credit is set. */
+export function photoCredit(text: string | null, url: string | null): PhotoCredit | null {
+  return text ? { text, url } : null;
+}
 
 /** Inclusive price bounds in piasters; null means open on that side. */
 export type PiasterBounds = { min: number | null; max: number | null };

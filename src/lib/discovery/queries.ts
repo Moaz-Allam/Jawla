@@ -8,7 +8,7 @@ import { type PriceRange, shownPrice } from "@/lib/departures/prices";
 import { hasMandatoryCosts } from "@/lib/trips/content";
 import type { ExtraCost } from "@/lib/trips/schemas";
 import { type NextDeparture, nextByTrip } from "./cards";
-import type { ListingTrip } from "./listing";
+import { type ListingTrip, type PhotoCredit, photoCredit } from "./listing";
 
 // Discovery reads (spec 0005 AC-14, AC-17). Every read uses the publishable key and no session, so
 // row level security and column grants alone decide what is visible, and every column is named
@@ -59,7 +59,11 @@ type VisibleTripRow = {
   cover: { storage_path: string; caption: string | null }[];
 };
 
-function toListingTrip(row: VisibleTripRow, range: PriceRange | undefined): ListingTrip {
+function toListingTrip(
+  row: VisibleTripRow,
+  range: PriceRange | undefined,
+  credit: PhotoCredit | undefined,
+): ListingTrip {
   const cover = row.cover[0] ?? null;
   const shown = shownPrice(row.price_per_person_piasters ?? 0, range);
   return {
@@ -95,6 +99,7 @@ function toListingTrip(row: VisibleTripRow, range: PriceRange | undefined): List
       name: row.destination.name,
       nameAr: row.destination.name_ar,
       imagePath: row.destination.image_path,
+      imageCredit: credit ?? null,
     },
     cover: cover ? { path: cover.storage_path, caption: cover.caption } : null,
   };
@@ -108,6 +113,7 @@ export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
   if (buildWithoutDatabase()) return [];
   const supabase = createPublicClient();
   const ranges = loadPriceRanges(supabase);
+  const credits = loadDestinationCredits();
   const { data, error } = await supabase
     .from("trips")
     .select(VISIBLE_TRIP_COLUMNS)
@@ -126,9 +132,42 @@ export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
   }
   const rows = data as unknown as VisibleTripRow[];
   const byTrip = await ranges;
+  const byDestination = await credits;
   return rows
     .filter((row) => row.price_per_person_piasters !== null)
-    .map((row) => toListingTrip(row, byTrip.get(row.id)));
+    .map((row) => toListingTrip(row, byTrip.get(row.id), byDestination.get(row.destination.id)));
+});
+
+/**
+ * Spec 0026: the photo credit of every destination that has one. A separate read so that the
+ * pages still build while the credit columns are not on the database yet (42703: Vercel builds a
+ * pull request, and `main` right after a merge, against production before the Supabase
+ * integration applies `destination_image_credit`); photos then show no credit until the next
+ * revalidation. Any other failure throws.
+ */
+export const loadDestinationCredits = cache(async (): Promise<Map<string, PhotoCredit>> => {
+  if (buildWithoutDatabase()) return new Map();
+  const { data, error } = await createPublicClient()
+    .from("destinations")
+    .select("id, image_credit, image_credit_url")
+    .not("image_credit", "is", null);
+  if (error) {
+    if (error.code === "42703") {
+      raiseAlert(
+        "Discovery: destination credit columns are missing; photos show none",
+        {},
+        "warning",
+      );
+      return new Map();
+    }
+    throw new Error(`loadDestinationCredits failed (${error.code ?? "unknown"}).`);
+  }
+  const byId = new Map<string, PhotoCredit>();
+  for (const row of data) {
+    const credit = photoCredit(row.image_credit, row.image_credit_url);
+    if (credit) byId.set(row.id, credit);
+  }
+  return byId;
 });
 
 /**
@@ -169,21 +208,26 @@ export type DestinationRecord = {
   /** Spec 0018 AC-12. */
   nameAr: string | null;
   imagePath: string | null;
+  /** Spec 0026. */
+  imageCredit: PhotoCredit | null;
 };
 
 /** Every destination, including those with no visible trip (a destination page still resolves). */
 export const loadDestinations = cache(async (): Promise<DestinationRecord[]> => {
+  const credits = loadDestinationCredits();
   const { data, error } = await createPublicClient()
     .from("destinations")
     .select("id, slug, name, name_ar, image_path")
     .order("name");
   if (error) throw new Error(`loadDestinations failed (${error.code ?? "unknown"}).`);
+  const byId = await credits;
   return data.map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
     nameAr: row.name_ar,
     imagePath: row.image_path,
+    imageCredit: row.image_path ? (byId.get(row.id) ?? null) : null,
   }));
 });
 

@@ -1101,6 +1101,20 @@ in `project-overview.md` §6).*
   lint, and the trip page, card, and offer in a browser against the local database; the e2e
   `date-prices.spec.ts` (needs a staff sign in) passed on CI. Owner 2026-12-21: "From" stays on open
   dates (a sold out cheapest date may show for up to the cache hour; checkout charges the real price).
+- **2026-12-22, new destinations and spec 0026 (destination photo credits)**: the owner asked for ten
+  destinations with photos. Aswan already existed; the other nine (Wadi Degla Protected Area,
+  Bahariya Oasis, Valley of the Whales, Ras Sedr, Ain Sokhna, Sharm El Sheikh, Nuweiba, Port Said,
+  Alexandria, with Arabic names) were added to production the same day with the Supabase connector at
+  the owner's request (`destination.created` audit entries, no actor). Photos: openly licensed
+  Wikimedia Commons files that ask for author and licence, so the owner chose a small credit over
+  the photo. Branch `claude/destination-photo-credits-1797946167`: migration
+  `destination_image_credit`, `PhotoCredit`, the admin credit form, and `npm run
+  destinations:photos` (`scripts/destination-photos/`), which the owner runs with `--production`
+  after the merge (this session's network cannot reach Commons images or the storage write).
+  Checked locally: pgTAP 186 and the full suite, unit tests, typecheck, lint, and the destination
+  page in English and Arabic. Photos were chosen from Commons ratings and descriptions without seeing
+  most of them (Commons refused this session's image requests): check each page after the run and
+  replace any weak photo in Admin → Destinations.
 - **Next:** the owner's launch steps in `docs/launch-checklist.md` (G3); re-run the Ahrefs Site
   Audit to clear the fixed warnings; with the first real listings, the owner's `docs/seo-plan.md` §1
   steps 3 (trip pages), 4 (Bing), and 8 (Arabic text), then the trip page Rich Results Test and

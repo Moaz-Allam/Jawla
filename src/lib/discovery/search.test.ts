@@ -36,7 +36,14 @@ function trip(overrides: Partial<ListingTrip> = {}): ListingTrip {
       officeArea: null,
       verifiedAt: null,
     },
-    destination: { id: "d1", slug: "dahab", name: "Dahab", nameAr: "دهب", imagePath: null },
+    destination: {
+      id: "d1",
+      slug: "dahab",
+      name: "Dahab",
+      nameAr: "دهب",
+      imagePath: null,
+      imageCredit: null,
+    },
     cover: null,
     ...overrides,
   };
@@ -48,6 +55,7 @@ const hurghada = {
   name: "Hurghada",
   nameAr: "الغردقة",
   imagePath: null,
+  imageCredit: null,
 };
 
 describe("search text folding", () => {

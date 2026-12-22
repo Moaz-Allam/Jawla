@@ -115,6 +115,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
           id="destination-title"
           eyebrow={t("design.kicker")}
           imageSrc={destination.imagePath ? mediaUrl(destination.imagePath) : standIn.hero}
+          credit={destination.imageCredit}
           parts={{ before: name.text }}
           breadcrumb={
             <nav aria-label={t("breadcrumb")}>

@@ -523,13 +523,13 @@ isOneToOne: false
                   ]
                 },"destinations": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"image_path": string | null,"name": string,"name_ar": string | null,"slug": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"id": string,"image_credit": string | null,"image_credit_url": string | null,"image_path": string | null,"name": string,"name_ar": string | null,"slug": string,"updated_at": string
                   }
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string | null,"name": string,"name_ar"?: string | null,"slug": string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_credit"?: string | null,"image_credit_url"?: string | null,"image_path"?: string | null,"name": string,"name_ar"?: string | null,"slug": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_path"?: string | null,"name"?: string,"name_ar"?: string | null,"slug"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"image_credit"?: string | null,"image_credit_url"?: string | null,"image_path"?: string | null,"name"?: string,"name_ar"?: string | null,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     

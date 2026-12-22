@@ -1,7 +1,7 @@
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { localeTag } from "@/lib/trips/format";
-import { durationBucket, type ListingTrip, newestFirst } from "./listing";
+import { durationBucket, type ListingTrip, newestFirst, type PhotoCredit } from "./listing";
 import type { DurationBucket } from "./params";
 
 // Home page rows and destination chips derived from the visible trips (spec 0005 AC-5, AC-10 to
@@ -26,6 +26,8 @@ export type DestinationSummary = {
   tripCount: number;
   /** The destination's own image, else the cover of its newest visible trip, else null. */
   imagePath: string | null;
+  /** Spec 0026: the own image's credit; null for a trip cover or an image without one. */
+  imageCredit: PhotoCredit | null;
 };
 
 /** AC-5, AC-11: destinations with at least one visible trip, alphabetical by name. */
@@ -42,6 +44,7 @@ export function destinationsWithTrips(trips: readonly ListingTrip[]): Destinatio
           nameAr: trip.destination.nameAr,
           tripCount: 1,
           imagePath: trip.destination.imagePath,
+          imageCredit: trip.destination.imagePath ? trip.destination.imageCredit : null,
         },
         newest: trip,
       });

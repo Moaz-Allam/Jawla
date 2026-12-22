@@ -60,7 +60,8 @@
     "admin:reset-two-step": "node scripts/admin-reset-two-step.mjs",
     "xpay:check": "node scripts/xpay-check.mjs",
     "showcase:seed": "node scripts/showcase/run.mjs seed",
-    "showcase:erase": "node scripts/showcase/run.mjs erase"
+    "showcase:erase": "node scripts/showcase/run.mjs erase",
+    "destinations:photos": "node scripts/destination-photos/run.mjs"
   },
   "name": "leal",
   "version": "0.1.0",
