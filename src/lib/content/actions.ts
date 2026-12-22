@@ -13,6 +13,7 @@ import {
   createDestinationSchema,
   prepareContentImageSchema,
   renameDestinationSchema,
+  setDestinationImageCreditSchema,
   setDestinationImageSchema,
   setHeroImageSchema,
 } from "./schemas";
@@ -167,6 +168,38 @@ export async function setDestinationImage(input: unknown): Promise<ActionResult>
   if (current.image_path && current.image_path !== path) {
     await removeFiles(guard.supabase, [current.image_path], "setDestinationImage");
   }
+  revalidateAdmin();
+  return ok(undefined);
+}
+
+/**
+ * Spec 0026: sets or clears the credit of a destination's photo. Refused without a photo (the
+ * guard would drop it anyway); the audit log records the change.
+ */
+export async function setDestinationImageCredit(
+  _previous: unknown,
+  formData: FormData,
+): Promise<ActionResult> {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard;
+
+  const parsed = setDestinationImageCreditSchema.safeParse({
+    id: field(formData, "id"),
+    credit: field(formData, "credit"),
+    creditUrl: field(formData, "creditUrl"),
+  });
+  if (!parsed.success) return fail(firstIssueCode(parsed.error));
+  const { id, credit, creditUrl } = parsed.data;
+
+  const { data, error } = await guard.supabase
+    .from("destinations")
+    .update({ image_credit: credit, image_credit_url: creditUrl })
+    .eq("id", id)
+    .not("image_path", "is", null)
+    .select("id");
+  if (error) return refusal(error, "setDestinationImageCredit");
+  if (data.length === 0) return fail("not_found");
+
   revalidateAdmin();
   return ok(undefined);
 }

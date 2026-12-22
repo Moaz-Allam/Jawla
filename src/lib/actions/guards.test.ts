@@ -185,6 +185,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "setAgencyTagline",
       "setDepartureSeats",
       "setDestinationImage",
+      "setDestinationImageCredit",
       "setHeroImage",
       "setStaffDisabled",
       "setTripStatus",

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { SearchSuggest } from "@/components/discovery/search-suggest";
 import { DisplayHeading, Eyebrow } from "@/components/public/display-heading";
+import { PhotoCredit } from "@/components/public/photo-credit";
 import { ScrollRow } from "@/components/public/scroll-row";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 import { brand } from "@/config/brand";
@@ -228,6 +229,7 @@ export async function DestinationTiles({
                     aria-hidden="true"
                     className="absolute inset-0 bg-linear-to-t from-ink/80 via-ink/20 via-45% to-transparent"
                   />
+                  <PhotoCredit credit={destination.imageCredit} className="absolute end-3 top-3" />
                   <span className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-4 md:p-6">
                     <span
                       lang={name.lang}

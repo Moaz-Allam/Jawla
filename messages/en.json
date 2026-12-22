@@ -355,6 +355,9 @@
       "agency": "Agency",
       "destinationTrips": "{count, plural, one {Destination · {number} trip} other {Destination · {number} trips}}",
       "all": "See all trips for “{query}”"
+    },
+    "photoCredit": {
+      "label": "Photo: {credit}"
     }
   },
   "legal": {
@@ -838,7 +841,14 @@
       "viewPublic": "View public page",
       "imageTitle": "Image",
       "nameAr": "Arabic name (optional)",
-      "nameArHint": "Shown on Arabic pages instead of the English name. Leave empty to show the English name."
+      "nameArHint": "Shown on Arabic pages instead of the English name. Leave empty to show the English name.",
+      "creditTitle": "Photo credit",
+      "credit": "Credit",
+      "creditHint": "Shown over the photo, after \"Photo:\". For an openly licensed photo, the author and licence, e.g. \"Jane Doe, CC BY-SA 4.0\". Leave empty for your own photos. Replacing the image clears it.",
+      "creditUrl": "Source link (optional)",
+      "creditUrlHint": "The photo's page with its licence, starting with https://.",
+      "creditSave": "Save credit",
+      "creditSaved": "Credit saved."
     },
     "homePage": {
       "title": "Home page",
@@ -1133,7 +1143,9 @@
       "invalid_min_age": "Enter a minimum age from 1 to 99, or leave it empty.",
       "min_age_above_child_age": "The minimum age is above the children's age, so no child could join. Lower the minimum age or remove the child price.",
       "date_price_conflict": "{date}: the child price would be higher than the adult price. Lower the child price or raise the adult price for that date.",
-      "invalid_step_amount": "Only an optional activity has a price, in whole pounds from 1 to 1,000,000."
+      "invalid_step_amount": "Only an optional activity has a price, in whole pounds from 1 to 1,000,000.",
+      "invalid_image_credit": "Keep the credit to one line of 160 characters. A source link needs a credit.",
+      "invalid_image_credit_url": "Enter a link that starts with https:// (500 characters at most)."
     },
     "retrySync": "Retry the sign in block",
     "trips": {

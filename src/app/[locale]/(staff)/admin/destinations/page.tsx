@@ -6,7 +6,7 @@ import { destinationsWithTrips } from "@/lib/discovery/home";
 import { loadVisibleTrips } from "@/lib/discovery/queries";
 import { createClient } from "@/lib/supabase/server";
 import { ContentImageField } from "../content-image-field";
-import { CreateDestinationForm, RenameDestinationForm } from "./destination-forms";
+import { CreateDestinationForm, ImageCreditForm, RenameDestinationForm } from "./destination-forms";
 
 // Spec 0005 AC-13: every destination with its visible trip count (counted from the same anonymous
 // read as the public pages, so drafts never count), add, rename, and its image.
@@ -18,7 +18,7 @@ export default async function AdminDestinationsPage() {
     await createClient()
   )
     .from("destinations")
-    .select("id, slug, name, name_ar, image_path")
+    .select("id, slug, name, name_ar, image_path, image_credit, image_credit_url")
     .order("name");
   if (error) throw new Error(`Reading destinations failed (${error.code ?? "unknown"}).`);
   const visible = new Map(
@@ -80,6 +80,18 @@ export default async function AdminDestinationsPage() {
                 maxEdge={CONTENT_IMAGE_EDGE.destination}
               />
             </div>
+            {/* Spec 0026: a credit belongs to a photo, so the form shows once there is one. */}
+            {destination.image_path && (
+              <div className="flex flex-col gap-3">
+                <h3 className="text-body font-semibold text-ink">{t("creditTitle")}</h3>
+                <ImageCreditForm
+                  key={`${destination.image_path}:${destination.image_credit ?? ""}`}
+                  id={destination.id}
+                  credit={destination.image_credit}
+                  creditUrl={destination.image_credit_url}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ul>

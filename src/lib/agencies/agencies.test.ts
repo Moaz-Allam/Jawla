@@ -71,7 +71,14 @@ function trip(agency: Partial<ListingTrip["agency"]> = {}, overrides: Partial<Li
       verifiedAt: null,
       ...agency,
     },
-    destination: { id: "d1", slug: "dahab", name: "Dahab", nameAr: null, imagePath: null },
+    destination: {
+      id: "d1",
+      slug: "dahab",
+      name: "Dahab",
+      nameAr: null,
+      imagePath: null,
+      imageCredit: null,
+    },
     cover: null,
     ...overrides,
   };
@@ -412,7 +419,14 @@ describe("the agency list (AC-1 to AC-3)", () => {
   });
 
   it("filters by destination and by the Verified Provider mark", () => {
-    const luxor = { id: "d2", slug: "luxor", name: "Luxor", nameAr: null, imagePath: null };
+    const luxor = {
+      id: "d2",
+      slug: "luxor",
+      name: "Luxor",
+      nameAr: null,
+      imagePath: null,
+      imageCredit: null,
+    };
     const trips = [
       trip(zed),
       trip(nile, { destination: luxor }),
