@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { KpiSkeleton } from "@/components/admin/kpi-card";
+import { PerformancePanel } from "@/components/admin/performance-panel";
 import { platform } from "@/config/platform";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { buttonClasses } from "@/components/ui/button";
@@ -93,6 +96,13 @@ export default async function TripEditorPage({ params }: Props) {
           </div>
           {trip.agency_disabled_at && <Notice tone="error">{t("editor.agencyDisabled")}</Notice>}
         </header>
+
+        {/* Admin dashboard plan: how this trip is doing, before the editor. */}
+        {trip.first_published_at !== null && (
+          <Suspense fallback={<KpiSkeleton label={t("editor.back")} />}>
+            <PerformancePanel tripId={trip.id} />
+          </Suspense>
+        )}
 
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex flex-col gap-8">

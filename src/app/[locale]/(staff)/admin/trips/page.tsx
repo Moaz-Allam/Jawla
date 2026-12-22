@@ -4,7 +4,10 @@ import { buttonClasses } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
+import { PERFORMANCE_DAYS } from "@/components/admin/performance-panel";
+import { recentActivity } from "@/lib/admin/analytics/queries";
 import { parsePage } from "@/lib/admin/paging";
+import { cairoToday } from "@/lib/departures/time";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { agencyOptions, listTrips, type TripStatus } from "@/lib/trips/queries";
@@ -35,9 +38,10 @@ export default async function TripsPage({ searchParams }: Props) {
   const status = STATUSES.find((s) => s === first(params.status)) ?? null;
 
   const supabase = await createClient();
-  const [{ rows, total }, agencies] = await Promise.all([
+  const [{ rows, total }, agencies, activity] = await Promise.all([
     listTrips(supabase, page, { agencyId, status }),
     agencyOptions(supabase),
+    recentActivity(supabase, cairoToday(), PERFORMANCE_DAYS),
   ]);
   const t = await getTranslations({ locale: "en", namespace: "admin.trips" });
   const filtered = agencyId !== null || status !== null;
@@ -137,6 +141,9 @@ export default async function TripsPage({ searchParams }: Props) {
                     {t("columns.status")}
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t("columns.bookings90")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t("columns.updated")}
                   </th>
                 </tr>
@@ -167,6 +174,9 @@ export default async function TripsPage({ searchParams }: Props) {
                           <StatusBadge tone="danger">{t("hiddenAgencyDisabled")}</StatusBadge>
                         )}
                       </div>
+                    </td>
+                    <td className="px-4 py-3 text-small tabular-nums">
+                      {activity.trips.get(trip.id)?.bookings ?? 0}
                     </td>
                     <td className="px-4 py-3 text-small text-ink-muted">
                       {formatCairo(trip.updatedAt)}

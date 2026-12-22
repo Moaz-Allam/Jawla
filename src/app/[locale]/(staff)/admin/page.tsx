@@ -37,6 +37,9 @@ import { cairoToday } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
 
+/** Leal's PostHog project (US cloud, 631004): visitors, pages, and traffic sources live there. */
+const POSTHOG_WEB_ANALYTICS = "https://us.posthog.com/project/631004/web";
+
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 // Admin dashboard plan, "Overview": the admin home. Key numbers for the period against the one
@@ -116,6 +119,15 @@ export default async function AdminOverviewPage({ searchParams }: Props) {
           >
             {t("analyticsLink")}
           </Link>
+          <a
+            href={POSTHOG_WEB_ANALYTICS}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t("posthogLink")}
+            <span className="sr-only"> {t("newTab")}</span>
+          </a>
         </div>
         <Suspense fallback={<KpiSkeleton label={t("loading")} />}>
           <Trends period={period} basis={basis} />

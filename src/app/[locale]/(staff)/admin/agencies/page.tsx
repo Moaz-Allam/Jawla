@@ -3,7 +3,11 @@ import { Pagination } from "@/components/admin/pagination";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
+import { formatValue } from "@/components/admin/charts/format";
+import { PERFORMANCE_DAYS } from "@/components/admin/performance-panel";
+import { recentActivity } from "@/lib/admin/analytics/queries";
 import { parsePage } from "@/lib/admin/paging";
+import { cairoToday } from "@/lib/departures/time";
 import { listAgencies } from "@/lib/admin/queries";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +20,11 @@ export default async function AgenciesPage({ searchParams }: Props) {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const page = parsePage((await searchParams).page);
-  const { rows, total } = await listAgencies(await createClient(), page);
+  const supabase = await createClient();
+  const [{ rows, total }, activity] = await Promise.all([
+    listAgencies(supabase, page),
+    recentActivity(supabase, cairoToday(), PERFORMANCE_DAYS),
+  ]);
   const t = await getTranslations({ locale: "en", namespace: "admin" });
 
   return (
@@ -46,7 +54,7 @@ export default async function AgenciesPage({ searchParams }: Props) {
           </p>
         ) : (
           <div className="overflow-x-auto rounded-card bg-surface shadow-card">
-            <table className="w-full min-w-[48rem] text-start text-body">
+            <table className="w-full min-w-[60rem] text-start text-body">
               <thead className="border-b border-ink-muted/20 text-small text-ink-muted">
                 <tr>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
@@ -57,6 +65,12 @@ export default async function AgenciesPage({ searchParams }: Props) {
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t("agencies.columns.verification")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t("agencies.columns.bookings90")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t("agencies.columns.value90")}
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t("agencies.columns.login")}
@@ -92,6 +106,12 @@ export default async function AgenciesPage({ searchParams }: Props) {
                       <StatusBadge tone={verificationStatusTone(agency.verificationStatus)}>
                         {t(`verification.statuses.${agency.verificationStatus}`)}
                       </StatusBadge>
+                    </td>
+                    <td className="px-4 py-3 text-small tabular-nums">
+                      {activity.agencies.get(agency.id)?.bookings ?? 0}
+                    </td>
+                    <td className="px-4 py-3 text-small whitespace-nowrap tabular-nums">
+                      {formatValue(activity.agencies.get(agency.id)?.value ?? 0, "egp")}
                     </td>
                     <td className="px-4 py-3 text-small">
                       {agency.login ? (

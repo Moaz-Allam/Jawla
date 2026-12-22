@@ -4,6 +4,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { CAIRO_TIME_ZONE, formatCairo } from "@/lib/admin/audit-format";
 import { bookingRequests } from "@/lib/admin/cancellation-requests";
+import { bookingTimeline } from "@/lib/admin/timeline";
 import { bookingDetail, type SettlementView } from "@/lib/admin/operations-queries";
 import { requireStaffPage } from "@/lib/auth/session";
 import {
@@ -14,7 +15,7 @@ import {
 } from "@/lib/bookings/cancellation";
 import { REFERENCE_PATTERN } from "@/lib/bookings/schemas";
 import { holdEndedWithoutPayment } from "@/lib/bookings/status";
-import { formatDepartureDateTime } from "@/lib/departures/time";
+import { formatDepartureDateTime, formatLocalDate } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
 import {
@@ -107,6 +108,33 @@ export default async function AdminBookingPage({ params }: Props) {
   const tCancel = await getTranslations({ locale: "en", namespace: "admin.ops.cancel" });
   const tRequests = await getTranslations({ locale: "en", namespace: "admin.ops.requests" });
   const tDeparture = await getTranslations({ locale: "en", namespace: "admin.departure" });
+  const tTimeline = await getTranslations({ locale: "en", namespace: "admin.ops.timeline" });
+  const timeline = bookingTimeline({
+    createdAt: booking.createdAt,
+    confirmedAt: booking.confirmedAt,
+    cancelledAt: booking.cancelledAt,
+    cancelledBy: booking.cancelledBy,
+    departsAt: booking.departsAt,
+    payments: booking.payments,
+    refunds: booking.refunds,
+    requests,
+    settlement: booking.settlement,
+  });
+  const timelineDetail = (kind: string, detail: string | undefined): string | null => {
+    if (!detail) return null;
+    if (kind === "paymentFailed") {
+      return tDeparture.has(`bookings.failureReasons.${detail}`)
+        ? tDeparture(`bookings.failureReasons.${detail}` as Parameters<typeof tDeparture>[0])
+        : detail;
+    }
+    if (kind === "requestDecided" && tTimeline.has(`requestStatus.${detail}`)) {
+      return tTimeline(`requestStatus.${detail}` as Parameters<typeof tTimeline>[0]);
+    }
+    if (kind === "cancelled" && tTimeline.has(`cancelledBy.${detail}`)) {
+      return tTimeline(`cancelledBy.${detail}` as Parameters<typeof tTimeline>[0]);
+    }
+    return null;
+  };
 
   // AC-2: "Expired" exactly as the list and the database say it (a hold past its time with no open
   // payment), never the plain hold time.
@@ -185,6 +213,41 @@ export default async function AdminBookingPage({ params }: Props) {
           {t("auditLink")}
         </Link>
       </div>
+
+      {/* Admin dashboard plan: what happened to this booking, in order. */}
+      <section aria-labelledby="booking-timeline" className={card}>
+        <h2 id="booking-timeline" className={cardTitle}>
+          {tTimeline("title")}
+        </h2>
+        <ol className="flex flex-col">
+          {timeline.map((event, index) => {
+            const detail = timelineDetail(event.kind, event.detail);
+            return (
+              <li
+                key={`${event.kind}-${index}`}
+                className="relative flex flex-wrap gap-x-4 gap-y-0.5 border-s-2 border-ink-muted/20 py-2 ps-5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-3.5 -start-[7px] size-3 rounded-full border-2 border-surface ${
+                    event.upcoming ? "bg-ink-muted/40" : "bg-primary"
+                  }`}
+                />
+                <span className="w-48 shrink-0 text-small whitespace-nowrap text-ink-muted tabular-nums">
+                  {event.at.length === 10 ? formatLocalDate(event.at) : formatCairo(event.at)}
+                </span>
+                <span className={`text-body ${event.upcoming ? "text-ink-muted" : "text-ink"}`}>
+                  {tTimeline(`kinds.${event.kind}`)}
+                  {detail && <span className="text-ink-muted">, {detail}</span>}
+                  {event.upcoming && (
+                    <span className="text-ink-muted"> ({tTimeline("upcoming")})</span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="booking-trip" className={card}>

@@ -181,3 +181,35 @@ describe("reads", () => {
     });
   });
 });
+
+describe("month CSV", () => {
+  it("writes months, EGP amounts, and counts only", async () => {
+    const { monthCsv } = await import("./queries");
+    expect(
+      monthCsv([
+        {
+          month: "2026-12-01",
+          bookedValue: 450_000,
+          refunded: 0,
+          commissionKept: 30_000,
+          takeRate: 30_000 / 450_000,
+          confirmedBookings: 2,
+          travellers: 3,
+        },
+        {
+          month: "2027-01-01",
+          bookedValue: 0,
+          refunded: 0,
+          commissionKept: 0,
+          takeRate: null,
+          confirmedBookings: 0,
+          travellers: 0,
+        },
+      ]),
+    ).toBe(
+      "month,booked_value_egp,refunded_egp,commission_kept_egp,take_rate,bookings,travellers\r\n" +
+        "2026-12,4500.00,0.00,300.00,0.0667,2,3\r\n" +
+        "2027-01,0.00,0.00,0.00,,0,0\r\n",
+    );
+  });
+});
