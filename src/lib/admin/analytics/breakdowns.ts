@@ -300,3 +300,42 @@ export function seatsFilled(loads: readonly DepartureLoad[]): number | null {
   const allocated = limited.reduce((sum, l) => sum + (l.allocated ?? 0), 0);
   return allocated === 0 ? null : limited.reduce((sum, l) => sum + l.sold, 0) / allocated;
 }
+
+// ---------------------------------------------------------------------------- reviews
+
+export type ReviewStatRow = { month: string; rating: number; reviews: number };
+
+export type RatingSummary = {
+  reviews: number;
+  /** Average stars, or null with no published review. */
+  average: number | null;
+  /** Count per star rating, 5 down to 1. */
+  stars: { rating: 5 | 4 | 3 | 2 | 1; count: number }[];
+  /** Average and count per month, oldest first. */
+  months: { month: string; average: number; reviews: number }[];
+};
+
+/** Sums `api.admin_review_stats` rows (one per month and rating) into what the page shows. */
+export function ratingSummary(rows: readonly ReviewStatRow[]): RatingSummary {
+  const byStar = new Map<number, number>();
+  const byMonth = new Map<string, { total: number; reviews: number }>();
+  let total = 0;
+  let reviews = 0;
+  for (const row of rows) {
+    byStar.set(row.rating, (byStar.get(row.rating) ?? 0) + row.reviews);
+    const month = byMonth.get(row.month) ?? { total: 0, reviews: 0 };
+    month.total += row.rating * row.reviews;
+    month.reviews += row.reviews;
+    byMonth.set(row.month, month);
+    total += row.rating * row.reviews;
+    reviews += row.reviews;
+  }
+  return {
+    reviews,
+    average: reviews === 0 ? null : total / reviews,
+    stars: ([5, 4, 3, 2, 1] as const).map((rating) => ({ rating, count: byStar.get(rating) ?? 0 })),
+    months: [...byMonth]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, v]) => ({ month, average: v.total / v.reviews, reviews: v.reviews })),
+  };
+}

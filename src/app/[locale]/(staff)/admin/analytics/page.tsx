@@ -21,6 +21,7 @@ import {
   partyGroup,
   paymentSummary,
   rankBy,
+  ratingSummary,
   seatsFilled,
 } from "@/lib/admin/analytics/breakdowns";
 import { amountChange } from "@/lib/admin/analytics/metrics";
@@ -31,6 +32,8 @@ import {
   destinationOptions,
   monthRows,
   paymentFacts,
+  repeatCustomers,
+  reviewStats,
 } from "@/lib/admin/analytics/queries";
 import { filterOptions } from "@/lib/admin/operations-queries";
 import { requireStaffPage } from "@/lib/auth/session";
@@ -41,11 +44,12 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 // Admin dashboard plan, "Analytics": the long view. Month by month over 24 months (with the same
 // month a year before), and for the chosen period: lead time, group size, markets, language,
-// payments, cancellations, seats filled, and agency concentration. Filters narrow every part.
+// payments, cancellations, seats filled, ratings, repeat customers, and agency concentration. Filters narrow every part.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DEFAULT = "12m" as const;
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
+const stars = new Intl.NumberFormat("en", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const money = (piasters: number) => formatValue(piasters, "egp");
 
 function filterQueryOf(filters: Filters): Record<string, string> {
@@ -307,11 +311,14 @@ async function PeriodBreakdowns({ period, filters }: { period: Period; filters: 
   const tCharts = await getTranslations({ locale: "en", namespace: "admin.overview.charts" });
   const tTop = await getTranslations({ locale: "en", namespace: "admin.overview.top" });
   const supabase = await createClient();
-  const [bookings, payments, loads] = await Promise.all([
+  const [bookings, payments, loads, reviewRows, customers] = await Promise.all([
     bookingDetails(supabase, period.from, period.to),
     paymentFacts(supabase, period.from, period.to),
     departureLoads(supabase, period.from, period.to),
+    reviewStats(supabase, period.from, period.to, filters),
+    repeatCustomers(supabase, period.from, period.to, filters),
   ]);
+  const ratings = ratingSummary(reviewRows);
   const kept = bookings.filter((b) => matches(b, filters));
   const tripIds = new Set(kept.map((b) => b.tripId));
   const bookingIds = new Set(kept.map((b) => b.id));
@@ -493,6 +500,63 @@ async function PeriodBreakdowns({ period, filters }: { period: Period; filters: 
               href: `/admin/trips/${row.key}`,
             }))}
           />
+        </ChartCard>
+        <ChartCard
+          id="ratings"
+          title={t("ratings.title")}
+          subtitle={t("ratings.subtitle")}
+          tableLabel={tCharts("showTable")}
+          empty={ratings.average === null ? t("ratings.none") : null}
+        >
+          {ratings.average !== null && (
+            <p className="text-small text-ink">
+              {t("ratings.average", {
+                average: stars.format(ratings.average),
+                count: ratings.reviews,
+              })}
+            </p>
+          )}
+          <BarList
+            label={t("ratings.title")}
+            items={ratings.stars.map((row) => ({
+              key: String(row.rating),
+              label: t("ratings.stars", { rating: row.rating }),
+              value: row.count,
+              display: String(row.count),
+            }))}
+          />
+          {ratings.months.length > 1 && (
+            <>
+              <p className="text-small font-semibold text-ink">{t("ratings.byMonth")}</p>
+              <BarList
+                label={t("ratings.byMonth")}
+                items={ratings.months.map((row) => ({
+                  key: row.month,
+                  label: bucketLabel(row.month, "month"),
+                  value: row.average,
+                  display: stars.format(row.average),
+                  note: t("ratings.monthLine", { count: row.reviews }),
+                }))}
+              />
+            </>
+          )}
+        </ChartCard>
+        <ChartCard
+          id="repeat"
+          title={t("repeat.title")}
+          subtitle={t("repeat.subtitle")}
+          tableLabel={tCharts("showTable")}
+          empty={customers.customers === 0 ? t("repeat.none") : null}
+        >
+          <p className="text-small text-ink">
+            {t("repeat.line", {
+              repeat: customers.repeat,
+              customers: customers.customers,
+              share: percent.format(
+                customers.customers === 0 ? 0 : customers.repeat / customers.customers,
+              ),
+            })}
+          </p>
         </ChartCard>
         <ChartCard
           id="agencies"

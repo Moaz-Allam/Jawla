@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ratingSummary,
   type BookingDetail,
   cancelledByGroup,
   concentration,
@@ -190,5 +191,32 @@ describe("payments, months, seats", () => {
       ]),
     ).toBe(0.75);
     expect(seatsFilled([{ ...load, allocated: null, sold: 3 }])).toBeNull();
+  });
+});
+
+describe("ratingSummary", () => {
+  it("sums stars and months and averages them", () => {
+    const summary = ratingSummary([
+      { month: "2026-11-01", rating: 4, reviews: 2 },
+      { month: "2026-10-01", rating: 5, reviews: 1 },
+      { month: "2026-11-01", rating: 3, reviews: 1 },
+    ]);
+    expect(summary.reviews).toBe(4);
+    expect(summary.average).toBe(4);
+    expect(summary.stars).toEqual([
+      { rating: 5, count: 1 },
+      { rating: 4, count: 2 },
+      { rating: 3, count: 1 },
+      { rating: 2, count: 0 },
+      { rating: 1, count: 0 },
+    ]);
+    expect(summary.months).toEqual([
+      { month: "2026-10-01", average: 5, reviews: 1 },
+      { month: "2026-11-01", average: 11 / 3, reviews: 3 },
+    ]);
+  });
+
+  it("has no average without reviews", () => {
+    expect(ratingSummary([]).average).toBeNull();
   });
 });

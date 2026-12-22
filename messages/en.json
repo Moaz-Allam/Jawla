@@ -2073,7 +2073,9 @@
         "empty": "No confirmed bookings in this period.",
         "bookings": "{count, plural, one {# booking} other {# bookings}}"
       },
-      "analyticsLink": "Open Analytics for 12 and 24 month views"
+      "analyticsLink": "Open Analytics for 12 and 24 month views",
+      "posthogLink": "Visitors and traffic in PostHog",
+      "newTab": "(opens in a new tab)"
     },
     "analytics": {
       "title": "Analytics",
@@ -2167,7 +2169,22 @@
       },
       "concentration": "The top agency brings {share} of booked value.",
       "count": "{count, plural, one {# booking} other {# bookings}}",
-      "download": "Download month table (CSV)"
+      "download": "Download month table (CSV)",
+      "ratings": {
+        "title": "Customer ratings",
+        "subtitle": "Published reviews written in the period",
+        "average": "{average} out of 5 from {count, plural, one {# review} other {# reviews}}",
+        "none": "No published reviews in this period.",
+        "stars": "{rating, plural, one {# star} other {# stars}}",
+        "byMonth": "Average rating by month",
+        "monthLine": "{count, plural, one {# review} other {# reviews}}"
+      },
+      "repeat": {
+        "title": "Repeat customers",
+        "subtitle": "Customers with a paid booking in the period, counted by email",
+        "line": "{repeat} of {customers} customers ({share}) have booked more than once",
+        "none": "No paid bookings in this period."
+      }
     },
     "performance": {
       "title": "Performance",
