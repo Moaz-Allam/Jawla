@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFakeProvider, createFakeStore, FAKE_SIGNATURE_HEADER, signFakeEvent } from "./fake";
-import { resolvePaymentProviderName } from "./index";
+import { resolvePaymentProviderName, savedCardsEnabled } from "./index";
 import type { CreateCheckoutInput, PaymentEvent } from "./types";
 
 describe("resolvePaymentProviderName", () => {
@@ -76,6 +76,77 @@ function setup(nowMs = () => 1_760_000_000_000) {
     });
   return { fake, delivered, verify };
 }
+
+describe("savedCardsEnabled (spec 0029 AC-A1)", () => {
+  it("is off by default, and a live key needs its own word", () => {
+    expect(savedCardsEnabled({})).toBe(false);
+    expect(savedCardsEnabled({ SAVED_CARDS: "" })).toBe(false);
+    expect(savedCardsEnabled({ SAVED_CARDS: "true" })).toBe(false);
+    expect(savedCardsEnabled({ SAVED_CARDS: "on", PAYMENT_PROVIDER: "fake" })).toBe(true);
+    const xpay = (key: string, setting: string) =>
+      savedCardsEnabled({ PAYMENT_PROVIDER: "xpay", XPAY_SECRET_KEY: key, SAVED_CARDS: setting });
+    expect(xpay("sk_test_x", "on")).toBe(true);
+    expect(xpay("sk_live_x", "on")).toBe(false);
+    expect(xpay("", "on")).toBe(false);
+    expect(xpay("sk_live_x", "live")).toBe(true);
+  });
+});
+
+describe("fake provider: saved cards (spec 0029)", () => {
+  const pay = (n: number, saveCard?: boolean) => ({
+    ...input,
+    idempotencyKey: `key-${n}`,
+    ...(saveCard === undefined ? {} : { customer: { ref: "ref-1", saveCard } }),
+  });
+
+  it("offers a kept card on the next payment, once, and stops after it is removed", async () => {
+    const { fake, delivered } = setup();
+    const first = await fake.createCheckout(pay(1, true));
+    expect(fake.console.page(first.sessionId)).not.toContain("Pay with saved");
+    await fake.console.act(first.sessionId, "pay");
+    const { card } = await fake.getCheckout(first.sessionId);
+    expect(card).toMatchObject({ brand: "visa", last4: "4242", expMonth: 12, expYear: 2030 });
+
+    const second = await fake.createCheckout(pay(2, false));
+    expect(fake.console.page(second.sessionId)).toContain("Pay with saved visa ending in 4242");
+    await fake.console.act(second.sessionId, "pay_saved");
+    // Pressing it again changes nothing: one payment, one event, the same payment intent.
+    const paid = await fake.getCheckout(second.sessionId);
+    await fake.console.act(second.sessionId, "pay_saved");
+    expect(await fake.getCheckout(second.sessionId)).toEqual(paid);
+    expect(paid.card).toEqual(card);
+    expect(delivered).toHaveLength(2);
+
+    await fake.removeCard({ customerRef: "ref-1", methodId: card!.methodId });
+    const third = await fake.createCheckout(pay(3, false));
+    expect(fake.console.page(third.sessionId)).not.toContain("Pay with saved");
+    await expect(
+      fake.removeCard({ customerRef: "ref-1", methodId: card!.methodId }),
+    ).rejects.toThrow();
+  });
+
+  it("keeps nothing for a guest or an unticked box, and never offers another tourist's card", async () => {
+    const { fake } = setup();
+    for (const [n, saveCard] of [
+      [1, undefined],
+      [2, false],
+    ] as const) {
+      const { sessionId } = await fake.createCheckout(pay(n, saveCard));
+      await fake.console.act(sessionId, "pay");
+    }
+    const kept = await fake.createCheckout(pay(3, true));
+    expect(fake.console.page(kept.sessionId)).not.toContain("Pay with saved");
+    await fake.console.act(kept.sessionId, "pay");
+    const other = await fake.createCheckout({
+      ...input,
+      idempotencyKey: "key-4",
+      customer: { ref: "ref-2", saveCard: false },
+    });
+    expect(fake.console.page(other.sessionId)).not.toContain("Pay with saved");
+    const guest = await fake.createCheckout(pay(5));
+    expect(fake.console.page(guest.sessionId)).not.toContain("Pay with saved");
+  });
+});
 
 describe("fake provider", () => {
   it("creates one hosted session per idempotency key", async () => {

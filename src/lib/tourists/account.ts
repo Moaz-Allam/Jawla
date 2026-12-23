@@ -1,9 +1,11 @@
 import "server-only";
+import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { isTouristClaims } from "@/lib/auth/claims";
 import { type ChosenCurrency, isDisplayCurrency } from "@/lib/fx/convert";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { createClient } from "@/lib/supabase/server";
+import { hasPasswordMark, hasRecentCodeSignIn } from "./password";
 
 // Spec 0016: what a tourist account remembers in its own `user_metadata`, written through the
 // tourist's own session (never the secret key): the email language (AC-5, AC-6) and the display
@@ -37,6 +39,24 @@ export async function loadAccountLocale(): Promise<AppLocale | null> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
   return accountLocaleOf(data.user.user_metadata);
+}
+
+/**
+ * Spec 0029 AC-B3: what Settings shows about the password: whether the account has one (from
+ * Supabase Auth itself, since the token's copy can be an hour old) and whether a code was typed
+ * recently enough to change it.
+ */
+export async function loadPasswordState(): Promise<{ hasPassword: boolean; confirmed: boolean }> {
+  const supabase = await createClient();
+  const [{ data: claims }, { data, error }] = await Promise.all([
+    supabase.auth.getClaims(),
+    supabase.auth.getUser(),
+  ]);
+  if (error || !data.user) return { hasPassword: false, confirmed: false };
+  return {
+    hasPassword: hasPasswordMark(data.user.app_metadata),
+    confirmed: hasRecentCodeSignIn(claims?.claims, platform.touristPassword.codeMinutes),
+  };
 }
 
 /**

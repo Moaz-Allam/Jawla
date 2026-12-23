@@ -57,6 +57,8 @@ const env = {
   // test run, whatever a developer's env files say), and return URLs on the test server's own host so
   // the checkout cookie travels (cookies are per host).
   PAYMENT_PROVIDER: "fake",
+  // Spec 0029: saved cards are off by default; the journeys run them against the fake provider only.
+  SAVED_CARDS: "on",
   EMAIL_PROVIDER: "outbox",
   EMAIL_OUTBOX_DIR: ".outbox",
   LOCAL_APP_ORIGIN: `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`,

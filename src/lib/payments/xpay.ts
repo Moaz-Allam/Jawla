@@ -1,7 +1,8 @@
+import { logger } from "@/lib/observability/logger";
 import { PaymentProviderError } from "./errors";
 import { METADATA_KEYS, readEvent, readRefund, readRefundList, readSession } from "./events";
 import { verifySignature } from "./signature";
-import type { PaymentProvider } from "./types";
+import type { CreateCheckoutInput, PaymentProvider } from "./types";
 
 // XPay hosted checkout (owner decision 2026-10-09; spec 0004 "Payment provider seam"). Plain fetch,
 // no SDK. Every create carries an Idempotency-Key (our payment id for sessions, our refund id for
@@ -74,6 +75,20 @@ type XpayResponse = {
 function errorCode(body: unknown): string | null {
   const error = (body as { error?: { code?: unknown } } | null)?.error;
   return typeof error?.code === "string" ? error.code.slice(0, 100) : null;
+}
+
+/**
+ * Spec 0029: what a checkout for saved cards adds. `externalCustomerId` is documented (XPay creates
+ * the customer on first use and finds them again). `setupFutureUsage` is NOT in XPay's docs: it is the
+ * usual name for "keep this card" in APIs shaped like this one, and stays an assumption until
+ * `npm run xpay:saved-cards` passes against XPay's test mode. The feature is off until then.
+ */
+export function customerFields(customer: CreateCheckoutInput["customer"]) {
+  if (!customer) return {};
+  return {
+    externalCustomerId: customer.ref,
+    ...(customer.saveCard ? { paymentIntentData: { setupFutureUsage: "on_session" } } : {}),
+  };
 }
 
 export function createXpayProvider(config: XpayConfig, deps: Deps = {}): PaymentProvider {
@@ -195,33 +210,50 @@ export function createXpayProvider(config: XpayConfig, deps: Deps = {}): Payment
       if (total !== input.amount.amountPiasters) {
         throw new Error("Line items must add up to the booking total (rule 2).");
       }
-      const response = await request("session create", "POST", "/checkout/sessions", {
-        idempotencyKey: input.idempotencyKey,
-        body: {
-          mode: "payment",
-          uiMode: "hosted",
-          currency: input.amount.currency,
-          lineItems: input.lineItems.map((item) => ({
-            priceData: {
-              currency: input.amount.currency,
-              unitAmount: item.unitAmountPiasters,
-              productData: { name: item.name },
+      const create = (key: string, customer: CreateCheckoutInput["customer"]) =>
+        request("session create", "POST", "/checkout/sessions", {
+          idempotencyKey: key,
+          body: {
+            mode: "payment",
+            uiMode: "hosted",
+            currency: input.amount.currency,
+            lineItems: input.lineItems.map((item) => ({
+              priceData: {
+                currency: input.amount.currency,
+                unitAmount: item.unitAmountPiasters,
+                productData: { name: item.name },
+              },
+              quantity: item.quantity,
+            })),
+            afterCompletion: { type: "redirect", redirect: { url: input.returnUrl } },
+            cancelUrl: input.cancelUrl,
+            customerDetails: { email: input.customerEmail },
+            locale: input.locale,
+            paymentMethodTypes: [...PAYMENT_METHODS],
+            expiresAfterMinutes: SESSION_EXPIRY_MINUTES,
+            metadata: {
+              [METADATA_KEYS.bookingReference]: input.bookingReference,
+              [METADATA_KEYS.bookingId]: input.bookingId,
+              [METADATA_KEYS.paymentId]: input.paymentId,
             },
-            quantity: item.quantity,
-          })),
-          afterCompletion: { type: "redirect", redirect: { url: input.returnUrl } },
-          cancelUrl: input.cancelUrl,
-          customerDetails: { email: input.customerEmail },
-          locale: input.locale,
-          paymentMethodTypes: [...PAYMENT_METHODS],
-          expiresAfterMinutes: SESSION_EXPIRY_MINUTES,
-          metadata: {
-            [METADATA_KEYS.bookingReference]: input.bookingReference,
-            [METADATA_KEYS.bookingId]: input.bookingId,
-            [METADATA_KEYS.paymentId]: input.paymentId,
+            ...customerFields(customer),
           },
-        },
-      });
+        });
+
+      let customerAttached = input.customer !== undefined;
+      let response = await create(input.idempotencyKey, input.customer);
+      // A 400 or 422 means XPay read the request and made no session, so asking again without the
+      // saved card part cannot make a second one: the booking is still paid, just not remembered. Any
+      // other answer (a timeout, a 409, a 5xx) could hide a session and is never retried this way. A
+      // changed request needs its own key (XPay: the same key with another body is refused).
+      if (input.customer && (response.status === 400 || response.status === 422)) {
+        logger.error("payment.saved_card_refused", {
+          status: response.status,
+          code: errorCode(response.body),
+        });
+        customerAttached = false;
+        response = await create(`${input.idempotencyKey}:plain`, undefined);
+      }
       if (response.status !== 200 && response.status !== 201)
         throw refused("session create", response);
       const body = response.body as { id?: unknown; url?: unknown } | null;
@@ -233,7 +265,20 @@ export function createXpayProvider(config: XpayConfig, deps: Deps = {}): Payment
       ) {
         throw unreadable("session create", response);
       }
-      return { sessionId: body.id, url: body.url };
+      return { sessionId: body.id, url: body.url, customerAttached };
+    },
+
+    /**
+     * Spec 0029. NOT in XPay's docs (checked by `npm run xpay:saved-cards`): the usual "detach" call.
+     * Anything but success throws, so a card XPay still keeps is never shown as removed.
+     */
+    async removeCard({ methodId }) {
+      const response = await request(
+        "card removal",
+        "POST",
+        `/payment-methods/${encodeURIComponent(methodId)}/detach`,
+      );
+      if (response.status < 200 || response.status > 299) throw refused("card removal", response);
     },
 
     async expireCheckout(sessionId) {

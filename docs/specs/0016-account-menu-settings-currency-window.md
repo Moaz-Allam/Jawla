@@ -4,6 +4,8 @@
 **Status**: Accepted (merged 2026-12-06, PR #34; owner design request 2026-12-06; decisions below answered by the owner the same day; "Build it as written", before G3 and launch)
 **Reviews**: fresh slice and security reviews 2026-12-06 (`docs/reviews/2026-12-06-0016-slice-review.md`, `docs/reviews/2026-12-06-0016-security-review.md`); fixes folded into AC-1, AC-3, AC-9, AC-12, AC-13, AC-14
 
+> Amended by [spec 0029](0029-saved-cards-and-password-sign-in.md) (2026-12-23): Settings has a Password section, and Saved cards while they are switched on.
+
 ## Summary
 
 Design changes the owner asked for after position 14 (tourist accounts, spec 0012) went live:

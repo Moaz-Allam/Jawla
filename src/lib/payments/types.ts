@@ -33,9 +33,28 @@ export type CreateCheckoutInput = {
   cancelUrl: string;
   /** Our payment id: a retried create returns the same session. */
   idempotencyKey: string;
+  /**
+   * Spec 0029: a signed in tourist who keeps, or already has, saved cards. `ref` is our own opaque
+   * reference for them at the provider. Absent for everyone else, whose checkout is unchanged.
+   */
+  customer?: { ref: string; saveCard: boolean };
 };
 
-export type CheckoutSession = { sessionId: string; url: string };
+export type CheckoutSession = {
+  sessionId: string;
+  url: string;
+  /** Spec 0029: the provider took `customer`; false when it refused it and the payment is a plain one. */
+  customerAttached: boolean;
+};
+
+/** Spec 0029: a card the provider keeps, as it describes it. Never a card number. */
+export type CardOnFile = {
+  methodId: string;
+  brand: string;
+  last4: string;
+  expMonth: number;
+  expYear: number;
+};
 
 export type CheckoutLookup = {
   sessionId: string;
@@ -48,6 +67,8 @@ export type CheckoutLookup = {
   chargeId: string | null;
   /** Our payment id, echoed from the session metadata. */
   paymentIdFromMetadata: string | null;
+  /** Spec 0029: the card it was paid with; null when it is not a card or cannot be read. */
+  card: CardOnFile | null;
 };
 
 export type RefundState = "pending" | "succeeded" | "failed";
@@ -97,6 +118,8 @@ export type CallbackHeaders = { get(name: string): string | null };
 export interface PaymentProvider {
   readonly name: ProviderName;
   createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession>;
+  /** Spec 0029: the provider forgets this card, so its page never offers it again. */
+  removeCard(input: { customerRef: string; methodId: string }): Promise<void>;
   /** `expired: false` when the session is no longer open (paid, or already expired). */
   expireCheckout(sessionId: string): Promise<{ expired: boolean }>;
   getCheckout(sessionId: string): Promise<CheckoutLookup>;

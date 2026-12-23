@@ -160,7 +160,13 @@ export async function payAndOpenProvider(page: Page): Promise<string> {
 /** One of the fake hosted page's buttons. */
 export async function providerAction(
   page: Page,
-  label: "Pay" | "Pay without webhook" | "Fail" | "Cancel" | "Deliver the last event again",
+  label:
+    | "Pay"
+    | "Pay with saved visa ending in 4242"
+    | "Pay without webhook"
+    | "Fail"
+    | "Cancel"
+    | "Deliver the last event again",
 ) {
   await page.getByRole("button", { name: label, exact: true }).click();
 }

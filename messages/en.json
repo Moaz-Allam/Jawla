@@ -2616,6 +2616,11 @@
       "slowTitle": "This is taking longer than usual",
       "slow": "Your payment is taking longer to confirm. We'll email you as soon as it's confirmed.",
       "neutral": "We're confirming your payment. Check your email for your booking confirmation."
+    },
+    "savedCards": {
+      "save": "Save this card for next time",
+      "hint": "Optional. XPay, our payment partner, keeps the card. We only see its type, last 4 digits, and expiry date. You can remove it in Settings.",
+      "have": "Your saved {brand} ending in {last4} is offered on the payment page."
     }
   },
   "email": {
@@ -3021,16 +3026,28 @@
     },
     "explore": "Explore destinations",
     "noUpcoming": "You have no upcoming trips.",
-    "reviewYourTrip": "Review your trip"
+    "reviewYourTrip": "Review your trip",
+    "passwordSignIn": {
+      "usePassword": "Use a password instead",
+      "useCode": "Email me a code instead",
+      "label": "Password",
+      "hint": "Forgot it, or never added one? Use an emailed code, then set a new password in Settings.",
+      "errors": {
+        "invalid_credentials": "That email and password don't match, or the account has no password. Try again, or use an emailed code.",
+        "locked": "{count, plural, one {Too many wrong passwords. Password sign in opens again in {minutes} minute. You can still use an emailed code.} other {Too many wrong passwords. Password sign in opens again in {minutes} minutes. You can still use an emailed code.}}"
+      }
+    }
   },
   "signIn": {
     "metaTitle": "Sign in · {brand}",
     "title": "Sign in or create an account",
-    "intro": "We'll email you a code. No password needed.",
+    "intro": "We'll email you a code. If you added a password to your account, you can use that instead.",
     "privacy": "We use your email only to sign you in and show your bookings. <link>Privacy policy</link>",
     "notices": {
       "signed_out_everywhere": "You're signed out on all devices.",
-      "account_deleted": "Your account was deleted."
+      "account_deleted": "Your account was deleted.",
+      "password_saved": "Your password is saved. Sign in to continue.",
+      "password_removed": "Your password is removed. Sign in with a code from your email."
     }
   },
   "touristAccount": {
@@ -3067,7 +3084,7 @@
       "signOutIntro": "Signs you out on every phone and computer, this one included. Other devices are signed out within an hour.",
       "signOutButton": "Sign out everywhere",
       "signOutConfirmTitle": "Sign out on all devices?",
-      "signOutConfirmBody": "You'll need a new code to sign in again on each device. Other devices are signed out within an hour.",
+      "signOutConfirmBody": "You'll need to sign in again on each device. Other devices are signed out within an hour.",
       "cancel": "Cancel",
       "deleteHeading": "Delete account",
       "deleteIntro": "Removes your account for good. Your bookings stay.",
@@ -3085,7 +3102,45 @@
       },
       "tripsHeading": "Your trips",
       "tripsNone": "No upcoming confirmed trips yet.",
-      "explore": "Explore destinations"
+      "explore": "Explore destinations",
+      "password": {
+        "heading": "Password",
+        "introNone": "Optional. Add a password to sign in without waiting for a code. An emailed code always works too.",
+        "introSet": "You can sign in with your password or with an emailed code.",
+        "confirmFirst": "First, confirm it's you with a code sent to your email.",
+        "confirmFirstSet": "To change or remove it, first confirm it's you with a code sent to your email.",
+        "confirmStart": "Email me a code",
+        "confirm": "Confirm",
+        "newLabel": "New password",
+        "newHint": "At least 12 characters. A few words in a row work well.",
+        "repeatLabel": "New password again",
+        "othersNote": "Saving signs you out on your other devices within an hour.",
+        "add": "Add password",
+        "change": "Change password",
+        "remove": "Remove password",
+        "removeTitle": "Remove your password?",
+        "removeBody": "You'll sign in with an emailed code again. This signs you out here now, and on your other devices within an hour.",
+        "added": "Your password is added. Next time you can sign in with it.",
+        "changed": "Your password is changed.",
+        "errors": {
+          "weak_password": "Use at least 12 characters, not only spaces and not your email. Very long passwords can't be used.",
+          "mismatch": "The two passwords don't match.",
+          "code_needed": "It's been a while since you typed a code. Confirm it's you with a new one.",
+          "rate_limited": "{count, plural, one {Too many password changes. Please try again in {minutes} minute.} other {Too many password changes. Please try again in {minutes} minutes.}}"
+        }
+      },
+      "cards": {
+        "heading": "Saved cards",
+        "intro": "Cards you chose to save are offered when you pay. XPay, our payment partner, keeps them. We never see the full number.",
+        "none": "No saved cards. Tick “Save this card for next time” when you pay for a booking.",
+        "ending": "{brand} ending in {last4}",
+        "expires": "Expires {date}",
+        "remove": "Remove",
+        "removeLabel": "Remove {brand} ending in {last4}",
+        "removeTitle": "Remove this card?",
+        "removeBody": "{brand} ending in {last4} won't be offered when you pay. Your bookings and refunds don't change.",
+        "failed": "We couldn't remove the card just now. It's still saved. Please try again in a moment."
+      }
     }
   },
   "reviews": {

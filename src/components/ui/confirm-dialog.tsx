@@ -12,6 +12,7 @@ import { useHydrated } from "./use-hydrated";
 
 export function ConfirmDialog<State extends { ok: boolean }>({
   triggerLabel,
+  triggerAriaLabel,
   title,
   confirmLabel,
   cancelLabel,
@@ -22,6 +23,8 @@ export function ConfirmDialog<State extends { ok: boolean }>({
   children,
 }: {
   triggerLabel: string;
+  /** The button's full name when several say the same thing (one Remove per card). */
+  triggerAriaLabel?: string;
   title: string;
   confirmLabel: string;
   cancelLabel: string;
@@ -44,6 +47,7 @@ export function ConfirmDialog<State extends { ok: boolean }>({
         variant={destructive ? "destructive" : "secondary"}
         disabled={!hydrated}
         aria-haspopup="dialog"
+        aria-label={triggerAriaLabel}
         onClick={() => dialogRef.current?.showModal()}
         className="w-full px-5 sm:w-fit"
       >

@@ -24,9 +24,14 @@ type Props = {
 // creates the account on first use, so sign in and sign up are one flow. Signed in, the tourist goes
 // to `next` (a safe same-site path) or My bookings; a tourist already signed in goes there at once,
 // and any other session (staff, or a user without the mark) goes to /staff. The notices come from
-// Settings (AC-8, AC-9). Never indexed; `next` is stripped from analytics addresses.
+// Settings (AC-8, AC-9; the password ones, spec 0029). Never indexed; `next` is stripped from analytics addresses.
 
-const NOTICES = ["signed_out_everywhere", "account_deleted"] as const;
+const NOTICES = [
+  "signed_out_everywhere",
+  "account_deleted",
+  "password_saved",
+  "password_removed",
+] as const;
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;

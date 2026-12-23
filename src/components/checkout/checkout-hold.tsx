@@ -53,6 +53,8 @@ type Props = {
    * same whatever the form sends; this only shows it.
    */
   locked: { email: boolean; name: boolean; nationality: boolean } | null;
+  /** Spec 0029: a signed in tourist may save the card; `saved` names the one they have. Null: not offered. */
+  cards: { saved: { brand: string; last4: string } | null } | null;
   countries: { code: string; name: string }[];
   /** The "Most chosen" nationalities shown first (spec 0013 AC-18). */
   commonCountries: { code: string; name: string }[];
@@ -292,6 +294,7 @@ function DetailsForm({
   slots,
   saved,
   locked,
+  cards,
   countries,
   commonCountries,
   total,
@@ -325,6 +328,7 @@ function DetailsForm({
           fullName: String(formData.get(`traveler-${index}`) ?? ""),
           type: slot.type,
         })),
+        saveCard: formData.get("saveCard") === "yes",
       }).catch(() => ({ ok: false as const, code: "payment_unavailable" }));
       if (!result.ok) return result;
       // Sent with sendBeacon so the navigation to the payment page does not drop it (AC-33).
@@ -488,6 +492,32 @@ function DetailsForm({
             );
           })}
         </fieldset>
+      )}
+
+      {cards && (
+        <div className="flex flex-col gap-3 border-t border-ink-muted/20 pt-6">
+          {cards.saved && (
+            <p className="text-small text-ink">
+              {t("savedCards.have", {
+                brand: cards.saved.brand,
+                last4: `\u2066${cards.saved.last4}\u2069`,
+              })}
+            </p>
+          )}
+          <label className="flex min-h-11 items-center gap-3 text-body text-ink">
+            <input
+              type="checkbox"
+              name="saveCard"
+              value="yes"
+              aria-describedby="save-card-hint"
+              className="size-5 shrink-0 accent-primary"
+            />
+            {t("savedCards.save")}
+          </label>
+          <p id="save-card-hint" className="text-small text-ink-muted">
+            {t("savedCards.hint")}
+          </p>
+        </div>
       )}
 
       {formError && <Notice tone="error">{formError}</Notice>}

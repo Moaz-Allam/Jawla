@@ -61,6 +61,7 @@
     "admin:create": "node scripts/admin-create.mjs",
     "admin:reset-two-step": "node scripts/admin-reset-two-step.mjs",
     "xpay:check": "node scripts/xpay-check.mjs",
+    "xpay:saved-cards": "node scripts/xpay-saved-cards.mjs",
     "showcase:seed": "node scripts/showcase/run.mjs seed",
     "showcase:erase": "node scripts/showcase/run.mjs erase",
     "destinations:photos": "node scripts/destination-photos/run.mjs"

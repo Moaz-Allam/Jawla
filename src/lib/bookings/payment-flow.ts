@@ -10,6 +10,7 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { logger } from "@/lib/observability/logger";
 import { captureServerEvent } from "@/lib/observability/server-analytics";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { keepPaidCard } from "@/lib/tourists/saved-cards";
 import {
   type EmailsDue,
   sendBookingEmails,
@@ -186,6 +187,8 @@ export async function afterPaymentResult(result: AppliedResult): Promise<void> {
 
     if (result.newlyConfirmed) await confirmationEvents(result.bookingId);
     await sendBookingEmails(result.bookingId, result.emails);
+    // Spec 0029, last on purpose: nothing about a saved card delays or loses a booking email.
+    if (result.newlyConfirmed) await keepPaidCard(result.paymentId);
   } catch (error) {
     logger.error("payment.after_result_failed", {
       bookingId: result.bookingId,

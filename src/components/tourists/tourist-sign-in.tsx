@@ -7,11 +7,13 @@ import { TurnstileWidget } from "@/components/checkout/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { PasswordField } from "@/components/ui/password-field";
 import { useHydrated } from "@/components/ui/use-hydrated";
 import type { AppLocale } from "@/i18n/routing";
 import { track } from "@/lib/observability/analytics";
 import { createClient } from "@/lib/supabase/client";
 import { confirmTouristSession, requestTouristCode } from "@/lib/tourists/actions";
+import { signInTouristWithPassword } from "@/lib/tourists/password-actions";
 import {
   EMAIL_MAX_LENGTH,
   normalizeSignInCode,
@@ -26,9 +28,16 @@ import {
 // only when it is a tourist's. Inputs are masked in session replay (maskAllInputs) and the email shown
 // back is wrapped in data-ph-mask; nothing typed goes to analytics. Signed in, it goes to `next`,
 // which the page already made safe (a same-site path with its locale prefix).
+//
+// Spec 0029 part B: "Use a password instead" switches to an email and password form, checked on the
+// server (the lock, and the same answer for every email). With `confirm`, the same code steps
+// confirm the signed in account's own email in Settings before its password changes: the email is
+// fixed, nothing counts as a sign in, and the page refreshes instead of leaving.
 
-type Step = { name: "email" } | { name: "code"; email: string };
+type Step = { name: "email" } | { name: "password" } | { name: "code"; email: string };
 type ErrorCode =
+  | "invalid_credentials"
+  | "locked"
   | "invalid_email"
   | "invalid_code"
   | "bot_check_failed"
@@ -37,20 +46,27 @@ type ErrorCode =
   | "verify_limited"
   | "unavailable";
 
+const textButton =
+  "inline-flex min-h-11 w-fit items-center text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
+
 export function TouristSignIn({
   locale,
   siteKey,
   next,
+  confirm,
 }: {
   locale: AppLocale;
   siteKey: string | null;
   next: string;
+  confirm?: { email: string };
 }) {
   const t = useTranslations("myBookings");
+  const tp = useTranslations("touristAccount.settings.password");
   const router = useRouter();
   const hydrated = useHydrated();
   const [step, setStep] = useState<Step>({ name: "email" });
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(confirm?.email ?? "");
+  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [token, setToken] = useState("");
   const [resetKey, setResetKey] = useState(0);
@@ -59,10 +75,28 @@ export function TouristSignIn({
   // Bumped on every code sent, so "Send a new code" shows its notice afresh.
   const [sends, setSends] = useState(0);
 
-  const errorText = (value: { code: ErrorCode; minutes?: number }) =>
-    value.code === "rate_limited"
-      ? t("errors.rate_limited", { count: value.minutes ?? 1, minutes: value.minutes ?? 1 })
-      : t(`errors.${value.code}`);
+  const errorText = (value: { code: ErrorCode; minutes?: number }) => {
+    const minutes = value.minutes ?? 1;
+    switch (value.code) {
+      case "rate_limited":
+        return t("errors.rate_limited", { count: minutes, minutes });
+      case "locked":
+        return t("passwordSignIn.errors.locked", { count: minutes, minutes });
+      case "invalid_credentials":
+        return t("passwordSignIn.errors.invalid_credentials");
+      default:
+        return t(`errors.${value.code}`);
+    }
+  };
+
+  /** Between the code and password forms: the typed email stays; the check runs again (its action
+   * differs), so the old token goes. */
+  function switchTo(name: "email" | "password") {
+    setError(null);
+    setPassword("");
+    setToken("");
+    setStep(name === "email" ? { name: "email" } : { name: "password" });
+  }
 
   async function sendCode(address: string) {
     setError(null);
@@ -120,6 +154,10 @@ export function TouristSignIn({
         setError({ code: "invalid_code" });
         return;
       }
+      if (confirm) {
+        router.refresh();
+        return;
+      }
       track("tourist_signed_in", { method: "code" });
       router.replace(next);
     } catch {
@@ -127,6 +165,44 @@ export function TouristSignIn({
     } finally {
       setPending(false);
     }
+  }
+
+  async function signInWithPassword() {
+    setError(null);
+    const normalized = normalizeTouristEmail(email);
+    if (!normalized) {
+      setError({ code: "invalid_email" });
+      return;
+    }
+    if (password === "") {
+      setError({ code: "invalid_credentials" });
+      return;
+    }
+    setPending(true);
+    try {
+      const result = await signInTouristWithPassword({
+        email: normalized,
+        password,
+        turnstileToken: token,
+      });
+      if (result.ok) {
+        track("tourist_signed_in", { method: "password" });
+        router.replace(next);
+        return;
+      }
+      setPassword("");
+      setError({ code: result.code, minutes: result.minutes });
+    } catch {
+      setError({ code: "unavailable" });
+    } finally {
+      setResetKey((key) => key + 1);
+      setPending(false);
+    }
+  }
+
+  function onSubmitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void signInWithPassword();
   }
 
   function onSubmitEmail(event: FormEvent<HTMLFormElement>) {
@@ -140,25 +216,38 @@ export function TouristSignIn({
   }
 
   const turnstileReady = Boolean(siteKey) && token !== "";
+  const emailField = (
+    <Field
+      name="email"
+      type="email"
+      label={t("emailLabel")}
+      hint={step.name === "password" ? undefined : t("emailHint")}
+      autoComplete={step.name === "password" ? "username" : "email"}
+      inputMode="email"
+      maxLength={EMAIL_MAX_LENGTH}
+      required
+      dir="ltr"
+      value={email}
+      onChange={(event) => setEmail(event.target.value)}
+      error={error?.code === "invalid_email" ? errorText(error) : undefined}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-5">
-      {step.name === "email" ? (
+      {step.name === "email" && confirm ? (
+        <Button
+          type="button"
+          onClick={() => void sendCode(confirm.email)}
+          pending={pending}
+          disabled={!hydrated || !turnstileReady}
+          className="w-full px-5 sm:w-fit"
+        >
+          {tp("confirmStart")}
+        </Button>
+      ) : step.name === "email" ? (
         <form onSubmit={onSubmitEmail} noValidate className="flex flex-col gap-4">
-          <Field
-            name="email"
-            type="email"
-            label={t("emailLabel")}
-            hint={t("emailHint")}
-            autoComplete="email"
-            inputMode="email"
-            maxLength={EMAIL_MAX_LENGTH}
-            required
-            dir="ltr"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            error={error?.code === "invalid_email" ? errorText(error) : undefined}
-          />
+          {emailField}
           <Button
             type="submit"
             pending={pending}
@@ -167,6 +256,51 @@ export function TouristSignIn({
           >
             {t("sendCode")}
           </Button>
+          <button
+            type="button"
+            disabled={!hydrated || pending}
+            onClick={() => switchTo("password")}
+            className={textButton}
+          >
+            {t("passwordSignIn.usePassword")}
+          </button>
+        </form>
+      ) : step.name === "password" ? (
+        <form
+          onSubmit={onSubmitPassword}
+          noValidate
+          data-ph-mask
+          className="ph-no-capture flex flex-col gap-4"
+        >
+          {emailField}
+          <PasswordField
+            name="password"
+            label={t("passwordSignIn.label")}
+            hint={t("passwordSignIn.hint")}
+            autoComplete="current-password"
+            maxLength={200}
+            required
+            dir="ltr"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            error={error?.code === "invalid_credentials" ? errorText(error) : undefined}
+          />
+          <Button
+            type="submit"
+            pending={pending}
+            disabled={!hydrated || !turnstileReady}
+            className="w-full sm:w-fit"
+          >
+            {t("signIn")}
+          </Button>
+          <button
+            type="button"
+            disabled={!hydrated || pending}
+            onClick={() => switchTo("email")}
+            className={textButton}
+          >
+            {t("passwordSignIn.useCode")}
+          </button>
         </form>
       ) : (
         <form onSubmit={onSubmitCode} noValidate className="flex flex-col gap-4">
@@ -194,35 +328,37 @@ export function TouristSignIn({
             error={error?.code === "invalid_code" ? errorText(error) : undefined}
           />
           <Button type="submit" pending={pending} disabled={!hydrated} className="w-full sm:w-fit">
-            {t("signIn")}
+            {confirm ? tp("confirm") : t("signIn")}
           </Button>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <button
               type="button"
               disabled={pending || !turnstileReady}
               onClick={() => void sendCode(step.email)}
-              className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              className={textButton}
             >
               {t("newCode")}
             </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                setError(null);
-                setCode("");
-                setEmail(step.email);
-                setStep({ name: "email" });
-              }}
-              className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
-            >
-              {t("differentEmail")}
-            </button>
+            {!confirm && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setError(null);
+                  setCode("");
+                  setEmail(step.email);
+                  setStep({ name: "email" });
+                }}
+                className={textButton}
+              >
+                {t("differentEmail")}
+              </button>
+            )}
           </div>
         </form>
       )}
 
-      {error && error.code !== "invalid_email" && error.code !== "invalid_code" && (
+      {error && !["invalid_email", "invalid_code", "invalid_credentials"].includes(error.code) && (
         <Notice tone="error">{errorText(error)}</Notice>
       )}
 
@@ -230,7 +366,7 @@ export function TouristSignIn({
       {siteKey && (
         <TurnstileWidget
           siteKey={siteKey}
-          action="tourist_sign_in"
+          action={step.name === "password" ? "tourist_password_sign_in" : "tourist_sign_in"}
           locale={locale}
           onToken={setToken}
           resetKey={resetKey}

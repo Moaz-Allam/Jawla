@@ -31,3 +31,6 @@ next-env.d.ts
 
 # local email outbox (spec 0004, EMAIL_PROVIDER=outbox)
 /.outbox/
+
+# npm run xpay:saved-cards notes (test session ids, spec 0029)
+.xpay-saved-cards.local.json

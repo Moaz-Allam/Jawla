@@ -214,7 +214,12 @@ export default defineConfig([
   // Documented exception (spec 0015 AC-6): the owner's read only XPay account check reads the XPay
   // settings from the env file the owner passes; the Supabase and Resend rules stay.
   {
-    files: ["scripts/xpay-check.mjs", "scripts/xpay-check.test.ts"],
+    files: [
+      "scripts/xpay-check.mjs",
+      "scripts/xpay-saved-cards.mjs",
+      "scripts/xpay-check.test.ts",
+      "scripts/xpay-saved-cards.test.ts",
+    ],
     rules: {
       "no-restricted-syntax": [
         "error",

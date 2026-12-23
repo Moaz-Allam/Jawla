@@ -48,6 +48,7 @@ export const copy = {
     signOut: "Sign out",
     newCode: "Send a new code",
     otherEmail: "Use a different email",
+    usePassword: "Use a password instead",
   },
   ar: {
     send: "أرسل الرمز",
@@ -57,6 +58,7 @@ export const copy = {
     signOut: "تسجيل الخروج",
     newCode: "أرسل رمزًا جديدًا",
     otherEmail: "استخدم بريدًا إلكترونيًا آخر",
+    usePassword: "استخدم كلمة المرور بدلًا من ذلك",
   },
 } as const;
 
@@ -83,6 +85,27 @@ export async function enterCode(page: Page, code: string, locale: "en" | "ar") {
   const main = page.locator("main");
   await main.locator('input[name="code"]').fill(code);
   await main.getByRole("button", { name: copy[locale].signIn, exact: true }).click();
+}
+
+/** Spec 0029 part B: the password form on the sign in page already open. */
+export async function signInWithPassword(
+  page: Page,
+  email: string,
+  password: string,
+  locale: "en" | "ar",
+) {
+  const main = page.locator("main");
+  const field = main.locator('input[name="password"]');
+  if ((await field.count()) === 0) {
+    const open = main.getByRole("button", { name: copy[locale].usePassword });
+    await expect(open).toBeEnabled({ timeout: 20_000 });
+    await open.click();
+  }
+  await main.locator('input[name="email"]').fill(email);
+  await field.fill(password);
+  const submit = main.getByRole("button", { name: copy[locale].signIn, exact: true });
+  await expect(submit).toBeEnabled({ timeout: 20_000 });
+  await submit.click();
 }
 
 /** Spec 0016 AC-1: a tourist session shows the account menu button in the header. */

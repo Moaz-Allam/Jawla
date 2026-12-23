@@ -27,6 +27,14 @@ export function localSql(sql: string): string {
   }
 }
 
+/**
+ * Spec 0012: an hour passes for the total cap on sign in emails (20 an hour, every test together), so a
+ * journey that needs its own codes leaves the others theirs. The per address and per email limits stay.
+ */
+export function resetSignInEmailCap() {
+  localSql(`delete from public.rate_limits where key like 'tsign:global:%';`);
+}
+
 /** Brief test 3: the hold's 10 minutes pass (the booking itself is untouched otherwise). */
 export function expireHold(reference: string) {
   if (!/^BK-[0-9A-HJKMNP-TV-Z]{6}$/.test(reference)) throw new Error(`Bad reference ${reference}`);
