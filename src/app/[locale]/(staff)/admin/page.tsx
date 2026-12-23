@@ -26,6 +26,7 @@ import {
 import {
   attention,
   bookingDetails,
+  customerCounts,
   departureLoads,
   openSettlements,
   owedTotals,
@@ -43,7 +44,8 @@ const POSTHOG_WEB_ANALYTICS = "https://us.posthog.com/project/631004/web";
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 // Admin dashboard plan, "Overview": the admin home. Key numbers for the period against the one
-// before, what needs an admin now, and what Leal owes agencies. Each section loads on its own.
+// before, what needs an admin now, how many customers there are, and what Leal owes agencies. Each
+// section loads on its own.
 
 const loadOpenSettlements = cache(async () => openSettlements(await createClient()));
 const loadBookings = cache(async (from: string, to: string) =>
@@ -58,6 +60,7 @@ const DEPARTURE_ROWS = 10;
 
 const money = (piasters: number) => formatEgp(piasters, "en");
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 });
+const count = new Intl.NumberFormat("en");
 const sectionTitle = "mb-3 text-h2 font-bold text-ink md:text-h2-lg";
 
 export default async function AdminOverviewPage({ searchParams }: Props) {
@@ -82,6 +85,18 @@ export default async function AdminOverviewPage({ searchParams }: Props) {
         </h2>
         <Suspense fallback={<KpiSkeleton label={t("loading")} />}>
           <AttentionList />
+        </Suspense>
+      </section>
+
+      <section aria-labelledby="overview-customers">
+        <div className="mb-3">
+          <h2 id="overview-customers" className="text-h2 font-bold text-ink md:text-h2-lg">
+            {t("customers.title")}
+          </h2>
+          <p className="text-small text-ink-muted">{t("customers.subtitle")}</p>
+        </div>
+        <Suspense fallback={<KpiSkeleton label={t("loading")} />}>
+          <Customers />
         </Suspense>
       </section>
 
@@ -230,6 +245,34 @@ async function KeyNumbers({ period }: { period: Period }) {
         goodWhen="down"
       />
     </div>
+  );
+}
+
+/** Owner 2026-12-23: how many customers Leal has, over all time (the period bar never changes it). */
+async function Customers() {
+  const t = await getTranslations({ locale: "en", namespace: "admin.overview.customers" });
+  const counts = await customerCounts(await createClient());
+  const cards = [
+    { key: "signedUp", value: counts.signedUp, hint: t("signedUpHint") },
+    {
+      key: "paid",
+      value: counts.paid,
+      hint:
+        counts.paidWithoutAccount === 0
+          ? t("paidHint")
+          : `${t("paidHint")} ${t("guests", { count: counts.paidWithoutAccount })}`,
+    },
+  ] as const;
+  return (
+    <dl className="grid gap-4 sm:grid-cols-2">
+      {cards.map(({ key, value, hint }) => (
+        <div key={key} className="flex flex-col gap-1 rounded-card bg-surface p-4 shadow-card">
+          <dt className="text-small font-semibold text-ink-muted">{t(key)}</dt>
+          <dd className="text-h2 font-bold text-ink tabular-nums">{count.format(value)}</dd>
+          <dd className="text-small text-ink-muted">{hint}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

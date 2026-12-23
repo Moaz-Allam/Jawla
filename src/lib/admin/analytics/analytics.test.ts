@@ -9,7 +9,7 @@ import {
   parsePeriod,
   periodQuery,
 } from "./period";
-import { instantWindow, owedTotals, readAll } from "./queries";
+import { customerCounts, instantWindow, owedTotals, readAll } from "./queries";
 
 describe("period", () => {
   const today = "2026-12-22";
@@ -210,6 +210,31 @@ describe("month CSV", () => {
       "month,booked_value_egp,refunded_egp,commission_kept_egp,take_rate,bookings,travellers\r\n" +
         "2026-12,4500.00,0.00,300.00,0.0667,2,3\r\n" +
         "2027-01,0.00,0.00,0.00,,0,0\r\n",
+    );
+  });
+});
+
+describe("customerCounts", () => {
+  const client = (result: { data: unknown; error: { code?: string } | null }) =>
+    ({ schema: () => ({ rpc: async () => result }) }) as unknown as Parameters<
+      typeof customerCounts
+    >[0];
+
+  it("reads the three counts", async () => {
+    const row = { signed_up: 2, paid: 1, paid_without_account: 0 };
+    await expect(customerCounts(client({ data: [row], error: null }))).resolves.toEqual({
+      signedUp: 2,
+      paid: 1,
+      paidWithoutAccount: 0,
+    });
+  });
+
+  it("never shows a zero it didn't read: an error or a missing row throws", async () => {
+    await expect(customerCounts(client({ data: null, error: { code: "42501" } }))).rejects.toThrow(
+      "customerCounts failed (42501).",
+    );
+    await expect(customerCounts(client({ data: [], error: null }))).rejects.toThrow(
+      "customerCounts failed (no_row).",
     );
   });
 });

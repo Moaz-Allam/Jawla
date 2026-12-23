@@ -20,6 +20,7 @@ select is(
     'admin_approve_agency_without_checks(p_agency_id uuid): authenticated',
     'admin_bookings_on_cancelled_departures(): authenticated',
     'admin_cancel_booking(p_booking_id uuid, p_initiator text, p_reason text, p_full_refund boolean, p_expected_percent integer): authenticated',
+    'admin_customer_counts(): authenticated',
     'admin_decline_cancellation_request(p_request_id uuid, p_note text): authenticated',
     'admin_hide_review(p_review_id uuid, p_reason text): authenticated',
     'admin_hide_review_reply(p_review_id uuid, p_reason text): authenticated',

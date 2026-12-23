@@ -198,6 +198,10 @@ test.describe("desktop", () => {
       "page",
     );
     await expect(page.getByRole("region", { name: "Needs attention" })).toBeVisible();
+    const customers = page.getByRole("region", { name: "Customers so far" });
+    for (const label of ["Signed up", "Paid for a booking"]) {
+      await expect(customers.getByText(label, { exact: true })).toBeVisible();
+    }
     await expect(page.getByRole("region", { name: "Owed to agencies" })).toContainText("Owed now");
 
     await nav.getByRole("link", { name: /^Bookings/ }).click();
