@@ -5,6 +5,8 @@
 **Branch**: `fix/code-email-without-link`
 **Amends**: [spec 0012](0012-tourist-accounts.md) AC-4 and AC-6
 
+> Amended by [spec 0029](0029-saved-cards-and-password-sign-in.md) (2026-12-23): an optional password beside the code.
+
 ## Summary
 
 The spec 0020 security review (`docs/reviews/2026-12-10-0020-security-review.md`) found login CSRF.

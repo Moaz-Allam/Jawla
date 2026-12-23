@@ -1128,6 +1128,12 @@ in `project-overview.md` §6).*
   portal for an InstaPay, Vodafone Cash, wallet, or other account to pay settlements to. Branch
   `claude/agency-payout-details`, migration `agency_payout_details`. Built during the freeze at the
   owner's request; the merge (which applies the migration) waits for the owner's yes.
+- **2026-12-23, spec 0029 (saved cards and an optional password for tourists)**: owner (voice call): both in
+  one spec, one after the other, with the full workflow. Branch `claude/saved-cards-and-password`,
+  migrations `tourist_password` and `saved_cards`. Saved cards ship **switched off** (`SAVED_CARDS` empty):
+  how XPay keeps a card is partly assumed (spec 0029's table), so the owner runs `npm run
+  xpay:saved-cards` with a test key first. The merge (which applies both migrations) waits for the
+  owner's yes, after they see the screens.
 
 - **2026-12-12 (branch `claude/practical-darwin-o33jzr`, on `claude/modest-volta-g7bkpj`):**
   migration `cancellation_requests_fk_indexes` (Supabase performance advisor: indexes for

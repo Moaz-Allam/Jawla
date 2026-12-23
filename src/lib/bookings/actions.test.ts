@@ -55,13 +55,23 @@ const settleOpenPayment = vi.fn(async () => "failed");
 vi.mock("./payment-flow", () => ({ settleOpenPayment }));
 const provider = {
   name: "fake" as const,
-  createCheckout: vi.fn(async () => ({
+  createCheckout: vi.fn(async (input: { customer?: { ref: string; saveCard: boolean } }) => ({
     sessionId: "cs_fake_1",
     url: "http://127.0.0.1:3100/api/payments/fake/cs_fake_1",
+    customerAttached: input.customer !== undefined,
   })),
   expireCheckout: vi.fn(async () => ({ expired: true })),
 };
-vi.mock("@/lib/payments", () => ({ getPaymentProvider: () => provider }));
+const savedCardsEnabled = vi.fn(() => false);
+vi.mock("@/lib/payments", () => ({ getPaymentProvider: () => provider, savedCardsEnabled }));
+// Spec 0029: saved cards, off unless a test turns them on.
+const touristUserId = vi.fn(async (): Promise<string | null> => "user-1");
+vi.mock("@/lib/tourists/queries", () => ({ touristUserId }));
+const checkoutCustomer = vi.fn(async (userId: string | null, saveCard: boolean) =>
+  userId && saveCard ? { ref: "ref-1", saveCard } : undefined,
+);
+const notePaymentSavesCard = vi.fn(async () => undefined);
+vi.mock("@/lib/tourists/saved-cards", () => ({ checkoutCustomer, notePaymentSavesCard }));
 // Spec 0019 AC-10: a guest unless a test signs a tourist in.
 const loadCheckoutAccount = vi.fn(async (): Promise<unknown> => null);
 const saveMyDetails = vi.fn(async (): Promise<unknown> => ({ ok: true }));
@@ -387,6 +397,44 @@ describe("payBooking (AC-21)", () => {
       phone: "+201001234567",
       nationality: "EG",
     });
+  });
+
+  it("saves a card only when saved cards are on, a tourist is signed in, and they ticked it (spec 0029 AC-A1, AC-A2)", async () => {
+    withCookie();
+    startAnswers();
+    loadCheckoutAccount.mockResolvedValue({ email: "mona.account@example.com", details: null });
+
+    // Off: the provider gets exactly the request it got before saved cards existed.
+    await payBooking({ ...details, saveCard: true });
+    expect(touristUserId).not.toHaveBeenCalled();
+    expect(provider.createCheckout.mock.lastCall![0]).not.toHaveProperty("customer");
+    expect(notePaymentSavesCard).not.toHaveBeenCalled();
+
+    savedCardsEnabled.mockReturnValue(true);
+    await payBooking(details);
+    expect(provider.createCheckout.mock.lastCall![0]).not.toHaveProperty("customer");
+    expect(notePaymentSavesCard).not.toHaveBeenCalled();
+
+    await payBooking({ ...details, saveCard: true });
+    expect(provider.createCheckout.mock.lastCall![0]).toMatchObject({
+      customer: { ref: "ref-1", saveCard: true },
+    });
+    expect(notePaymentSavesCard).toHaveBeenCalledTimes(1);
+
+    // The provider refused the saved card part: still paid, and nothing is noted to keep.
+    provider.createCheckout.mockResolvedValueOnce({
+      sessionId: "cs_fake_1",
+      url: "http://127.0.0.1:3100/api/payments/fake/cs_fake_1",
+      customerAttached: false,
+    });
+    expect(await payBooking({ ...details, saveCard: true })).toMatchObject({ ok: true });
+    expect(notePaymentSavesCard).toHaveBeenCalledTimes(1);
+
+    // A guest who sends the box is still a guest.
+    loadCheckoutAccount.mockResolvedValue(null);
+    await payBooking({ ...details, saveCard: true });
+    expect(provider.createCheckout.mock.lastCall![0]).not.toHaveProperty("customer");
+    savedCardsEnabled.mockReturnValue(false);
   });
 
   it("pays on when the account cannot be read or the details cannot be saved (spec 0019 AC-10)", async () => {

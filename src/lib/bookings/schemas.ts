@@ -87,6 +87,8 @@ export const checkoutDetailsSchema = z.object({
     .array(travelerSchema, "invalid_travelers")
     .min(1, "invalid_travelers")
     .max(platform.maxTravelersPerBooking, "invalid_travelers"),
+  /** Spec 0029: "Save this card"; counts only for a signed in tourist. Anything odd means no. */
+  saveCard: z.boolean().optional().catch(false),
 });
 
 export type CheckoutDetailsInput = z.input<typeof checkoutDetailsSchema>;

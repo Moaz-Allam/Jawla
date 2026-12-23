@@ -438,6 +438,26 @@ commission rate at time of booking.
 - **Search and pages**: `public.admin_search_bookings` (invoker; reference in any case, customer as email, the last 9 phone digits, or an escaped lead traveler name; agency, trip, Cairo date range; status with "Expired" exactly `holdEndedWithoutPayment`; expired holds hidden by default), `public.admin_payment_counts`, `public.admin_list_settlements` (filtered count and total in SQL). Pages `/admin/bookings`, `/admin/bookings/[reference]` (snapshot, contacts masked from recording, payments and refunds through the shared `booking-money.tsx`, settlement panel, append only notes, cancel panel with a confirmation dialog, outside refund warning, the acting admin), `/admin/payments` (status tabs with counts), `/admin/settlements` (checkboxes pointing at one batch form, totals per agency), and `/admin/audit?booking=<reference>`. `customer` is stripped from analytics addresses.
 
 
+## Tourist password and saved cards (spec 0029)
+
+- **Password** (migration `tourist_password`): Supabase Auth holds it; only our server sets it, with the
+  secret key, in the same call as the mark `app_metadata.password_set`. `private.tourist_email()` (behind
+  every tourist read) counts a session with `amr` `password` only while the mark is there. Adding,
+  changing, and removing (`src/lib/tourists/password-actions.ts`) need an `otp` entry in the signed
+  `amr` from the last `platform.touristPassword.codeMinutes`. Every change ends every session; this browser
+  is signed back in. Password sign in runs on the server: Turnstile (`tourist_password_sign_in`), an
+  address limit, `is_tourist_email` (so no staff email reaches Supabase Auth from here), the lock, and one
+  answer after one fixed time. The emailed code is the only way back; there is no reset email. The cloud
+  setting "Require current password" stays on.
+- **Saved cards** (migration `saved_cards`, off unless `SAVED_CARDS` is `on`, or `live` with a live key;
+  `savedCardsEnabled()` in `src/lib/payments/index.ts`): the provider keeps the card and offers it on its
+  own page; `public.saved_cards` (no grants) holds its reference, type, last 4, and expiry. `payBooking`
+  adds `customer` (an HMAC reference) for a signed in tourist who ticked the box or has a card; the XPay
+  adapter falls back to a plain payment **only** on 400 or 422, under the key `<payment id>:plain`, so an
+  uncertain answer never leads to a second session. `payments.save_card_for` marks who asked;
+  `keepPaidCard` stores the card after PAID, last in `afterPaymentResult`. Removing asks the provider
+  first. Nothing here can start a charge.
+
 ## Saved details and cancellation requests (spec 0019)
 
 - **Saved checkout details** (migration `customer_requests`): `public.tourist_details` (one row per

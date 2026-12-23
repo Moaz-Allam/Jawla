@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type {
+  CardOnFile,
   CapturedAmount,
   CheckoutLookup,
   PaymentEvent,
@@ -36,12 +37,44 @@ const uuid = z.uuid();
 
 const chargeRef = z.union([id, z.object({ id }).loose()]);
 
+// Spec 0029: XPay's payment intent object documents these fields. Read apart from the payment itself: a
+// card we cannot read is simply not kept, and never makes a paid session unreadable.
+const cardMethod = z
+  .object({
+    id,
+    type: lowerEnum(["card"]),
+    card: z
+      .object({
+        brand: z
+          .string()
+          .transform((value) => value.trim().toLowerCase())
+          .pipe(z.string().regex(/^[a-z][a-z0-9_ -]{0,29}$/)),
+        last4: z.string().regex(/^\d{4}$/),
+        expMonth: z.coerce.number().int().min(1).max(12),
+        expYear: z.coerce
+          .number()
+          .int()
+          .transform((year) => (year < 100 ? 2000 + year : year))
+          .pipe(z.number().min(2020).max(2100)),
+      })
+      .loose(),
+  })
+  .loose();
+
+export function readCard(value: unknown): CardOnFile | null {
+  const parsed = cardMethod.safeParse(value);
+  if (!parsed.success) return null;
+  const { brand, last4, expMonth, expYear } = parsed.data.card;
+  return { methodId: parsed.data.id, brand, last4, expMonth, expYear };
+}
+
 const paymentIntent = z
   .object({
     id,
     amountReceived: minor.nullish(),
     currency: currency.nullish(),
     latestCharge: chargeRef.nullish(),
+    paymentMethod: z.unknown().optional(),
   })
   .loose();
 
@@ -128,6 +161,7 @@ export function readSession(value: unknown): CheckoutLookup | null {
     paymentIntentId: s.paymentIntentId ?? s.paymentIntent?.id ?? null,
     chargeId: typeof latestCharge === "string" ? latestCharge : (latestCharge?.id ?? null),
     paymentIdFromMetadata: metadataPaymentId(s.metadata),
+    card: paid ? readCard(s.paymentIntent?.paymentMethod) : null,
   };
 }
 

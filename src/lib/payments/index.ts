@@ -29,6 +29,18 @@ export function resolvePaymentProviderName(env: Env): ProviderName {
   return name;
 }
 
+/**
+ * Spec 0029: whether checkout and Settings offer saved cards. Off unless `SAVED_CARDS` says so. How XPay
+ * keeps a card is partly assumed, so a LIVE key also needs the separate word `live`: turning it on for
+ * a test key can never turn it on where payments are real.
+ */
+export function savedCardsEnabled(env: Env = process.env): boolean {
+  const setting = env.SAVED_CARDS ?? "";
+  const liveKey =
+    env.PAYMENT_PROVIDER === "xpay" && !(env.XPAY_SECRET_KEY ?? "").startsWith("sk_test_");
+  return liveKey ? setting === "live" : setting === "on" || setting === "live";
+}
+
 let provider: PaymentProvider | undefined;
 let fakeConsole: FakeConsole | null = null;
 

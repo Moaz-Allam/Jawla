@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // can edit `user_metadata`), the currency kept on the account, and the Settings actions, each with
 // the tourist's own session only and nothing personal in reports.
 
+// Spec 0029: the provider side of "Delete account" has its own tests (saved-cards.test.ts).
+vi.mock("./saved-cards", () => ({
+  cardsAtProvider: async () => null,
+  forgetCardsAtProvider: async () => undefined,
+}));
 vi.mock("server-only", () => ({}));
 
 const raiseAlert = vi.fn();

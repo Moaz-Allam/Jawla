@@ -6,10 +6,17 @@ import { platform } from "@/config/platform";
 import { type DbErrorDetail, dbError } from "@/lib/db/errors";
 import { CAIRO_TIME_ZONE } from "@/lib/departures/time";
 import { logger } from "@/lib/observability/logger";
-import { type CheckoutLineItem, getPaymentProvider } from "@/lib/payments";
+import {
+  type CheckoutLineItem,
+  type CheckoutSession,
+  getPaymentProvider,
+  savedCardsEnabled,
+} from "@/lib/payments";
 import { isDeployment } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type CheckoutAccount, loadCheckoutAccount, saveMyDetails } from "@/lib/tourists/details";
+import { touristUserId } from "@/lib/tourists/queries";
+import { checkoutCustomer, notePaymentSavesCard } from "@/lib/tourists/saved-cards";
 import { childrenAllowed } from "@/lib/trips/audience";
 import { localeTag } from "@/lib/trips/format";
 import ar from "../../../messages/ar.json";
@@ -373,7 +380,11 @@ export async function payBooking(
   const payment = started.data[0];
   if (!payment) throw new Error("payBooking: the start function returned no row.");
 
-  let session: { sessionId: string; url: string };
+  // Spec 0029: a signed in tourist's saved cards. Off, or a guest: nothing below differs at all.
+  const userId = account && savedCardsEnabled() ? await touristUserId().catch(() => null) : null;
+  const customer = await checkoutCustomer(userId, details.saveCard === true);
+
+  let session: CheckoutSession;
   try {
     session = await provider.createCheckout({
       bookingReference: booking.reference,
@@ -390,7 +401,11 @@ export async function payBooking(
         paymentCancelToken(payment.payment_id),
       ),
       idempotencyKey: payment.payment_id,
+      ...(customer ? { customer } : {}),
     });
+    if (userId && customer?.saveCard && session.customerAttached) {
+      await notePaymentSavesCard(payment.payment_id, userId);
+    }
   } catch (error) {
     const failed = await supabase.schema("api").rpc("checkout_payment_failed", {
       p_payment_id: payment.payment_id,

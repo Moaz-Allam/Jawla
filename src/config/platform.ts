@@ -69,6 +69,24 @@ export const platform = {
     bookingLinkHours: 1,
   },
   /**
+   * Tourist passwords (spec 0029 part B). `signIn`: wrong passwords per email from one address, and
+   * from all addresses, before password sign in locks for the rest of the window (the emailed code
+   * keeps working), attempts per address, and the fixed time a wrong answer takes, so it never says
+   * whether the email has an account. `codeMinutes`: how recently a code must have been typed to
+   * add, change, or remove the password. `change`: changes per account.
+   */
+  touristPassword: {
+    signIn: {
+      failuresPerEmail: 5,
+      failuresAllAddresses: 20,
+      perAddress: 30,
+      windowMinutes: 15,
+      failureAnswerMs: 1000,
+    },
+    codeMinutes: 15,
+    change: { attempts: 5, windowMinutes: 60 },
+  },
+  /**
    * Staff sign in (spec 0023 AC-3): failed attempts per email before its sign in locks for the rest
    * of the window, and attempts per network address. The authenticator protects admins elsewhere.
    */

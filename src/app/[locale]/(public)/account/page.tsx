@@ -10,27 +10,33 @@ import { PublicHeader } from "@/components/public/public-header";
 import { DetailsForm } from "@/components/tourists/details-form";
 import { EmailLanguageForm } from "@/components/tourists/email-language-form";
 import { ExploreDestinationsLink } from "@/components/tourists/explore-destinations";
+import { PasswordSection } from "@/components/tourists/password-section";
+import { SavedCards } from "@/components/tourists/saved-cards";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { commonCountryOptions, countryOptions } from "@/lib/bookings/countries";
+import { turnstileSiteKey } from "@/lib/bookings/turnstile";
 import { displayContext } from "@/lib/fx/display";
 import { localePath } from "@/lib/site";
-import { loadAccountLocale } from "@/lib/tourists/account";
+import { loadAccountLocale, loadPasswordState } from "@/lib/tourists/account";
 import { deleteMyAccount, signOutEverywhere } from "@/lib/tourists/account-actions";
 import { logger } from "@/lib/observability/logger";
 import { loadMyDetails } from "@/lib/tourists/details";
+import { savedCardsEnabled } from "@/lib/payments";
+import { loadSavedCards } from "@/lib/tourists/saved-cards";
 import { signInPath } from "@/lib/tourists/paths";
 import { getTouristSession, loadMyBookings } from "@/lib/tourists/queries";
 import { localeTag } from "@/lib/trips/format";
 
 type Props = { params: Promise<{ locale: string }> };
 
-// Settings (spec 0016 AC-5 to AC-9): the account email (read only), "Explore destinations" when no
+// Settings (spec 0016 AC-5 to AC-9): the account email (read only), the password and saved cards
+// (spec 0029), "Explore destinations" when no
 // trip is confirmed and ahead (spec 0020 AC-6), the saved checkout details (spec 0019 AC-11), the
-// email language, the display currency (kept on the account), sign out everywhere,
+// password (spec 0029), the email language, the display currency (kept on the account), sign out everywhere,
 // and delete account. Signed out, or a tourist
 // the database no longer counts: to `/sign-in`, which comes back here. Any other session goes to
 // /staff. Every action runs with the tourist's own session. Never indexed.
@@ -80,8 +86,16 @@ export default async function AccountPage({ params }: Props) {
 
   const t = await getTranslations({ locale, namespace: "touristAccount.settings" });
   const tc = await getTranslations({ locale, namespace: "checkout" });
-  const [savedLocale, { chosen }, details, upcoming] = await Promise.all([
+  const cardsOn = savedCardsEnabled();
+  const [savedLocale, password, cards, { chosen }, details, upcoming] = await Promise.all([
     loadAccountLocale(),
+    loadPasswordState(),
+    loadSavedCards().catch((error: unknown) => {
+      logger.warn("saved_cards.unavailable", {
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return null;
+    }),
     displayContext(),
     // A failed read shows the form empty rather than failing Settings (and Delete account).
     loadMyDetails().catch((error: unknown) => {
@@ -122,6 +136,19 @@ export default async function AccountPage({ params }: Props) {
           </p>
         </Section>
 
+        <Section
+          heading={t("password.heading")}
+          intro={t(password.hasPassword ? "password.introSet" : "password.introNone")}
+        >
+          <PasswordSection
+            locale={locale}
+            siteKey={turnstileSiteKey()}
+            email={session.email}
+            hasPassword={password.hasPassword}
+            confirmed={password.confirmed}
+          />
+        </Section>
+
         {!upcoming && (
           <Section heading={t("tripsHeading")} intro={t("tripsNone")}>
             <ExploreDestinationsLink label={t("explore")} />
@@ -153,6 +180,16 @@ export default async function AccountPage({ params }: Props) {
             }}
           />
         </Section>
+
+        {cardsOn && (
+          <Section heading={t("cards.heading")} intro={t("cards.intro")}>
+            {cards ? (
+              <SavedCards locale={locale} cards={cards} />
+            ) : (
+              <p className="text-small text-ink">{t("errors.unavailable")}</p>
+            )}
+          </Section>
+        )}
 
         <Section heading={t("languageHeading")} intro={t("languageIntro")}>
           <EmailLanguageForm

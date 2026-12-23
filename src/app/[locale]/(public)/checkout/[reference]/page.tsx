@@ -18,7 +18,10 @@ import { settleOpenPayment } from "@/lib/bookings/payment-flow";
 import { type CheckoutBooking, loadCheckoutBooking } from "@/lib/bookings/queries";
 import { holdEndedWithoutPayment, isCancelledStatus, isOpenPayment } from "@/lib/bookings/status";
 import { checkoutCookieName, paymentCancelToken, tokenMatches } from "@/lib/bookings/tokens";
+import { savedCardsEnabled } from "@/lib/payments";
+import { cardBrand } from "@/lib/tourists/card-label";
 import { loadCheckoutAccount } from "@/lib/tourists/details";
+import { loadSavedCards } from "@/lib/tourists/saved-cards";
 import { formatEgp } from "@/lib/trips/format";
 
 type Props = {
@@ -126,6 +129,10 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   const lockNationality = savedDetails !== null && isCountryCode(savedDetails.nationality);
   if (savedDetails && slots[0]) slots[0].savedName = savedDetails.fullName;
 
+  // Spec 0029: "Save this card" for a signed in tourist, when saved cards are on. Never blocks checkout.
+  const savedCards = account && savedCardsEnabled() ? await loadSavedCards().catch(() => []) : null;
+  const newestCard = savedCards?.[0];
+
   return (
     <>
       <PublicHeader locale={locale} variant="checkout" />
@@ -161,6 +168,13 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
             account
               ? { email: true, name: savedDetails !== null, nationality: lockNationality }
               : null
+          }
+          cards={
+            savedCards && {
+              saved: newestCard
+                ? { brand: cardBrand(newestCard.brand), last4: newestCard.last4 }
+                : null,
+            }
           }
           countries={countries}
           commonCountries={commonCountryOptions(countries, platform.commonNationalities)}

@@ -32,6 +32,15 @@ type FakeSession = {
   expiresAtMs: number;
   paymentIntentId: string | null;
   chargeId: string | null;
+  customer: { ref: string; saveCard: boolean } | null;
+  card: FakeCard | null;
+};
+
+/** Spec 0029: a card the fake keeps for a customer, in the shape XPay documents. */
+type FakeCard = {
+  id: string;
+  type: "card";
+  card: { brand: string; last4: string; expMonth: number; expYear: number };
 };
 
 type FakeRefund = {
@@ -50,10 +59,18 @@ export type FakeStore = {
   keys: Map<string, string>;
   /** Last event body delivered per session, for "deliver again". */
   lastEvent: Map<string, string>;
+  /** Spec 0029: saved cards by customer reference. */
+  cards: Map<string, FakeCard[]>;
 };
 
 export function createFakeStore(): FakeStore {
-  return { sessions: new Map(), refunds: new Map(), keys: new Map(), lastEvent: new Map() };
+  return {
+    sessions: new Map(),
+    refunds: new Map(),
+    keys: new Map(),
+    lastEvent: new Map(),
+    cards: new Map(),
+  };
 }
 
 const globalStore = globalThis as typeof globalThis & { __lealFakePayments?: FakeStore };
@@ -62,9 +79,10 @@ function sharedStore(): FakeStore {
   return globalStore.__lealFakePayments;
 }
 
-export type FakeAction = "pay" | "pay_silent" | "fail" | "cancel" | "redeliver";
+export type FakeAction = "pay" | "pay_saved" | "pay_silent" | "fail" | "cancel" | "redeliver";
 export const FAKE_ACTIONS: readonly FakeAction[] = [
   "pay",
+  "pay_saved",
   "pay_silent",
   "fail",
   "cancel",
@@ -144,6 +162,7 @@ export function createFakeProvider(options: Options): FakePaymentProvider {
             currency: s.currency,
             status: s.paymentStatus === "paid" ? "SUCCEEDED" : "REQUIRES_PAYMENT_METHOD",
             latestCharge: s.chargeId ? { id: s.chargeId, object: "charge" } : null,
+            paymentMethod: s.card,
           }
         : null,
     };
@@ -194,7 +213,11 @@ export function createFakeProvider(options: Options): FakePaymentProvider {
       const amount = (s.amountTotal / 100).toLocaleString("en-US", { minimumFractionDigits: 0 });
       const button = (action: FakeAction, label: string) =>
         `<form method="post"><input type="hidden" name="action" value="${action}"><button type="submit">${label}</button></form>`;
-      return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Fake payment</title><style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:2rem auto;padding:0 1rem}form{margin:.75rem 0}button{width:100%;padding:.75rem;font-size:1rem}</style></head><body><h1>Fake payment</h1><p>Local and CI only. Nothing is charged.</p><p>Session <code>${escapeHtml(s.id)}</code></p><p>Amount: EGP ${escapeHtml(amount)}</p><p>Status: <strong>${escapeHtml(s.status)}</strong>, ${escapeHtml(s.paymentStatus)}</p>${button("pay", "Pay")}${button("pay_silent", "Pay without webhook")}${button("fail", "Fail")}${button("cancel", "Cancel")}${button("redeliver", "Deliver the last event again")}</body></html>`;
+      const saved = s.customer ? store.cards.get(s.customer.ref)?.at(-1) : undefined;
+      const savedButton = saved
+        ? button("pay_saved", `Pay with saved ${saved.card.brand} ending in ${saved.card.last4}`)
+        : "";
+      return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Fake payment</title><style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:2rem auto;padding:0 1rem}form{margin:.75rem 0}button{width:100%;padding:.75rem;font-size:1rem}</style></head><body><h1>Fake payment</h1><p>Local and CI only. Nothing is charged.</p><p>Session <code>${escapeHtml(s.id)}</code></p><p>Amount: EGP ${escapeHtml(amount)}</p><p>Status: <strong>${escapeHtml(s.status)}</strong>, ${escapeHtml(s.paymentStatus)}</p>${button("pay", "Pay")}${savedButton}${button("pay_silent", "Pay without webhook")}${button("fail", "Fail")}${button("cancel", "Cancel")}${button("redeliver", "Deliver the last event again")}</body></html>`;
     },
 
     async act(sessionId, action) {
@@ -204,15 +227,32 @@ export function createFakeProvider(options: Options): FakePaymentProvider {
 
       switch (action) {
         case "pay":
-        case "pay_silent":
+        case "pay_saved":
+        case "pay_silent": {
           if (s.status !== "open") return back;
+          const kept = s.customer ? (store.cards.get(s.customer.ref) ?? []) : [];
+          if (action === "pay_saved") {
+            const saved = kept.at(-1);
+            if (!saved) return back;
+            s.card = saved;
+          } else {
+            s.card = {
+              id: `pm_fake_${randomUUID().replaceAll("-", "")}`,
+              type: "card",
+              card: { brand: "visa", last4: "4242", expMonth: 12, expYear: 2030 },
+            };
+            if (s.customer?.saveCard) store.cards.set(s.customer.ref, [...kept, s.card]);
+          }
           s.status = "complete";
           s.paymentStatus = "paid";
           s.amountReceived = s.amountTotal;
           s.paymentIntentId = `pi_fake_${randomUUID().replaceAll("-", "")}`;
           s.chargeId = `ch_fake_${randomUUID().replaceAll("-", "")}`;
-          if (action === "pay") await send(s.id, "checkout.session.completed", sessionJson(s));
+          if (action !== "pay_silent") {
+            await send(s.id, "checkout.session.completed", sessionJson(s));
+          }
           return back;
+        }
         case "fail":
           if (s.status === "open") {
             s.status = "expired";
@@ -247,7 +287,13 @@ export function createFakeProvider(options: Options): FakePaymentProvider {
     async createCheckout(input) {
       const known = store.keys.get(`session:${input.idempotencyKey}`);
       const existing = known ? store.sessions.get(known) : undefined;
-      if (existing) return { sessionId: existing.id, url: existing.url };
+      if (existing) {
+        return {
+          sessionId: existing.id,
+          url: existing.url,
+          customerAttached: existing.customer !== null,
+        };
+      }
 
       const total = input.lineItems.reduce(
         (sum, item) => sum + item.unitAmountPiasters * item.quantity,
@@ -281,10 +327,21 @@ export function createFakeProvider(options: Options): FakePaymentProvider {
         expiresAtMs: nowMs() + SESSION_MINUTES * 60_000,
         paymentIntentId: null,
         chargeId: null,
+        customer: input.customer ?? null,
+        card: null,
       };
       store.sessions.set(id, created);
       store.keys.set(`session:${input.idempotencyKey}`, id);
-      return { sessionId: id, url: created.url };
+      return { sessionId: id, url: created.url, customerAttached: created.customer !== null };
+    },
+
+    async removeCard({ customerRef, methodId }) {
+      const kept = store.cards.get(customerRef) ?? [];
+      if (!kept.some((card) => card.id === methodId)) throw notFound("card removal");
+      store.cards.set(
+        customerRef,
+        kept.filter((card) => card.id !== methodId),
+      );
     },
 
     async expireCheckout(sessionId) {

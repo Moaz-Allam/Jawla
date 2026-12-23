@@ -1,13 +1,14 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { isTouristClaims } from "@/lib/auth/claims";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { localePath } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { clearAuthCookies } from "./auth-cookies";
 import { signInPath } from "./paths";
+import { cardsAtProvider, forgetCardsAtProvider } from "./saved-cards";
 
 // Settings actions (spec 0016 AC-5, AC-8, AC-9). Each runs with the tourist's OWN session, never the
 // secret key, and refuses any other session by sending it to sign in. Errors are reported with a
@@ -17,7 +18,8 @@ export type AccountActionState =
   { ok: true } | { ok: false; code: "invalid" | "unavailable" } | null;
 
 /** The notices `/sign-in` shows after these actions. */
-export type SignInNotice = "signed_out_everywhere" | "account_deleted";
+export type SignInNotice =
+  "signed_out_everywhere" | "account_deleted" | "password_saved" | "password_removed";
 
 function pageLocale(formData: FormData): AppLocale {
   return formData.get("locale") === "ar" ? "ar" : "en";
@@ -34,17 +36,6 @@ async function touristSessionOrSignIn(locale: AppLocale) {
     redirect(signInPath(locale, localePath(locale, "/account")));
   }
   return supabase;
-}
-
-// Supabase's auth cookies (`sb-<project>-auth-token`, its chunks, and the code verifier).
-const AUTH_COOKIE = /^sb-.+-auth-token/;
-
-/** Removes this browser's auth cookies when Supabase's own sign out could not. */
-async function clearAuthCookies() {
-  const store = await cookies();
-  for (const { name } of store.getAll()) {
-    if (AUTH_COOKIE.test(name)) store.delete(name);
-  }
 }
 
 function signInWith(locale: AppLocale, notice: SignInNotice): never {
@@ -104,6 +95,8 @@ export async function deleteMyAccount(
 ): Promise<AccountActionState> {
   const locale = pageLocale(formData);
   const supabase = await touristSessionOrSignIn(locale);
+  // Spec 0029: read first, since our references go with the account.
+  const cards = await cardsAtProvider();
   const { data, error } = await supabase.schema("api").rpc("delete_my_account");
   if (error) {
     if (error.code === "42501") redirect(signInPath(locale));
@@ -113,6 +106,7 @@ export async function deleteMyAccount(
   if (data === false) {
     raiseAlert("A deleted tourist account's Supabase Auth log entries stayed", {}, "warning");
   }
+  await forgetCardsAtProvider(cards);
   const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
   if (signOutError) await clearAuthCookies();
   signInWith(locale, "account_deleted");

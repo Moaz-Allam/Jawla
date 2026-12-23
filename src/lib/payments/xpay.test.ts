@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PaymentProviderError } from "./errors";
 import { signatureHeader } from "./signature";
 import type { CreateCheckoutInput } from "./types";
 import { createXpayProvider, readXpayConfig, type XpayConfig } from "./xpay";
+
+vi.mock("@/lib/observability/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
 
 // XPay shaped payloads follow docs.xpay.app (API reference objects, event reference), read
 // 2026-10-10 and 2026-10-11. The owner's test account (S1) confirms them before slice 05 goes live.
@@ -128,6 +132,103 @@ describe("readXpayConfig", () => {
   });
 });
 
+describe("saved cards (spec 0029 part A)", () => {
+  const session = () => json({ id: "cs_test_1", url: "https://checkout.xpay.app/cs_test_1" }, 201);
+  const withCard = { ...checkoutInput, customer: { ref: "ref-1", saveCard: true } };
+  const keyOf = (call: Call) => (call.init.headers as Record<string, string>)["Idempotency-Key"];
+  const bodyOf = (call: Call) => JSON.parse(String(call.init.body)) as Record<string, unknown>;
+
+  it("names the customer, and asks to keep the card only when they ticked it", async () => {
+    const asked = fakeFetch(session());
+    await expect(provider(asked.fn).createCheckout(withCard)).resolves.toMatchObject({
+      customerAttached: true,
+    });
+    expect(bodyOf(asked.calls[0]!)).toMatchObject({
+      externalCustomerId: "ref-1",
+      paymentIntentData: { setupFutureUsage: "on_session" },
+    });
+
+    const returning = fakeFetch(session());
+    await provider(returning.fn).createCheckout({
+      ...checkoutInput,
+      customer: { ref: "ref-1", saveCard: false },
+    });
+    expect(bodyOf(returning.calls[0]!)).toMatchObject({ externalCustomerId: "ref-1" });
+    expect(bodyOf(returning.calls[0]!)).not.toHaveProperty("paymentIntentData");
+  });
+
+  it("falls back to a plain payment, under its own key, when XPay refuses the request", async () => {
+    for (const status of [400, 422]) {
+      const { fn, calls } = fakeFetch(
+        json({ error: { code: "parameter_unknown" } }, status),
+        session(),
+      );
+      await expect(provider(fn).createCheckout(withCard)).resolves.toMatchObject({
+        sessionId: "cs_test_1",
+        customerAttached: false,
+      });
+      expect(calls.map(keyOf)).toEqual([PAYMENT_ID, `${PAYMENT_ID}:plain`]);
+      expect(bodyOf(calls[1]!)).not.toHaveProperty("externalCustomerId");
+      expect(bodyOf(calls[1]!)).not.toHaveProperty("paymentIntentData");
+      expect(bodyOf(calls[1]!)).toMatchObject({ metadata: { payment_id: PAYMENT_ID } });
+    }
+  });
+
+  it("never asks for a second session when the first may exist (no double charge)", async () => {
+    // Timeouts, 5xx, and "still in flight" retry the SAME key and body, then give up.
+    for (const answers of [
+      [timeout(), timeout()],
+      [json({}, 503), json({}, 503)],
+      [json({}, 409), json({}, 409)],
+    ]) {
+      const { fn, calls } = fakeFetch(...answers);
+      await expect(provider(fn).createCheckout(withCard)).rejects.toThrow();
+      expect(calls.map(keyOf)).toEqual([PAYMENT_ID, PAYMENT_ID]);
+      expect(String(calls[1]!.init.body)).toBe(String(calls[0]!.init.body));
+    }
+    // A refusal that is not about the request (the key, the limits) is not retried at all.
+    for (const status of [401, 403, 429]) {
+      const { fn, calls } = fakeFetch(json({}, status));
+      await expect(provider(fn).createCheckout(withCard)).rejects.toThrow();
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  it("reads the card a paid session was paid with, and never fails on one it cannot read", async () => {
+    const paidWith = (paymentMethod: unknown, overrides = {}) =>
+      paidSession({
+        paymentIntent: { ...paidSession().paymentIntent, paymentMethod },
+        ...overrides,
+      });
+    const card = { brand: "VISA", last4: "0008", expMonth: "1", expYear: 39 };
+    const read = async (value: unknown) =>
+      (await provider(fakeFetch(json(value)).fn).getCheckout("cs_test_1")).card;
+
+    expect(await read(paidWith({ id: "pm_1", type: "CARD", card }))).toEqual({
+      methodId: "pm_1",
+      brand: "visa",
+      last4: "0008",
+      expMonth: 1,
+      expYear: 2039,
+    });
+    expect(await read(paidWith({ id: "pm_1", type: "valu" }))).toBeNull();
+    const tooLong = { ...card, last4: "51234500" };
+    expect(await read(paidWith({ id: "pm_1", type: "card", card: tooLong }))).toBeNull();
+    expect(await read(paidWith("pm_1"))).toBeNull();
+    const open = { paymentStatus: "unpaid", status: "open" };
+    expect(await read(paidWith({ id: "pm_1", type: "card", card }, open))).toBeNull();
+  });
+
+  it("says a card is removed only when XPay does", async () => {
+    const ok = fakeFetch(json({ id: "pm_1" }));
+    await provider(ok.fn).removeCard({ customerRef: "ref-1", methodId: "pm_1" });
+    expect(ok.calls[0]!.url).toBe("https://api.xpay.test/payment-methods/pm_1/detach");
+    await expect(
+      provider(fakeFetch(json({}, 404)).fn).removeCard({ customerRef: "ref-1", methodId: "pm_1" }),
+    ).rejects.toThrow(/refused/);
+  });
+});
+
 describe("createCheckout", () => {
   it("creates a hosted session for exactly the total, cards and ValU only, keyed by the payment id", async () => {
     const { fn, calls } = fakeFetch(
@@ -135,7 +236,11 @@ describe("createCheckout", () => {
     );
     const session = await provider(fn).createCheckout(checkoutInput);
 
-    expect(session).toEqual({ sessionId: "cs_test_1", url: "https://checkout.xpay.app/cs_test_1" });
+    expect(session).toEqual({
+      sessionId: "cs_test_1",
+      url: "https://checkout.xpay.app/cs_test_1",
+      customerAttached: false,
+    });
     expect(calls).toHaveLength(1);
     const { url, init } = calls[0]!;
     expect(url).toBe("https://api.xpay.test/checkout/sessions");
@@ -294,6 +399,7 @@ describe("getCheckout", () => {
       paymentIntentId: "pi_test_1",
       chargeId: "ch_test_1",
       paymentIdFromMetadata: PAYMENT_ID,
+      card: null,
     });
     expect(calls[0]!.init.method).toBe("GET");
   });

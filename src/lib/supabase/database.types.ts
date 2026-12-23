@@ -160,11 +160,17 @@ export type Database = {
 "end_user_sessions":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"forget_saved_card":
+{ Args: { "p_card_id": string,"p_user_id": string }; Returns: boolean
+                           },
 "is_known_staff_device":
 { Args: { "p_device": string,"p_email": string }; Returns: boolean
                            },
 "is_tourist_email":
 { Args: { "p_email": string }; Returns: boolean
+                           },
+"keep_paid_card":
+{ Args: { "p_brand": string,"p_exp_month": number,"p_exp_year": number,"p_last4": string,"p_method_id": string,"p_payment_id": string }; Returns: boolean
                            },
 "mark_review_request_sent":
 { Args: { "p_booking_id": string }; Returns: boolean
@@ -195,11 +201,19 @@ export type Database = {
               "reference": string
             }[]
                            },
+"my_saved_cards":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "brand": string,"exp_month": number,"exp_year": number,"id": string,"last4": string
+            }[]
+                           },
 "my_tourist_email":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "note_staff_device":
 { Args: { "p_device": string }; Returns: boolean
+                           },
+"payment_saves_card":
+{ Args: { "p_payment_id": string,"p_user_id": string }; Returns: undefined
                            },
 "payout_details":
 { Args: { "p_agency_id"?: string,"p_history"?: boolean }; Returns: {
@@ -216,6 +230,9 @@ export type Database = {
                            },
 "record_password_reset":
 { Args: { "p_user_id": string }; Returns: number
+                           },
+"record_tourist_password":
+{ Args: { "p_change": string,"p_user_id": string }; Returns: undefined
                            },
 "record_two_step_enrolled":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -285,6 +302,11 @@ export type Database = {
                            },
 "save_review_reply":
 { Args: { "p_body": string,"p_review_id": string }; Returns: undefined
+                           },
+"saved_card_reference":
+{ Args: { "p_card_id": string,"p_user_id": string }; Returns: {
+              "provider": string,"provider_method_id": string
+            }[]
                            },
 "trip_departures":
 { Args: { "p_cutoff_hours": number,"p_trip_id": string }; Returns: {
@@ -628,13 +650,13 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount_piasters": number,"booking_id": string,"checkout_url": string | null,"created_at": string,"currency": string,"failed_at": string | null,"failure_reason": string | null,"id": string,"last_checked_at": string | null,"paid_amount_piasters": number | null,"paid_at": string | null,"paid_currency": string | null,"provider": string,"provider_payment_id": string | null,"provider_session_id": string | null,"status": string,"updated_at": string
+                    "amount_piasters": number,"booking_id": string,"checkout_url": string | null,"created_at": string,"currency": string,"failed_at": string | null,"failure_reason": string | null,"id": string,"last_checked_at": string | null,"paid_amount_piasters": number | null,"paid_at": string | null,"paid_currency": string | null,"provider": string,"provider_payment_id": string | null,"provider_session_id": string | null,"save_card_for": string | null,"status": string,"updated_at": string
                   }
                   Insert: {
-                    "amount_piasters": number,"booking_id": string,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"failed_at"?: string | null,"failure_reason"?: string | null,"id"?: string,"last_checked_at"?: string | null,"paid_amount_piasters"?: number | null,"paid_at"?: string | null,"paid_currency"?: string | null,"provider": string,"provider_payment_id"?: string | null,"provider_session_id"?: string | null,"status": string,"updated_at"?: string
+                    "amount_piasters": number,"booking_id": string,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"failed_at"?: string | null,"failure_reason"?: string | null,"id"?: string,"last_checked_at"?: string | null,"paid_amount_piasters"?: number | null,"paid_at"?: string | null,"paid_currency"?: string | null,"provider": string,"provider_payment_id"?: string | null,"provider_session_id"?: string | null,"save_card_for"?: string | null,"status": string,"updated_at"?: string
                   }
                   Update: {
-                    "amount_piasters"?: number,"booking_id"?: string,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"failed_at"?: string | null,"failure_reason"?: string | null,"id"?: string,"last_checked_at"?: string | null,"paid_amount_piasters"?: number | null,"paid_at"?: string | null,"paid_currency"?: string | null,"provider"?: string,"provider_payment_id"?: string | null,"provider_session_id"?: string | null,"status"?: string,"updated_at"?: string
+                    "amount_piasters"?: number,"booking_id"?: string,"checkout_url"?: string | null,"created_at"?: string,"currency"?: string,"failed_at"?: string | null,"failure_reason"?: string | null,"id"?: string,"last_checked_at"?: string | null,"paid_amount_piasters"?: number | null,"paid_at"?: string | null,"paid_currency"?: string | null,"provider"?: string,"provider_payment_id"?: string | null,"provider_session_id"?: string | null,"save_card_for"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -757,6 +779,19 @@ isOneToOne: false
       referencedRelation: "trips"
       referencedColumns: ["id"]
     }
+                  ]
+                },"saved_cards": {
+                  Row: {
+                    "brand": string,"created_at": string,"exp_month": number,"exp_year": number,"id": string,"last4": string,"provider": string,"provider_method_id": string,"user_id": string
+                  }
+                  Insert: {
+                    "brand": string,"created_at"?: string,"exp_month": number,"exp_year": number,"id"?: string,"last4": string,"provider": string,"provider_method_id": string,"user_id": string
+                  }
+                  Update: {
+                    "brand"?: string,"created_at"?: string,"exp_month"?: number,"exp_year"?: number,"id"?: string,"last4"?: string,"provider"?: string,"provider_method_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"settlements": {
                   Row: {

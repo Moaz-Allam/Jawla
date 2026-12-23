@@ -6,6 +6,8 @@
 
 > Decision history (context, options considered, rationale, XPay facts): [rationale.md](rationale.md). Check steps: [verify.md](verify.md).
 
+> Amended by [spec 0029](../0029-saved-cards-and-password-sign-in.md) (2026-12-23): the payment request can name a signed in tourist (saved cards, off by default).
+
 ## Summary
 
 This spec turns a trip page into a working sale. Admins add dated departures with a seat count, the trip page shows live seats per date, a tourist picks a date and travelers, the database holds their seats for 10 minutes, they enter traveler details and pay in EGP on XPay's hosted page, and a signed message from XPay confirms the booking and sends the confirmation page and email. Seat counts live only in the database and every seat change is one locked database operation, so two people can never buy the last seat (rule 1). It covers positions 03, 04, and 05 as three slices built in order, and ends at gate G1.
