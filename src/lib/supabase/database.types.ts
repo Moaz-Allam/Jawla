@@ -24,6 +24,11 @@ export type Database = {
               "already_refunded": boolean,"outcome": string,"refund_id": string,"refund_percent": number,"refunded_after_payout": boolean
             }[]
                            },
+"admin_customer_counts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "paid": number,"paid_without_account": number,"signed_up": number
+            }[]
+                           },
 "admin_decline_cancellation_request":
 { Args: { "p_note": string,"p_request_id": string }; Returns: undefined
                            },

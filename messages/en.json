@@ -2105,6 +2105,15 @@
         "verificationsWaiting": "{count, plural, one {# agency waiting for verification} other {# agencies waiting for verification}}",
         "open": "Open"
       },
+      "customers": {
+        "title": "Customers so far",
+        "subtitle": "All time. The period you pick below doesn't change these.",
+        "signedUp": "Signed up",
+        "signedUpHint": "Customer accounts with a confirmed email. Admins and agencies aren't counted.",
+        "paid": "Paid for a booking",
+        "paidHint": "People with a paid booking that wasn't cancelled, each email counted once.",
+        "guests": "{count, plural, one {# of them booked without an account.} other {# of them booked without an account.}}"
+      },
       "owed": {
         "title": "Owed to agencies",
         "now": "Owed now",

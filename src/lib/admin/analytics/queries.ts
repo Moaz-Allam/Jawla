@@ -322,6 +322,25 @@ export async function repeatCustomers(
   return { customers: Number(row?.customers ?? 0), repeat: Number(row?.repeat_customers ?? 0) };
 }
 
+export type CustomerCounts = { signedUp: number; paid: number; paidWithoutAccount: number };
+
+/**
+ * Customers over all time (`api.admin_customer_counts`, admins only): confirmed tourist accounts, and
+ * people with a paid booking still standing, one per email, by the same test as `repeatCustomers`.
+ * Counts only: no email leaves the database.
+ */
+export async function customerCounts(supabase: Client): Promise<CustomerCounts> {
+  const { data, error } = await supabase.schema("api").rpc("admin_customer_counts");
+  if (error) failed("customerCounts", error);
+  const row = data?.[0];
+  if (!row) failed("customerCounts", { code: "no_row" });
+  return {
+    signedUp: Number(row.signed_up),
+    paid: Number(row.paid),
+    paidWithoutAccount: Number(row.paid_without_account),
+  };
+}
+
 // ---------------------------------------------------------------------------- needs attention
 
 export type OwedRow = {

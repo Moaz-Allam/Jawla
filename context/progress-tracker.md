@@ -1135,6 +1135,14 @@ in `project-overview.md` §6).*
   xpay:saved-cards` with a test key first. The merge (which applies both migrations) waits for the
   owner's yes, after they see the screens.
 
+- **2026-12-23, customer count on the admin Overview**: owner: "How many customers we have ... get this
+  number inside the dashboard". Branch `claude/admin-customer-count`, migration
+  `admin_customer_counts` (one read only, admin only function; numbers only). Two all time numbers in
+  their own section, outside the period bar: **Signed up** (tourist accounts with a confirmed email) and
+  **Paid for a booking** (one per lead email, the same test as the Analytics page's repeat customers;
+  guests count here, and the card says how many have no account). The merge, which applies the
+  migration, waits for the owner's yes after they see the screen.
+
 - **2026-12-12 (branch `claude/practical-darwin-o33jzr`, on `claude/modest-volta-g7bkpj`):**
   migration `cancellation_requests_fk_indexes` (Supabase performance advisor: indexes for
   `requester_user_id` and `decided_by`; pgTAP plan 71 → 73; goes live with its merge). **Media on
