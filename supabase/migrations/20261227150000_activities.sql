@@ -9,7 +9,8 @@
 --
 -- Who sees what (rule 3): anon reads the new trip columns and the options of a trip it can read (as
 -- trip_media); admins read and write every option; an agency login its own trips' options (RLS and the
--- guard). Prices, cutoff, and cancellation hours reach anon only through the api functions, as before.
+-- guard). anon reads an option's own fields (titles, prices, languages, cutoff, rule) as it reads a
+-- trip's, never who created it; seats and a date's selling price reach anon only through the api functions.
 --
 -- New guard codes (P0001): kind_locked, activity_needs_option, not_an_activity, option_required,
 -- option_not_found, option_has_dates, too_many_options {max}, too_many_times {max}, duplicate_time
@@ -98,7 +99,10 @@ create index activity_options_trip_idx on public.activity_options (trip_id, posi
 alter table public.activity_options enable row level security;
 
 revoke all on public.activity_options from anon, authenticated, service_role;
-grant select on public.activity_options to anon;
+-- Every column but created_by (a staff login's id; rule 3), as for trip_media.
+grant select (id, trip_id, position, title, title_ar, details, details_ar, duration_minutes,
+  adult_price_piasters, child_price_piasters, meeting, guide_languages, booking_cutoff_minutes,
+  cancellation_policy, created_at, updated_at) on public.activity_options to anon;
 grant select, insert, update, delete on public.activity_options to authenticated;
 
 create policy activity_options_select_public on public.activity_options
@@ -145,13 +149,14 @@ declare
   v_text text;
 begin
   if tg_op = 'DELETE' then
-    if private.caller_kind() = 'user' and not private.owns_trip(old.trip_id) then
-      raise exception using message = 'forbidden', errcode = '42501', detail = 'An agency changes only its own trips'' options.';
-    end if;
     select t.* into v_trip from public.trips t where t.id = old.trip_id for update;
-    -- The trip itself is going (a never published draft): its options go with it.
+    -- The trip itself is going (a never published draft, which the trips guard allowed): its options
+    -- go with it. Checked first, since the agency no longer "owns" a trip row that is gone.
     if v_trip.id is null then
       return old;
+    end if;
+    if private.caller_kind() = 'user' and not private.owns_trip(old.trip_id) then
+      raise exception using message = 'forbidden', errcode = '42501', detail = 'An agency changes only its own trips'' options.';
     end if;
     if exists (select 1 from public.departures d where d.option_id = old.id) then
       raise exception using message = 'option_has_dates', detail = 'An option with dates is never deleted; cancel its dates instead.';
@@ -216,7 +221,7 @@ create trigger activity_options_audit
   after insert or update or delete on public.activity_options
   for each row execute function private.audit_row_change(
     'activity_option',
-    'trip_id,title,title_ar,duration_minutes,adult_price_piasters,child_price_piasters,meeting,guide_languages,booking_cutoff_minutes,cancellation_policy'
+    'trip_id,position,title,title_ar,details,details_ar,duration_minutes,adult_price_piasters,child_price_piasters,meeting,guide_languages,booking_cutoff_minutes,cancellation_policy'
   );
 
 -- AC-6: a price change on an option may not leave one of its scheduled dates that has not left asking
@@ -333,6 +338,43 @@ $$;
 
 comment on function private.date_prices(public.trips, public.departures) is
   'Specs 0024 and 0030: the adult and child price a date sells at (date, else option, else trip). The only place the rule lives.';
+
+-- AC-6: a trip that stops pricing children drops its options' child prices as well as its dates'
+-- (as spec 0024), so an old option child price never comes back on its own.
+create or replace function private.check_trip_date_prices()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_date text;
+begin
+  -- A trip that stops pricing children drops its dates' own child prices too (audited per date), so
+  -- an old date child price never comes back on its own if a child price is set again later.
+  -- Cancelled and departed dates never sell again and the departures guard refuses to touch them.
+  if new.child_max_age is null and old.child_max_age is not null then
+    update public.departures d set child_price_piasters = null
+    where d.trip_id = new.id and d.child_price_piasters is not null
+      and d.status = 'scheduled' and d.departs_at > clock_timestamp();
+    -- Spec 0030: its activity options' child prices too, for the same reason.
+    update public.activity_options o set child_price_piasters = null
+    where o.trip_id = new.id and o.child_price_piasters is not null;
+  end if;
+
+  select to_char(d.departs_at at time zone 'Africa/Cairo', 'YYYY-MM-DD') into v_date
+  from public.departures d
+  cross join lateral private.date_prices(new, d) p
+  where d.trip_id = new.id and d.status = 'scheduled' and d.departs_at > now() and p.child > p.adult
+  order by d.departs_at, d.id
+  limit 1
+  for share of d;
+  if v_date is not null then
+    raise exception using message = 'date_price_conflict', detail = json_build_object('date', v_date)::text;
+  end if;
+  return null;
+end;
+$function$;
 
 -- AC-8: the free cancellation hours of each rule.
 create function private.cancellation_policy_hours(p_policy text)
@@ -704,7 +746,8 @@ as $$
 $$;
 
 -- The public trip page: as before, plus each date's option; a date is open until its own sales close.
--- An activity's options together can hold many more dates than a trip, so the page gets up to 400.
+-- An activity's options together hold many more dates than a trip, so an activity's page gets up to
+-- 400 (a trip's keeps 60).
 drop function api.trip_departures(uuid, integer);
 create function api.trip_departures(p_trip_id uuid, p_cutoff_hours integer)
 returns table (
@@ -728,10 +771,11 @@ as $$
     and d.departs_at > now()
     and private.departure_sales_close(d, p_cutoff_hours) > now()
   order by d.departs_at, d.id
-  limit 400
+  limit (select case when t.kind = 'activity' then 400 else 60 end from public.trips t where t.id = p_trip_id)
 $$;
 
--- Cards, the price filter and sort, and Compare: as before, with each date's own sales close.
+-- Cards, the price filter and sort, and Compare: as before, with each date's own sales close, and
+-- the 60 earliest open dates of each option (a trip's dates are one group), so no option is left out.
 create or replace function api.trip_price_ranges(p_cutoff_hours integer)
 returns table (trip_id uuid, min_adult_piasters integer, max_adult_piasters integer)
 language sql
@@ -743,14 +787,17 @@ as $$
   from public.trips t
   join public.agencies a on a.id = t.agency_id
   cross join lateral (
-    select d as dep, d.id
-    from public.departures d
-    where d.trip_id = t.id
-      and d.status = 'scheduled'
-      and d.departs_at > now()
-      and private.departure_sales_close(d, p_cutoff_hours) > now()
-    order by d.departs_at, d.id
-    limit 60
+    select x.dep, x.id
+    from (
+      select d as dep, d.id,
+        row_number() over (partition by d.option_id order by d.departs_at, d.id) as n
+      from public.departures d
+      where d.trip_id = t.id
+        and d.status = 'scheduled'
+        and d.departs_at > now()
+        and private.departure_sales_close(d, p_cutoff_hours) > now()
+    ) x
+    where x.n <= 60
   ) w
   cross join lateral private.departure_seat_counts(w.id) c
   cross join lateral private.date_prices(t, w.dep) p

@@ -4,7 +4,7 @@
 -- option's cutoff and cancellation rule in the public reads and the hold's snapshot, and the audit.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(71);
 
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
@@ -341,10 +341,97 @@ select throws_ok(
   'P0001', 'departure_closed', 'and so does a trip'
 );
 
+
+-- ---------------------------------------------------------------- review follow ups
+-- A trip that stops pricing children drops its options' child prices too.
+update public.trips set child_price_per_person_piasters = null, child_max_age = null where id = 'c0000000-0000-4000-8000-000000001941';
+select is(
+  (select child_price_piasters from public.activity_options where id = 'b0000000-0000-4000-8000-000000001945'),
+  null::integer,
+  'an activity that stops pricing children drops its options'' child prices'
+);
+update public.trips set child_price_per_person_piasters = 30000, child_max_age = 11 where id = 'c0000000-0000-4000-8000-000000001941';
+select is(
+  (select p.child from public.departures d join public.trips t on t.id = d.trip_id
+   cross join lateral private.date_prices(t, d) p
+   where d.option_id = 'b0000000-0000-4000-8000-000000001945' and d.child_price_piasters is null limit 1),
+  30000,
+  'so a new child price is the one that sells, not an old option price'
+);
+select is(private.cancellation_policy_hours('moderate'), 48, 'a moderate rule is 48 hours');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000194b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
+select throws_ok(
+  $$ update public.trips set kind = 'trip', activity_type = null where id = 'c0000000-0000-4000-8000-000000001943' $$,
+  'P0001', 'kind_locked', 'a draft with options keeps its kind'
+);
+select lives_ok(
+  $$ insert into public.trips (id, agency_id, destination_id, slug, title, kind, activity_type, duration_hours)
+     select 'c0000000-0000-4000-8000-000000001946', 'a0000000-0000-4000-8000-000000001941', d.id, 'act-gone', 'Gone', 'activity', 'hiking', 2
+     from public.destinations d where d.slug = 'dahab' $$,
+  'an agency adds another draft activity'
+);
+select lives_ok(
+  $$ insert into public.activity_options (trip_id, title) values ('c0000000-0000-4000-8000-000000001946', 'Only option') $$,
+  'with an option'
+);
+select lives_ok(
+  $$ delete from public.trips where id = 'c0000000-0000-4000-8000-000000001946' $$,
+  'and deletes the draft, its option with it'
+);
+select is_empty(
+  $$ delete from public.activity_options where id = 'b0000000-0000-4000-8000-000000001944' returning 1 $$,
+  'an agency never deletes another agency''s option'
+);
+select is_empty(
+  $$ update public.activity_options set title = 'Taken' where id = 'b0000000-0000-4000-8000-000000001944' returning 1 $$,
+  'nor changes it'
+);
+reset role;
+select set_config('request.jwt.claims', '', true);
+
+-- A published activity keeps its last option (agency two's dive, as an admin would delete it).
+select throws_ok(
+  $$ delete from public.activity_options where id = 'b0000000-0000-4000-8000-000000001944' $$,
+  'P0001', 'activity_needs_option', 'a published activity keeps its last option'
+);
+select throws_ok(
+  $$ update public.trips set activity_type = null where id = 'c0000000-0000-4000-8000-000000001944' $$,
+  '23514', null, 'a published activity keeps its kind of activity'
+);
+select throws_ok(
+  $$ insert into public.activity_options (trip_id, title, guide_languages) values ('c0000000-0000-4000-8000-000000001943', 'Option', array['a1']) $$,
+  '23514', null, 'a guide language code is two letters'
+);
+select throws_ok(
+  $$ insert into public.activity_options (trip_id, title, booking_cutoff_minutes) values ('c0000000-0000-4000-8000-000000001943', 'Option', 1500) $$,
+  '23514', null, 'a cutoff over 24 hours is refused'
+);
+select throws_ok(
+  $$ insert into public.activity_options (trip_id, title, meeting) values ('c0000000-0000-4000-8000-000000001943', 'Option', 'both') $$,
+  '23514', null, 'an option is a meeting point or a pickup, never both'
+);
+
+set local role anon;
+select ok(
+  not has_column_privilege('anon', 'public.activity_options', 'created_by', 'select'),
+  'anon never reads who created an option'
+);
+select throws_ok(
+  $$ select created_by from public.activity_options $$,
+  '42501', null, 'not even by asking for the column'
+);
+reset role;
+
 -- ---------------------------------------------------------------- AC-4: audit
 select ok(
   exists (select 1 from public.audit_log where action = 'activity_option.created' and entity_id = 'b0000000-0000-4000-8000-000000001945'),
   'adding an option is audited'
+);
+select ok(
+  exists (select 1 from public.audit_log where action = 'activity_option.updated' and entity_id = 'b0000000-0000-4000-8000-000000001945'),
+  'and so is changing one'
 );
 
 select * from finish();

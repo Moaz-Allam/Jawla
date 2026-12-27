@@ -49,22 +49,25 @@ emails, UI) is listed under Follow up and is not built here.
   (`not_an_activity`); a child price needs a trip with a child price (`no_child_price`), never above the
   adult price; the contact rule covers the four texts (`contact_in_text`).
 - **AC-4 (who sees and writes options)**: as `trip_media`: `anon` reads the options of a trip it can
-  read; admins read and write all; an agency login reads and writes its own trips' options (RLS and the
+  read, every column but `created_by`; admins read and write all; an agency login reads and writes its own trips' options (RLS and the
   guard). An option with dates is never deleted (`option_has_dates`); a published activity keeps at least
-  one option. Changes are audited (`activity_option.*`).
+  one option. A draft's options go with it when its agency deletes it. Changes are audited
+  (`activity_option.*`).
 - **AC-5 (start times)**: every date of an activity belongs to one of its options (`option_required`); a
   trip's dates have none. The option never changes. Two scheduled dates of one option never share a
   time, but two options may start at the same time. `create_departures` takes up to 8 start times for
   every date in one call (`p_more_times`) and the option (`p_option_id`); 30 dates at most as before.
 - **AC-6 (prices)**: a date sells at its own price, else its option's, else the trip's
-  (`private.date_prices`, the one place the rule lives). Children never pay more than adults on any
+  (`private.date_prices`, the one place the rule lives). A trip that stops pricing children drops its
+  options' child prices, as its dates'. Children never pay more than adults on any
   scheduled date that has not left: an option price change that would break that is refused
   (`date_price_conflict`).
 - **AC-7 (cutoff)**: online sales of a date close `booking_cutoff_minutes` before it starts when its
   option sets one, else after the app's cutoff (24 hours). `api.trip_departures`,
   `api.trips_next_departures`, `api.trip_price_ranges`, and `api.checkout_create_hold` apply the same
   rule (`private.departure_sales_close`). `api.trip_departures` and `api.admin_trip_departures` also
-  return each date's option.
+  return each date's option; an activity's page lists up to 400 open dates (a trip's 60), and the price
+  range reads the 60 earliest open dates of each option.
 - **AC-8 (free cancellation)**: a hold on an option's date snapshots the option's hours (24, 48, 168) in
   `bookings.free_cancellation_hours`; other holds keep the app's 24 hours. Later changes to the option
   never change a booking.
@@ -86,5 +89,5 @@ checkout reads the option's title in emails and My bookings; `salesCloseBefore` 
 
 ## Tests
 
-pgTAP `194_activities`; `005_api_functions` and `020_trips_access` updated for the new signatures and
-columns.
+pgTAP `194_activities`; `020_trips_access` (anon columns), `022_trips_audit` (the audited `kind`), and
+`030_departures` (the new `create_departures` signature) updated.
