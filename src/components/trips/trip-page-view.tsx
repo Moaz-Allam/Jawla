@@ -32,7 +32,7 @@ import {
 import { pricedAsCheapestDate } from "@/lib/departures/prices";
 import { formatDepartureTime } from "@/lib/departures/time";
 import { ADULT_AGE, audienceList, childrenAllowed } from "@/lib/trips/audience";
-import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
+import { CANCELLATION_RULES, costName, extraCostMessage, priceView } from "@/lib/trips/display";
 import { durationMessage, formatEgp } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
@@ -568,9 +568,10 @@ export async function TripPageView({
                                   className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3"
                                 >
                                   <div className="flex flex-col">
-                                    <span className="text-body text-ink" {...CONTENT}>
-                                      {cost.label}
-                                    </span>
+                                    <span
+                                      className="text-body text-ink"
+                                      {...costName(cost, locale)}
+                                    />
                                     <span className="text-small text-ink-muted">
                                       {t("extraCosts.paidOnSite")}
                                     </span>
@@ -805,7 +806,7 @@ export async function TripPageView({
                   childPrice ? trip.child_max_age : null,
                 ),
                 fees: costs.mandatory.map((cost) => ({
-                  label: cost.label,
+                  label: costName(cost, locale).children,
                   amount: costAmount(cost),
                 })),
                 checkout: preview ? null : checkout,

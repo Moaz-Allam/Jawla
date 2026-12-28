@@ -9,7 +9,7 @@ import { deriveFields } from "./derive";
 import { applyAnswer, toggled } from "./edit";
 import { standardDates } from "./form-props";
 import { PHOTO_BOXES, REJECT_REASONS, type TripOptions } from "./lists";
-import { type FormMedia, photoState } from "./photos";
+import { type FormMedia, isOutdated, photoState, photoSubject } from "./photos";
 import optionsFixture from "./options.fixture.json";
 import {
   askedQuestions,
@@ -17,7 +17,10 @@ import {
   clashes,
   shownClashes,
   isComplete,
+  neededBring,
+  offered,
   openQuestions,
+  stopGaps,
   photoBoxes,
   QUESTIONS,
   suggestedBring,
@@ -35,6 +38,8 @@ const write = (answers: Answers) => ({
   ar: compose(answers, options, "ar", words.ar),
 });
 const { forms } = randomForms(300, options, 7);
+// Written once for every test that reads them: writing is what takes the time.
+const written = forms.map((form) => ({ form, pages: write(form) }));
 
 const leaves = (value: unknown, path = ""): [string, string][] =>
   typeof value === "string"
@@ -123,8 +128,7 @@ describe("the page", () => {
   it("never leaves a gap, a key, or English words on an Arabic page", () => {
     // Every line of every page is checked; only what is wrong is reported (an assertion per line is slow).
     const wrong: { key: string; text: string; answers: Answers }[] = [];
-    for (const form of forms) {
-      const pages = write(form);
+    for (const { form, pages } of written) {
       const english = leaves(pages.en);
       const arabic = leaves(pages.ar);
       const report = ([key, text]: [string, string]) => wrong.push({ key, text, answers: form });
@@ -155,8 +159,8 @@ describe("the page", () => {
 
 describe("the older columns", () => {
   it("fit the database's own limits for every form", () => {
-    for (const form of forms) {
-      const fields = deriveFields(form, options, write(form));
+    for (const { form, pages } of written) {
+      const fields = deriveFields(form, options, pages, words);
       expect(fields.title.length).toBeGreaterThan(0);
       expect(fields.title.length).toBeLessThanOrEqual(120);
       expect(fields.title_ar.length).toBeGreaterThan(0);
@@ -187,9 +191,10 @@ describe("the older columns", () => {
       index === 0 ? { ...stop, ticket: "extra" as const, ticketEgp: 100 } : stop,
     );
     const form = { ...example, stops };
-    const fields = deriveFields(form, options, write(form));
+    const fields = deriveFields(form, options, write(form), words);
     expect(fields.extra_costs[0]).toEqual({
       label: "Entry ticket for Tunis Village",
+      label_ar: "تذكرة دخول قرية تونس",
       amount_piasters: 10000,
       mandatory: true,
       per: "person",
@@ -215,7 +220,7 @@ describe("the closed form", () => {
     expect(ids({ vehicle: "none" })).not.toContain("driveMinutes");
     expect(ids({ minAge: 18 })).not.toContain("children");
     expect(ids(example)).toContain("gear");
-    expect(ids({ ...example, gear: "extra" })).toContain("gearEgp");
+    expect(ids({ ...example, gear: "extra" })).toContain("gearPrices");
   });
 
   it("forgets answers nobody asks for any more", () => {
@@ -223,6 +228,45 @@ describe("the closed form", () => {
     expect(kept).not.toHaveProperty("nights");
     expect(kept).not.toHaveProperty("stay");
     expect(openQuestions(kept, options)).toEqual([]);
+  });
+
+  it("is the same form after it was cleaned once", () => {
+    for (const form of forms) {
+      expect(withoutUnasked(form, options)).toEqual(form);
+    }
+    const [first, second] = example.stops!;
+    const messy: Answers = {
+      ...example,
+      gear: "included",
+      gearPrices: [{ id: "sandboard", egp: 50 }],
+      stops: [
+        { ...first!, day: 2, travel: 30, ticketEgp: 40 },
+        { ...second!, doing: [{ id: "waterfalls", cost: "included", egp: 9 }] },
+      ],
+      meals: [{ id: "lunch", cost: "extra", style: "village", at: "tunis_village", times: 2 }],
+    };
+    const clean = withoutUnasked(messy, options);
+    expect(clean.gearPrices).toBeUndefined();
+    expect(clean.stops![0]).toEqual(first);
+    expect(clean.stops![1]!.doing).toEqual([{ id: "waterfalls", cost: "included" }]);
+    expect(clean.meals).toEqual([{ id: "lunch", cost: "extra" }]);
+    expect(withoutUnasked(clean, options)).toEqual(clean);
+  });
+
+  it("asks for the way to every stop but the first, and what each activity costs", () => {
+    const bare = { place: "magic_lake", doing: [{ id: "sandboard" }] };
+    expect(stopGaps(bare, example, true)).toEqual(["minutes", "ticket", "cost"]);
+    expect(stopGaps(bare, example, false)).toContain("travel");
+    expect(stopGaps({ ...bare, travel: 0 }, example, false)).not.toContain("travel");
+  });
+
+  it("notices what a changed plan needs in the bag", () => {
+    expect(neededBring(example, options)).toContain("cash");
+    const swim = {
+      destination: "dahab",
+      stops: [{ place: "three_pools", doing: [{ id: "swim", cost: "included" as const }] }],
+    };
+    expect(neededBring(swim, options)).toContain("swimwear");
   });
 
   it("refuses answers that contradict each other", () => {
@@ -238,6 +282,9 @@ describe("the closed form", () => {
     );
     expect(ids({ driveMinutes: 300 })).toEqual(["timeTooLong"]);
     expect(ids({ groupMin: 20 })).toEqual(["groupMinAboveMax"]);
+    expect(ids({ audience: ["families"], minAge: 18, children: undefined })).toContain(
+      "familiesAdultsOnly",
+    );
     expect(ids({ childPrice: 1500 })).toEqual(["childPriceNotLower"]);
     expect(ids({ childMaxAge: 5 })).toEqual(["childAgeBelowMinimum"]);
     expect(ids({ city: "giza" })).toEqual(["meetingPointElsewhere"]);
@@ -290,6 +337,120 @@ describe("the closed form", () => {
   });
 });
 
+describe("one place on two days", () => {
+  const camp: Answers = {
+    ...example,
+    length: "overnight",
+    nights: 1,
+    stay: "camp_shared",
+    stops: [
+      {
+        place: "magic_lake",
+        day: 1,
+        main: true,
+        minutes: 120,
+        ticket: "included",
+        doing: [{ id: "sandboard", cost: "included" }],
+      },
+      {
+        place: "magic_lake",
+        day: 2,
+        minutes: 60,
+        ticket: "extra",
+        ticketEgp: 100,
+        doing: [{ id: "sandboard", cost: "extra", egp: 200 }],
+      },
+    ],
+    meals: [],
+  };
+
+  it("never says that something is both in the price and paid", () => {
+    const { en: page, ar: arabic } = write(camp);
+    expect(page.included).toContainEqual(expect.stringMatching(/Magic Lake on day 1/));
+    expect(page.included).not.toContainEqual(
+      expect.stringMatching(/Sandboarding.*Magic Lake(,|$)/),
+    );
+    const paid = page.notIncluded.map((line) => line.text);
+    expect(paid).toContainEqual(expect.stringMatching(/ticket.*Magic Lake on day 2/i));
+    expect(paid).toContainEqual(expect.stringMatching(/Sandboarding.*Magic Lake on day 2/));
+    expect(arabic.included.join()).toContain("في اليوم 1");
+    const { extra_costs: costs } = deriveFields(camp, options, write(camp), words);
+    expect(costs.map((cost) => cost.label)).toEqual([
+      "Entry ticket for Magic Lake on day 2",
+      "Sandboarding session at Magic Lake on day 2",
+    ]);
+  });
+
+  it("says a thing once when it is the same on both", () => {
+    const same = {
+      ...camp,
+      stops: camp.stops!.map((stop) => ({ ...camp.stops![0]!, day: stop.day })),
+    };
+    const { included } = write(same).en;
+    expect(new Set(included).size).toBe(included.length);
+    expect(included.join()).not.toMatch(/on day/);
+  });
+});
+
+describe("what an admin switched off", () => {
+  const off: TripOptions = {
+    ...options,
+    places: options.places.map((item) =>
+      item.code === "tunis_village" ? { ...item, off: true } : item,
+    ),
+    meetingPoints: options.meetingPoints.map((item) =>
+      item.code === "gobus_tahrir" ? { ...item, off: true } : item,
+    ),
+  };
+  const ids = (list: TripOptions) => clashes(example, list).map((item) => item.id);
+
+  it("stays only on the trip whose live page already has it", () => {
+    expect(ids(off).sort()).toEqual(["optionOff", "pointOff"]);
+    expect(ids(offered(off, null)).sort()).toEqual(["optionOff", "pointOff"]);
+    expect(ids(offered(off, example))).toEqual([]);
+  });
+});
+
+describe("a photo is approved for a plan", () => {
+  const item = (slot: FormMedia["slot"], kind: FormMedia["kind"] = "photo"): FormMedia => ({
+    id: "1",
+    kind,
+    slot,
+    review: "approved",
+    rejectReason: null,
+    path: "x",
+    posterPath: null,
+    width: 1600,
+    height: 1000,
+    approvedFor: photoSubject(example, slot),
+    onPage: true,
+  });
+
+  it("and falls out of its box when the plan loses what it shows", () => {
+    const noSand = example.stops!.map((stop) => ({
+      ...stop,
+      doing: stop.doing.filter((doing) => doing.id !== "sandboard"),
+    }));
+    const elsewhere = { ...example, stops: example.stops!.slice(0, 3) };
+    expect(isOutdated(example, item("activity"))).toBe(false);
+    expect(isOutdated({ ...example, stops: noSand }, item("activity"))).toBe(true);
+    expect(isOutdated({ ...example, stops: noSand }, item("cover"))).toBe(false);
+    expect(isOutdated(elsewhere, item("cover"))).toBe(true);
+    expect(isOutdated({ ...example, vehicle: "car" }, item("vehicle"))).toBe(true);
+    expect(isOutdated({ ...example, destination: "dahab" }, item(null, "video"))).toBe(true);
+    // More to do does not make an honest photo wrong, and neither does a price.
+    expect(isOutdated({ ...example, price: 999 }, item("activity"))).toBe(false);
+  });
+
+  it("and a photo nobody checked against a plan fills no box", () => {
+    expect(isOutdated(example, { ...item("cover"), approvedFor: [] })).toBe(true);
+    expect(isOutdated(example, { ...item("cover"), review: "pending", approvedFor: [] })).toBe(
+      false,
+    );
+    expect(isOutdated(example, { ...item(null), approvedFor: [] })).toBe(false);
+  });
+});
+
 describe("changing one answer", () => {
   const change = applyAnswer;
 
@@ -322,6 +483,28 @@ describe("changing one answer", () => {
     );
   });
 
+  it("asks for the way again when another stop comes before", () => {
+    const ways = (answers: Answers) => answers.stops!.map((stop) => stop.travel);
+    const [one, two, three, four] = example.stops!;
+    expect(ways(change(example, "stops", [one!, two!, three!, four!], options))).toEqual(
+      ways(example),
+    );
+    // Two and three changed places: only the way from 'three' on is new for everyone after it.
+    expect(ways(change(example, "stops", [one!, three!, two!, four!], options))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(ways(change(example, "stops", [one!, two!, three!], options))).toEqual(
+      ways(example).slice(0, 3),
+    );
+    expect(ways(change(example, "stops", [two!, three!], options))).toEqual([
+      undefined,
+      three!.travel,
+    ]);
+  });
+
   it("lets an answer that means none stand alone", () => {
     expect(toggled("notSuitable", ["heart", "back"], "everyone")).toEqual(["everyone"]);
     expect(toggled("notSuitable", ["everyone"], "heart")).toEqual(["heart"]);
@@ -330,7 +513,11 @@ describe("changing one answer", () => {
 });
 
 describe("the photos", () => {
-  const photo = (slot: FormMedia["slot"], review: FormMedia["review"] = "approved"): FormMedia => ({
+  const photo = (
+    slot: FormMedia["slot"],
+    review: FormMedia["review"] = "approved",
+    answers = example,
+  ): FormMedia => ({
     id: `${slot}-${review}-${Math.random()}`,
     kind: "photo",
     slot,
@@ -340,6 +527,8 @@ describe("the photos", () => {
     posterPath: null,
     width: 1600,
     height: 1000,
+    approvedFor: review === "approved" && slot ? photoSubject(answers, slot) : [],
+    onPage: false,
   });
   const boxes = photoBoxes(example);
 
@@ -368,12 +557,13 @@ describe("the photos", () => {
 
   it("asks for extra pictures until there are 6, and ignores photos from before the form", () => {
     const small: Answers = {
+      destination: "fayoum",
       length: "day",
       stops: [example.stops![0]!],
       vehicle: "none",
       meals: [],
     };
-    const four = photoBoxes(small).map((box) => photo(box));
+    const four = photoBoxes(small).map((box) => photo(box, "approved", small));
     expect(photoState(small, four)).toMatchObject({ missing: [], count: 4, complete: false });
     expect(photoState(small, [...four, photo(null), photo(null)]).complete).toBe(false);
     expect(photoState(small, [...four, photo("more"), photo("more")]).approved).toBe(true);

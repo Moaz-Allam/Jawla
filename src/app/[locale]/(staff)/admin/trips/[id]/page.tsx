@@ -17,7 +17,7 @@ import { galleryOrder } from "@/lib/trips/content";
 import { getTripForEditor, listDestinations } from "@/lib/trips/queries";
 import { publishReadiness } from "@/lib/trips/readiness";
 import { tripIdSchema } from "@/lib/trips/schemas";
-import { standardDates, tripFormProps } from "@/lib/trips/standard/form-props";
+import { comingTimes, standardDates, tripFormProps } from "@/lib/trips/standard/form-props";
 import { TripStatusBadge } from "../trip-status-badge";
 import { DeleteTripPanel } from "./delete-trip-panel";
 import { DeparturesPanel } from "./departures-panel";
@@ -120,7 +120,7 @@ export default async function TripEditorPage({ params, searchParams }: Props) {
           </Suspense>
         )}
 
-        {inForm && <TripForm {...editor.props} />}
+        {inForm && <TripForm {...editor.props} dateTimes={comingTimes(departures)} />}
 
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-8">

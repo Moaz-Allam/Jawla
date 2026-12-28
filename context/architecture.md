@@ -261,9 +261,16 @@ commission rate at time of booking.
   function names the person for the audit log through the `leal.audit_actor` setting, which never replaces a
   real session.
 - **Photos** have a box (`trip_media.slot`) and a review (`pending`, `approved`, `rejected` with a reason). Anon
-  reads only approved media, and on a standard trip only photos in a box. An agency's upload waits for Admin →
+  reads only media with `on_page` (kept by triggers: approved, and part of the page as it is live). An approval
+  keeps what it was for in `approved_for` (`private.trip_photo_subject`, mirrored by `photoSubject` in `photos.ts`):
+  the photo fills its box only while the plan still has all of that. An agency's upload waits for Admin →
   Photo check; an admin's passes at once. `publishIfReady` runs after each approval: a sent trip goes live with
-  its last needed photo. Media from before the spec counts as approved.
+  its last needed photo, or `trip_drafts.held_back` says why not. Unpublishing or hiding a trip takes it out of
+  that line. Media from before the spec counts as approved.
+- **Times** (`times.ts`) are one calculation for the form, the clashes, and the page's clock: the drive, each stop's
+  `travel` from the one before, and `minutes`. A sunset or sunrise activity is checked against that clock.
+- **A fee's Arabic name** is not in the booking's snapshot: `fees()` in `src/lib/bookings/queries.ts` takes
+  `label_ar` from the trip's `extra_costs` by the English label, and nothing else (rule 2: never its price).
 - **Lists:** `trip_options` (places per destination, activities, meeting points; English and Arabic; admin
   writes, switched off rather than deleted) and `trip_option_requests` ("Not in the list?", at most 20 open per
   agency). A changed list text reaches a live page only when its trip is published again.

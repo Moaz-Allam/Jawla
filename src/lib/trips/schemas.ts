@@ -59,6 +59,8 @@ export type ItineraryStep = {
 };
 export type ExtraCost = {
   label: string;
+  /** Spec 0031: a standard trip's costs are named in both languages. */
+  label_ar?: string;
   mandatory: boolean;
   per: "person" | "booking";
   amount_piasters?: number;

@@ -61,9 +61,9 @@
     "returns": null,
     "transport": null,
     "minStops": 2,
-    "usedMinutes": 0,
     "saysWhoShouldNotCome": false,
     "saysWhatIsNotAllowed": false,
-    "unpricedExtras": ["Pottery at Tunis Village", "4x4 safari car mini tour", "Horse riding"]
+    "unpricedExtras": ["Pottery at Tunis Village", "4x4 safari car mini tour", "Horse riding"],
+    "days": []
   }
 }

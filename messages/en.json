@@ -570,7 +570,8 @@
       "new": "New trip",
       "edit": "Edit trip",
       "waiting": "Photo check",
-      "sentBack": "A photo came back"
+      "sentBack": "A photo came back",
+      "heldBack": "Could not go live"
     },
     "trip": {
       "back": "All trips",
@@ -1270,6 +1271,8 @@
       "trip_photos_needed": "This page still needs a photo in every box, and at least 6 in all.",
       "group_below_dates": "The date {date} already offers {seats} seats. Lower its seats first, or take a larger group.",
       "seats_above_group": "This trip takes at most {max} travelers, so a date cannot have more seats.",
+      "seats_below_group": "A new date of this trip needs at least {min} seats, its smallest group.",
+      "date_time_fixed": "This trip's dates leave at {time}, the time in its form. Change it there first.",
       "unlimited_not_offered": "Unlimited seats are not offered on this trip. Its largest group sets the seats.",
       "photo_box_required": "Add the photo to one of the form's boxes.",
       "photo_not_landscape": "This photo is upright. Send one that is wider than it is tall.",
@@ -1443,7 +1446,8 @@
         "hideNote": "Hiding takes the page down and stops the agency from publishing it again until you publish it.",
         "hiddenAdmin": "Hidden by an admin. The agency cannot publish it until you publish it again.",
         "hiddenAgency": "{brand} hid this trip. Contact {brand} to publish it again; you can still edit it.",
-        "inForm": "Publish it from the form's check page."
+        "inForm": "Publish it from the form's check page.",
+        "unpublishOld": "This page is from before the form. Once you unpublish it, only the form can bring it back."
       },
       "media": {
         "title": "Photos and videos",
@@ -2361,6 +2365,8 @@
       "photoAlt": "Sent as: {box}",
       "video": "Video",
       "videoHint": "Press the picture to play it. No text, prices, or logos.",
+      "shouldShow": "On this trip's plan: {items}",
+      "watchFirst": "Play the video first, then approve it.",
       "notPublished": "Approved, but the trip could not go live: {reason}"
     },
     "tripLists": {

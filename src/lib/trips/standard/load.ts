@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { DbErrorDetail } from "@/lib/db/errors";
 import type { Database } from "@/lib/supabase/database.types";
 import type { TripStatus } from "../queries";
 import { type Answers, answersSchema, readAnswers } from "./answers";
@@ -127,8 +128,17 @@ export type TripForm = {
   version: string | null;
   submittedAt: string | null;
   submittedBy: string | null;
+  /** Why the trip could not go live after its photos passed; null when nothing stopped it. */
+  heldBack: HeldBack | null;
   media: FormMedia[];
 };
+
+export type HeldBack = { code: string; detail?: DbErrorDetail };
+
+const heldBackSchema = z.object({
+  code: z.string(),
+  detail: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+});
 
 export async function loadTripForm(supabase: Client, tripId: string): Promise<TripForm | null> {
   const { data, error } = await supabase
@@ -137,8 +147,9 @@ export async function loadTripForm(supabase: Client, tripId: string): Promise<Tr
       `id, slug, title, status, agency_id, standard, hidden_by_admin, answers, audience, min_age,
       price_per_person_piasters, child_price_per_person_piasters, child_max_age, duration_nights, duration_hours,
       destination:destinations!inner(slug),
-      draft:trip_drafts(answers, updated_at, submitted_at, submitted_by),
-      media:trip_media(id, kind, slot, review, reject_reason, storage_path, poster_path, width, height, position, created_at)`,
+      draft:trip_drafts(answers, updated_at, submitted_at, submitted_by, held_back),
+      media:trip_media(id, kind, slot, review, reject_reason, storage_path, poster_path, width, height, position, created_at,
+        approved_for, on_page)`,
     )
     .eq("id", tripId)
     .maybeSingle();
@@ -158,6 +169,8 @@ export async function loadTripForm(supabase: Client, tripId: string): Promise<Tr
       posterPath: row.poster_path,
       width: row.width,
       height: row.height,
+      approvedFor: row.approved_for,
+      onPage: row.on_page,
     }));
   return {
     id: data.id,
@@ -174,6 +187,7 @@ export async function loadTripForm(supabase: Client, tripId: string): Promise<Tr
     version: data.draft?.updated_at ?? null,
     submittedAt: data.draft?.submitted_at ?? null,
     submittedBy: data.draft?.submitted_by ?? null,
+    heldBack: heldBackSchema.safeParse(data.draft?.held_back).data ?? null,
     media,
   };
 }

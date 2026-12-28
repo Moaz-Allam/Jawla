@@ -97,7 +97,13 @@ export function DeparturesPanel({
   function refusalText(result: Extract<DepartureActionResult<unknown>, { ok: false }>): string {
     const detail = result.detail ?? {};
     const date = typeof detail.date === "string" ? formatLocalDate(detail.date) : t("thisDate");
-    return message(result.code, { date, floor: detail.floor ?? 0, max: detail.max ?? 0 });
+    return message(result.code, {
+      date,
+      floor: detail.floor ?? 0,
+      max: detail.max ?? 0,
+      min: detail.min ?? 0,
+      time: detail.time ?? "",
+    });
   }
 
   function run<T>(

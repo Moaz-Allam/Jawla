@@ -3,7 +3,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { MinusIcon, PlusIcon } from "@/components/ui/icons";
 import { formatNumber } from "@/lib/trips/format";
-import { useTripForm } from "./context";
+import { useMinutesText, useTripForm } from "./context";
 
 // The trip form's controls (spec 0031): big targets for a phone, one question each, and no text field.
 
@@ -58,6 +58,7 @@ export function PickSeveral({
   choices,
   values,
   locked = [],
+  full = false,
   onToggle,
   small = false,
 }: {
@@ -67,6 +68,8 @@ export function PickSeveral({
   values: readonly string[];
   /** Ticked for good. */
   locked?: readonly string[];
+  /** No more fit: only what is ticked can change. */
+  full?: boolean;
   onToggle: (value: string) => void;
   small?: boolean;
 }) {
@@ -79,7 +82,7 @@ export function PickSeveral({
             <input
               type="checkbox"
               checked={values.includes(choice.value)}
-              disabled={locked.includes(choice.value) && values.includes(choice.value)}
+              disabled={values.includes(choice.value) ? locked.includes(choice.value) : full}
               onChange={() => onToggle(choice.value)}
               className="size-4 accent-primary outline-none"
             />
@@ -101,6 +104,14 @@ function Legend({ label, hint, small }: { label: ReactNode; hint?: ReactNode; sm
 }
 
 export const questionClass = "text-body font-bold text-ink md:text-h3";
+
+/** Digits as a phone's Arabic or Persian keyboard types them, read as the same number. */
+export function plainDigits(text: string): string {
+  return text
+    .trim()
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
+}
 
 /** A whole number. An answer outside the range is not kept, and the range is said. */
 export function NumberInput({
@@ -174,7 +185,7 @@ export function NumberInput({
           autoComplete="off"
           dir="ltr"
           value={shown}
-          onChange={(event) => change(event.target.value.trim())}
+          onChange={(event) => change(plainDigits(event.target.value))}
           aria-invalid={outside || undefined}
           aria-describedby={
             [hint ? `${id}-hint` : "", outside ? `${id}-range` : ""].join(" ").trim() || undefined
@@ -203,6 +214,84 @@ export function NumberInput({
         </p>
       )}
     </div>
+  );
+}
+
+/** How long something takes, as hours and minutes; the answer is one number of minutes. */
+export function DurationInput({
+  label,
+  hint,
+  value,
+  range,
+  onChange,
+  small = false,
+}: {
+  label: string;
+  hint?: string;
+  /** In minutes. */
+  value: number | undefined;
+  range: { min: number; max: number };
+  onChange: (value: number | undefined) => void;
+  small?: boolean;
+}) {
+  const { w } = useTripForm();
+  const minutesText = useMinutesText();
+  const id = useId();
+  // What is typed, kept until both fields are left: "90 minutes" then reads as 1 hour 30.
+  const [typed, setTyped] = useState<{ hours: string; minutes: string } | null>(null);
+  const shown =
+    typed ??
+    (value === undefined
+      ? { hours: "", minutes: "" }
+      : { hours: String(Math.floor(value / 60)), minutes: String(value % 60) });
+  const read = ({ hours, minutes }: { hours: string; minutes: string }) => {
+    if (hours === "" && minutes === "") return null;
+    if (!/^\d*$/.test(hours + minutes)) return Number.NaN;
+    return Number(hours) * 60 + Number(minutes);
+  };
+  const valid = (total: number | null): total is number =>
+    total !== null && total >= range.min && total <= range.max;
+  const total = typed ? read(typed) : (value ?? null);
+  const outside = total !== null && !valid(total);
+
+  const change = (next: { hours: string; minutes: string }) => {
+    setTyped(next);
+    const minutes = read(next);
+    onChange(valid(minutes) ? minutes : undefined);
+  };
+
+  return (
+    <fieldset
+      className="flex min-w-0 flex-col gap-3"
+      aria-describedby={outside ? `${id}-range` : undefined}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget) && !outside) setTyped(null);
+      }}
+    >
+      <Legend small={small} label={label} hint={hint} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {(["hours", "minutes"] as const).map((unit) => (
+          <label key={unit} className="flex items-center gap-2 text-small text-ink-muted">
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              dir="ltr"
+              value={shown[unit]}
+              onChange={(event) => change({ ...shown, [unit]: plainDigits(event.target.value) })}
+              aria-invalid={outside || undefined}
+              className="min-h-11 w-16 rounded-field border border-ink-muted bg-surface px-3 text-center text-body font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-invalid:border-danger"
+            />
+            {w(`form.${unit}`)}
+          </label>
+        ))}
+      </div>
+      {outside && (
+        <p id={`${id}-range`} role="alert" className="text-small font-semibold text-danger">
+          {w("form.between", { min: minutesText(range.min), max: minutesText(range.max) })}
+        </p>
+      )}
+    </fieldset>
   );
 }
 

@@ -32,13 +32,15 @@ const TRIP_PAGE_COLUMNS = `
   status, published_at, updated_at, standard, page, group_max, group_min,
   agency:agencies!inner(id, slug, name, name_ar, logo_path, about, office_area, founded_year, verified_at),
   destination:destinations!inner(id, slug, name, name_ar),
-  media:trip_media(id, kind, storage_path, poster_path, position, width, height, caption, created_at, slot, review)
+  media:trip_media(id, kind, storage_path, poster_path, position, width, height, caption, created_at, slot, review, on_page)
 `;
 
 /** A trip's photo or video row: the shape agency media share, plus the form's box (spec 0031). */
 export type TripMedia = MediaRow & {
   slot: PhotoBox | null;
   review: "pending" | "approved" | "rejected";
+  /** It belongs to the live page (kept by the database). */
+  on_page: boolean;
 };
 
 export type TripPage = {
@@ -122,11 +124,7 @@ export async function loadTripPage(
     ...row,
     duration_hours: row.duration_hours === null ? null : Number(row.duration_hours),
     // Row level security already does this for tourists; staff sessions read every photo.
-    media: row.media.filter(
-      (item) =>
-        item.review === "approved" &&
-        (!row.standard || item.slot !== null || item.kind === "video"),
-    ),
+    media: row.media.filter((item) => item.review === "approved" && item.on_page),
   };
 }
 

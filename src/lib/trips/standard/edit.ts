@@ -1,6 +1,7 @@
 import type { AnswerId, Answers, Stop } from "./answers";
 import { ON_THE_ROAD, type TripOptions } from "./lists";
 import { QUESTIONS } from "./questions";
+import { plannedStops } from "./times";
 
 // What one changed answer does to the others (spec 0031): a new destination takes the old places off
 // the plan, a removed stop frees the meal served there. The form never keeps an answer that lost its
@@ -43,7 +44,32 @@ export function applyAnswer<Id extends AnswerId>(
       }));
     }
   }
-  return next;
+  return keepWays(answers, next);
+}
+
+/** The way to a stop belongs to the two places it joins: once another stop comes before, ask again. */
+function keepWays(before: Answers, after: Answers): Answers {
+  if (!after.stops || after.stops === before.stops) return after;
+  const ways = (answers: Answers) =>
+    plannedStops(answers).map(({ stop, index, first }, at, all) => ({
+      index,
+      way: first ? null : `${all[at - 1]?.stop.place}>${stop.place}`,
+    }));
+  const known = new Set(ways(before).map((item) => item.way));
+  const lost = new Set(
+    ways(after)
+      .filter((item) => item.way === null || !known.has(item.way))
+      .map((item) => item.index),
+  );
+  return {
+    ...after,
+    stops: after.stops.map((stop, index) => {
+      if (stop.travel === undefined || !lost.has(index)) return stop;
+      const next = { ...stop };
+      delete next.travel;
+      return next;
+    }),
+  };
 }
 
 /** The new plan: one main place while there are stops, and no meal at a place that left. */

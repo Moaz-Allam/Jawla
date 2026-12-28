@@ -52,5 +52,17 @@ export function extraCostMessage(cost: ExtraCost, locale: AppLocale): ExtraCostM
   };
 }
 
+/**
+ * A cost's name on a page in `locale`, as the props of its element: the Arabic one where the trip has
+ * it (spec 0031), else the agency's English words, marked as English.
+ */
+export function costName(
+  cost: { label: string; label_ar?: string | null },
+  locale: AppLocale,
+): { children: string; lang?: "en"; dir?: "auto" } {
+  if (locale === "ar" && cost.label_ar) return { children: cost.label_ar };
+  return { children: cost.label, lang: "en", dir: "auto" };
+}
+
 /** The cancellation lines every trip shows, in order (`cancellation.<rule>` with the hours). */
 export const CANCELLATION_RULES = ["free", "late", "agency"] as const;

@@ -47,6 +47,7 @@ import { emailStatus } from "@/lib/email";
 import { logger } from "@/lib/observability/logger";
 import { bookingReview, reviewsEnabled } from "@/lib/reviews/queries";
 import { touristBookingAccess } from "@/lib/tourists/queries";
+import { costName } from "@/lib/trips/display";
 import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 
 type Props = {
@@ -385,7 +386,7 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
         <Card>
           <h2 className="text-body font-bold text-ink">{t("itineraryTitle")}</h2>
           {page ? (
-            <Plan steps={page.plan} />
+            <Plan steps={page.plan} prices={false} />
           ) : (
             <Itinerary
               steps={booking.trip.itinerary}
@@ -409,9 +410,7 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
             <ul className="flex flex-col gap-1.5 text-small">
               {booking.mandatoryFees.map((fee) => (
                 <li key={fee.label} className="flex items-baseline justify-between gap-4">
-                  <span className="text-ink" lang="en" dir="auto">
-                    {fee.label}
-                  </span>
+                  <span className="text-ink" {...costName(fee, locale)} />
                   <span className="shrink-0 text-ink">
                     {costs(fee.per === "person" ? "perPerson" : "perBooking", {
                       amount: formatEgp(fee.amountPiasters, locale),

@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { REJECT_REASONS, type RejectReason } from "@/lib/trips/standard/lists";
+import { loadTripOptions } from "@/lib/trips/standard/load";
 import { photosToCheck } from "@/lib/trips/standard/review-queries";
 import { tripWords } from "@/lib/trips/standard/words";
 import { PhotoReview } from "./photo-review";
@@ -21,14 +22,28 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminPhotosPage() {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
-  const [{ trips, total }, t, w] = await Promise.all([
-    photosToCheck(await createClient()),
+  const supabase = await createClient();
+  const [{ trips, total }, { options }, t, w] = await Promise.all([
+    photosToCheck(supabase),
+    loadTripOptions(supabase),
     getTranslations({ locale: "en", namespace: "admin.photos" }),
     tripWords("en"),
   ]);
   const reasons = Object.fromEntries(
     REJECT_REASONS.map((reason) => [reason, w(`lists.reject.${reason}`)]),
   ) as Record<RejectReason, string>;
+  /** What the trip's plan says the picture must show, in words. */
+  const subjectWords = (subject: string[]): string => {
+    const name = (part: string): string | undefined => {
+      const [kind, code = ""] = part.split(":");
+      if (kind === "place") return options.places.find((item) => item.code === code)?.label;
+      if (kind === "do") return options.activities.find((item) => item.code === code)?.label;
+      if (kind === "vehicle") return w(`lists.vehicles.${code}.label`);
+      if (kind === "stay") return w(`lists.stays.${code}.label`);
+      return options.destinations.find((item) => item.slug === code)?.name;
+    };
+    return subject.flatMap((part) => name(part) ?? []).join(" · ");
+  };
   const never = [1, 2, 3, 4, 5, 6].map((n) => w(`photoRules.never${n}`));
 
   return (
@@ -85,6 +100,7 @@ export default async function AdminPhotosPage() {
                   <PhotoReview
                     key={photo.id}
                     photo={photo}
+                    shows={subjectWords(photo.subject)}
                     reasons={reasons}
                     box={
                       photo.slot

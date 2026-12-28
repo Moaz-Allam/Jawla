@@ -91,7 +91,7 @@
       "no": "No"
     },
     "shopping": {
-      "yes": "There is one stop at a shop. You never have to buy anything",
+      "yes": "The trip stops at a shop. You never have to buy anything",
       "no": "No shopping stops"
     },
     "joins": {
@@ -300,6 +300,8 @@
     "hours": "{count, plural, one {{n} hour} other {{n} hours}}",
     "minutes": "{count, plural, one {{n} minute} other {{n} minutes}}",
     "hoursMinutes": "{hours} {minutes}",
+    "hoursAlone": "{count, plural, one {{n} hour} other {{n} hours}}",
+    "minutesAlone": "{count, plural, one {{n} minute} other {{n} minutes}}",
     "days": "{count, plural, one {{n} day} other {{n} days}}",
     "nights": "{count, plural, one {{n} night} other {{n} nights}}",
     "travelers": "{count, plural, one {{n} traveler} other {{n} travelers}}",
@@ -332,6 +334,8 @@
     "back": "Back in {city}",
     "backMeeting": "The trip ends where it started.",
     "backHotel": "We drop you at your hotel.",
+    "backMeetingNextDay": "The trip ends where it started, the next day.",
+    "backHotelNextDay": "We drop you at your hotel the next day.",
     "transport": "Return transport from {city} by {vehicle}",
     "transportHotel": "Return transport from your hotel in {city} by {vehicle}",
     "tickets": "Entry tickets and permits for {places}",
@@ -344,6 +348,7 @@
     "photographer": "Photos of your group by a photographer",
     "stay": "{nights} {stay}",
     "transportOut": "Transport to {point}: you come on your own",
+    "betweenOut": "Any transport between the stops",
     "ticketOut": "Entry ticket for {place}, paid at the gate",
     "mealsOut": "{meals}: bring or buy your own",
     "drinksOther": "Any other drinks you order",
@@ -351,6 +356,8 @@
     "gearOut": "{gear}, rented on the day",
     "photographerOut": "Photos by a photographer",
     "extraOut": "{noun} at {place}, if you want it",
+    "ticketFor": "Entry ticket for {place}",
+    "onDay": "{place} on day {day}",
     "tips": "Tips for the guide and driver, up to you",
     "tipsGuide": "Tips for the guide, up to you",
     "estimates": "Times are estimates and can change with traffic",
@@ -437,7 +444,7 @@
     },
     "stops": {
       "ask": "Where do you stop, and what happens there?",
-      "why": "Add the stops in order. For each one: how long, what travelers do, and the entry ticket. The page writes the sentences."
+      "why": "Add the stops in order. For each one: the way there, how long you stay, what travelers do, and the entry ticket. The page writes the sentences."
     },
     "shopping": {
       "ask": "Do you stop at a shop?",
@@ -460,7 +467,7 @@
       "why": "Say yes only if it works on every trip."
     },
     "driveMinutes": {
-      "ask": "How many minutes is the drive, one way?",
+      "ask": "How long is the drive, one way?",
       "why": "In normal traffic. We count it twice: there and back."
     },
     "meals": {
@@ -475,9 +482,9 @@
       "ask": "Is the equipment in the price?",
       "why": "This trip needs: {gear}."
     },
-    "gearEgp": {
+    "gearPrices": {
       "ask": "How much is the rental?",
-      "why": "In EGP, per person, for each item."
+      "why": "In EGP, per person, for the full set."
     },
     "photography": {
       "ask": "Does a photographer come along?",
@@ -509,7 +516,10 @@
     }
   },
   "clashes": {
-    "timeTooLong": "The stops and the drive take {used}, but the trip is {total}. Shorten a stop or change the times.",
+    "timeTooLong": "The stops, the way between them, and the drive take {used}, but the trip is {total}. Shorten a stop or change the times.",
+    "dayTooLong": "Day {day}: the stops and the way take {used}, but that day has {total}. Shorten a stop, move one to another day, or change the times.",
+    "sameTimes": "You leave and come back at the same time. Change one of them.",
+    "wrongTimeOfDay": "{activity} at {place}: on your plan travelers are there from {from} to {until}, the wrong time of day for it. Change the times, or untick it.",
     "dayWithoutStop": "Day {day} has no stop. Add one, or take off a night.",
     "dayAfterTrip": "A stop is on a day after the trip ends. Change its day.",
     "mealTooOften": "{meal}: more days than the trip has.",
@@ -517,15 +527,18 @@
     "groupMinAboveMax": "The smallest group is larger than the largest one.",
     "childAgeBelowMinimum": "The child price ends below the youngest age you take.",
     "childPriceNotLower": "The child price must be lower than the adult price.",
+    "familiesAdultsOnly": "The youngest age you take is {age}, so families with children cannot come. Untick \"Families\", or take younger travelers.",
     "placeTwice": "The same place is on the plan twice. Keep one, with all its activities.",
     "placeElsewhere": "A stop is not in this destination. Remove it.",
     "activityElsewhere": "An activity is not offered at its stop. Untick it.",
+    "optionOff": "A place or an activity on your plan is not offered any more. Remove it.",
     "freeActivityPriced": "Free time and a sunset cannot cost extra.",
     "oneStopNeedsTwoActivities": "With one stop, the price must cover at least 2 activities there.",
     "nothingInPrice": "The price must cover at least one activity.",
     "hotelNeedsVehicle": "You pick travelers up from their hotel, so the trip needs a vehicle.",
     "tooManyPaidLines": "Too many things cost extra. Keep at most {max}.",
     "meetingPointElsewhere": "The meeting point is in another city. Pick one in the city you leave from.",
+    "pointOff": "This meeting point is not used any more. Pick another one.",
     "unknownDestination": "This destination is not on {brand} any more. Pick another one.",
     "standsAlone": "One answer means \"none\", so it cannot be ticked with others."
   },
@@ -603,7 +616,8 @@
     "less": "Less",
     "more": "More",
     "unitPeople": "travelers",
-    "unitMinutes": "minutes",
+    "hours": "Hours",
+    "minutes": "Minutes",
     "unitEgp": "EGP",
     "unitNights": "nights",
     "unitAge": "years old",
@@ -619,7 +633,9 @@
     "pickCityFirst": "Answer \"Which city does it leave from?\" first.",
     "noPoints": "No meeting point in this city yet. Ask {brand} to add yours.",
     "stopTitle": "{n}. {place}",
-    "stopMinutes": "Minutes at this stop",
+    "stopMinutes": "How long do you stay here?",
+    "stopTravel": "How long is the way here from {place}?",
+    "stopTravelHint": "0 if it is right there.",
     "stopDay": "Which day?",
     "dayN": "Day {n}",
     "stopMain": "The trip is mainly about this place",
@@ -630,6 +646,9 @@
     "stopDoingHint": "Tick everything, then say if it is in the price.",
     "activityCost": "{activity}: is it in the price?",
     "activityPrice": "{activity}: price per person",
+    "doingFull": "{max} activities is the most for one place. Untick one to pick another.",
+    "doingGone": "{activity} (not offered here any more)",
+    "gearPrice": "{gear}: rental per person",
     "moveUp": "Move {place} up",
     "moveDown": "Move {place} down",
     "removeStop": "Remove {place}",
@@ -639,6 +658,8 @@
     "mealWhere": "{meal}: where?",
     "mealTimes": "{meal}: on how many days?",
     "onTheRoad": "On the way",
+    "bringNeeded": "Your plan also needs: {items}.",
+    "bringAdd": "Add them",
     "preview": "What travelers will read",
     "previewEmpty": "Your answers turn into sentences here.",
     "checkTitle": "Check your trip",
@@ -658,9 +679,12 @@
     "photoBackText": "Open Photos to see which one and why, and add a new one. The trip goes live by itself when it passes.",
     "waitingTitle": "{brand} is checking your photos",
     "waitingText": "The trip goes live by itself when they pass. If you change an answer, send it again.",
+    "heldBackTitle": "The trip could not go live yet",
+    "heldBackText": "Your photos passed, but something else stopped it: {reason} Then publish it from the check page.",
     "liveTitle": "The trip is live",
     "liveUpdated": "The live page is up to date.",
     "liveText": "Add dates so travelers can book it.",
+    "datesOtherTime": "Some of your open dates leave at {times}, but the page says {start}. Change those dates, or the time here.",
     "unsentChanges": "You changed answers that travelers do not see yet.",
     "oldTripTitle": "This trip moves to the standard page",
     "oldTripText": "Your page stays live as it is while you answer. It changes only when you publish here. Then the text and photos you see below replace the old ones.",
@@ -679,6 +703,7 @@
     "photoApproved": "Approved",
     "photoRejected": "Sent back",
     "photoLive": "The old photo stays on the page until this one passes.",
+    "photoOutdated": "This photo was checked for an earlier plan. Add one that shows the plan you have now.",
     "photoOld": "{count, plural, one {Your old page has {n} photo. It leaves the page when you publish here.} other {Your old page has {n} photos. They leave the page when you publish here.}}",
     "optional": "Optional",
     "videoTitle": "Videos",

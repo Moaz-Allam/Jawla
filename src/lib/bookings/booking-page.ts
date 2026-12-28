@@ -65,7 +65,7 @@ export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[n
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
   total_piasters, departs_at, mandatory_fees, free_cancellation_hours, cancelled_by,
-  trip:trips(title, slug, pickup_area, pickup_instructions, itinerary, page),
+  trip:trips(title, slug, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name),
   payments(status, created_at),
   refunds(amount_piasters, currency, created_at, reason),
@@ -147,7 +147,7 @@ function toBookingPageData(data: BookingRow): BookingPageData {
     children: data.children,
     totalPiasters: data.total_piasters,
     departsAt: data.departs_at,
-    mandatoryFees: fees(data.mandatory_fees),
+    mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,
     cancelledBy: data.cancelled_by,
     trip: {

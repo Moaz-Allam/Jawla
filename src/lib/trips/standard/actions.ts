@@ -8,17 +8,18 @@ import { requireAdmin, requireListingEditor } from "@/lib/auth/session";
 import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type DbError, dbErrorCode } from "@/lib/db/errors";
 import { cairoParts } from "@/lib/departures/time";
-import { removeMediaFiles } from "@/lib/media/server";
 import { payoutDetailsOf } from "@/lib/payouts/queries";
 import { pingTripPagesById } from "@/lib/seo/indexnow-pages";
 import type { Database } from "@/lib/supabase/database.types";
 import { mediaIdSchema, tripIdSchema } from "../schemas";
-import { answersSchema } from "./answers";
+import { type Answers, answersSchema } from "./answers";
+import { takeOverBox } from "./box";
+import { sameAnswers } from "./edit";
 import { REJECT_REASONS } from "./lists";
 import { loadTripForm, loadTripOptions, type TripForm } from "./load";
 import { photoState } from "./photos";
 import { publishForm, publishIfReady, type PublishRefusal } from "./publish";
-import { isComplete, withoutUnasked } from "./questions";
+import { isComplete, offered, withoutUnasked } from "./questions";
 
 type DraftAnswers = NonNullable<Database["public"]["Tables"]["trip_drafts"]["Insert"]["answers"]>;
 
@@ -119,7 +120,7 @@ export async function saveTripDraft(input: unknown): Promise<ActionResult<{ vers
       .select("updated_at")
       .single();
     if (!error) return ok({ version: data.updated_at });
-    if (error.code === "23505") return fail("draft_changed");
+    if (error.code === "23505") return alreadySaved(guard.supabase, tripId, answers);
     // 42501, 23503: not this login's trip, or the trip is gone.
     if (error.code === "42501" || error.code === "23503") return fail("not_found");
     return refusal(error, "saveTripDraft");
@@ -133,7 +134,27 @@ export async function saveTripDraft(input: unknown): Promise<ActionResult<{ vers
     .select("updated_at");
   if (error) return refusal(error, "saveTripDraft");
   const saved = data[0];
-  return saved ? ok({ version: saved.updated_at }) : fail("draft_changed");
+  return saved ? ok({ version: saved.updated_at }) : alreadySaved(guard.supabase, tripId, answers);
+}
+
+/**
+ * The stored draft is not the one this window last saw. When it already holds the same answers (a
+ * save whose reply was lost on the way), nothing was overwritten and the window goes on from it.
+ */
+async function alreadySaved(
+  supabase: SupabaseClient<Database>,
+  tripId: string,
+  sent: Answers,
+): Promise<ActionResult<{ version: string }>> {
+  const { data, error } = await supabase
+    .from("trip_drafts")
+    .select("answers, updated_at")
+    .eq("trip_id", tripId)
+    .maybeSingle();
+  if (error) return refusal(error, "saveTripDraft read");
+  return data && sameAnswers(data.answers as Answers, sent)
+    ? ok({ version: data.updated_at })
+    : fail("draft_changed");
 }
 
 const submitSchema = z.strictObject({ tripId: tripIdSchema, version: z.string().max(60) });
@@ -159,7 +180,7 @@ export async function submitTripForm(
   if (guard.staff.role !== "admin" && form.hiddenByAdmin) return fail("trip_hidden_by_admin");
 
   const answers = withoutUnasked(form.answers, loaded.options);
-  if (!isComplete(answers, loaded.options)) return fail("trip_form_incomplete");
+  if (!isComplete(answers, offered(loaded.options, form.live))) return fail("trip_form_incomplete");
   const photos = photoState(answers, form.media);
   if (!photos.complete) return fail("trip_photos_needed");
 
@@ -172,45 +193,62 @@ export async function submitTripForm(
   }
 
   // What would stop it later, when the photos pass and nobody is here to read a refusal.
-  const later = await stopsPublishing(guard.supabase, form, answers.groupMax ?? 0);
-  if (later && guard.staff.role !== "admin") return later;
+  const later = await stopsPublishing(guard.supabase, form, answers, guard.staff.role === "admin");
+  if (later) return later;
 
-  const { error } = await guard.supabase
+  // Only the answers that were just checked are sent: another window may have changed them.
+  const { data: sent, error } = await guard.supabase
     .from("trip_drafts")
     .update({ submitted_at: new Date().toISOString() })
-    .eq("trip_id", form.id);
+    .eq("trip_id", form.id)
+    .eq("updated_at", parsed.data.version)
+    .select("trip_id");
   if (error) return refusal(error, "submitTripForm");
+  if (sent.length === 0) return fail("draft_changed");
+
+  // The last photo may have passed while this ran, before the trip was in the line.
+  const result = await publishIfReady(guard.supabase, form.id);
+  if (result?.ok) revalidatePublicPages();
   revalidateStaff();
-  return ok({ outcome: "waiting" });
+  if (result && !result.ok) return result;
+  return ok({ outcome: result ? "live" : "waiting" });
 }
 
-/** The two publishing rules of the database that do not depend on the photos (it checks them again). */
+/** The publishing rules of the database that do not depend on the photos (it checks them again). */
 async function stopsPublishing(
   supabase: SupabaseClient<Database>,
   form: TripForm,
-  groupMax: number,
+  answers: Answers,
+  admin: boolean,
 ): Promise<PublishRefusal | null> {
   const [payout, dates] = await Promise.all([
-    form.status === "published" ? true : payoutDetailsOf(supabase, form.agencyId),
+    admin || form.status === "published" ? true : payoutDetailsOf(supabase, form.agencyId),
     supabase
       .from("departures")
-      .select("departs_at, allocated_seats")
+      .select("departs_at, allocated_seats, adult_price_piasters, child_price_piasters")
       .eq("trip_id", form.id)
       .eq("status", "scheduled")
       .gt("departs_at", new Date().toISOString())
-      .gt("allocated_seats", groupMax)
-      .order("departs_at")
-      .limit(1),
+      .order("departs_at"),
   ]);
   if (dates.error) throw new Error(`stopsPublishing dates failed (${dates.error.code}).`);
   if (!payout) return { ok: false, code: "payout_details_required" };
-  const over = dates.data[0];
-  return over
-    ? {
-        ok: false,
-        code: "group_below_dates",
-        detail: { date: cairoParts(over.departs_at).date, seats: over.allocated_seats },
-      }
+
+  const dateOf = (row: { departs_at: string }) => cairoParts(row.departs_at).date;
+  const over = dates.data.find((row) => row.allocated_seats > (answers.groupMax ?? 0));
+  if (over) {
+    const detail = { date: dateOf(over), seats: over.allocated_seats };
+    return { ok: false, code: "group_below_dates", detail };
+  }
+  // A date's own price wins over the trip's, so a new trip price can turn one upside down.
+  const adult = (answers.price ?? 0) * 100;
+  const child = answers.children === "less" ? (answers.childPrice ?? 0) * 100 : null;
+  const upsideDown = dates.data.find(
+    (row) =>
+      child !== null && (row.child_price_piasters ?? child) > (row.adult_price_piasters ?? adult),
+  );
+  return upsideDown
+    ? { ok: false, code: "date_price_conflict", detail: { date: dateOf(upsideDown) } }
     : null;
 }
 
@@ -243,18 +281,29 @@ export async function requestTripOption(input: unknown): Promise<ActionResult> {
   return ok(undefined);
 }
 
+/** The file the admin looked at, so an answer never lands on another one. */
+const looked = { mediaId: mediaIdSchema, path: z.string().max(200) };
 const reviewSchema = z.discriminatedUnion("decision", [
-  z.strictObject({ mediaId: mediaIdSchema, decision: z.literal("approved") }),
   z.strictObject({
-    mediaId: mediaIdSchema,
+    ...looked,
+    decision: z.literal("approved"),
+    /** What the page said the photo should show (`photoSubject`): it is approved for that plan. */
+    approvedFor: z
+      .array(z.string().regex(/^(place|do|vehicle|stay|destination):[a-z0-9_-]{1,60}$/))
+      .min(1)
+      .max(40),
+  }),
+  z.strictObject({
+    ...looked,
     decision: z.literal("rejected"),
     reason: z.enum(REJECT_REASONS),
   }),
 ]);
 
 /**
- * An admin's answer to one photo or video. An approved photo takes its box over from the one it
- * replaces; when it was the last one missing, the waiting trip goes live.
+ * An admin's answer to one photo or video. A photo is approved for the plan the admin saw beside it.
+ * It takes its box over from the one it replaces; when it was the last one missing, the waiting trip
+ * goes live.
  */
 export async function reviewTripMedia(
   input: unknown,
@@ -270,9 +319,11 @@ export async function reviewTripMedia(
     .update({
       review: answer.decision,
       reject_reason: answer.decision === "rejected" ? answer.reason : null,
+      ...(answer.decision === "approved" ? { approved_for: answer.approvedFor } : {}),
     })
     .eq("id", answer.mediaId)
-    .select("id, trip_id, kind, slot");
+    .eq("storage_path", answer.path)
+    .select("id, trip_id, slot, on_page, trip:trips!inner(status)");
   if (error) return refusal(error, "reviewTripMedia");
   const item = data[0];
   if (!item) return fail("not_found");
@@ -280,22 +331,13 @@ export async function reviewTripMedia(
   let published = false;
   let refused: Omit<PublishRefusal, "ok"> | null = null;
   if (answer.decision === "approved") {
-    if (item.slot && item.slot !== "more") {
-      const { data: replaced, error: replaceError } = await guard.supabase
-        .from("trip_media")
-        .delete()
-        .eq("trip_id", item.trip_id)
-        .eq("slot", item.slot)
-        .eq("review", "approved")
-        .neq("id", item.id)
-        .select("storage_path");
-      if (replaceError) return refusal(replaceError, "reviewTripMedia replace");
-      await removeMediaFiles(
-        guard.supabase,
-        replaced.map((row) => row.storage_path),
-        { tripId: item.trip_id },
-      );
-    }
+    await takeOverBox(guard.supabase, {
+      id: item.id,
+      tripId: item.trip_id,
+      slot: item.slot,
+      onPage: item.on_page,
+      live: item.trip.status === "published",
+    });
     const result = await publishIfReady(guard.supabase, item.trip_id);
     if (result?.ok) published = true;
     else if (result) {

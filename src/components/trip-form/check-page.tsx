@@ -15,22 +15,28 @@ import {
   withoutUnasked,
 } from "@/lib/trips/standard/questions";
 import { formatNumber } from "@/lib/trips/format";
-import { useTripForm } from "./context";
+import { useLabel, useMinutesText, useTripForm } from "./context";
 import { PagePreview } from "./preview";
-import { useMinutesText } from "./stops-field";
 
 /** A clash in words, with its numbers. */
 export function useClashText() {
-  const { w, locale } = useTripForm();
+  const { options, w, locale } = useTripForm();
   const minutesText = useMinutesText();
+  const label = useLabel();
   return (clash: Clash) => {
-    const { minutes, total, day, max, meal } = clash.values ?? {};
+    const { minutes, total, day, max, meal, place, activity, from, until, age } =
+      clash.values ?? {};
     return w(`clashes.${clash.id}`, {
       used: minutes === undefined ? "" : minutesText(minutes),
       total: total === undefined ? "" : minutesText(total),
       day: day === undefined ? "" : formatNumber(day, locale),
       max: max === undefined ? "" : formatNumber(max, locale),
       meal: meal ? w(`lists.meals.${meal}.label`) : "",
+      place: label(options.places.find((item) => item.code === place)),
+      activity: label(options.activities.find((item) => item.code === activity)),
+      from: from ?? "",
+      until: until ?? "",
+      age: age === undefined ? "" : formatNumber(age, locale),
     });
   };
 }

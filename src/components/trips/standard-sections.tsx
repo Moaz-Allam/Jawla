@@ -31,6 +31,7 @@ export function StandardSections({
   const t = useTranslations("trip.standard");
   const tPickup = useTranslations("trip.pickup");
   const before = [
+    ["goodFor", page.goodFor, "check"],
     ["bring", page.bring, "check"],
     ["notAllowed", page.notAllowed, "cross"],
     ["notSuitable", page.notSuitable, "cross"],

@@ -9,7 +9,7 @@ import { formatRating } from "@/lib/reviews/format";
 import type { Rating } from "@/lib/reviews/queries";
 import { ADULT_AGE, audienceList } from "@/lib/trips/audience";
 import { galleryOrder, groupItinerary, inclusionsWith } from "@/lib/trips/content";
-import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
+import { CANCELLATION_RULES, costName, extraCostMessage, priceView } from "@/lib/trips/display";
 import { durationMessage, formatNumber } from "@/lib/trips/format";
 import type { ExtraCost, ItineraryStep } from "@/lib/trips/schemas";
 import type { PhotoBox } from "@/lib/trips/standard/lists";
@@ -231,7 +231,8 @@ export function buildCompareRows(
               message.key === "extraCosts.varies"
                 ? t(`trip.${message.key}`)
                 : t(`trip.${message.key}`, message.values);
-            return [{ text: cost.label, content: true }, { text: amount }];
+            const name = costName(cost, locale);
+            return [{ text: name.children, content: name.lang === "en" }, { text: amount }];
           }),
         };
       }),
@@ -297,7 +298,11 @@ export function buildCompareRows(
     {
       id: "meals",
       label: t("compare.rows.meals"),
-      cells: trips.map((trip) => inclusionText(trip.incl_meals, t)),
+      // Spec 0031: which meals, in words; pages written before that say only "Included".
+      cells: trips.map((trip) => {
+        const written = trip.page?.[locale].meals;
+        return written ? text(written) : inclusionText(trip.incl_meals, t);
+      }),
     },
     {
       id: "accommodation",

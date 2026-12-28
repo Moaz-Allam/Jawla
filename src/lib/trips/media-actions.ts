@@ -26,6 +26,7 @@ import {
   prepareMediaUploadSchema,
   updateMediaCaptionSchema,
 } from "./schemas";
+import { takeOverBox } from "./standard/box";
 import type { PhotoBox } from "./standard/lists";
 import { publishIfReady } from "./standard/publish";
 
@@ -127,14 +128,23 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
       height: media.height,
       slot: media.slot,
     })
-    .select("id, review")
+    .select("id, review, on_page, trip:trips!inner(status)")
     .single();
   if (error) {
     // The database releases only files nothing uses (security review 02a #1).
     await removeMediaFiles(guard.supabase, files, { tripId: media.tripId });
     return refusal(error, "addTripMedia");
   }
-  if (media.slot) await settleBox(guard.supabase, media.tripId, data.id, media.slot, data.review);
+  if (media.slot) {
+    await settleBox(guard.supabase, {
+      id: data.id,
+      tripId: media.tripId,
+      slot: media.slot,
+      approved: data.review === "approved",
+      onPage: data.on_page,
+      live: data.trip.status === "published",
+    });
+  }
 
   revalidateAdmin();
   // SEO and GEO plan §10: photos and videos change the public trip page.
@@ -149,31 +159,34 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
  */
 async function settleBox(
   supabase: SupabaseClient<Database>,
-  tripId: string,
-  mediaId: string,
-  slot: PhotoBox,
-  review: string,
+  photo: {
+    id: string;
+    tripId: string;
+    slot: PhotoBox;
+    approved: boolean;
+    onPage: boolean;
+    live: boolean;
+  },
 ): Promise<void> {
-  if (slot !== "more") {
+  if (photo.slot !== "more") {
     const { data, error } = await supabase
       .from("trip_media")
       .delete()
-      .eq("trip_id", tripId)
-      .eq("slot", slot)
-      .neq("id", mediaId)
-      .in(
-        "review",
-        review === "approved" ? ["pending", "rejected", "approved"] : ["pending", "rejected"],
-      )
+      .eq("trip_id", photo.tripId)
+      .eq("slot", photo.slot)
+      .neq("id", photo.id)
+      .in("review", ["pending", "rejected"])
       .select("storage_path");
     if (error) throw new Error(`Replacing a box photo failed (${error.code ?? "unknown"}).`);
     await removeMediaFiles(
       supabase,
       data.map((row) => row.storage_path),
-      { tripId },
+      { tripId: photo.tripId },
     );
   }
-  if (review === "approved") await publishIfReady(supabase, tripId);
+  if (!photo.approved) return;
+  await takeOverBox(supabase, photo);
+  await publishIfReady(supabase, photo.tripId);
 }
 
 /** Captions are photos only; they are the photo's alt text. */

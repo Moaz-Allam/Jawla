@@ -103,7 +103,7 @@ export type Database = {
             }[]
                            },
 "apply_trip_form":
-{ Args: { "p_answers": Json,"p_fields": Json,"p_page": Json,"p_publish": boolean,"p_trip_id": string,"p_user_id": string }; Returns: Json
+{ Args: { "p_answers": Json,"p_draft_version"?: string,"p_fields": Json,"p_page": Json,"p_publish": boolean,"p_trip_id": string,"p_user_id": string }; Returns: Json
                            },
 "checkout_cancel_hold":
 { Args: { "p_booking_id": string }; Returns: boolean
@@ -873,13 +873,13 @@ isOneToOne: true
                   ]
                 },"trip_drafts": {
                   Row: {
-                    "answers": NonNullable<Json>,"created_at": string,"submitted_at": string | null,"submitted_by": string | null,"trip_id": string,"updated_at": string,"updated_by": string | null
+                    "answers": NonNullable<Json>,"created_at": string,"held_back": Json | null,"submitted_at": string | null,"submitted_by": string | null,"trip_id": string,"updated_at": string,"updated_by": string | null
                   }
                   Insert: {
-                    "answers"?: NonNullable<Json>,"created_at"?: string,"submitted_at"?: string | null,"submitted_by"?: string | null,"trip_id": string,"updated_at"?: string,"updated_by"?: string | null
+                    "answers"?: NonNullable<Json>,"created_at"?: string,"held_back"?: Json | null,"submitted_at"?: string | null,"submitted_by"?: string | null,"trip_id": string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "answers"?: NonNullable<Json>,"created_at"?: string,"submitted_at"?: string | null,"submitted_by"?: string | null,"trip_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                    "answers"?: NonNullable<Json>,"created_at"?: string,"held_back"?: Json | null,"submitted_at"?: string | null,"submitted_by"?: string | null,"trip_id"?: string,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -892,13 +892,13 @@ isOneToOne: true
                   ]
                 },"trip_media": {
                   Row: {
-                    "byte_size": number,"caption": string | null,"created_at": string,"created_by": string | null,"height": number,"id": string,"kind": string,"position": number,"poster_path": string | null,"reject_reason": string | null,"review": string,"reviewed_at": string | null,"reviewed_by": string | null,"slot": string | null,"storage_path": string,"trip_id": string,"width": number
+                    "approved_for": (string)[],"byte_size": number,"caption": string | null,"created_at": string,"created_by": string | null,"height": number,"id": string,"kind": string,"on_page": boolean,"position": number,"poster_path": string | null,"reject_reason": string | null,"review": string,"reviewed_at": string | null,"reviewed_by": string | null,"slot": string | null,"storage_path": string,"trip_id": string,"width": number
                   }
                   Insert: {
-                    "byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height": number,"id"?: string,"kind": string,"position"?: number,"poster_path"?: string | null,"reject_reason"?: string | null,"review"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"slot"?: string | null,"storage_path": string,"trip_id": string,"width": number
+                    "approved_for"?: (string)[],"byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height": number,"id"?: string,"kind": string,"on_page"?: boolean,"position"?: number,"poster_path"?: string | null,"reject_reason"?: string | null,"review"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"slot"?: string | null,"storage_path": string,"trip_id": string,"width": number
                   }
                   Update: {
-                    "byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height"?: number,"id"?: string,"kind"?: string,"position"?: number,"poster_path"?: string | null,"reject_reason"?: string | null,"review"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"slot"?: string | null,"storage_path"?: string,"trip_id"?: string,"width"?: number
+                    "approved_for"?: (string)[],"byte_size"?: number,"caption"?: string | null,"created_at"?: string,"created_by"?: string | null,"height"?: number,"id"?: string,"kind"?: string,"on_page"?: boolean,"position"?: number,"poster_path"?: string | null,"reject_reason"?: string | null,"review"?: string,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"slot"?: string | null,"storage_path"?: string,"trip_id"?: string,"width"?: number
                   }
                   Relationships: [
                     {

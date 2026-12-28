@@ -1193,6 +1193,12 @@ in `project-overview.md` §6).*
   reviews. The unmerged branch `claude/activities-db` (its own spec 0030, migration `20261227150000`)
   overlaps with the activity list here: it must be reworked or dropped, not merged as it is.
 
+- **2026-12-28, spec 0031 review fixes** (branch `fix/standard-trips-review`, migration
+  `standard_trips_review_fixes`, pgTAP 196): fresh security and slice reviews confirmed 11 problems in the merged
+  code; the owner asked for all of them to be fixed in a **draft** PR, not merged. The list is in the spec, "After
+  the reviews". Also from the owner: the drive in hours and minutes (used for every length in the form). Photo
+  approvals in Admin wait until this is merged.
+
 ## Blockers
 
 - ✅ **GitHub Actions** runs again since 2026-11-29: the repository is public (owner), so Actions is free.
@@ -1270,6 +1276,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-28 | **Lengths in the trip form are asked in hours and minutes**, not minutes only | Owner | spec 0031 |
 | 2026-12-28 | **Standard trip form** (spec 0031): agencies answer closed questions, Leal writes the page in both languages; group trips are shown (largest, smallest, refund or another date) with payment and seats unchanged; an admin approves each agency photo before it shows; no unlimited seats on new trips, the largest group caps every date (**supersedes** 2026-12-11 "unlimited seats per trip" and "agencies write their trips' text" for new trips); the freeze is lifted for this spec | Owner | spec 0031 |
 | 2026-12-21 | **A price per date** (spec 0024): an optional override on each date, following the trip price when empty; edits for new bookings only; "From" the lowest open date. **Optional activities and notes** (spec 0025, assistant's reading of the owner's screenshot, open to change): optional itinerary steps priced per person and paid on the day, never online; up to 5 notes; no USD or nationality prices (EGP only) | Owner (0024), Default (0025 details) | `docs/specs/0024-date-prices.md`, `docs/specs/0025-optional-activities-and-notes.md`, migrations `date_prices`, `optional_activities_and_notes` |
 | 2026-12-21 | **Owner feedback round:** Terms and Privacy lose their draft notes; a Cancellation and Refund Policy page built from the Terms' own sections (closes Q22); a meeting point map link (Google Maps addresses only, pasted by the agency; **partly supersedes** 2026-09-26 "maps dropped": still no geocoding, embedded map, or place picker; any Google Maps link, the risk that a place page shows the agency's phone accepted for the pilot); per trip audience and minimum age; Arabic search and suggestions; picker choices kept across a language switch | Owner | progress-tracker, migration `trip_transport_and_audience` |

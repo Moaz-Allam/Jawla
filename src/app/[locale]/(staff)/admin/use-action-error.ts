@@ -25,5 +25,7 @@ export function useRefusalText() {
     message(refusal.code, {
       date: typeof refusal.detail?.date === "string" ? formatLocalDate(refusal.detail.date) : "",
       seats: formatNumber(Number(refusal.detail?.seats ?? 0), locale),
+      min: formatNumber(Number(refusal.detail?.min ?? 0), locale),
+      time: String(refusal.detail?.time ?? ""),
     });
 }

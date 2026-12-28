@@ -1,8 +1,9 @@
 import type { AppLocale } from "@/i18n/routing";
 import { formatEgp, formatNumber, localeTag } from "../format";
-import type { Answers, Stop } from "./answers";
+import type { Answers, Doing, Stop } from "./answers";
 import { ON_THE_ROAD, PHOTO_BOXES, type PhotoBox, type TripOptions } from "./lists";
-import { gearNeeded, hasVehicle, toMinutes, tripMinutes } from "./questions";
+import { gearNeeded, gearPrice } from "./questions";
+import { endsNextDay, hasVehicle, timedStops, toClock, tripHours } from "./times";
 
 // The writer of the standard trip page (spec 0031): answers in, every sentence of the page out, in one
 // language. An unanswered question leaves its line out, so the same function draws the form's preview.
@@ -40,6 +41,8 @@ export type StandardPage = {
   plan: PlanStep[];
   included: string[];
   notIncluded: PaidLine[];
+  /** The meals of the price in a few words, for the comparison; null when it has none. */
+  meals: string | null;
   bring: string[];
   notAllowed: string[];
   goodFor: string[];
@@ -70,18 +73,7 @@ export function compose(
   const egp = (value: number) => formatEgp(value * 100, locale);
   const counted = (key: string, count: number) =>
     t(`text.${key}`, { count, n: formatNumber(count, locale) });
-  const minutesText = (minutes: number) => {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    if (hours === 0) return counted("minutes", rest);
-    if (rest === 0) return counted("hours", hours);
-    return t("text.hoursMinutes", {
-      hours: counted("hours", hours),
-      minutes: counted("minutes", rest),
-    });
-  };
-  const clock = (minutes: number) =>
-    `${String(Math.floor((minutes % 1440) / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  const length = (minutes: number, alone = false) => minutesText(t, locale, minutes, alone);
 
   const placeOf = (code: string | undefined) => {
     const found = options.places.find((item) => item.code === code);
@@ -108,7 +100,6 @@ export function compose(
 
   const overnight = a.length === "overnight";
   const nights = overnight ? (a.nights ?? null) : null;
-  const total = a.length === "day" ? tripMinutes(a) : null;
   const city = a.city ? t(`lists.cities.${a.city}`) : null;
   const destinationRow = options.destinations.find((item) => item.slug === a.destination);
   const destination = destinationRow
@@ -125,16 +116,12 @@ export function compose(
     ? t(`lists.vehicles.${a.vehicle}.${a.ac === "yes" ? "cooled" : "text"}`)
     : null;
 
-  // Overnight stops read in day order, in the order the agency gave inside each day.
-  const stops = (a.stops ?? [])
-    .map((stop, index) => ({ stop, index, place: placeOf(stop.place) }))
-    .filter(
-      (
-        item,
-      ): item is { stop: Stop; index: number; place: NonNullable<ReturnType<typeof placeOf>> } =>
-        Boolean(item.place),
-    )
-    .sort((x, y) => (overnight ? (x.stop.day ?? 1) - (y.stop.day ?? 1) : 0) || x.index - y.index);
+  // The stops in the order they happen, with their clock.
+  const stops = timedStops(a).flatMap((item) => {
+    const place = placeOf(item.stop.place);
+    return place ? [{ ...item, place }] : [];
+  });
+  const dayOf = new Map(stops.map((item) => [item.stop, item.day]));
   const doing = stops.flatMap(({ stop, place }) =>
     stop.doing.flatMap((item) => {
       const activity = activityOf(item.id);
@@ -143,6 +130,16 @@ export function compose(
   );
   const inPrice = doing.filter(({ item }) => item.cost === "included");
   const extra = doing.filter(({ item }) => item.cost === "extra");
+  // A place on two days: a line about one of them says which, so two lines never contradict and a
+  // ticket paid twice is there twice.
+  const onDay = (stop: Stop, label: string, name: boolean) =>
+    name
+      ? t("text.onDay", { place: label, day: formatNumber(dayOf.get(stop) ?? 1, locale) })
+      : label;
+  const others = (stop: Stop) =>
+    stops.map((item) => item.stop).filter((item) => item !== stop && item.place === stop.place);
+  const againOf = (stop: Stop, id: string): Doing[] =>
+    others(stop).flatMap((item) => item.doing.filter((other) => other.id === id));
   const meals = (a.meals ?? []).filter((meal) => meal.cost === "included");
   const mealWord = (id: string) => t(`lists.meals.${id}.word`);
 
@@ -170,7 +167,7 @@ export function compose(
     ) ?? "";
 
   const days = nights === null ? null : nights + 1;
-  const hours = total === null ? null : Math.round(total / 60);
+  const hours = tripHours(a);
   const leadKey =
     days !== null
       ? "leadDays"
@@ -186,8 +183,8 @@ export function compose(
           destination,
           n: formatNumber(days ?? 0, locale),
           days: counted("days", days ?? 1),
-          hours: formatNumber(Math.max(hours ?? 1, 1), locale),
-          duration: counted("hours", Math.max(hours ?? 1, 1)),
+          hours: formatNumber(hours ?? 1, locale),
+          duration: counted("hours", hours ?? 1),
         })
       : null;
   const sees = leads.map(({ place }) => place.see);
@@ -258,9 +255,8 @@ export function compose(
     extras: [],
     ...over,
   });
-  let now = a.start ? toMinutes(a.start) : null;
   const leaves = point ?? (a.join === "hotel" ? "hotel" : null);
-  if (city && now !== null && leaves) {
+  if (city && a.start && leaves) {
     const minutes = drives ? (a.driveMinutes ?? null) : null;
     const key = `${a.join === "hotel" ? "pickup" : "meet"}${minutes === null ? "" : "Drive"}${
       minutes !== null && (local || !destination) ? "Local" : ""
@@ -268,20 +264,17 @@ export function compose(
     plan.push(
       step({
         day: overnight ? 1 : null,
-        time: clock(now),
+        time: a.start,
         title: t("text.leave", { city }),
         text: t(`text.${key}`, {
           point: point ?? "",
           destination: destination ?? "",
-          duration: minutes === null ? "" : minutesText(minutes),
+          duration: minutes === null ? "" : length(minutes),
         }),
       }),
     );
-    now += minutes ?? 0;
   }
-  for (const { stop, place } of stops) {
-    const day = overnight ? (stop.day ?? 1) : 1;
-    if (day > 1) now = null;
+  for (const { stop, place, day, arrive } of stops) {
     const here = inPrice.filter((entry) => entry.stop === stop);
     const actions = here.map((entry) => (ar ? entry.activity.noun : entry.activity.verb));
     if (!overnight) {
@@ -295,8 +288,8 @@ export function compose(
     plan.push(
       step({
         day: overnight ? day : null,
-        time: now === null ? null : clock(now),
-        duration: stop.minutes === undefined ? null : minutesText(stop.minutes),
+        time: arrive === null ? null : toClock(arrive),
+        duration: stop.minutes === undefined ? null : length(stop.minutes, true),
         title: place.label,
         text:
           actions.length > 0
@@ -321,15 +314,15 @@ export function compose(
           })),
       }),
     );
-    if (now !== null) now += stop.minutes ?? 0;
   }
   if (city && a.end && a.join) {
+    const back = a.join === "hotel" ? "backHotel" : "backMeeting";
     plan.push(
       step({
         day: days,
         time: a.end,
         title: t("text.back", { city }),
-        text: t(`text.${a.join === "hotel" ? "backHotel" : "backMeeting"}`),
+        text: t(`text.${back}${endsNextDay(a) ? "NextDay" : ""}`),
       }),
     );
   }
@@ -349,16 +342,27 @@ export function compose(
       : null;
   if (transport) included.push(transport);
   if (a.vehicle === "none" && point) out(t("text.transportOut", { point }));
-  const ticketPlaces = stops.filter(({ stop }) => stop.ticket === "included");
-  if (ticketPlaces.length > 0) {
-    included.push(
-      t("text.tickets", {
-        places: join([...new Set(ticketPlaces.map(({ place }) => place.label))]),
-      }),
+  if (a.vehicle === "none" && stops.some(({ stop, first }) => !first && (stop.travel ?? 0) > 0)) {
+    out(t("text.betweenOut"));
+  }
+  const ticketPlaces = stops
+    .filter(({ stop }) => stop.ticket === "included")
+    .map(({ stop, place }) =>
+      onDay(
+        stop,
+        place.label,
+        others(stop).some((other) => other.ticket !== "included"),
+      ),
     );
+  if (ticketPlaces.length > 0) {
+    included.push(t("text.tickets", { places: join([...new Set(ticketPlaces)]) }));
   }
   for (const { stop, place } of stops) {
-    if (stop.ticket === "extra") out(t("text.ticketOut", { place: place.label }), stop.ticketEgp);
+    if (stop.ticket !== "extra") continue;
+    out(
+      t("text.ticketOut", { place: onDay(stop, place.label, others(stop).length > 0) }),
+      stop.ticketEgp,
+    );
   }
   if (languageNames.length > 0) included.push(t("text.guide", { languages: join(languageNames) }));
   if (overnight && nights !== null && a.stay) {
@@ -385,12 +389,17 @@ export function compose(
   const short = included.length + inPrice.filter((e) => e.activity.code !== PHOTO_STOP).length < 4;
   for (const entry of inPrice) {
     if (entry.activity.code === PHOTO_STOP && !short) continue;
-    const values = { noun: upper(entry.activity.noun), place: entry.place.label };
-    included.push(
+    const paidElsewhere = againOf(entry.stop, entry.item.id).some((x) => x.cost === "extra");
+    const values = {
+      noun: upper(entry.activity.noun),
+      place: onDay(entry.stop, entry.place.label, paidElsewhere),
+    };
+    const line =
       entry.activity.gear && a.gear === "included"
         ? t("text.doingGear", { ...values, gear: entry.activity.gear })
-        : t("text.doing", values),
-    );
+        : t("text.doing", values);
+    // The same thing at the same place on another day is said once.
+    if (!included.includes(line)) included.push(line);
   }
   if (a.photography === "yes") included.push(t("text.photographer"));
 
@@ -402,12 +411,15 @@ export function compose(
   if (a.gear === "extra") {
     for (const activity of gearNeeded(a, options)) {
       const gear = (ar ? activity.gearAr : activity.gear) ?? "";
-      out(upper(t("text.gearOut", { gear })), a.gearEgp);
+      out(upper(t("text.gearOut", { gear })), gearPrice(a, activity.code));
     }
   }
   for (const entry of extra) {
     out(
-      t("text.extraOut", { noun: upper(entry.activity.noun), place: entry.place.label }),
+      t("text.extraOut", {
+        noun: upper(entry.activity.noun),
+        place: onDay(entry.stop, entry.place.label, againOf(entry.stop, entry.item.id).length > 0),
+      }),
       entry.item.egp,
     );
   }
@@ -434,6 +446,7 @@ export function compose(
     plan,
     included,
     notIncluded,
+    meals: mainMeals.length > 0 ? upper(join(mainMeals)) : null,
     bring: (a.bring ?? []).map((id) => t(`lists.bring.${id}.text`)),
     notAllowed: (a.notAllowed ?? [])
       .filter((id) => id !== "nothing")
@@ -454,6 +467,23 @@ export function compose(
       PHOTO_BOXES.map((box) => [box, t(`photoAlt.${box}`, { main })]),
     ) as Record<PhotoBox, string>,
   };
+}
+
+/**
+ * "2 hours 30 minutes". `alone`: on its own, not after "about" or "for" (Arabic writes "two hours"
+ * differently there).
+ */
+export function minutesText(t: Words, locale: AppLocale, minutes: number, alone = false): string {
+  const counted = (key: "hours" | "minutes", count: number) =>
+    t(`text.${key}${alone ? "Alone" : ""}`, { count, n: formatNumber(count, locale) });
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return counted("minutes", rest);
+  if (rest === 0) return counted("hours", hours);
+  return t("text.hoursMinutes", {
+    hours: counted("hours", hours),
+    minutes: counted("minutes", rest),
+  });
 }
 
 /** The first text that fits, from the fullest to the shortest. */

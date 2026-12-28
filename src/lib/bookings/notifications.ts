@@ -43,7 +43,7 @@ const COLUMNS = `id, reference, status, locale, adults, children, total_piasters
   mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
   cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
   refund_email_sent_at, cancellation_email_sent_at,
-  trip:trips(title, status, pickup_area, pickup_instructions, itinerary, page),
+  trip:trips(title, status, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name, disabled_at),
   refunds(amount_piasters, currency, created_at, reason)`;
 
@@ -187,7 +187,7 @@ export async function sendBookingEmails(
             ? (row.trip.itinerary as unknown as ItineraryStep[])
             : [],
         bring: page?.bring ?? [],
-        mandatoryFees: fees(row.mandatory_fees),
+        mandatoryFees: fees(row.mandatory_fees, row.trip.extra_costs),
         freeCancellationHours: row.free_cancellation_hours,
         bookingUrl,
         supportUrl: support,

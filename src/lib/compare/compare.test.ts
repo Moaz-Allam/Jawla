@@ -380,6 +380,49 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
     ]);
   });
 
+  it("names a standard trip's meals, and its costs in the page's language (spec 0031)", () => {
+    const page = {
+      from: null,
+      transport: null,
+      returns: null,
+      plan: [],
+      included: [],
+      notIncluded: [],
+    };
+    const standard = trip({
+      incl_meals: "included",
+      page: {
+        en: { ...page, meals: "Breakfast and dinner" },
+        ar: { ...page, meals: "الفطار والعشاء" },
+      } as unknown as CompareTrip["page"],
+      extra_costs: [
+        {
+          label: "Entry ticket for Blue Hole",
+          label_ar: "تذكرة دخول البلو هول",
+          amount_piasters: 10000,
+          mandatory: true,
+          per: "person",
+        },
+      ],
+    });
+    // Written before the page kept its meals.
+    const older = trip({
+      incl_meals: "included",
+      page: { en: page, ar: page } as unknown as CompareTrip["page"],
+    });
+    const none = [
+      { failed: false, rows: [] },
+      { failed: false, rows: [] },
+    ];
+    const ar = buildCompareRows([standard, older], none, "ar", t);
+    expect(lines(row(ar, "meals").cells[0])).toEqual(["الفطار والعشاء"]);
+    expect(lines(row(ar, "fees").cells[0])[0]).toBe("تذكرة دخول البلو هول");
+    const en = buildCompareRows([standard, older], none, "en", t);
+    expect(lines(row(en, "meals").cells[0])).toEqual(["Breakfast and dinner"]);
+    expect(lines(row(en, "meals").cells[1])).toEqual(lines(row(ar, "meals").cells[1]));
+    expect(lines(row(en, "fees").cells[0])[0]).toBe("Entry ticket for Blue Hole");
+  });
+
   it("says Not stated, None, and the missing price when empty", () => {
     const rows = buildCompareRows(
       [

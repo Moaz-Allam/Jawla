@@ -64,6 +64,10 @@ returns jsonb language sql as $$
   select api.apply_trip_form(('00000000-0000-4000-8000-0000000195' || p_user)::uuid,
     ('c0000000-0000-4000-8000-00000000' || p_trip)::uuid, p_answers, '{"en": {"title": "x"}, "ar": {"title": "x"}}', p_fields, p_publish)
 $$;
+-- That many days from now, at the form's time.
+create function pg_temp.day(p_days integer) returns timestamptz language sql as $$
+  select ((now() at time zone 'Africa/Cairo')::date + p_days + time '08:00') at time zone 'Africa/Cairo'
+$$;
 
 -- An old trip, live before the form existed, with one plain photo and a 40 seat date.
 insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,
@@ -95,7 +99,7 @@ select table_privs_are('public', 'trip_drafts', 'anon', array[]::text[], 'visito
 select table_privs_are('public', 'trip_option_requests', 'anon', array[]::text[], 'visitors cannot read requests');
 select ok(not has_column_privilege('anon', 'public.trips', 'answers', 'select'), 'visitors cannot read raw answers');
 select ok(has_column_privilege('anon', 'public.trips', 'page', 'select'), 'visitors read the finished page');
-select ok(not has_function_privilege('authenticated', 'api.apply_trip_form(uuid, uuid, jsonb, jsonb, jsonb, boolean)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'api.apply_trip_form(uuid, uuid, jsonb, jsonb, jsonb, boolean, timestamptz)', 'execute'),
   'only the server puts answers on a trip');
 
 -- ---------------------------------------------------------------- an agency writes no page text
@@ -137,7 +141,7 @@ select throws_ok(
 );
 select throws_ok(
   $$ insert into public.departures (trip_id, departs_at, allocated_seats)
-     values ('c0000000-0000-4000-8000-000000001952', now() + interval '10 days', 10) $$,
+     values ('c0000000-0000-4000-8000-000000001952', pg_temp.day(10), 10) $$,
   'P0001', 'trip_form_required', 'dates come after the form, which says how large a group is'
 );
 
@@ -193,6 +197,7 @@ select throws_ok(
   $$ update public.trip_media set caption = 'Visit our site' where trip_id = 'c0000000-0000-4000-8000-000000001951' $$,
   'P0001', 'forbidden_column', 'nor write a caption, on an old trip either'
 );
+update public.trip_drafts set answers = pg_temp.answers() where trip_id = 'c0000000-0000-4000-8000-000000001952';
 reset role;
 
 -- ---------------------------------------------------------------- publishing
@@ -324,12 +329,12 @@ set local role authenticated;
 -- ---------------------------------------------------------------- the largest group caps a date
 select throws_ok(
   $$ insert into public.departures (trip_id, departs_at, allocated_seats)
-     values ('c0000000-0000-4000-8000-000000001952', now() + interval '10 days', 13) $$,
+     values ('c0000000-0000-4000-8000-000000001952', pg_temp.day(10), 13) $$,
   'P0001', 'seats_above_group', 'a date never offers more seats than the largest group'
 );
 select lives_ok(
   $$ insert into public.departures (id, trip_id, departs_at, allocated_seats)
-     values ('d0000000-0000-4000-8000-000000001951', 'c0000000-0000-4000-8000-000000001952', now() + interval '10 days', 12) $$,
+     values ('d0000000-0000-4000-8000-000000001951', 'c0000000-0000-4000-8000-000000001952', pg_temp.day(10), 12) $$,
   'up to the largest group is fine'
 );
 select throws_ok(

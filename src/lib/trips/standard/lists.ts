@@ -122,6 +122,8 @@ export const LIMITS = {
   childMaxAge: { min: 1, max: 17 },
   driveMinutes: { min: 5, max: 900 },
   stopMinutes: { min: 10, max: 900 },
+  /** From the stop before. 0: it is right there. */
+  travelMinutes: { min: 0, max: 600 },
   egp: { min: 1, max: 1_000_000 },
   stops: 12,
   doing: 8,

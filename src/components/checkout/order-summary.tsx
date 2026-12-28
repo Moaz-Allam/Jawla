@@ -3,6 +3,7 @@ import { CalendarIcon, ChevronDownIcon, ClockIcon } from "@/components/ui/icons"
 import type { AppLocale } from "@/i18n/routing";
 import type { CheckoutBooking } from "@/lib/bookings/queries";
 import { formatDepartureDateTime } from "@/lib/departures/time";
+import { costName } from "@/lib/trips/display";
 import { formatEgp, formatNumber } from "@/lib/trips/format";
 
 // The checkout order summary (spec 0004 AC-14): trip, agency, date and time in Egypt time, travelers
@@ -80,9 +81,7 @@ async function SummaryBody({ booking, locale }: Props) {
           <ul className="flex flex-col gap-1.5 text-small">
             {booking.mandatoryFees.map((fee) => (
               <li key={fee.label} className="flex items-baseline justify-between gap-4">
-                <span className="text-ink" lang="en" dir="auto">
-                  {fee.label}
-                </span>
+                <span className="text-ink" {...costName(fee, locale)} />
                 <span className="shrink-0 text-ink">
                   {tc(fee.per === "person" ? "perPerson" : "perBooking", {
                     amount: formatEgp(fee.amountPiasters, locale),

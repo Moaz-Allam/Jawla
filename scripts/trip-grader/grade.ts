@@ -19,7 +19,8 @@ export type GradedPage = Omit<StandardPage, "photos"> & {
   overnight: boolean;
   hours: number | null;
   startsAndEnds: boolean;
-  usedMinutes: number;
+  /** Each day: minutes the plan takes, and minutes the day has. */
+  days: { used: number; available: number }[];
   minStops: number;
   groupMax: number | null;
   mapUrl: string | null;
@@ -216,13 +217,12 @@ export const CHECKS: readonly Check[] = [
     "adds_up",
     "The plan",
     2,
-    "Stops and driving fit inside the trip",
+    "Stops, the way between them, and driving fit inside each day",
     "Leal rule 2",
     (p) =>
-      p.overnight ||
-      (p.usedMinutes > 0 &&
-        p.usedMinutes <= (p.hours ?? 0) * 60 &&
-        some(stopsOf(p), (s) => Boolean(s.duration))),
+      some(p.days, (day) => day.used <= day.available) &&
+      p.days.some((day) => day.used > 0) &&
+      some(stopsOf(p), (s) => Boolean(s.duration)),
     "Check the times",
   ),
 
