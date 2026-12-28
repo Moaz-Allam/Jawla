@@ -1186,12 +1186,12 @@ in `project-overview.md` §6).*
 - **2026-12-28, spec 0031 (one standard trip listing)**: owner asked for complete, uniform trip pages (what to
   bring, sentences instead of words, real trip photos, group trips, a form of follow up questions, a grader),
   then chose all four recommended options and lifted the `main` freeze for it. Built on
-  `feat/standard-trips` (migration `20261228100000_standard_trips`, pgTAP 195, `e2e/trip-form.spec.ts`), **not
-  merged**. Checked in a real browser at 390px and 1280px, English and Arabic, from an empty form to a paid test
+  `feat/standard-trips` (migration `20261228100000_standard_trips`, pgTAP 195, `e2e/trip-form.spec.ts`), merged
+  in PR #80 the same day once CI was green (owner: "after green merge"); the migration went live with it. Checked in a real browser at 390px and 1280px, English and Arabic, from an empty form to a paid test
   booking; 11 problems found and fixed on the way. Checks: unit, pgTAP, lint, RTL, types, format, and the build
-  pass locally; e2e has only been written (it runs on GitHub Actions). Not done: fresh slice and security
+  pass locally, and e2e on GitHub Actions (public for the run only). Not done: fresh slice and security
   reviews. The unmerged branch `claude/activities-db` (its own spec 0030, migration `20261227150000`)
-  overlaps with the activity list here: decide which one stays before merging either.
+  overlaps with the activity list here: it must be reworked or dropped, not merged as it is.
 
 ## Blockers
 

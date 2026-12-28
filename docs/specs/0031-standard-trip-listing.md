@@ -1,8 +1,8 @@
 # 0031. One standard trip listing
 
 **Date**: 2026-12-28
-**Status**: In Progress (owner 2026-12-28: "Go with all four", the recommended answers below, and the `main`
-freeze lifted for this spec; built on branch `feat/standard-trips`, not merged)
+**Status**: Accepted (owner 2026-12-28: "Go with all four", the recommended answers below, and the `main`
+freeze lifted for this spec; PR #80)
 **Research**: [2026-12-28-trip-page-competitors.md](../research/2026-12-28-trip-page-competitors.md)
 **Grader**: `scripts/trip-grader/` (`npx vitest run scripts/trip-grader`)
 **Migration**: `20261228100000_standard_trips.sql`, tests `195_standard_trips.test.sql`
