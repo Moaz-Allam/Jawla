@@ -1199,8 +1199,11 @@ in `project-overview.md` §6).*
   owner: the drive in hours and minutes (used for every length in the form). Merged in PR #81 the same day (owner:
   "merge it after green and deploy"), after unit, pgTAP, the build, and e2e passed on GitHub Actions (public for the
   run only). Checked after it: the migration on the cloud project, the new Hostinger build, the public pages in both
-  languages, and no new Sentry errors. Open: the reviews' smaller findings have no item by item tally, and somebody
-  who knows the places should read the texts in Admin → Trip lists once.
+  languages, and no new Sentry errors. The 23 smaller findings were then checked one by one: each has its fix in the
+  live code. An old trip moved to the form (flyers, photos, admin approval, dates) was walked through locally the
+  same day and works. Open: somebody who knows the places should read the texts in Admin → Trip lists once.
+- **2026-12-28, new app icon** (owner's file, "from now on"): the coral replaces the two arcs in the browser tab,
+  the home screen icon, the structured data logo, and the share image (`context/ui-tokens.md` → Logo).
 
 ## Blockers
 
