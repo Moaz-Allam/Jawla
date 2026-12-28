@@ -1,6 +1,6 @@
 // The Leal wordmark (owner's file, 2026-10-12), traced to a vector so it stays sharp at any size.
-// Masters and the source files: docs/design/brand/. The browser tab and home screen icons are the
-// metadata files src/app/icon.svg, favicon.ico, and apple-icon.png.
+// Masters and the source files: docs/design/brand/. The browser tab and home screen icons show the
+// coral mark (coral.ts): src/app/icon.svg, favicon.ico, and apple-icon.png.
 
 /** The wordmark's path in a 243 by 71.67 box; also drawn by the share image (src/app/share-image.png). */
 export const WORDMARK_VIEWBOX = { width: 243, height: 71.67 } as const;

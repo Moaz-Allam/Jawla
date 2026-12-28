@@ -88,10 +88,11 @@ from one config module (`src/config/brand.ts`), never hardcoded in components.
   `h-5` admin bar, `h-4` beside small text, `h-8` to `h-10` on standalone pages. Never stretch, recolour
   beyond those two tokens, or mirror it in Arabic. In running text (titles, emails, sentences) the name stays
   text from `brand.ts`.
-- App icon: the navy mark on a `#e0e2de` rounded tile, rebuilt as geometry. Next metadata files
-  `src/app/icon.svg` (tabs), `favicon.ico` (16, 32, 48), `apple-icon.png` (180, square; iOS rounds it).
-- Logo navy is `#113b5c`, a hair darker than `primary` `#163b5c`; the static icons keep `#113b5c`, the
-  inline wordmark follows `primary`.
+- App icon (owner, 2026-12-28; replaces the two arcs): the coral, `#f7f7f2` on a `primary` `#163b5c` tile, traced
+  from the owner's file. Next metadata files `src/app/icon.svg` (tabs), `favicon.ico` (16, 32, 48),
+  `apple-icon.png` (180, square; iOS rounds it). The ® of the owner's file is left out: it is a speck at these
+  sizes. The path is in `src/components/brand/coral.ts`; the share image (`/share-image.png`, pages without a
+  photo) draws it above the wordmark on the same navy. The wordmark did not change.
 
 ## Public surface (spec 0013, owner 2026-11-30)
 

@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { CORAL, CORAL_VIEWBOX } from "@/components/brand/coral";
 import { WORDMARK, WORDMARK_VIEWBOX } from "@/components/brand/logo";
 import { brand } from "@/config/brand";
 import { SHARE_IMAGE } from "@/lib/seo/share-image";
@@ -12,19 +13,22 @@ import messages from "../../../messages/en.json";
 export const dynamic = "force-static";
 
 // Public surface tokens (context/ui-tokens.md → Public surface): the renderer takes plain colours,
-// not the CSS variables. Ink background with white text, as the public footer. Everything is centred:
-// small previews (WhatsApp) crop a centred square.
-const INK = "#1A1A17";
+// not the CSS variables. The app icon's navy with its coral on top (owner, 2026-12-28), so a shared
+// link and the browser tab show the same mark. Everything is centred: small previews (WhatsApp) crop
+// a centred square.
+const NAVY = "#163B5C";
+const CORAL_WHITE = "#F7F7F2";
 const WHITE = "#FFFFFF";
-const INK_FAINT = "#B4B4B4";
-const TILES = ["#FFF6C7", "#FFDFCD", "#FEDBE5", "#D2E6F6"] as const;
+const FAINT = "#C5D0DA";
 
-const WORDMARK_HEIGHT = 150;
+const CORAL_HEIGHT = 270;
+const WORDMARK_HEIGHT = 72;
 
 export function GET() {
   const wordmarkWidth = Math.round(
     (WORDMARK_HEIGHT * WORDMARK_VIEWBOX.width) / WORDMARK_VIEWBOX.height,
   );
+  const coralWidth = Math.round((CORAL_HEIGHT * CORAL_VIEWBOX.width) / CORAL_VIEWBOX.height);
   return new ImageResponse(
     <div
       style={{
@@ -34,20 +38,20 @@ export function GET() {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "72px 88px",
-        backgroundColor: INK,
+        padding: "48px 88px 44px",
+        backgroundColor: NAVY,
         color: WHITE,
       }}
     >
-      <div style={{ display: "flex", gap: 14 }}>
-        {TILES.map((colour) => (
-          <div
-            key={colour}
-            style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colour }}
-          />
-        ))}
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 40 }}>
+      <svg
+        width={coralWidth}
+        height={CORAL_HEIGHT}
+        viewBox={`0 0 ${CORAL_VIEWBOX.width} ${CORAL_VIEWBOX.height}`}
+        fill={CORAL_WHITE}
+      >
+        <path d={CORAL} />
+      </svg>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
         <svg
           width={wordmarkWidth}
           height={WORDMARK_HEIGHT}
@@ -59,8 +63,8 @@ export function GET() {
         <div
           style={{
             display: "flex",
-            maxWidth: 760,
-            fontSize: 48,
+            maxWidth: 580,
+            fontSize: 36,
             lineHeight: 1.2,
             textAlign: "center",
           }}
@@ -68,7 +72,7 @@ export function GET() {
           {messages.home.tagline}
         </div>
       </div>
-      <div style={{ display: "flex", fontSize: 30, color: INK_FAINT }}>{brand.domain}</div>
+      <div style={{ display: "flex", fontSize: 26, color: FAINT }}>{brand.domain}</div>
     </div>,
     { width: SHARE_IMAGE.width, height: SHARE_IMAGE.height },
   );

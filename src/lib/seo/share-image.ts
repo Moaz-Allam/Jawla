@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 // Spec 0018 follow up (Ahrefs audit, 2026-12-07): a page with no photo of its own still shares a
-// picture. The image is drawn at build time by src/app/share-image.png/route.tsx (the Leal wordmark,
-// no Arabic text: the image renderer cannot shape it). Paths are relative; the locale layout's
+// picture. The image is drawn at build time by src/app/share-image.png/route.tsx (the coral mark
+// and the Leal wordmark, no Arabic text: the image renderer cannot shape it). Paths are relative; the locale layout's
 // `metadataBase` makes them absolute.
 
 export const SHARE_IMAGE = { path: "/share-image.png", width: 1200, height: 630 } as const;
