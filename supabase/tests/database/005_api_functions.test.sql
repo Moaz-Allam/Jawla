@@ -38,7 +38,7 @@ select is(
     'apply_fx_rates(p_rates jsonb, p_source_updated_at timestamp with time zone, p_source_next_update_at timestamp with time zone): service_role',
     'apply_payment_result(p_provider text, p_session_id text, p_payment_id uuid, p_paid boolean, p_failed_reason text, p_amount_piasters integer, p_currency text, p_payment_intent_id text, p_event_id text, p_event_type text, p_livemode boolean): service_role',
     'apply_refund_result(p_provider text, p_provider_refund_id text, p_payment_intent_id text, p_succeeded boolean, p_event_id text, p_event_type text, p_livemode boolean): service_role',
-    'apply_trip_form(p_user_id uuid, p_trip_id uuid, p_answers jsonb, p_page jsonb, p_fields jsonb, p_publish boolean): service_role',
+    'apply_trip_form(p_user_id uuid, p_trip_id uuid, p_answers jsonb, p_page jsonb, p_fields jsonb, p_publish boolean, p_draft_version timestamp with time zone): service_role',
     'checkout_cancel_hold(p_booking_id uuid): service_role',
     'checkout_claim_lookup(p_payment_id uuid, p_min_interval_seconds integer): service_role',
     'checkout_create_hold(p_departure_id uuid, p_adults integer, p_children integer, p_client_hash text, p_locale text, p_hold_minutes integer, p_cutoff_hours integer, p_max_travelers integer, p_max_active_holds integer, p_commission_bps integer, p_free_cancellation_hours integer, p_analytics_id text): service_role',

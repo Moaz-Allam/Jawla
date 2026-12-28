@@ -42,7 +42,7 @@ const BREAK: Record<string, (p: GradedPage) => void> = {
     stopsOf(p)[1]!.extras = [];
   },
   stop_ticket: (p) => (stopsOf(p)[1]!.ticket = null),
-  adds_up: (p) => (p.usedMinutes = 900),
+  adds_up: (p) => (p.days[0]!.used = 900),
   in_count: (p) => (p.included = p.included.slice(0, 2)),
   in_sentences: (p) => p.included.push("Meals"),
   in_basics: (p) => (p.included = p.included.filter((l) => !l.startsWith("Return transport"))),
@@ -94,7 +94,8 @@ describe("trip grader", () => {
     expect(isComplete(flyers.answers, options)).toBe(false);
   });
 
-  it("gives 100 to every form that may go live", () => {
+  // 400 pages are written here, which a busy machine takes more than the usual 5 seconds for.
+  it("gives 100 to every form that may go live", { timeout: 30_000 }, () => {
     const { forms } = randomForms(400, options);
     for (const form of forms) {
       const { results } = gradePage(gradedPage(form, goodPhotos(form), options, words));

@@ -25,6 +25,7 @@ import {
 } from "@/lib/trips/standard/lists";
 import {
   askedQuestions,
+  gearNeeded,
   isComplete,
   photoBoxes,
   QUESTIONS,
@@ -99,8 +100,11 @@ function answer(question: Question, a: Answers, r: Random, options: TripOptions)
       return r.pick([0, 0, 6, 8, 12, 18]);
     case "driveMinutes":
       return r.int(1, 30) * 10;
-    case "gearEgp":
-      return r.int(20, 400);
+    case "gearPrices":
+      return gearNeeded(a, options).map((activity) => ({
+        id: activity.code,
+        egp: r.int(20, 400),
+      }));
     case "price":
       return r.int(200, 9000);
     case "childPrice":
@@ -114,12 +118,16 @@ function answer(question: Question, a: Answers, r: Random, options: TripOptions)
         6,
       );
       const days = a.length === "overnight" ? (a.nights ?? 1) + 1 : 1;
+      // Now and then an overnight trip goes back to its first place on another day.
+      if (days > 1 && places.length % days !== 0 && r.next() < 0.4) places.push(places[0]!);
       return places.map((place, index): Stop => {
         const ticket = r.pick(["included", "free", "extra"] as const);
         return {
           place: place.code,
           ...(index === 0 ? { main: true } : {}),
           minutes: r.int(2, 14) * 15,
+          // The stops go round the days in turn, so the first ones start a day.
+          ...(index >= days ? { travel: r.int(0, 6) * 10 } : {}),
           ...(a.length === "overnight" ? { day: (index % days) + 1 } : {}),
           ticket,
           ...(ticket === "extra" ? { ticketEgp: r.int(20, 900) } : {}),

@@ -1,8 +1,9 @@
 import { slugify } from "@/lib/admin/schemas";
-import type { Answers } from "./answers";
-import type { StandardPage } from "./compose";
+import type { Answers, Stop } from "./answers";
+import type { StandardPage, Words } from "./compose";
 import type { TripOptions } from "./lists";
-import { gearNeeded, hasVehicle, tripMinutes } from "./questions";
+import { gearNeeded, gearPrice } from "./questions";
+import { hasVehicle, plannedStops, tripHours } from "./times";
 
 // The trip's older columns, filled from the form (spec 0031): cards, search, comparison, checkout,
 // emails, and structured data keep reading them. `api.apply_trip_form` accepts only these keys.
@@ -17,13 +18,12 @@ export function deriveFields(
   answers: Answers,
   options: TripOptions,
   pages: { en: StandardPage; ar: StandardPage },
+  words: { en: Words; ar: Words },
 ) {
   const a = answers;
   const { en, ar } = pages;
   const overnight = a.length === "overnight";
-  const total = overnight ? null : tripMinutes(a);
-  const stops = a.stops ?? [];
-  const place = (code: string) => options.places.find((item) => item.code === code)?.label ?? code;
+  const stops = plannedStops(a).map((item) => item.stop);
   const activity = (code: string) => options.activities.find((item) => item.code === code);
   const point = options.meetingPoints.find((item) => item.code === a.meetingPoint);
   const gear = gearNeeded(a, options);
@@ -38,13 +38,28 @@ export function deriveFields(
       ? "included"
       : null;
   const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-  const cost = (label: string, egp: number | undefined, mandatory: boolean) => ({
-    label: clip(label, 100),
+  /** One cost, named in both languages: `of` gives the values of `key` in one of them. */
+  const cost = (
+    key: string,
+    of: (locale: "en" | "ar", t: Words) => Record<string, string>,
+    egp: number | undefined,
+    mandatory: boolean,
+  ) => ({
+    label: clip(upper(words.en(key, of("en", words.en))), 100),
+    label_ar: clip(words.ar(key, of("ar", words.ar)), 100),
     ...(egp === undefined ? {} : { amount_piasters: piasters(egp) }),
     // A ticket the plan needs is a cost nobody can skip, so every price shows it up front (rule 2).
     mandatory: mandatory && egp !== undefined,
     per: "person" as const,
   });
+  /** The place, and its day when the trip goes there on more than one. */
+  const placeName = (stop: Stop, locale: "en" | "ar", t: Words) => {
+    const row = options.places.find((item) => item.code === stop.place);
+    const label = (locale === "ar" ? row?.labelAr : row?.label) ?? stop.place;
+    return stops.some((other) => other !== stop && other.place === stop.place)
+      ? t("text.onDay", { place: label, day: String(stop.day ?? 1) })
+      : label;
+  };
 
   const describe = (page: StandardPage) =>
     clip(
@@ -70,12 +85,13 @@ export function deriveFields(
     price_per_person_piasters: a.price === undefined ? null : piasters(a.price),
     child_price_per_person_piasters: childPays ? piasters(a.childPrice!) : null,
     child_max_age: childPays ? (a.childMaxAge ?? null) : null,
-    duration_hours: total === null ? null : Math.max(0.5, Math.round(total / 30) / 2),
+    duration_hours: tripHours(a),
     duration_days: overnight ? (a.nights ?? 0) + 1 : null,
     duration_nights: overnight ? (a.nights ?? null) : null,
     incl_transport: (hasVehicle(a) ? "included" : "not_included") as Included,
     incl_guide: ((a.languages ?? []).length > 0 ? "included" : null) as Included,
-    incl_meals: (a.meals?.some((meal) => meal.cost === "included")
+    // A snack is not a meal: the page lists it, the search and the comparison do not count it.
+    incl_meals: (a.meals?.some((meal) => meal.cost === "included" && meal.id !== "snack")
       ? "included"
       : "not_included") as Included,
     incl_accommodation: (overnight ? "included" : null) as Included,
@@ -94,16 +110,36 @@ export function deriveFields(
     extra_costs: [
       ...stops
         .filter((stop) => stop.ticket === "extra")
-        .map((stop) => cost(`Entry ticket for ${place(stop.place)}`, stop.ticketEgp, true)),
+        .map((stop) =>
+          cost(
+            "text.ticketFor",
+            (locale, t) => ({ place: placeName(stop, locale, t) }),
+            stop.ticketEgp,
+            true,
+          ),
+        ),
       ...(a.gear === "extra"
-        ? gear.map((item) => cost(upper(`${item.gear}, rented on the day`), a.gearEgp, false))
+        ? gear.map((item) =>
+            cost(
+              "text.gearOut",
+              (locale) => ({ gear: (locale === "ar" ? item.gearAr : item.gear) ?? "" }),
+              gearPrice(a, item.code),
+              false,
+            ),
+          )
         : []),
       ...stops.flatMap((stop) =>
         stop.doing
           .filter((item) => item.cost === "extra")
           .map((item) =>
             cost(
-              upper(`${activity(item.id)?.noun ?? item.id} at ${place(stop.place)}`),
+              "text.doing",
+              (locale, t) => ({
+                noun:
+                  (locale === "ar" ? activity(item.id)?.nounAr : activity(item.id)?.noun) ??
+                  item.id,
+                place: placeName(stop, locale, t),
+              }),
               item.egp,
               false,
             ),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isMapUrl } from "../audience";
 import { BRING, CITIES } from "./lists";
 
 // What an admin may write into the lists (spec 0031). These words end up inside sentences on every
@@ -30,9 +31,6 @@ export const OPTION_TEXT = {
 
 const id = z.uuid("not_found").nullable();
 const names = { id, label: line(OPTION_TEXT.label), labelAr: line(OPTION_TEXT.label) };
-
-/** The same addresses the database accepts. */
-const MAP_URL = /^https:\/\/((www\.)?google\.com\/maps|maps\.app\.goo\.gl\/|goo\.gl\/maps)[^\s]*$/;
 
 /** A pair is written in both languages or in neither. */
 const paired = (a: string | undefined, b: string | undefined) =>
@@ -70,7 +68,7 @@ export const optionSchema = z
       ...names,
       kind: z.literal("meeting_point"),
       city: z.enum(CITIES, "invalid_option_text"),
-      mapUrl: z.string().trim().max(500, "invalid_map_url").regex(MAP_URL, "invalid_map_url"),
+      mapUrl: z.string().trim().refine(isMapUrl, "invalid_map_url"),
     }),
   ])
   .superRefine((value, context) => {

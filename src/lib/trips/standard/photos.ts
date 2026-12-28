@@ -1,9 +1,11 @@
 import type { Answers } from "./answers";
 import { PHOTO_RULES, type PhotoBox, type RejectReason } from "./lists";
 import { photoBoxes } from "./questions";
+import { hasVehicle } from "./times";
 
 // What a trip's photos still lack (spec 0031). The form and the server ask the same function; the
-// database has the last word (`private.trip_photos_missing`).
+// database has the last word (`private.trip_photos_missing`). A photo is approved for a plan, not for
+// ever: it fills its box only while the plan still has everything it was checked against.
 
 export type FormMedia = {
   id: string;
@@ -15,10 +17,60 @@ export type FormMedia = {
   posterPath: string | null;
   width: number;
   height: number;
+  /** What an admin checked it against, such as `place:blue_hole` (`trip_media.approved_for`). */
+  approvedFor: string[];
+  /** It belongs to the page that is live now. */
+  onPage: boolean;
 };
 
+/** Activities a photo cannot show: standing still is not "the main activity". */
+const NOT_SHOWN: readonly string[] = ["photo_stop", "free_time"];
+
+/**
+ * The parts of the plan a box's photo stands for (mirrored by `private.trip_photo_subject`; both are
+ * tested on the same answers). Null is a video. Empty: these answers do not ask for the box.
+ */
+export function photoSubject(answers: Answers, slot: PhotoBox | null): string[] {
+  const stops = answers.stops ?? [];
+  const main = (stops.find((stop) => stop.main) ?? stops[0])?.place;
+  const mine = stops.filter((stop) => stop.place === main);
+  const here = answers.destination ? [`destination:${answers.destination}`] : [];
+  const once = (items: string[]) => [...new Set(items)];
+  switch (slot) {
+    case "cover":
+    case "place":
+      return main ? [`place:${main}`] : [];
+    case "activity":
+      return once([
+        ...(main ? [`place:${main}`] : []),
+        ...mine
+          .flatMap((stop) => stop.doing.map((item) => item.id))
+          .filter((id) => !NOT_SHOWN.includes(id))
+          .map((id) => `do:${id}`),
+      ]);
+    case "second_place":
+      return once(stops.filter((stop) => stop.place !== main).map((stop) => `place:${stop.place}`));
+    case "vehicle":
+      return hasVehicle(answers) ? [`vehicle:${answers.vehicle}`] : [];
+    case "room":
+      return answers.length === "overnight" && answers.stay ? [`stay:${answers.stay}`] : [];
+    case "food":
+      return answers.meals?.some((meal) => meal.cost === "included") ? here : [];
+    // The group, the extra photos, and the videos.
+    default:
+      return here;
+  }
+}
+
+/** An approved photo of something the plan no longer has: the box needs a new one. */
+export function isOutdated(answers: Answers, item: FormMedia): boolean {
+  if (item.review !== "approved" || (item.kind === "photo" && item.slot === null)) return false;
+  const subject = photoSubject(answers, item.slot);
+  return item.approvedFor.length === 0 || !item.approvedFor.every((part) => subject.includes(part));
+}
+
 export type PhotoState = {
-  /** Boxes with no photo, or only one that was sent back. */
+  /** Boxes with no photo, or only one that was sent back or checked for another plan. */
   missing: PhotoBox[];
   /** Pictures the page will have: one per named box, and every extra one. */
   count: number;
@@ -38,8 +90,8 @@ export function photoState(answers: Answers, media: readonly FormMedia[]): Photo
     const extra = photos.filter((item) => item.slot === "more").length;
     return { missing: boxes.filter((box) => !named.has(box)), count: named.size + extra };
   };
-  const all = shown((item) => item.review !== "rejected");
-  const passed = shown((item) => item.review === "approved");
+  const all = shown((item) => item.review !== "rejected" && !isOutdated(answers, item));
+  const passed = shown((item) => item.review === "approved" && !isOutdated(answers, item));
   return {
     missing: all.missing,
     count: all.count,

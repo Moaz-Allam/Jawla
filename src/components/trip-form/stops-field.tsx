@@ -5,27 +5,11 @@ import { formatNumber } from "@/lib/trips/format";
 import type { Doing, Stop } from "@/lib/trips/standard/answers";
 import { withMain } from "@/lib/trips/standard/edit";
 import { COSTS, LIMITS, TICKETS } from "@/lib/trips/standard/lists";
-import { hasVehicle, stopGaps, tripMinutes } from "@/lib/trips/standard/questions";
-import { useLabel, useTripForm } from "./context";
-import { NumberInput, PickOne, PickSeveral, questionClass } from "./controls";
+import { stopGaps } from "@/lib/trips/standard/questions";
+import { dayLoads, plannedStops } from "@/lib/trips/standard/times";
+import { useLabel, useMinutesText, useTripForm } from "./context";
+import { DurationInput, NumberInput, PickOne, PickSeveral, questionClass } from "./controls";
 import { MissingItem } from "./missing-item";
-
-/** "2 hours 30 minutes", with the page's own words. */
-export function useMinutesText() {
-  const { w, locale } = useTripForm();
-  const counted = (key: "hours" | "minutes", count: number) =>
-    w(`text.${key}`, { count, n: formatNumber(count, locale) });
-  return (minutes: number) => {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    if (hours === 0) return counted("minutes", rest);
-    if (rest === 0) return counted("hours", hours);
-    return w("text.hoursMinutes", {
-      hours: counted("hours", hours),
-      minutes: counted("minutes", rest),
-    });
-  };
-}
 
 /** The plan: tap a place to add it, then its follow ups open under it. */
 export function StopsField() {
@@ -39,10 +23,12 @@ export function StopsField() {
     (place) => place.destination === answers.destination && !place.off,
   );
   const left = places.filter((place) => overnight || !chosen.has(place.code));
-  const total = overnight ? null : tripMinutes(answers);
-  const used =
-    (hasVehicle(answers) ? (answers.driveMinutes ?? 0) * 2 : 0) +
-    stops.reduce((sum, stop) => sum + (stop.minutes ?? 0), 0);
+  const planned = plannedStops(answers);
+  const before = (index: number) => {
+    const at = planned.findIndex((item) => item.index === index);
+    return planned[at]?.first ? null : (planned[at - 1]?.stop.place ?? null);
+  };
+  const day = overnight ? undefined : dayLoads(answers)[0];
 
   const update = (index: number, stop: Stop) =>
     set(
@@ -75,6 +61,7 @@ export function StopsField() {
                   key={`${stop.place}-${index}`}
                   stop={stop}
                   index={index}
+                  from={before(index)}
                   last={index === stops.length - 1}
                   onChange={(next) => update(index, next)}
                   onMain={() => set("stops", withMain(stops, index))}
@@ -89,12 +76,15 @@ export function StopsField() {
               ))}
             </ol>
           )}
-          {total !== null && stops.length > 0 && (
+          {day && stops.length > 0 && (
             <p
-              className={`text-small font-semibold ${used > total ? "text-danger" : "text-ink"}`}
+              className={`text-small font-semibold ${day.used > day.available ? "text-danger" : "text-ink"}`}
               aria-live="polite"
             >
-              {w("form.timeUsed", { used: minutesText(used), total: minutesText(total) })}
+              {w("form.timeUsed", {
+                used: minutesText(day.used),
+                total: minutesText(day.available),
+              })}
             </p>
           )}
           {stops.length < LIMITS.stops && left.length > 0 && (
@@ -126,6 +116,7 @@ export function StopsField() {
 function StopCard({
   stop,
   index,
+  from,
   last,
   onChange,
   onMain,
@@ -134,6 +125,8 @@ function StopCard({
 }: {
   stop: Stop;
   index: number;
+  /** The place before it on the same day; null for the first stop of a day. */
+  from: string | null;
   last: boolean;
   onChange: (stop: Stop) => void;
   onMain: () => void;
@@ -145,21 +138,25 @@ function StopCard({
   const place = options.places.find((item) => item.code === stop.place);
   const name = label(place);
   const overnight = answers.length === "overnight";
-  const activities = (place?.do ?? []).flatMap((code) => {
-    const activity = options.activities.find((item) => item.code === code);
-    return activity && (!activity.off || stop.doing.some((item) => item.id === code))
-      ? [activity]
-      : [];
-  });
-  const open = stopGaps(stop, answers).length;
+  // What the place offers, and what is ticked although it does not any more, so it can be unticked.
+  const here = (place?.do ?? []).filter(
+    (code) => !options.activities.find((item) => item.code === code)?.off,
+  );
+  const gone = stop.doing.map((item) => item.id).filter((code) => !here.includes(code));
+  const activityLabel = (code: string) =>
+    label(options.activities.find((item) => item.code === code)) || code;
+  const full = stop.doing.length >= LIMITS.doing;
+  const open = stopGaps(stop, answers, from === null).length;
   const iconButton =
     "inline-flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40";
 
   const toggle = (id: string) => {
     if (stop.doing.some((item) => item.id === id)) {
       onChange({ ...stop, doing: stop.doing.filter((item) => item.id !== id) });
-    } else if (stop.doing.length < LIMITS.doing) {
-      onChange({ ...stop, doing: [...stop.doing, { id, cost: "included" }] });
+    } else if (!full) {
+      // Looking and walking are free; for the rest the agency says if the price has it.
+      const free = options.activities.find((item) => item.code === id)?.free;
+      onChange({ ...stop, doing: [...stop.doing, free ? { id, cost: "included" } : { id }] });
     }
   };
   const price = (id: string, next: Doing) =>
@@ -218,23 +215,45 @@ function StopCard({
           onChange={(day) => onChange({ ...stop, day: Number(day) })}
         />
       )}
-      <NumberInput
+      {from !== null && (
+        <DurationInput
+          small
+          label={w("form.stopTravel", {
+            place: label(options.places.find((item) => item.code === from)),
+          })}
+          hint={w("form.stopTravelHint")}
+          value={stop.travel}
+          range={LIMITS.travelMinutes}
+          onChange={(travel) => onChange(clean({ ...stop, travel }))}
+        />
+      )}
+      <DurationInput
         small
         label={w("form.stopMinutes")}
-        unit={w("form.unitMinutes")}
         value={stop.minutes}
         range={LIMITS.stopMinutes}
-        step={15}
         onChange={(minutes) => onChange(clean({ ...stop, minutes }))}
       />
       <PickSeveral
         small
         label={w("form.stopDoing")}
         hint={w("form.stopDoingHint")}
-        choices={activities.map((item) => ({ value: item.code, label: label(item) }))}
+        choices={[
+          ...here.map((code) => ({ value: code, label: activityLabel(code) })),
+          ...gone.map((code) => ({
+            value: code,
+            label: w("form.doingGone", { activity: activityLabel(code) }),
+          })),
+        ]}
         values={stop.doing.map((item) => item.id)}
+        full={full}
         onToggle={toggle}
       />
+      {full && (
+        <p className="text-small text-ink-muted" role="status">
+          {w("form.doingFull", { max: formatNumber(LIMITS.doing, locale) })}
+        </p>
+      )}
       {stop.doing.map((item) => {
         const activity = options.activities.find((other) => other.code === item.id);
         if (!activity || activity.free) return null;

@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { localeTag } from "@/lib/trips/format";
 import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
 import { toggled } from "@/lib/trips/standard/edit";
@@ -22,10 +24,11 @@ import {
   VEHICLES,
   YES_NO,
 } from "@/lib/trips/standard/lists";
-import { gearNeeded, type Question } from "@/lib/trips/standard/questions";
+import { gearNeeded, gearPrice, neededBring, type Question } from "@/lib/trips/standard/questions";
 import { useLabel, useTripForm } from "./context";
 import {
   type Choice,
+  DurationInput,
   NumberInput,
   PickOne,
   PickSeveral,
@@ -69,8 +72,6 @@ const NUMBERS: Partial<
   groupMin: { range: { min: 1, max: LIMITS.groupMax.max }, unit: "form.unitPeople", step: 1 },
   minAge: { range: LIMITS.minAge, unit: "form.unitAge", step: 1 },
   childMaxAge: { range: LIMITS.childMaxAge, unit: "form.unitAge", step: 1 },
-  driveMinutes: { range: LIMITS.driveMinutes, unit: "form.unitMinutes", step: 15 },
-  gearEgp: { range: LIMITS.egp, unit: "form.unitEgp" },
   price: { range: LIMITS.egp, unit: "form.unitEgp" },
   childPrice: { range: LIMITS.egp, unit: "form.unitEgp" },
 };
@@ -84,6 +85,7 @@ export function QuestionCard({ question }: { question: Question }) {
 
   if (question.kind === "stops") return <StopsField />;
   if (question.kind === "meals") return <MealsField />;
+  if (question.kind === "gearPrices") return <GearPricesField />;
 
   const ask = w(`questions.${id}.ask`);
   const why =
@@ -100,6 +102,17 @@ export function QuestionCard({ question }: { question: Question }) {
 
   if (question.kind === "time") {
     return <TimeInput label={ask} hint={why} value={value as string | undefined} onChange={save} />;
+  }
+  if (question.kind === "duration") {
+    return (
+      <DurationInput
+        label={ask}
+        hint={why}
+        value={value as number | undefined}
+        range={LIMITS.driveMinutes}
+        onChange={save}
+      />
+    );
   }
   const number = NUMBERS[id];
   if (number) {
@@ -163,14 +176,17 @@ export function QuestionCard({ question }: { question: Question }) {
   if (question.kind === "several") {
     const values = (value as readonly string[] | undefined) ?? [];
     return (
-      <PickSeveral
-        label={ask}
-        hint={why}
-        choices={choices}
-        values={values}
-        locked={id === "bring" ? BRING_ALWAYS : []}
-        onToggle={(item) => save(toggled(id, values, item))}
-      />
+      <>
+        <PickSeveral
+          label={ask}
+          hint={why}
+          choices={choices}
+          values={values}
+          locked={id === "bring" ? BRING_ALWAYS : []}
+          onToggle={(item) => save(toggled(id, values, item))}
+        />
+        {id === "bring" && <StillToBring values={values} />}
+      </>
     );
   }
   return (
@@ -181,5 +197,64 @@ export function QuestionCard({ question }: { question: Question }) {
       value={value as string | undefined}
       onChange={save}
     />
+  );
+}
+
+/** The rental of each activity's equipment that is not in the price. */
+function GearPricesField() {
+  const { answers, set, options, w, locale } = useTripForm();
+  const needed = gearNeeded(answers, options);
+  const save = (activity: string, egp: number | undefined) =>
+    set(
+      "gearPrices",
+      needed.flatMap(({ code }) => {
+        const price = code === activity ? egp : gearPrice(answers, code);
+        return price === undefined ? [] : [{ id: code, egp: price }];
+      }),
+    );
+  return (
+    <section aria-labelledby="question-gearPrices" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 id="question-gearPrices" className={questionClass}>
+          {w("questions.gearPrices.ask")}
+        </h3>
+        <p className="text-small text-ink-muted">{w("questions.gearPrices.why")}</p>
+      </div>
+      {needed.map((activity) => {
+        const gear = (locale === "ar" ? activity.gearAr : activity.gear) ?? "";
+        return (
+          <NumberInput
+            key={activity.code}
+            small
+            label={w("form.gearPrice", { gear: gear.charAt(0).toUpperCase() + gear.slice(1) })}
+            unit={w("form.unitEgp")}
+            value={gearPrice(answers, activity.code)}
+            range={LIMITS.egp}
+            onChange={(egp) => save(activity.code, egp)}
+          />
+        );
+      })}
+    </section>
+  );
+}
+
+/** The plan changed after the packing list was made: what it needs now, and one tap to add it. */
+function StillToBring({ values }: { values: readonly string[] }) {
+  const { answers, set, options, w, locale } = useTripForm();
+  const missing = neededBring(answers, options).filter((item) => !values.includes(item));
+  if (missing.length === 0) return null;
+  const items = new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
+    missing.map((item) => w(`lists.bring.${item}.label`)),
+  );
+  return (
+    <Notice tone="info" className="flex flex-wrap items-center gap-3">
+      <span>{w("form.bringNeeded", { items })}</span>
+      <Button
+        variant="secondary"
+        onClick={() => set("bring", [...values, ...missing] as Answers["bring"])}
+      >
+        {w("form.bringAdd")}
+      </Button>
+    </Notice>
   );
 }

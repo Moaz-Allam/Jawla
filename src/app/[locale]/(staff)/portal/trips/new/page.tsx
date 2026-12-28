@@ -8,6 +8,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { loadPortalTrips } from "@/lib/portal/queries";
 import { requirePortalPage } from "@/lib/portal/session";
 import { createClient } from "@/lib/supabase/server";
+import { openDestinations } from "@/lib/trips/standard/form-props";
 import { loadTripOptions } from "@/lib/trips/standard/load";
 import { tripFormMessages, tripWords } from "@/lib/trips/standard/words";
 
@@ -51,7 +52,7 @@ export default async function PortalNewTrip({ params }: Props) {
       <StartTrip
         messages={messages}
         editPath="portal"
-        destinations={options.destinations.map((item) => ({
+        destinations={openDestinations(options).map((item) => ({
           value: item.slug,
           label: (locale === "ar" ? item.nameAr : null) ?? item.name,
         }))}

@@ -8,6 +8,15 @@ import {
   type PhotoBox,
   type TripOptions,
 } from "./lists";
+import {
+  dayLoads,
+  firstDayEnds,
+  happensThen,
+  hasVehicle,
+  plannedStops,
+  timedStops,
+  toClock,
+} from "./times";
 
 // The questions of the standard trip form (spec 0031): their order, which answer makes a follow up
 // appear, and when an answer is complete. The words are in `messages/trip-form.<locale>.json` under
@@ -27,7 +36,8 @@ export const CHAPTERS = [
 ] as const;
 export type Chapter = (typeof CHAPTERS)[number];
 
-export type QuestionKind = "pick" | "several" | "number" | "time" | "stops" | "meals";
+export type QuestionKind =
+  "pick" | "several" | "number" | "duration" | "time" | "stops" | "meals" | "gearPrices";
 export type Question = {
   id: AnswerId;
   chapter: Chapter;
@@ -39,6 +49,8 @@ export type Question = {
 };
 
 const CHILD_AGE = 12;
+/** From this youngest age on, a family with children cannot come. */
+const GROWN_UP_AGE = 18;
 
 export const QUESTIONS: readonly Question[] = [
   { id: "destination", chapter: "basics", kind: "pick" },
@@ -65,15 +77,15 @@ export const QUESTIONS: readonly Question[] = [
   { id: "meetingPoint", chapter: "travel", kind: "pick", when: (a) => a.join === "meeting" },
   { id: "vehicle", chapter: "travel", kind: "pick" },
   { id: "ac", chapter: "travel", kind: "pick", when: hasVehicle },
-  { id: "driveMinutes", chapter: "travel", kind: "number", when: hasVehicle },
+  { id: "driveMinutes", chapter: "travel", kind: "duration", when: hasVehicle },
 
   { id: "meals", chapter: "included", kind: "meals" },
   { id: "drinks", chapter: "included", kind: "pick" },
   { id: "gear", chapter: "included", kind: "pick", when: (a, o) => gearNeeded(a, o).length > 0 },
   {
-    id: "gearEgp",
+    id: "gearPrices",
     chapter: "included",
-    kind: "number",
+    kind: "gearPrices",
     when: (a, o) => a.gear === "extra" && gearNeeded(a, o).length > 0,
   },
   { id: "photography", chapter: "included", kind: "pick" },
@@ -97,10 +109,6 @@ export const QUESTIONS: readonly Question[] = [
   },
 ];
 
-export function hasVehicle(answers: Answers): boolean {
-  return answers.vehicle !== undefined && answers.vehicle !== "none";
-}
-
 function takesChildren(answers: Answers): boolean {
   return answers.minAge !== undefined && answers.minAge < CHILD_AGE;
 }
@@ -108,14 +116,20 @@ function takesChildren(answers: Answers): boolean {
 const activityOf = (options: TripOptions, id: string) =>
   options.activities.find((activity) => activity.code === id);
 
-/** Activities in the price that need equipment, each once. */
+/** Activities in the price that need equipment, each once; two with the same equipment share it. */
 export function gearNeeded(answers: Answers, options: TripOptions): ActivityOption[] {
   const ids = (answers.stops ?? []).flatMap((stop) =>
     stop.doing.filter((item) => item.cost === "included").map((item) => item.id),
   );
   return [...new Set(ids)]
     .map((id) => activityOf(options, id))
-    .filter((activity): activity is ActivityOption => Boolean(activity?.gear));
+    .filter((activity): activity is ActivityOption => Boolean(activity?.gear))
+    .filter((activity, index, all) => all.findIndex((x) => x.gear === activity.gear) === index);
+}
+
+/** What renting this activity's equipment costs, once the agency said it. */
+export function gearPrice(answers: Answers, activity: string): number | undefined {
+  return answers.gearPrices?.find((item) => item.id === activity)?.egp;
 }
 
 /** Costs a traveler pays on the day: entry tickets, extras, and rented equipment. */
@@ -132,46 +146,118 @@ export function suggestedBring(
   answers: Answers,
   options: TripOptions,
 ): NonNullable<Answers["bring"]> {
+  return [
+    ...new Set([...BRING_ALWAYS, "comfy", "hat", "sunscreen", ...neededBring(answers, options)]),
+  ] as NonNullable<Answers["bring"]>;
+}
+
+/** Only what comes from the plan itself: swimwear for a swim, cash for what is paid on the day. */
+export function neededBring(answers: Answers, options: TripOptions): NonNullable<Answers["bring"]> {
   const doing = (answers.stops ?? []).flatMap((stop) => stop.doing);
   const fromPlan = doing.flatMap((item) => activityOf(options, item.id)?.bring ?? []);
   const cash = paidLines(answers, options) > 0 ? ["cash"] : [];
-  return [
-    ...new Set([...BRING_ALWAYS, "comfy", "hat", "sunscreen", ...fromPlan, ...cash]),
-  ] as NonNullable<Answers["bring"]>;
+  return [...new Set([...fromPlan, ...cash])] as NonNullable<Answers["bring"]>;
 }
 
 export function askedQuestions(answers: Answers, options: TripOptions): Question[] {
   return QUESTIONS.filter((question) => !question.when || question.when(answers, options));
 }
 
-/** The same answers without the ones no question asks for any more (a day trip loses its nights). */
+/**
+ * The same answers without the ones nothing asks for any more, down to the details: a day trip loses
+ * its nights and its stops' days, a free ticket loses its price. Two forms that say the same thing are
+ * equal after this, so a page is "up to date" exactly when it is.
+ */
 export function withoutUnasked(answers: Answers, options: TripOptions): Answers {
   const asked = new Set<string>(askedQuestions(answers, options).map((question) => question.id));
-  const kept = Object.fromEntries(Object.entries(answers).filter(([id]) => asked.has(id)));
-  return kept as Answers;
+  const kept = Object.fromEntries(
+    Object.entries(answers).filter(([id, value]) => asked.has(id) && value !== undefined),
+  ) as Answers;
+  const overnight = answers.length === "overnight";
+  if (kept.stops) {
+    const first = new Set(
+      plannedStops(answers)
+        .filter((item) => item.first)
+        .map((item) => item.index),
+    );
+    kept.stops = kept.stops.map((stop, index) => ({
+      ...without(stop, {
+        day: !overnight,
+        travel: first.has(index),
+        ticketEgp: stop.ticket !== "extra",
+      }),
+      doing: stop.doing.map((item) => without(item, { egp: item.cost !== "extra" })),
+    }));
+  }
+  if (kept.meals) {
+    kept.meals = kept.meals.map((meal) => {
+      const out = meal.cost !== "included";
+      return without(meal, { style: out, at: out || overnight, times: out || !overnight });
+    });
+  }
+  if (kept.gearPrices) {
+    const needed = new Set(gearNeeded(answers, options).map((activity) => activity.code));
+    kept.gearPrices = kept.gearPrices.filter((item) => needed.has(item.id));
+  }
+  return kept;
 }
 
-/** What a stop still lacks: the follow ups of one place on the plan. */
-export function stopGaps(
-  stop: Stop,
-  answers: Answers,
-): ("minutes" | "day" | "ticket" | "ticketEgp" | "doing" | "egp")[] {
-  const gaps: ReturnType<typeof stopGaps> = [];
+/** A copy without the keys that are marked, or that hold nothing. */
+function without<T extends object>(value: T, drop: Partial<Record<keyof T, boolean>>): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([key, item]) => item !== undefined && !drop[key as keyof T]),
+  ) as T;
+}
+
+/**
+ * The lists as one trip sees them: an item an admin switched off stays on offer where the live page
+ * already uses it, and nowhere else.
+ */
+export function offered(options: TripOptions, live: Answers | null): TripOptions {
+  const stops = live?.stops ?? [];
+  const keep = <T extends { code: string; off?: boolean }>(items: T[], used: Set<unknown>): T[] =>
+    items.map((item) => (item.off && used.has(item.code) ? { ...item, off: false } : item));
+  return {
+    ...options,
+    places: keep(options.places, new Set(stops.map((stop) => stop.place))),
+    activities: keep(
+      options.activities,
+      new Set(stops.flatMap((stop) => stop.doing.map((item) => item.id))),
+    ),
+    meetingPoints: keep(options.meetingPoints, new Set([live?.meetingPoint])),
+  };
+}
+
+export type StopGap =
+  "minutes" | "travel" | "day" | "ticket" | "ticketEgp" | "doing" | "cost" | "egp";
+
+/** What a stop still lacks: the follow ups of one place on the plan. `first`: of its day. */
+export function stopGaps(stop: Stop, answers: Answers, first: boolean): StopGap[] {
+  const gaps: StopGap[] = [];
   if (answers.length === "overnight" && stop.day === undefined) gaps.push("day");
+  if (!first && stop.travel === undefined) gaps.push("travel");
   if (stop.minutes === undefined) gaps.push("minutes");
   if (stop.ticket === undefined) gaps.push("ticket");
   if (stop.ticket === "extra" && stop.ticketEgp === undefined) gaps.push("ticketEgp");
   if (stop.doing.length === 0) gaps.push("doing");
+  if (stop.doing.some((item) => item.cost === undefined)) gaps.push("cost");
   if (stop.doing.some((item) => item.cost === "extra" && item.egp === undefined)) gaps.push("egp");
   return gaps;
 }
 
-export function isAnswered(question: Question, answers: Answers): boolean {
+export function isAnswered(question: Question, answers: Answers, options: TripOptions): boolean {
   switch (question.kind) {
     case "stops": {
-      const stops = answers.stops ?? [];
-      return stops.length > 0 && stops.every((stop) => stopGaps(stop, answers).length === 0);
+      const stops = plannedStops(answers);
+      return (
+        stops.length > 0 &&
+        stops.every(({ stop, first }) => stopGaps(stop, answers, first).length === 0)
+      );
     }
+    case "gearPrices":
+      return gearNeeded(answers, options).every(
+        (activity) => gearPrice(answers, activity.code) !== undefined,
+      );
     case "meals":
       return MEALS.every((id) => {
         const meal = answers.meals?.find((item) => item.id === id);
@@ -194,27 +280,23 @@ export function isAnswered(question: Question, answers: Answers): boolean {
 }
 
 export function openQuestions(answers: Answers, options: TripOptions): Question[] {
-  return askedQuestions(answers, options).filter((question) => !isAnswered(question, answers));
+  return askedQuestions(answers, options).filter(
+    (question) => !isAnswered(question, answers, options),
+  );
 }
 
 // ------------------------------------------------------------------------------ clashes
-
-export const toMinutes = (clock: string): number => {
-  const [hour, minute] = clock.split(":").map(Number);
-  return (hour ?? 0) * 60 + (minute ?? 0);
-};
-
-/** Minutes from leaving to being back on a day trip (a trip may end after midnight). */
-export function tripMinutes(answers: Answers): number | null {
-  if (!answers.start || !answers.end) return null;
-  const minutes = (toMinutes(answers.end) - toMinutes(answers.start) + 1440) % 1440;
-  return minutes === 0 ? 1440 : minutes;
-}
 
 export type Clash = {
   /** A key of `clashes` in the form's messages. */
   id:
     | "timeTooLong"
+    | "dayTooLong"
+    | "sameTimes"
+    | "wrongTimeOfDay"
+    | "optionOff"
+    | "pointOff"
+    | "familiesAdultsOnly"
     | "dayWithoutStop"
     | "dayAfterTrip"
     | "mealTooOften"
@@ -235,7 +317,20 @@ export type Clash = {
     | "standsAlone";
   /** Where the form sends the agency to fix it. */
   question: AnswerId;
-  values?: { minutes?: number; total?: number; day?: number; max?: number; meal?: string };
+  values?: {
+    minutes?: number;
+    total?: number;
+    day?: number;
+    max?: number;
+    meal?: string;
+    /** Codes of the lists. */
+    place?: string;
+    activity?: string;
+    /** Clock times, HH:MM. */
+    from?: string;
+    until?: string;
+    age?: number;
+  };
 };
 
 /** Answers that contradict each other or the lists. A trip never goes live with one of these. */
@@ -251,6 +346,8 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
     const point = options.meetingPoints.find((item) => item.code === a.meetingPoint);
     if (!point || point.city !== a.city) {
       found.push({ id: "meetingPointElsewhere", question: "meetingPoint" });
+    } else if (point.off) {
+      found.push({ id: "pointOff", question: "meetingPoint" });
     }
   }
   if (a.join === "hotel" && a.vehicle === "none") {
@@ -261,9 +358,11 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   let elsewhere = false;
   let wrongActivity = false;
   let pricedFree = false;
+  let off = false;
   for (const stop of stops) {
     const place = options.places.find((item) => item.code === stop.place);
     if (!place || place.destination !== a.destination) elsewhere = true;
+    if (place?.off) off = true;
     const key = `${a.length === "overnight" ? (stop.day ?? 1) : 1}:${stop.place}`;
     if (seen.has(key)) found.push({ id: "placeTwice", question: "stops" });
     seen.add(key);
@@ -271,11 +370,13 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
       const activity = activityOf(options, item.id);
       if (!activity || (place && !place.do.includes(item.id))) wrongActivity = true;
       if (activity?.free && item.cost === "extra") pricedFree = true;
+      if (activity?.off) off = true;
     }
   }
   if (elsewhere) found.push({ id: "placeElsewhere", question: "stops" });
   if (wrongActivity) found.push({ id: "activityElsewhere", question: "stops" });
   if (pricedFree) found.push({ id: "freeActivityPriced", question: "stops" });
+  if (off) found.push({ id: "optionOff", question: "stops" });
 
   const inPrice = stops.flatMap((stop) => stop.doing).filter((item) => item.cost === "included");
   if (stops.length > 0 && inPrice.length === 0) {
@@ -287,13 +388,35 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
     found.push({ id: "tooManyPaidLines", question: "stops", values: { max: LIMITS.paidLines } });
   }
 
-  if (a.length === "day") {
-    const total = tripMinutes(a);
-    const used =
-      (hasVehicle(a) ? (a.driveMinutes ?? 0) * 2 : 0) +
-      stops.reduce((sum, stop) => sum + (stop.minutes ?? 0), 0);
-    if (total !== null && used > total) {
-      found.push({ id: "timeTooLong", question: "stops", values: { minutes: used, total } });
+  if (a.length === "day" && a.start !== undefined && a.start === a.end) {
+    found.push({ id: "sameTimes", question: "end" });
+  }
+  for (const load of dayLoads(a)) {
+    if (load.used <= load.available) continue;
+    found.push({
+      id: a.length === "day" ? "timeTooLong" : "dayTooLong",
+      question: "stops",
+      values: { minutes: load.used, total: load.available, day: load.day },
+    });
+  }
+  const firstDay = timedStops(a).filter((item) => item.day === 1);
+  for (const { stop, arrive, leave, index } of firstDay) {
+    if (arrive === null || leave === null) continue;
+    // Where the first day ends, they stay for the night.
+    const stays = a.length === "overnight" && index === firstDay.at(-1)?.index;
+    const until = stays ? Math.max(leave, firstDayEnds(a)) : leave;
+    for (const item of stop.doing) {
+      if (happensThen(item.id, arrive, until)) continue;
+      found.push({
+        id: "wrongTimeOfDay",
+        question: "stops",
+        values: {
+          activity: item.id,
+          place: stop.place,
+          from: toClock(arrive),
+          until: toClock(until),
+        },
+      });
     }
   }
   if (a.length === "overnight" && a.nights !== undefined && stops.length > 0) {
@@ -324,6 +447,9 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
 
   if (a.groupMin !== undefined && a.groupMax !== undefined && a.groupMin > a.groupMax) {
     found.push({ id: "groupMinAboveMax", question: "groupMin" });
+  }
+  if (a.audience?.includes("families") && (a.minAge ?? 0) >= GROWN_UP_AGE) {
+    found.push({ id: "familiesAdultsOnly", question: "audience", values: { age: a.minAge } });
   }
   if (takesChildren(a) && a.children === "less") {
     if (a.childMaxAge !== undefined && a.childMaxAge < (a.minAge ?? 0)) {

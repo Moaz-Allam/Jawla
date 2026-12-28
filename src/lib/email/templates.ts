@@ -6,6 +6,7 @@ import {
   formatDepartureTime,
 } from "@/lib/departures/time";
 import { groupItinerary } from "@/lib/trips/content";
+import { costName } from "@/lib/trips/display";
 import { formatEgp, localeTag } from "@/lib/trips/format";
 import type { ItineraryStep } from "@/lib/trips/schemas";
 import ar from "../../../messages/ar.json";
@@ -31,7 +32,12 @@ type Locale = "en" | "ar";
 
 export type RenderedEmail = { subject: string; html: string; text: string };
 
-export type MandatoryFee = { label: string; per: "person" | "booking"; amountPiasters: number };
+export type MandatoryFee = {
+  label: string;
+  label_ar?: string;
+  per: "person" | "booking";
+  amountPiasters: number;
+};
 
 export type ConfirmationEmailData = {
   locale: Locale;
@@ -177,7 +183,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
       fee.per === "person"
         ? t("confirmation.perPerson", { amount })
         : t("confirmation.perBooking", { amount });
-    return { label: fee.label, unit };
+    return { label: costName(fee, data.locale).children, unit };
   });
 
   const itinerary = groupItinerary(data.itinerary);

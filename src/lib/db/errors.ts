@@ -99,7 +99,7 @@ const GUARD_CODES = new Set([
   "no_child_price",
   "date_price_conflict",
   // spec 0031 (the standard trip form); group_below_dates carries {"date", "seats"}, seats_above_group
-  // carries {"max"}
+  // carries {"max"}, seats_below_group {"min"}, date_time_fixed {"time"}
   "trip_form_required",
   "trip_form_incomplete",
   "trip_photos_needed",
@@ -110,6 +110,9 @@ const GUARD_CODES = new Set([
   "photo_not_landscape",
   "photo_too_small",
   "too_many_option_requests",
+  "seats_below_group",
+  "date_time_fixed",
+  "draft_changed",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

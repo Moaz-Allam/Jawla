@@ -5,7 +5,8 @@
 freeze lifted for this spec; PR #80)
 **Research**: [2026-12-28-trip-page-competitors.md](../research/2026-12-28-trip-page-competitors.md)
 **Grader**: `scripts/trip-grader/` (`npx vitest run scripts/trip-grader`)
-**Migration**: `20261228100000_standard_trips.sql`, tests `195_standard_trips.test.sql`
+**Migration**: `20261228100000_standard_trips.sql`, tests `195_standard_trips.test.sql`; review fixes
+`20261228120000_standard_trips_review_fixes.sql`, tests `196_standard_trips_review_fixes.test.sql`
 **Amends**: spec 0003 (trip fields, the editor, publishing), spec 0008 (comparison rows), spec 0025 (notes),
 agency self service (2026-12-11: free text, publishing at once, unlimited seats on new trips)
 
@@ -60,18 +61,22 @@ questions asked only when an earlier answer needs them. Every answer is saved as
 | The trip | Where to, from which city, same day or overnight, leaving and return time | Overnight: how many nights, where they sleep |
 | Group | Largest group (2 to 60), smallest group | The form says what happens below the smallest: a full refund or another date |
 | Guide and fitness | Languages, youngest age, how hard, who it is good for, who should not come | |
-| The plan | Each stop: place, minutes, activities, ticket. Shopping stops | Activity not in the price: its price |
+| The plan | Each stop: place, the way there from the stop before, how long they stay, activities, ticket. Shopping stops | Each activity that is not free: is it in the price; if not, its price |
 | Getting there | Meeting point or hotel pickup, vehicle, air conditioning, drive time | Meeting point: which one, and the pin |
-| What the price covers | Each meal yes or no, drinks, photos | Meal yes: which kind and where. Activity with equipment: is it in the price |
+| What the price covers | Each meal yes or no, drinks, photos | Meal yes: which kind and where. Activity with equipment: is it in the price; if rented, the price of each item |
 | Before they come | What to bring (already ticked from the plan, ID locked on), what is not allowed | |
 | Price | Adult price | Takes children: do they pay less, how much, up to which age |
 | Photos | One box per picture | Food, vehicle, and bed boxes only when the trip has them |
 
 - Each question has one short line saying why it is asked, when that is not obvious.
+- **Every length is asked in hours and minutes** (the drive, the way between stops, the stay at a stop; owner,
+  2026-12-28). One control, one number of minutes behind it; 150 typed as minutes becomes 2 hours 30.
 - **No room for additions.** There is no free text. "Not in the list" sends the missing place, meeting point,
   or activity to Leal; an admin adds it once, in both languages, and every agency can use it.
-- **Clashes are refused** with the reason: stops longer than the trip, a day without a stop, a meal at a place
-  that is not on the plan, a smallest group above the largest.
+- **Clashes are refused** with the reason: stops, the way between them, and the drive longer than the trip or
+  than one day of it; a day without a stop; a meal at a place that is not on the plan; a smallest group above
+  the largest; the same start and return time; an activity at an hour it cannot happen (sunset, stars, sunrise);
+  a place, activity, or meeting point that Leal switched off; a family trip for adults only.
 - **Copy a trip** starts a new one from the answers of an old one, without photos and dates.
 - Editing opens the check page: each part has its own Edit, so nobody walks the nine steps again.
 
@@ -128,13 +133,20 @@ an admin looks at every photo an agency sends (Admin → Photo check) before tra
 - **Publishing and photos.** "Send to Leal and publish" marks the draft as sent. The trip goes live by itself
   when the last photo it needs is approved. A changed answer takes it out of the line. Replacing a photo of a
   live trip keeps the approved one on the page until the new one passes.
+- **An approval is for what the photo shows.** `trip_media.approved_for` keeps the place, activities, vehicle, or
+  bed it was checked against. When the plan changes so that the photo no longer fits, its box is open again.
+  `trip_media.on_page` is the one rule for visitors: approved, and part of the page as it is live now.
+- **A trip that passes the photo check but cannot go live** (a date that no longer fits, for example) keeps the
+  reason in `trip_drafts.held_back`; the form shows it and gives the button back. Taking a trip off the site
+  takes it out of the line, so an approval never puts it back by itself.
 - **Sent back photos** carry one of eight reasons, shown in the photo's box and on the trip's card in the portal.
   No email goes out for it (not asked for; easy to add).
 - **The lists** (`trip_options`) are seeded by the migration for the seven destinations and kept in Admin → Trip
   lists. Items are switched off, never deleted. "Not in the list?" writes a `trip_option_requests` row (at most
   20 open per agency) that only admins and that agency read.
-- **Dates.** A standard trip's dates leave at the form's time and hold at most the largest group. Shrinking the
-  group below a coming date is refused with the date and its seats.
+- **Dates.** A standard trip's dates leave at the form's time and hold at most the largest group, and a new one at
+  least the smallest. Shrinking the group below a coming date is refused with the date and its seats. A date from
+  before a new start time keeps its own; the form says so.
 - **Old trips** (`standard = false`) stay live as they are. An agency's next edit opens the form, filled from
   what the old trip already says. An admin can still correct one in the old editor.
 
@@ -160,3 +172,28 @@ each with its source in the research. It runs with the unit tests.
 We wrote both the form and the grader, so 100 means "complete, consistent, and the same everywhere", not
 "travelers will like it". To test that it is not a rubber stamp, each check is broken once in the tests, and the
 grader notices every time. Whether a photo has text or people comes from whoever labels it.
+
+## After the reviews (2026-12-28)
+
+Fresh security and slice reviews of the merged code confirmed 11 problems. All are fixed on
+`fix/standard-trips-review`, each with a test:
+
+| Problem | Now |
+|---|---|
+| An agency chose a photo's id, so it could swap the file an admin was looking at | The database gives the id; an approval names the file it saw |
+| Approved photos stayed when the trip moved to another place | An approval counts only for what the photo was checked against |
+| A date sent as cancelled skipped the largest group | The group check runs after the guard that settles the status |
+| Taking a trip off the site left it in line, and a later approval put it back | Off the site or hidden means out of the line |
+| A trip refused after its last photo waited for ever, without a word | The reason and the button come back; the trips list says it could not go live |
+| Sunset, stars, and sunrise at any hour | Refused at the wrong hour |
+| Overnight trips had no time check, and one place on two days contradicted itself | Each day is added up; the page names the day |
+| Equipment priced "for each item" was shown as the price of the set | One price per item |
+| No vehicle and several stops: nobody said travelers move themselves | "Any transport between the stops" is listed as not included |
+| Compare said "Included" for a snack | Compare names the meals |
+| A photo approved for a page still being written showed on the old live trip | It waits for the page it belongs to |
+
+Also: the way between two stops is asked and counted in the plan's clock; costs are named in Arabic on the
+booking page, in emails, and in Compare; a video must be played before it is approved; Arabic digits work in every
+number field.
+
+Still open: somebody who knows these places should read the list texts once.

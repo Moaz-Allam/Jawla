@@ -27,6 +27,7 @@ export function StatusPanel({
   hiddenByAdmin = false,
   viewer = "admin",
   inForm = false,
+  old = false,
 }: {
   tripId: string;
   status: TripStatus;
@@ -37,6 +38,8 @@ export function StatusPanel({
   viewer?: "admin" | "agency";
   /** Spec 0031: the trip is published from its form, so this panel only takes it down. */
   inForm?: boolean;
+  /** Its page is from before the form, so taking it down is one way for an agency. */
+  old?: boolean;
 }) {
   const t = useTranslations("admin.trips.readiness");
   const brandName = brand.name[useLocale() as AppLocale];
@@ -80,6 +83,9 @@ export function StatusPanel({
       {status === "published" && !inForm && <p className="text-small text-ink">{t("liveNote")}</p>}
       {status === "published" && viewer === "admin" && (
         <p className="text-small text-ink-muted">{t("hideNote")}</p>
+      )}
+      {old && status === "published" && viewer === "agency" && (
+        <Notice tone="info">{t("unpublishOld")}</Notice>
       )}
       {hiddenByAdmin && (
         <Notice tone="error">

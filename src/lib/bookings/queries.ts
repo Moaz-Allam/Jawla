@@ -9,7 +9,13 @@ import { checkoutToken, tokenMatches } from "./tokens";
 // server reads the booking with the secret key, and only after the checkout cookie proved this is
 // the browser that made the hold. Nothing here is cached: every read is the live state.
 
-export type MandatoryFee = { label: string; per: "person" | "booking"; amountPiasters: number };
+export type MandatoryFee = {
+  label: string;
+  /** Spec 0031: a standard trip names its costs in Arabic too. */
+  label_ar?: string;
+  per: "person" | "booking";
+  amountPiasters: number;
+};
 
 export type CheckoutPayment = {
   id: string;
@@ -48,13 +54,23 @@ export type CheckoutBooking = {
 const COLUMNS = `id, reference, status, hold_expires_at, adults, children, adult_price_piasters,
   child_price_piasters, total_piasters, departs_at, mandatory_fees, free_cancellation_hours, locale,
   token_version, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
-  trip:trips(title, slug, child_max_age), agency:agencies(name),
+  trip:trips(title, slug, child_max_age, extra_costs), agency:agencies(name),
   travelers:booking_travelers(position, full_name, type),
   payments(id, status, provider_session_id, checkout_url, failure_reason, created_at)`;
 
-/** The mandatory on site fees snapshot of a booking (spec 0004 AC-13). */
-export function fees(value: unknown): MandatoryFee[] {
+/**
+ * The mandatory on site fees snapshot of a booking (spec 0004 AC-13). The snapshot has the English
+ * names; `costs` are the trip's own, which name the same cost in Arabic (spec 0031). A cost the trip
+ * has renamed since keeps the name it was sold with.
+ */
+export function fees(value: unknown, costs: unknown): MandatoryFee[] {
   if (!Array.isArray(value)) return [];
+  const arabic = new Map<unknown, unknown>(
+    (Array.isArray(costs) ? costs : []).map((cost: { label?: unknown; label_ar?: unknown }) => [
+      cost?.label,
+      cost?.label_ar,
+    ]),
+  );
   return value.flatMap((item: unknown) => {
     if (!item || typeof item !== "object") return [];
     const fee = item as Record<string, unknown>;
@@ -65,7 +81,15 @@ export function fees(value: unknown): MandatoryFee[] {
     ) {
       return [];
     }
-    return [{ label: fee.label, per: fee.per, amountPiasters: fee.amount_piasters }];
+    const labelAr = arabic.get(fee.label);
+    return [
+      {
+        label: fee.label,
+        ...(typeof labelAr === "string" ? { label_ar: labelAr } : {}),
+        per: fee.per,
+        amountPiasters: fee.amount_piasters,
+      },
+    ];
   });
 }
 
@@ -108,7 +132,7 @@ export async function loadCheckoutBooking(
     childPricePiasters: data.child_price_piasters,
     totalPiasters: data.total_piasters,
     departsAt: data.departs_at,
-    mandatoryFees: fees(data.mandatory_fees),
+    mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,
     locale: data.locale === "ar" ? "ar" : "en",
     tripId: data.trip_id,

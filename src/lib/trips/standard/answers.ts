@@ -41,7 +41,8 @@ const several = <T extends readonly [string, ...string[]]>(values: T) =>
 
 const doingSchema = z.strictObject({
   id: code,
-  cost: z.enum(COSTS),
+  /** Asked beside each activity; missing until the agency says it. */
+  cost: z.enum(COSTS).optional(),
   egp: whole(LIMITS.egp).optional(),
 });
 const stopSchema = z.strictObject({
@@ -49,6 +50,8 @@ const stopSchema = z.strictObject({
   /** Overnight trips: which day, from 1. */
   day: whole({ min: 1, max: LIMITS.nights.max + 1 }).optional(),
   minutes: whole(LIMITS.stopMinutes).optional(),
+  /** Minutes from the stop before it on the same day. */
+  travel: whole(LIMITS.travelMinutes).optional(),
   /** The place the trip is about: it leads the title. */
   main: z.boolean().optional(),
   ticket: z.enum(TICKETS).optional(),
@@ -97,7 +100,11 @@ export const answersSchema = z
       .refine((list) => new Set(list.map((item) => item.id)).size === list.length),
     drinks: z.enum(DRINKS),
     gear: z.enum(GEAR),
-    gearEgp: whole(LIMITS.egp),
+    /** The rental of each activity's equipment, for the full set. */
+    gearPrices: z
+      .array(z.strictObject({ id: code, egp: whole(LIMITS.egp) }))
+      .max(LIMITS.stops * LIMITS.doing)
+      .refine((list) => new Set(list.map((item) => item.id)).size === list.length),
     photography: z.enum(YES_NO),
     bring: several(BRING),
     notAllowed: several(NOT_ALLOWED),

@@ -81,7 +81,7 @@ select is(
     'agencies.name', 'agencies.name_ar', 'agencies.office_area', 'agencies.slug', 'agencies.tagline', 'agencies.verified_at',
     'destinations.id', 'destinations.image_credit', 'destinations.image_credit_url', 'destinations.image_path', 'destinations.name', 'destinations.name_ar', 'destinations.slug',
     'trip_media.byte_size', 'trip_media.caption', 'trip_media.created_at', 'trip_media.height', 'trip_media.id',
-    'trip_media.kind', 'trip_media.position', 'trip_media.poster_path', 'trip_media.review', 'trip_media.slot',
+    'trip_media.kind', 'trip_media.on_page', 'trip_media.position', 'trip_media.poster_path', 'trip_media.review', 'trip_media.slot',
     'trip_media.storage_path',
     'trip_media.trip_id', 'trip_media.width',
     'trips.agency_id', 'trips.audience', 'trips.child_max_age', 'trips.child_price_per_person_piasters', 'trips.created_at', 'trips.departure_location', 'trips.description', 'trips.description_ar', 'trips.destination_id', 'trips.duration_days',
@@ -121,7 +121,7 @@ select is(
       and has_column_privilege('authenticated', 'public.trip_media', c.column_name, 'UPDATE')
     order by 1
   ),
-  array['caption', 'position', 'reject_reason', 'review'],
+  array['approved_for', 'caption', 'position', 'reject_reason', 'review'],
   'after upload only a media row''s position, caption, and check can be updated'
 );
 

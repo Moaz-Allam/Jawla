@@ -175,11 +175,11 @@
       "destination": "dahab",
       "label": "Mount Sinai",
       "labelAr": "جبل موسى",
-      "line": "the mountain people climb at night to see the sunrise",
-      "lineAr": "الجبل الذي يصعده الزوار ليلًا لمشاهدة الشروق",
-      "see": "the sunrise from Mount Sinai",
-      "seeAr": "الشروق من فوق جبل موسى",
-      "do": ["hike", "camel", "photo_stop"]
+      "line": "a 2,285 meter mountain with a camel path and a stepped path to the top",
+      "lineAr": "جبل بارتفاع 2285 مترًا يصعده الزوار من طريق الجمال أو طريق الدرج",
+      "see": "the view from the top of Mount Sinai",
+      "seeAr": "المنظر من قمة جبل موسى",
+      "do": ["hike", "camel", "photo_stop", "sunrise"]
     },
     {
       "code": "st_catherine",
@@ -393,7 +393,7 @@
       "destination": "luxor",
       "label": "Temple of Hatshepsut",
       "labelAr": "معبد حتشبسوت",
-      "line": "the terraced temple of a queen, cut below the cliffs",
+      "line": "the terraced temple of a queen, built against the cliffs",
       "lineAr": "معبد ملكة مدرج أسفل الجبل",
       "see": "the terraces of Hatshepsut's temple",
       "seeAr": "مدرجات معبد حتشبسوت",
@@ -403,7 +403,7 @@
       "code": "memnon",
       "destination": "luxor",
       "label": "Colossi of Memnon",
-      "labelAr": "تمثالا ممنون",
+      "labelAr": "منطقة تمثالي ممنون",
       "line": "two stone statues of Amenhotep III, about 18 meters high",
       "lineAr": "تمثالان من الحجر لأمنحتب الثالث بارتفاع نحو 18 مترًا",
       "see": "the Colossi of Memnon",
@@ -691,6 +691,18 @@
       "bring": ["jacket"]
     },
     {
+      "code": "sunrise",
+      "label": "Watch the sunrise",
+      "labelAr": "مشاهدة الشروق",
+      "verb": "watch the sunrise",
+      "noun": "sunrise stop",
+      "nounAr": "مشاهدة الشروق",
+      "headline": "Sunrise",
+      "headlineAr": "الشروق",
+      "free": true,
+      "bring": ["jacket"]
+    },
+    {
       "code": "sunset",
       "label": "Watch the sunset",
       "labelAr": "مشاهدة الغروب",
@@ -811,6 +823,20 @@
       "label": "Sidi Gaber Railway Station",
       "labelAr": "محطة قطار سيدي جابر",
       "mapUrl": "https://www.google.com/maps/search/?api=1&query=Sidi+Gaber+Railway+Station+Alexandria"
+    },
+    {
+      "code": "fayoum_waterwheels",
+      "city": "fayoum",
+      "label": "The waterwheels, Fayoum city center",
+      "labelAr": "السواقي، وسط مدينة الفيوم",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Fayoum+Waterwheels"
+    },
+    {
+      "code": "sharm_old_market",
+      "city": "sharm_el_sheikh",
+      "label": "Al Sahaba Mosque, Old Market",
+      "labelAr": "مسجد الصحابة، السوق القديم",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Al+Sahaba+Mosque+Sharm+El+Sheikh"
     }
   ]
 }

@@ -10,12 +10,13 @@ import { useHydrated } from "@/components/ui/use-hydrated";
 import { brand } from "@/config/brand";
 import { useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { formatNumber } from "@/lib/trips/format";
+import { formatNumber, localeTag } from "@/lib/trips/format";
 import { submitTripForm } from "@/lib/trips/standard/actions";
 import type { Answers } from "@/lib/trips/standard/answers";
 import type { Words } from "@/lib/trips/standard/compose";
 import { sameAnswers } from "@/lib/trips/standard/edit";
 import type { TripOptions } from "@/lib/trips/standard/lists";
+import type { HeldBack } from "@/lib/trips/standard/load";
 import { type FormMedia, photoState } from "@/lib/trips/standard/photos";
 import {
   askedQuestions,
@@ -56,6 +57,10 @@ export type TripFormProps = {
   /** False for a trip from before the form. */
   standard: boolean;
   waiting: boolean;
+  /** Why the trip did not go live after its photos passed. */
+  heldBack: HeldBack | null;
+  /** Leaving times of dates still to come (Egypt time, HH:MM), each once. */
+  dateTimes?: string[];
   hiddenByAdmin: boolean;
   media: FormMedia[];
   viewer: "agency" | "admin";
@@ -389,6 +394,7 @@ function StatusLines({
   standard,
   published,
   waiting,
+  heldBack,
   unchanged,
   hiddenByAdmin,
   viewer,
@@ -397,9 +403,11 @@ function StatusLines({
 }: StatusProps) {
   const { options, w } = useTripForm();
   const t = useTranslations("admin.trips.readiness");
+  const refusalText = useRefusalText();
   const locale = useLocale() as AppLocale;
+  const photos = photoState(withoutUnasked(answers, options), media);
   // Sent, but a photo it needs came back or was removed: the next move is the agency's.
-  const cameBack = !photoState(withoutUnasked(answers, options), media).complete;
+  const cameBack = !photos.complete;
   return (
     <>
       {hiddenByAdmin && viewer === "agency" && (
@@ -413,7 +421,15 @@ function StatusLines({
           </p>
         </Notice>
       )}
-      {waiting && unchanged && (
+      {heldBack && unchanged && (
+        <Notice tone="error">
+          <p>{w("form.heldBackTitle")}</p>
+          <p className="mt-1 font-normal">
+            {w("form.heldBackText", { reason: refusalText(heldBack) })}
+          </p>
+        </Notice>
+      )}
+      {waiting && unchanged && !photos.approved && (
         <Notice tone={cameBack ? "error" : "info"}>
           <p>{w(cameBack ? "form.photoBackTitle" : "form.waitingTitle")}</p>
           <p className="mt-1 font-normal">
@@ -434,6 +450,7 @@ function Publish({
   standard,
   waiting,
   hiddenByAdmin,
+  dateTimes = [],
   unchanged,
   media,
   viewer,
@@ -443,7 +460,7 @@ function Publish({
   save: () => Promise<boolean>;
   readVersion: () => string | null;
 }) {
-  const { options, w } = useTripForm();
+  const { options, w, locale } = useTripForm();
   const refusalText = useRefusalText();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -453,7 +470,9 @@ function Publish({
   const photos = photoState(asked, media);
   const ready = isComplete(asked, options) && photos.complete;
   const current = published && standard && sameAnswers(asked, live);
-  const sent = waiting && unchanged;
+  // Once every photo has passed there is nothing left to wait for: the button is back.
+  const sent = waiting && unchanged && !photos.approved;
+  const otherTimes = asked.start ? dateTimes.filter((time) => time !== asked.start) : [];
 
   const submit = () =>
     startTransition(async () => {
@@ -468,12 +487,24 @@ function Publish({
       router.refresh();
     });
 
+  // Dates sold before keep their time, so the agency hears when the page says another one.
+  const datesNote = otherTimes.length > 0 && (
+    <Notice tone="info">
+      {w("form.datesOtherTime", {
+        times: new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(otherTimes),
+        start: asked.start ?? "",
+      })}
+    </Notice>
+  );
   if (current) {
     return (
-      <Notice tone="success">
-        <p>{w("form.liveTitle")}</p>
-        <p className="mt-1 font-normal">{w("form.liveUpdated")}</p>
-      </Notice>
+      <>
+        <Notice tone="success">
+          <p>{w("form.liveTitle")}</p>
+          <p className="mt-1 font-normal">{w("form.liveUpdated")}</p>
+        </Notice>
+        {datesNote}
+      </>
     );
   }
   const sends = ready && !photos.approved;
@@ -490,6 +521,7 @@ function Publish({
       {published && standard && (
         <p className="text-body font-semibold text-ink">{w("form.unsentChanges")}</p>
       )}
+      {datesNote}
       {failure && <Notice tone="error">{failure}</Notice>}
       {!sent && (
         <Button

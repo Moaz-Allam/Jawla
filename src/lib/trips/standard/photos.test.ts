@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import type { Answers } from "./answers";
+import { photoSubject } from "./photos";
+
+// Spec 0031: what each photo stands for. The database works it out too (`private.trip_photo_subject`);
+// supabase/tests/database/196_standard_trips_review_fixes.test.sql asks it the same questions about the
+// same answers (`pg_temp.answers()`), so the form and the database never disagree about a photo.
+
+const EXAMPLE: Answers = {
+  destination: "dahab",
+  length: "day",
+  stops: [
+    { place: "three_pools", doing: [{ id: "swim", cost: "included" }] },
+    {
+      place: "blue_hole",
+      main: true,
+      doing: [
+        { id: "swim", cost: "included" },
+        { id: "snorkel", cost: "included" },
+        { id: "photo_stop", cost: "included" },
+      ],
+    },
+  ],
+  vehicle: "minibus",
+  meals: [{ id: "lunch", cost: "included" }],
+};
+
+describe("what a photo stands for", () => {
+  it("is the main place for the cover and the place photo", () => {
+    expect(photoSubject(EXAMPLE, "cover")).toEqual(["place:blue_hole"]);
+    expect(photoSubject(EXAMPLE, "place")).toEqual(["place:blue_hole"]);
+    const noMain = {
+      ...EXAMPLE,
+      stops: EXAMPLE.stops!.map((stop) => ({ ...stop, main: undefined })),
+    };
+    expect(photoSubject(noMain, "cover")).toEqual(["place:three_pools"]);
+  });
+
+  it("is what people do there for the activity photo, not standing still", () => {
+    expect(photoSubject(EXAMPLE, "activity")).toEqual(["place:blue_hole", "do:swim", "do:snorkel"]);
+  });
+
+  it("is the other stops, the vehicle, the room, and the food, where the trip has them", () => {
+    expect(photoSubject(EXAMPLE, "second_place")).toEqual(["place:three_pools"]);
+    expect(photoSubject(EXAMPLE, "vehicle")).toEqual(["vehicle:minibus"]);
+    expect(photoSubject({ ...EXAMPLE, vehicle: "none" }, "vehicle")).toEqual([]);
+    expect(
+      photoSubject({ ...EXAMPLE, length: "overnight", nights: 1, stay: "hotel3" }, "room"),
+    ).toEqual(["stay:hotel3"]);
+    expect(photoSubject(EXAMPLE, "room")).toEqual([]);
+    expect(photoSubject({ ...EXAMPLE, meals: [] }, "food")).toEqual([]);
+    expect(photoSubject(EXAMPLE, "food")).toEqual(["destination:dahab"]);
+  });
+
+  it("is the destination for a video, and nothing before there is a plan", () => {
+    expect(photoSubject(EXAMPLE, null)).toEqual(["destination:dahab"]);
+    expect(photoSubject({}, "cover")).toEqual([]);
+  });
+});

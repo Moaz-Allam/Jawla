@@ -4,7 +4,9 @@ import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { activeAgencies, listDestinations } from "@/lib/trips/queries";
+import { activeAgencies } from "@/lib/trips/queries";
+import { openDestinations } from "@/lib/trips/standard/form-props";
+import { loadTripOptions } from "@/lib/trips/standard/load";
 import { tripFormMessages, tripWords } from "@/lib/trips/standard/words";
 
 // Spec 0031: a new trip needs an active agency and a destination; the form asks everything else.
@@ -12,9 +14,9 @@ export default async function NewTripPage() {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const supabase = await createClient();
-  const [agencies, destinations, messages, w] = await Promise.all([
+  const [agencies, { options }, messages, w] = await Promise.all([
     activeAgencies(supabase),
-    listDestinations(supabase),
+    loadTripOptions(supabase),
     tripFormMessages("en"),
     tripWords("en"),
   ]);
@@ -41,7 +43,10 @@ export default async function NewTripPage() {
           messages={messages}
           editPath="admin"
           agencies={agencies.map((agency) => ({ value: agency.id, label: agency.name }))}
-          destinations={destinations.map((item) => ({ value: item.slug, label: item.name }))}
+          destinations={openDestinations(options).map((item) => ({
+            value: item.slug,
+            label: item.name,
+          }))}
         />
       )}
     </div>

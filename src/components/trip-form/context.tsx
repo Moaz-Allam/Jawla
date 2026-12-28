@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import type { AppLocale } from "@/i18n/routing";
 import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
-import type { Words } from "@/lib/trips/standard/compose";
+import { minutesText, type Words } from "@/lib/trips/standard/compose";
 import type { TripOptions } from "@/lib/trips/standard/lists";
 
 // Everything the parts of the trip form share (spec 0031). `w` reads the form's own words
@@ -27,6 +27,12 @@ export function useTripForm(): TripFormValue {
   const value = useContext(TripFormContext);
   if (!value) throw new Error("useTripForm is used outside the trip form.");
   return value;
+}
+
+/** "2 hours 30 minutes", with the page's own words. */
+export function useMinutesText() {
+  const { w, locale } = useTripForm();
+  return (minutes: number) => minutesText(w, locale, minutes);
 }
 
 /** A list item's name in the page's language. */

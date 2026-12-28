@@ -79,8 +79,15 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   // The plan: places and activities come from the lists; a follow up asks what each one costs.
   await next(portal, "The plan");
   await portal.getByRole("button", { name: "Blue Hole", exact: true }).click();
-  await portal.getByRole("textbox", { name: "Minutes at this stop" }).fill("150");
+  // Hours and minutes, however they are typed: 150 minutes are 2 hours and 30.
+  const stay = question(portal, "How long do you stay here?");
+  await stay.getByRole("textbox", { name: "Minutes" }).fill("150");
+  await stay.getByRole("textbox", { name: "Minutes" }).blur();
+  await expect(stay.getByRole("textbox", { name: "Hours" })).toHaveValue("2");
+  await expect(stay.getByRole("textbox", { name: "Minutes" })).toHaveValue("30");
   await choose(portal, "What do travelers do here?", "Snorkeling", "Swimming");
+  // Swimming is free; for snorkeling nothing is assumed.
+  await choose(portal, "Snorkeling: is it in the price?", "In the price");
   await choose(portal, "Entry ticket", "They pay at the gate");
   await portal.getByRole("textbox", { name: "Ticket price at the gate, per person" }).fill("100");
   await choose(portal, "Do you stop at a shop?", "No");
@@ -90,7 +97,9 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   await choose(portal, "Where do you meet?", "Dahab Lighthouse");
   await choose(portal, "What do you drive?", "Minibus");
   await choose(portal, "Does it have air conditioning?", "Yes");
-  await portal.getByRole("textbox", { name: /^How many minutes is the drive/ }).fill("25");
+  await question(portal, "How long is the drive, one way?")
+    .getByRole("textbox", { name: "Minutes" })
+    .fill("25");
 
   await next(portal, "What the price covers");
   for (const meal of ["Breakfast", "Lunch", "Dinner", "Snack"]) {

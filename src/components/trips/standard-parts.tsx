@@ -59,8 +59,11 @@ export function PaidLines({ lines }: { lines: PaidLine[] }) {
   );
 }
 
-/** The stops as a timeline; an overnight trip gets a line for each day. */
-export function Plan({ steps }: { steps: PlanStep[] }) {
+/**
+ * The stops as a timeline; an overnight trip gets a line for each day. `prices` off: a booking keeps
+ * the costs it was made with, so its plan never shows what the trip asks today (rule 2).
+ */
+export function Plan({ steps, prices = true }: { steps: PlanStep[]; prices?: boolean }) {
   const t = useTranslations("trip.standard");
   const hasExtras = steps.some((step) => step.extras.length > 0);
   return (
@@ -88,7 +91,7 @@ export function Plan({ steps }: { steps: PlanStep[] }) {
               )}
             </p>
             <p className="max-w-prose text-body text-ink">{step.text}</p>
-            {step.ticket && (
+            {prices && step.ticket && (
               <p className="flex items-start gap-1.5 text-small text-ink-muted">
                 <TicketIcon className="mt-0.5 size-4 shrink-0" />
                 {step.ticket}
@@ -101,7 +104,7 @@ export function Plan({ steps }: { steps: PlanStep[] }) {
                   {step.extras.map((extra) => (
                     <li key={extra.text}>
                       {extra.text}
-                      {extra.price && <> · {extra.price}</>}
+                      {prices && extra.price && <> · {extra.price}</>}
                     </li>
                   ))}
                 </ul>

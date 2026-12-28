@@ -79,7 +79,9 @@ async function photoCount(supabase: Client, tripId: string): Promise<number> {
     .from("trip_media")
     .select("id", { count: "exact", head: true })
     .eq("trip_id", tripId)
-    .eq("kind", "photo");
+    .eq("kind", "photo")
+    // Photos of the form wait beside an old trip's own; they are not on its page.
+    .eq("on_page", true);
   if (error) throw new Error(`Counting photos failed (${error.code ?? "unknown"}).`);
   return count ?? 0;
 }

@@ -1,7 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { readAnswers } from "./answers";
 import type { PhotoBox } from "./lists";
+import { photoSubject } from "./photos";
 
 // What waits on an admin (spec 0031): photos to look at, items to add. Read with the admin's session.
 
@@ -9,6 +11,8 @@ type Client = SupabaseClient<Database>;
 
 /** Files shown at once: a full page of photos to look at, the rest after these are answered. */
 const QUEUE_SIZE = 60;
+/** Files read for one page: more than it shows, because a box the plan lost asks for no answer. */
+const QUEUE_READ = 300;
 
 export type WaitingPhoto = {
   id: string;
@@ -18,6 +22,8 @@ export type WaitingPhoto = {
   posterPath: string | null;
   width: number;
   height: number;
+  /** What it should show on the plan as it is now (`photoSubject`): it is approved for exactly that. */
+  subject: string[];
 };
 export type WaitingTrip = {
   id: string;
@@ -28,24 +34,50 @@ export type WaitingTrip = {
   photos: WaitingPhoto[];
 };
 
+const WAITING = (draft: "draft:trip_drafts" | "draft:trip_drafts!inner") =>
+  `id, kind, slot, storage_path, poster_path, width, height,
+  trip:trips!inner(id, title, answers, agency:agencies!inner(name), destination:destinations!inner(slug),
+    ${draft}(submitted_at, answers))` as const;
+
 export async function photosToCheck(
   supabase: Client,
 ): Promise<{ trips: WaitingTrip[]; total: number }> {
-  const { data, count, error } = await supabase
-    .from("trip_media")
-    .select(
-      `id, kind, slot, storage_path, poster_path, width, height,
-      trip:trips!inner(id, title, agency:agencies!inner(name), draft:trip_drafts(submitted_at))`,
-      { count: "exact" },
-    )
-    .eq("review", "pending")
-    .order("created_at")
-    .order("id")
-    .limit(QUEUE_SIZE);
-  if (error) throw new Error(`photosToCheck failed (${error.code ?? "unknown"}).`);
+  // Trips that wait only for this come first, however many older photos there are; then the oldest.
+  const [sent, all] = await Promise.all([
+    supabase
+      .from("trip_media")
+      .select(WAITING("draft:trip_drafts!inner"))
+      .eq("review", "pending")
+      .not("trip.draft.submitted_at", "is", null)
+      .order("created_at")
+      .order("id")
+      .limit(QUEUE_READ),
+    supabase
+      .from("trip_media")
+      .select(WAITING("draft:trip_drafts"), { count: "exact" })
+      .eq("review", "pending")
+      .order("created_at")
+      .order("id")
+      .limit(QUEUE_READ),
+  ]);
+  if (sent.error) throw new Error(`photosToCheck failed (${sent.error.code ?? "unknown"}).`);
+  if (all.error) throw new Error(`photosToCheck failed (${all.error.code ?? "unknown"}).`);
+
+  const first = new Set(sent.data.map((row) => row.id));
+  const rows = [...sent.data, ...all.data.filter((row) => !first.has(row.id))].map((row) => ({
+    ...row,
+    subject: photoSubject(
+      {
+        destination: row.trip.destination.slug,
+        ...readAnswers(row.trip.draft?.answers ?? row.trip.answers ?? {}),
+      },
+      row.slot as PhotoBox | null,
+    ),
+  }));
+  const asked = rows.filter((row) => row.subject.length > 0);
 
   const trips = new Map<string, WaitingTrip>();
-  for (const row of data) {
+  for (const row of asked.slice(0, QUEUE_SIZE)) {
     const trip = trips.get(row.trip.id) ?? {
       id: row.trip.id,
       title: row.trip.title,
@@ -61,13 +93,13 @@ export async function photosToCheck(
       posterPath: row.poster_path,
       width: row.width,
       height: row.height,
+      subject: row.subject,
     });
     trips.set(trip.id, trip);
   }
-  // A trip that waits only for this comes first; otherwise the oldest photo decides.
   return {
-    trips: [...trips.values()].sort((a, b) => Number(b.submitted) - Number(a.submitted)),
-    total: count ?? data.length,
+    trips: [...trips.values()],
+    total: Math.max((all.count ?? 0) - (rows.length - asked.length), asked.length),
   };
 }
 
@@ -133,18 +165,33 @@ export async function optionItems(
   }));
 }
 
-export type TripFlag = "waiting" | "sentBack";
+export type TripFlag = "waiting" | "sentBack" | "heldBack";
 
-/** What the agency should know about its trips at a glance: photos waiting, or one that came back. */
+/**
+ * What the agency should know about its trips at a glance: photos waiting, one that came back, or a
+ * trip that could not go live after its photos passed (the form says why).
+ */
 export async function loadTripFlags(supabase: Client): Promise<Map<string, TripFlag>> {
-  const [waiting, back] = await Promise.all([
-    supabase.from("trip_drafts").select("trip_id").not("submitted_at", "is", null),
+  const [drafts, back] = await Promise.all([
+    supabase
+      .from("trip_drafts")
+      .select("trip_id, held_back")
+      .or("submitted_at.not.is.null,held_back.not.is.null"),
     supabase.from("trip_media").select("trip_id").eq("review", "rejected"),
   ]);
-  if (waiting.error) throw new Error(`loadTripFlags failed (${waiting.error.code ?? "unknown"}).`);
+  if (drafts.error) throw new Error(`loadTripFlags failed (${drafts.error.code ?? "unknown"}).`);
   if (back.error) throw new Error(`loadTripFlags media failed (${back.error.code ?? "unknown"}).`);
+  const flag = (rows: { trip_id: string }[], value: TripFlag) =>
+    rows.map((row) => [row.trip_id, value] as const);
   return new Map<string, TripFlag>([
-    ...waiting.data.map((row) => [row.trip_id, "waiting"] as const),
-    ...back.data.map((row) => [row.trip_id, "sentBack"] as const),
+    ...flag(
+      drafts.data.filter((row) => row.held_back === null),
+      "waiting",
+    ),
+    ...flag(back.data, "sentBack"),
+    ...flag(
+      drafts.data.filter((row) => row.held_back !== null),
+      "heldBack",
+    ),
   ]);
 }

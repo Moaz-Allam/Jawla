@@ -39,6 +39,7 @@
             "cost": "included"
           }
         ],
+        "travel": 40,
         "minutes": 75
       },
       {
@@ -54,6 +55,7 @@
             "cost": "included"
           }
         ],
+        "travel": 25,
         "minutes": 60
       },
       {
@@ -88,7 +90,8 @@
             "egp": 200
           }
         ],
-        "minutes": 210
+        "travel": 20,
+        "minutes": 170
       }
     ],
     "join": "meeting",

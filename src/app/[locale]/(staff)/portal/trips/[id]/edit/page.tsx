@@ -19,7 +19,7 @@ import { cairoToday, formatDepartureDateTime, salesCloseBefore } from "@/lib/dep
 import { createClient } from "@/lib/supabase/server";
 import { getTripForEditor } from "@/lib/trips/queries";
 import { tripIdSchema } from "@/lib/trips/schemas";
-import { standardDates, tripFormProps } from "@/lib/trips/standard/form-props";
+import { comingTimes, standardDates, tripFormProps } from "@/lib/trips/standard/form-props";
 
 type Props = { params: Promise<{ locale: AppLocale; id: string }> };
 
@@ -95,7 +95,7 @@ export default async function PortalTripEditor({ params }: Props) {
         {trip.agency_disabled_at && <Notice tone="error">{tTrips("editor.agencyDisabled")}</Notice>}
       </header>
 
-      <TripForm {...editor.props} />
+      <TripForm {...editor.props} dateTimes={comingTimes(departures)} />
 
       {(!trip.standard || live) && (
         <DeparturesPanel
@@ -125,6 +125,7 @@ export default async function PortalTripEditor({ params }: Props) {
           hiddenByAdmin={trip.hidden_by_admin}
           viewer="agency"
           inForm
+          old={!trip.standard}
         />
       )}
       <DeleteTripPanel tripId={trip.id} wasPublished={trip.first_published_at !== null} />

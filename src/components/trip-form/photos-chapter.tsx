@@ -15,7 +15,7 @@ import { addTripMedia, deleteTripMedia, prepareMediaUpload } from "@/lib/trips/m
 import { mediaUrl } from "@/lib/trips/media-url";
 import { MEDIA_LIMITS } from "@/lib/trips/schemas";
 import { PHOTO_RULES, type PhotoBox } from "@/lib/trips/standard/lists";
-import { boxPhoto, type FormMedia, photoState } from "@/lib/trips/standard/photos";
+import { boxPhoto, type FormMedia, isOutdated, photoState } from "@/lib/trips/standard/photos";
 import { photoBoxes, withoutUnasked } from "@/lib/trips/standard/questions";
 import { useTripForm } from "./context";
 import { questionClass } from "./controls";
@@ -142,7 +142,8 @@ export function PhotosChapter({
       <ul className="grid gap-5 sm:grid-cols-2">
         {boxes.map((box) => {
           const photo = boxPhoto(media, box);
-          const live = media.some((item) => item.slot === box && item.review === "approved");
+          // The page shows it until its replacement passes.
+          const live = media.some((item) => item.slot === box && item.onPage);
           const name = w(`boxes.${box}.label`);
           return (
             <li
@@ -172,7 +173,13 @@ export function PhotosChapter({
                 <h3 className="text-body font-bold text-ink">{name}</h3>
                 <p className="text-small text-ink-muted">{w(`boxes.${box}.hint`)}</p>
               </div>
-              {photo && <ReviewLine item={photo} keepsOld={live} />}
+              {photo && (
+                <ReviewLine
+                  item={photo}
+                  keepsOld={live && !photo.onPage}
+                  outdated={isOutdated(asked, photo)}
+                />
+              )}
               {failed(box)}
               <div className="mt-auto flex flex-wrap gap-2">
                 <FileButton
@@ -226,7 +233,7 @@ export function PhotosChapter({
                       className="object-cover"
                     />
                   </div>
-                  <ReviewLine item={photo} keepsOld={false} />
+                  <ReviewLine item={photo} outdated={isOutdated(asked, photo)} />
                   <RemoveButton
                     label={w("form.photoRemove", { box: name })}
                     disabled={working !== null}
@@ -275,7 +282,7 @@ export function PhotosChapter({
                   )}
                   <PlayIcon className="relative size-10 rounded-full bg-ink/60 p-2 text-surface" />
                 </div>
-                <ReviewLine item={video} keepsOld={false} />
+                <ReviewLine item={video} outdated={isOutdated(asked, video)} />
                 <RemoveButton
                   label={w("form.videoRemove")}
                   disabled={working !== null}
@@ -370,8 +377,20 @@ function PhotoRules() {
   );
 }
 
-function ReviewLine({ item, keepsOld }: { item: FormMedia; keepsOld: boolean }) {
+function ReviewLine({
+  item,
+  keepsOld = false,
+  outdated,
+}: {
+  item: FormMedia;
+  keepsOld?: boolean;
+  /** Approved for a plan the trip no longer has. */
+  outdated: boolean;
+}) {
   const { w } = useTripForm();
+  if (outdated) {
+    return <p className="text-small font-semibold text-danger">{w("form.photoOutdated")}</p>;
+  }
   if (item.review === "rejected") {
     return (
       <p className="text-small font-semibold text-danger">
