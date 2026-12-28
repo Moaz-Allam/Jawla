@@ -1189,15 +1189,18 @@ in `project-overview.md` §6).*
   `feat/standard-trips` (migration `20261228100000_standard_trips`, pgTAP 195, `e2e/trip-form.spec.ts`), merged
   in PR #80 the same day once CI was green (owner: "after green merge"); the migration went live with it. Checked in a real browser at 390px and 1280px, English and Arabic, from an empty form to a paid test
   booking; 11 problems found and fixed on the way. Checks: unit, pgTAP, lint, RTL, types, format, and the build
-  pass locally, and e2e on GitHub Actions (public for the run only). Not done: fresh slice and security
-  reviews. The unmerged branch `claude/activities-db` (its own spec 0030, migration `20261227150000`)
+  pass locally, and e2e on GitHub Actions (public for the run only). Fresh slice and security
+  reviews followed the same day (next entry). The unmerged branch `claude/activities-db` (its own spec 0030, migration `20261227150000`)
   overlaps with the activity list here: it must be reworked or dropped, not merged as it is.
 
 - **2026-12-28, spec 0031 review fixes** (branch `fix/standard-trips-review`, migration
   `standard_trips_review_fixes`, pgTAP 196): fresh security and slice reviews confirmed 11 problems in the merged
-  code; the owner asked for all of them to be fixed in a **draft** PR, not merged. The list is in the spec, "After
-  the reviews". Also from the owner: the drive in hours and minutes (used for every length in the form). Photo
-  approvals in Admin wait until this is merged.
+  code; the owner asked for all of them to be fixed. The list is in the spec, "After the reviews". Also from the
+  owner: the drive in hours and minutes (used for every length in the form). Merged in PR #81 the same day (owner:
+  "merge it after green and deploy"), after unit, pgTAP, the build, and e2e passed on GitHub Actions (public for the
+  run only). Checked after it: the migration on the cloud project, the new Hostinger build, the public pages in both
+  languages, and no new Sentry errors. Open: the reviews' smaller findings have no item by item tally, and somebody
+  who knows the places should read the texts in Admin → Trip lists once.
 
 ## Blockers
 

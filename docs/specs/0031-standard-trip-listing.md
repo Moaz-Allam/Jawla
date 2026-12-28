@@ -175,8 +175,8 @@ grader notices every time. Whether a photo has text or people comes from whoever
 
 ## After the reviews (2026-12-28)
 
-Fresh security and slice reviews of the merged code confirmed 11 problems. All are fixed on
-`fix/standard-trips-review`, each with a test:
+Fresh security and slice reviews of the merged code confirmed 11 problems. All were
+fixed in PR #81, live since 2026-12-28:
 
 | Problem | Now |
 |---|---|
