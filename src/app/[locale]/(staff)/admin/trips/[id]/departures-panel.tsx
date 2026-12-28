@@ -52,7 +52,11 @@ type Props = {
    * the trip has no child price, so dates take no child price either).
    */
   tripPrices: TripPriceBase;
+  /** Spec 0031: a standard trip's dates leave at the form's time and never pass its largest group. */
+  standard?: StandardDates | null;
 };
+
+type StandardDates = { time: string; maxSeats: number };
 
 type Feedback = { tone: "success" | "error"; text: string } | null;
 
@@ -72,9 +76,11 @@ export function DeparturesPanel({
   unlimited = false,
   departureBase = `/admin/trips/${tripId}/departures/`,
   tripPrices,
+  standard = null,
 }: Props) {
   const t = useTranslations("admin.trips.departures");
-  const brandName = brand.name[useLocale() as AppLocale];
+  const locale = useLocale() as AppLocale;
+  const brandName = brand.name[locale];
   const message = useActionError();
   const router = useRouter();
   const ready = useHydrated();
@@ -91,7 +97,7 @@ export function DeparturesPanel({
   function refusalText(result: Extract<DepartureActionResult<unknown>, { ok: false }>): string {
     const detail = result.detail ?? {};
     const date = typeof detail.date === "string" ? formatLocalDate(detail.date) : t("thisDate");
-    return message(result.code, { date, floor: detail.floor ?? 0 });
+    return message(result.code, { date, floor: detail.floor ?? 0, max: detail.max ?? 0 });
   }
 
   function run<T>(
@@ -125,7 +131,7 @@ export function DeparturesPanel({
           {t("title")}
         </h2>
         <p className="mt-1 max-w-2xl text-small text-ink-muted">
-          {t("intro", { hours: cutoffHours })}
+          {t(standard ? "introForm" : "intro", { hours: cutoffHours })}
         </p>
       </div>
 
@@ -170,12 +176,13 @@ export function DeparturesPanel({
             </div>
           )}
           below={(departure) => {
-            const when = formatDepartureDateTime(departure.departsAt);
+            const when = formatDepartureDateTime(departure.departsAt, locale);
             if (editingId === departure.id) {
               return (
                 <EditDepartureForm
                   departure={departure}
                   tripPrices={tripPrices}
+                  standard={standard}
                   today={today}
                   pending={pending}
                   ready={ready}
@@ -257,8 +264,10 @@ export function DeparturesPanel({
       )}
 
       <AddDeparturesForm
+        key={standard ? `${standard.time}-${standard.maxSeats}` : "free"}
         tripId={tripId}
         tripPrices={tripPrices}
+        standard={standard}
         today={today}
         pending={pending}
         ready={ready}
@@ -308,7 +317,7 @@ function DepartureTable({
   const td = useTranslations("admin.trips.departures");
   const locale = useLocale() as AppLocale;
   return (
-    <div className="overflow-x-auto rounded-card border border-ink-muted/20">
+    <div className="relative overflow-x-auto rounded-card border border-ink-muted/20">
       <table className="w-full min-w-[52rem] text-start text-body">
         <thead className="border-b border-ink-muted/20 text-small text-ink-muted">
           <tr>
@@ -353,12 +362,12 @@ function DepartureTable({
                       className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <time dateTime={departure.departsAt}>
-                        {formatDepartureDateTime(departure.departsAt)}
+                        {formatDepartureDateTime(departure.departsAt, locale)}
                       </time>
                     </Link>
                   ) : (
                     <time dateTime={departure.departsAt}>
-                      {formatDepartureDateTime(departure.departsAt)}
+                      {formatDepartureDateTime(departure.departsAt, locale)}
                     </time>
                   )}
                 </td>
@@ -420,6 +429,7 @@ function DepartureRows({
 function EditDepartureForm({
   departure,
   tripPrices,
+  standard,
   today,
   pending,
   ready,
@@ -428,6 +438,7 @@ function EditDepartureForm({
 }: {
   departure: AdminDeparture;
   tripPrices: TripPriceBase;
+  standard: StandardDates | null;
   today: string;
   pending: boolean;
   ready: boolean;
@@ -435,14 +446,15 @@ function EditDepartureForm({
   onSave: (input: UpdateDepartureInput) => void;
 }) {
   const t = useTranslations("admin.trips.departures.edit");
+  const locale = useLocale() as AppLocale;
   const local = cairoParts(departure.departsAt);
+  const floor = departure.confirmed + departure.held;
+  const locked = floor > 0;
   const [date, setDate] = useState(local.date);
-  const [time, setTime] = useState(local.time);
+  const [time, setTime] = useState(standard && !locked ? standard.time : local.time);
   const [seats, setSeats] = useState(String(departure.allocated));
   const [adultPrice, setAdultPrice] = useState(egpText(departure.adultPricePiasters));
   const [childPrice, setChildPrice] = useState(egpText(departure.childPricePiasters));
-  const floor = departure.confirmed + departure.held;
-  const locked = floor > 0;
   const prefix = `edit-${departure.id}`;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -461,7 +473,7 @@ function EditDepartureForm({
     <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-body font-semibold text-ink">
-          {t("title", { when: formatDepartureDateTime(departure.departsAt) })}
+          {t("title", { when: formatDepartureDateTime(departure.departsAt, locale) })}
         </h3>
         <button
           type="button"
@@ -489,7 +501,8 @@ function EditDepartureForm({
           name="time"
           type="time"
           value={time}
-          disabled={locked}
+          disabled={locked || standard !== null}
+          hint={standard && !locked ? t("timeFromForm") : undefined}
           onChange={(event) => setTime(event.target.value)}
         />
         <Field
@@ -500,7 +513,7 @@ function EditDepartureForm({
           type="number"
           inputMode="numeric"
           min={floor}
-          max={DEPARTURE_SEATS_MAX}
+          max={standard?.maxSeats ?? DEPARTURE_SEATS_MAX}
           value={seats}
           onChange={(event) => setSeats(event.target.value)}
         />
@@ -533,6 +546,7 @@ type DateRow = { key: string; value: string };
 function AddDeparturesForm({
   tripId,
   tripPrices,
+  standard,
   today,
   pending,
   ready,
@@ -540,6 +554,7 @@ function AddDeparturesForm({
 }: {
   tripId: string;
   tripPrices: TripPriceBase;
+  standard: StandardDates | null;
   today: string;
   pending: boolean;
   ready: boolean;
@@ -547,8 +562,8 @@ function AddDeparturesForm({
 }) {
   const t = useTranslations("admin.trips.departures.add");
   const [dates, setDates] = useState<DateRow[]>([{ key: "d0", value: "" }]);
-  const [time, setTime] = useState("");
-  const [seats, setSeats] = useState("");
+  const [time, setTime] = useState(standard?.time ?? "");
+  const [seats, setSeats] = useState(standard ? String(standard.maxSeats) : "");
   const [adultPrice, setAdultPrice] = useState("");
   const [childPrice, setChildPrice] = useState("");
 
@@ -624,21 +639,22 @@ function AddDeparturesForm({
         <Field
           id="add-time"
           label={t("time")}
-          hint={t("timeHint")}
+          hint={standard ? t("timeFromForm") : t("timeHint")}
           name="time"
           type="time"
           value={time}
+          disabled={standard !== null}
           onChange={(event) => setTime(event.target.value)}
         />
         <Field
           id="add-seats"
           label={t("seats")}
-          hint={t("seatsHint")}
+          hint={standard ? t("seatsFromForm", { max: standard.maxSeats }) : t("seatsHint")}
           name="seats"
           type="number"
           inputMode="numeric"
           min={1}
-          max={DEPARTURE_SEATS_MAX}
+          max={standard?.maxSeats ?? DEPARTURE_SEATS_MAX}
           value={seats}
           onChange={(event) => setSeats(event.target.value)}
         />

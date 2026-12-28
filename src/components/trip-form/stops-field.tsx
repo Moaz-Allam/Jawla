@@ -1,0 +1,316 @@
+"use client";
+
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "@/components/ui/icons";
+import { formatNumber } from "@/lib/trips/format";
+import type { Doing, Stop } from "@/lib/trips/standard/answers";
+import { withMain } from "@/lib/trips/standard/edit";
+import { COSTS, LIMITS, TICKETS } from "@/lib/trips/standard/lists";
+import { hasVehicle, stopGaps, tripMinutes } from "@/lib/trips/standard/questions";
+import { useLabel, useTripForm } from "./context";
+import { NumberInput, PickOne, PickSeveral, questionClass } from "./controls";
+import { MissingItem } from "./missing-item";
+
+/** "2 hours 30 minutes", with the page's own words. */
+export function useMinutesText() {
+  const { w, locale } = useTripForm();
+  const counted = (key: "hours" | "minutes", count: number) =>
+    w(`text.${key}`, { count, n: formatNumber(count, locale) });
+  return (minutes: number) => {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    if (hours === 0) return counted("minutes", rest);
+    if (rest === 0) return counted("hours", hours);
+    return w("text.hoursMinutes", {
+      hours: counted("hours", hours),
+      minutes: counted("minutes", rest),
+    });
+  };
+}
+
+/** The plan: tap a place to add it, then its follow ups open under it. */
+export function StopsField() {
+  const { answers, set, options, w } = useTripForm();
+  const label = useLabel();
+  const minutesText = useMinutesText();
+  const stops = answers.stops ?? [];
+  const overnight = answers.length === "overnight";
+  const chosen = new Set(stops.map((stop) => stop.place));
+  const places = options.places.filter(
+    (place) => place.destination === answers.destination && !place.off,
+  );
+  const left = places.filter((place) => overnight || !chosen.has(place.code));
+  const total = overnight ? null : tripMinutes(answers);
+  const used =
+    (hasVehicle(answers) ? (answers.driveMinutes ?? 0) * 2 : 0) +
+    stops.reduce((sum, stop) => sum + (stop.minutes ?? 0), 0);
+
+  const update = (index: number, stop: Stop) =>
+    set(
+      "stops",
+      stops.map((item, at) => (at === index ? stop : item)),
+    );
+  const move = (index: number, by: -1 | 1) => {
+    const order = [...stops];
+    const [stop] = order.splice(index, 1);
+    order.splice(index + by, 0, stop!);
+    set("stops", order);
+  };
+
+  return (
+    <section aria-labelledby="question-stops" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 id="question-stops" className={questionClass}>
+          {w("questions.stops.ask")}
+        </h3>
+        <p className="text-small text-ink-muted">{w("questions.stops.why")}</p>
+      </div>
+      {!answers.destination ? (
+        <p className="text-body text-ink">{w("form.pickDestinationFirst")}</p>
+      ) : (
+        <>
+          {stops.length > 0 && (
+            <ol className="flex flex-col gap-4">
+              {stops.map((stop, index) => (
+                <StopCard
+                  key={`${stop.place}-${index}`}
+                  stop={stop}
+                  index={index}
+                  last={index === stops.length - 1}
+                  onChange={(next) => update(index, next)}
+                  onMain={() => set("stops", withMain(stops, index))}
+                  onMove={(by) => move(index, by)}
+                  onRemove={() =>
+                    set(
+                      "stops",
+                      stops.filter((_, at) => at !== index),
+                    )
+                  }
+                />
+              ))}
+            </ol>
+          )}
+          {total !== null && stops.length > 0 && (
+            <p
+              className={`text-small font-semibold ${used > total ? "text-danger" : "text-ink"}`}
+              aria-live="polite"
+            >
+              {w("form.timeUsed", { used: minutesText(used), total: minutesText(total) })}
+            </p>
+          )}
+          {stops.length < LIMITS.stops && left.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <p className="text-small font-semibold text-ink">{w("form.stopsLeft")}</p>
+              <ul className="flex flex-wrap gap-2.5">
+                {left.map((place) => (
+                  <li key={place.code}>
+                    <button
+                      type="button"
+                      onClick={() => set("stops", [...stops, { place: place.code, doing: [] }])}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-control border border-dashed border-primary/60 bg-surface px-3.5 text-body font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <PlusIcon className="size-4" />
+                      {label(place)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <MissingItem kind="place" />
+        </>
+      )}
+    </section>
+  );
+}
+
+function StopCard({
+  stop,
+  index,
+  last,
+  onChange,
+  onMain,
+  onMove,
+  onRemove,
+}: {
+  stop: Stop;
+  index: number;
+  last: boolean;
+  onChange: (stop: Stop) => void;
+  onMain: () => void;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const { answers, options, w, locale } = useTripForm();
+  const label = useLabel();
+  const place = options.places.find((item) => item.code === stop.place);
+  const name = label(place);
+  const overnight = answers.length === "overnight";
+  const activities = (place?.do ?? []).flatMap((code) => {
+    const activity = options.activities.find((item) => item.code === code);
+    return activity && (!activity.off || stop.doing.some((item) => item.id === code))
+      ? [activity]
+      : [];
+  });
+  const open = stopGaps(stop, answers).length;
+  const iconButton =
+    "inline-flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40";
+
+  const toggle = (id: string) => {
+    if (stop.doing.some((item) => item.id === id)) {
+      onChange({ ...stop, doing: stop.doing.filter((item) => item.id !== id) });
+    } else if (stop.doing.length < LIMITS.doing) {
+      onChange({ ...stop, doing: [...stop.doing, { id, cost: "included" }] });
+    }
+  };
+  const price = (id: string, next: Doing) =>
+    onChange({ ...stop, doing: stop.doing.map((item) => (item.id === id ? next : item)) });
+
+  return (
+    <li className="flex flex-col gap-5 rounded-card border border-ink-muted/25 bg-bg p-4 md:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-body font-bold text-primary">
+          {w("form.stopTitle", { n: formatNumber(index + 1, locale), place: name })}
+          {open > 0 && (
+            <span className="ms-2 text-small font-semibold text-danger">
+              {w("form.openHere", { count: open, n: formatNumber(open, locale) })}
+            </span>
+          )}
+        </h4>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={index === 0}
+            aria-label={w("form.moveUp", { place: name })}
+            onClick={() => onMove(-1)}
+            className={iconButton}
+          >
+            <ArrowUpIcon />
+          </button>
+          <button
+            type="button"
+            disabled={last}
+            aria-label={w("form.moveDown", { place: name })}
+            onClick={() => onMove(1)}
+            className={iconButton}
+          >
+            <ArrowDownIcon />
+          </button>
+          <button
+            type="button"
+            aria-label={w("form.removeStop", { place: name })}
+            onClick={onRemove}
+            className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-danger hover:bg-danger/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+          >
+            {w("form.remove")}
+          </button>
+        </div>
+      </div>
+
+      {overnight && (
+        <PickOne
+          small
+          label={w("form.stopDay")}
+          choices={Array.from({ length: (answers.nights ?? 1) + 1 }, (_, day) => ({
+            value: String(day + 1),
+            label: w("form.dayN", { n: formatNumber(day + 1, locale) }),
+          }))}
+          value={stop.day === undefined ? undefined : String(stop.day)}
+          onChange={(day) => onChange({ ...stop, day: Number(day) })}
+        />
+      )}
+      <NumberInput
+        small
+        label={w("form.stopMinutes")}
+        unit={w("form.unitMinutes")}
+        value={stop.minutes}
+        range={LIMITS.stopMinutes}
+        step={15}
+        onChange={(minutes) => onChange(clean({ ...stop, minutes }))}
+      />
+      <PickSeveral
+        small
+        label={w("form.stopDoing")}
+        hint={w("form.stopDoingHint")}
+        choices={activities.map((item) => ({ value: item.code, label: label(item) }))}
+        values={stop.doing.map((item) => item.id)}
+        onToggle={toggle}
+      />
+      {stop.doing.map((item) => {
+        const activity = options.activities.find((other) => other.code === item.id);
+        if (!activity || activity.free) return null;
+        return (
+          <div key={item.id} className="flex flex-col gap-4 border-s-2 border-primary/30 ps-4">
+            <PickOne
+              small
+              label={w("form.activityCost", { activity: label(activity) })}
+              choices={COSTS.map((cost) => ({ value: cost, label: w(`lists.costs.${cost}`) }))}
+              value={item.cost}
+              onChange={(cost) =>
+                price(
+                  item.id,
+                  cost === "extra" ? { ...item, cost } : { id: item.id, cost: "included" },
+                )
+              }
+            />
+            {item.cost === "extra" && (
+              <NumberInput
+                small
+                label={w("form.activityPrice", { activity: label(activity) })}
+                unit={w("form.unitEgp")}
+                value={item.egp}
+                range={LIMITS.egp}
+                onChange={(egp) =>
+                  price(item.id, {
+                    id: item.id,
+                    cost: "extra",
+                    ...(egp === undefined ? {} : { egp }),
+                  })
+                }
+              />
+            )}
+          </div>
+        );
+      })}
+      <MissingItem kind="activity" />
+      <PickOne
+        small
+        label={w("form.stopTicket")}
+        choices={TICKETS.map((ticket) => ({ value: ticket, label: w(`lists.tickets.${ticket}`) }))}
+        value={stop.ticket}
+        onChange={(ticket) =>
+          onChange(clean({ ...stop, ticket: ticket as Stop["ticket"], ticketEgp: undefined }))
+        }
+      />
+      {stop.ticket === "extra" && (
+        <NumberInput
+          small
+          label={w("form.ticketPrice")}
+          unit={w("form.unitEgp")}
+          value={stop.ticketEgp}
+          range={LIMITS.egp}
+          onChange={(ticketEgp) => onChange(clean({ ...stop, ticketEgp }))}
+        />
+      )}
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink">
+        <input
+          type="radio"
+          name="main-stop"
+          checked={stop.main ?? false}
+          onChange={onMain}
+          className="mt-1 size-4 accent-primary"
+        />
+        <span>
+          <span className="font-semibold">{w("form.stopMain")}</span>
+          <span className="block text-small text-ink-muted">{w("form.stopMainHint")}</span>
+        </span>
+      </label>
+    </li>
+  );
+}
+
+/** Without the keys that have no value: the server refuses `undefined` the same as an unknown key. */
+function clean(stop: Stop): Stop {
+  return Object.fromEntries(
+    Object.entries(stop).filter(([, value]) => value !== undefined),
+  ) as Stop;
+}

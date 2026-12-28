@@ -1,0 +1,69 @@
+{
+  "name": "Magic Lake, as it is live today",
+  "note": "Read from https://leal.world/trips/magiclake-dayuse on 2026-12-28. Nothing is added.",
+  "page": {
+    "title": "Magiclake dayuse",
+    "summary": "Take a break from the city and spend a refreshing day at Magic Lake, where nature, relaxation, and adventure come together!",
+    "groupMax": null,
+    "running": null,
+    "know": [],
+    "languages": null,
+    "hours": 12,
+    "startsAndEnds": false,
+    "overnight": false,
+    "highlights": [],
+    "plan": [],
+    "included": ["Transport", "Guide", "Meals", "Accommodation", "Equipment", "Entry tickets"],
+    "notIncluded": [],
+    "emoji": true,
+    "goodFor": ["Adults", "Families", "Solo travelers", "Couples", "Groups of friends"],
+    "bring": [],
+    "notAllowed": [],
+    "notSuitable": [],
+    "effort": null,
+    "meeting": "Go bus station tahrir square",
+    "mapUrl": "on the page",
+    "price": 1500,
+    "photos": [
+      {
+        "slot": null,
+        "width": 1788,
+        "height": 1415,
+        "text": true,
+        "people": false
+      },
+      {
+        "slot": null,
+        "width": 1697,
+        "height": 2400,
+        "text": true,
+        "people": false
+      },
+      {
+        "slot": null,
+        "width": 1697,
+        "height": 2400,
+        "text": true,
+        "people": false
+      },
+      {
+        "slot": null,
+        "width": 1697,
+        "height": 2400,
+        "text": true,
+        "people": false
+      }
+    ],
+    "slots": ["cover", "place", "activity", "group", "second_place", "food", "vehicle"],
+    "from": "Cairo",
+    "people": null,
+    "ages": null,
+    "returns": null,
+    "transport": null,
+    "minStops": 2,
+    "usedMinutes": 0,
+    "saysWhoShouldNotCome": false,
+    "saysWhatIsNotAllowed": false,
+    "unpricedExtras": ["Pottery at Tunis Village", "4x4 safari car mini tour", "Horse riding"]
+  }
+}

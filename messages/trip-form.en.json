@@ -1,0 +1,702 @@
+{
+  "lists": {
+    "cities": {
+      "cairo": "Cairo",
+      "giza": "Giza",
+      "alexandria": "Alexandria",
+      "fayoum": "Fayoum",
+      "hurghada": "Hurghada",
+      "marsa_alam": "Marsa Alam",
+      "sharm_el_sheikh": "Sharm El Sheikh",
+      "dahab": "Dahab",
+      "luxor": "Luxor",
+      "aswan": "Aswan",
+      "siwa": "Siwa"
+    },
+    "lengths": {
+      "day": "Yes, back the same day",
+      "overnight": "No, they sleep there"
+    },
+    "stays": {
+      "camp_shared": {
+        "label": "Desert camp, shared tent",
+        "text": "in a shared tent at a desert camp"
+      },
+      "camp_private": {
+        "label": "Desert camp, private tent",
+        "text": "in a private tent at a desert camp"
+      },
+      "eco_lodge": {
+        "label": "Eco lodge, double room",
+        "text": "in a double room at an eco lodge"
+      },
+      "hotel3": {
+        "label": "3 star hotel, double room",
+        "text": "in a double room at a 3 star hotel"
+      },
+      "hotel4": {
+        "label": "4 star hotel, double room",
+        "text": "in a double room at a 4 star hotel"
+      },
+      "hotel5": {
+        "label": "5 star hotel, double room",
+        "text": "in a double room at a 5 star hotel"
+      },
+      "boat_cabin": {
+        "label": "Boat, shared cabin",
+        "text": "in a shared cabin on the boat"
+      }
+    },
+    "languages": {
+      "en": "English",
+      "ar": "Arabic",
+      "de": "German",
+      "fr": "French",
+      "it": "Italian",
+      "es": "Spanish",
+      "ru": "Russian"
+    },
+    "efforts": {
+      "easy": {
+        "label": "Easy: short walks",
+        "text": "Easy: short walks on flat ground"
+      },
+      "moderate": {
+        "label": "Moderate: some climbing",
+        "text": "Moderate: some walking on sand or climbing"
+      },
+      "hard": {
+        "label": "Hard: long hikes",
+        "text": "Hard: long hikes, good fitness needed"
+      }
+    },
+    "audiences": {
+      "adults": "Adults",
+      "families": "Families",
+      "solo": "Solo travelers",
+      "couples": "Couples",
+      "groups": "Groups of friends"
+    },
+    "notSuitable": {
+      "pregnant": "Pregnant travelers",
+      "heart": "People with heart problems",
+      "back": "People with back problems",
+      "wheelchair": "Wheelchair users",
+      "strollers": "Babies in strollers",
+      "non_swimmers": "People who cannot swim",
+      "everyone": "Nobody: everyone can join"
+    },
+    "yesNo": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "shopping": {
+      "yes": "There is one stop at a shop. You never have to buy anything",
+      "no": "No shopping stops"
+    },
+    "joins": {
+      "meeting": "They come to a meeting point",
+      "hotel": "We pick them up from their hotel"
+    },
+    "vehicles": {
+      "minibus": {
+        "label": "Minibus",
+        "text": "minibus",
+        "cooled": "air conditioned minibus"
+      },
+      "bus": {
+        "label": "Bus",
+        "text": "bus",
+        "cooled": "air conditioned bus"
+      },
+      "car": {
+        "label": "Car",
+        "text": "car",
+        "cooled": "air conditioned car"
+      },
+      "four_by_four": {
+        "label": "4x4",
+        "text": "4x4",
+        "cooled": "air conditioned 4x4"
+      },
+      "none": {
+        "label": "No vehicle: travelers come on their own"
+      }
+    },
+    "meals": {
+      "breakfast": {
+        "label": "Breakfast",
+        "word": "breakfast",
+        "having": "breakfast"
+      },
+      "lunch": {
+        "label": "Lunch",
+        "word": "lunch",
+        "having": "lunch"
+      },
+      "dinner": {
+        "label": "Dinner",
+        "word": "dinner",
+        "having": "dinner"
+      },
+      "snack": {
+        "label": "Snack",
+        "word": "snack",
+        "having": "a snack"
+      }
+    },
+    "mealStyles": {
+      "village": {
+        "label": "Egyptian home style",
+        "text": "Egyptian home style {meal}"
+      },
+      "bedouin": {
+        "label": "Bedouin, cooked at the camp",
+        "text": "Bedouin camp {meal}"
+      },
+      "bbq": {
+        "label": "Barbecue",
+        "text": "Barbecue {meal}"
+      },
+      "restaurant": {
+        "label": "At a local restaurant",
+        "text": "Restaurant {meal}"
+      },
+      "box": {
+        "label": "Packed box",
+        "text": "Packed {meal} box"
+      }
+    },
+    "drinks": {
+      "water_tea": {
+        "label": "Water and Bedouin tea",
+        "text": "Bottled water and Bedouin tea"
+      },
+      "water": {
+        "label": "Water",
+        "text": "Bottled water during the trip"
+      },
+      "none": {
+        "label": "No drinks"
+      }
+    },
+    "gear": {
+      "included": "In the price",
+      "extra": "They rent it on the day"
+    },
+    "photography": {
+      "yes": "Yes, a photographer comes along",
+      "no": "No"
+    },
+    "bring": {
+      "id": {
+        "label": "ID or passport",
+        "text": "Your ID card or passport (the original)"
+      },
+      "closed_shoes": {
+        "label": "Closed shoes",
+        "text": "Closed shoes for sand and rocks"
+      },
+      "sandals": {
+        "label": "Water shoes or sandals",
+        "text": "Water shoes or sandals"
+      },
+      "comfy": {
+        "label": "Comfortable clothes",
+        "text": "Comfortable clothes you can move in"
+      },
+      "hat": {
+        "label": "Sun hat or cap",
+        "text": "A sun hat or cap"
+      },
+      "sunglasses": {
+        "label": "Sunglasses",
+        "text": "Sunglasses against the sun and sand"
+      },
+      "sunscreen": {
+        "label": "Sunscreen",
+        "text": "Sunscreen for the hours outside"
+      },
+      "jacket": {
+        "label": "Warm jacket",
+        "text": "A warm jacket for the evening"
+      },
+      "swimwear": {
+        "label": "Swimwear",
+        "text": "Swimwear, worn under your clothes"
+      },
+      "towel": {
+        "label": "Towel",
+        "text": "A towel for after the water"
+      },
+      "backpack": {
+        "label": "Small backpack",
+        "text": "A small backpack for your things"
+      },
+      "power_bank": {
+        "label": "Power bank",
+        "text": "A power bank for your phone"
+      },
+      "snacks": {
+        "label": "Snacks for the road",
+        "text": "Snacks and drinks for the drive"
+      },
+      "cash": {
+        "label": "Cash for extras",
+        "text": "Cash in EGP for what is not in the price"
+      },
+      "medicine": {
+        "label": "Personal medicine",
+        "text": "Any medicine you take"
+      }
+    },
+    "notAllowed": {
+      "alcohol": "Alcohol and drugs",
+      "smoking": "Smoking in the vehicle",
+      "pets": "Pets",
+      "large_bags": "Large bags or suitcases",
+      "drones": "Drones without a permit",
+      "touching_coral": "Touching or taking coral",
+      "nothing": "Nothing special"
+    },
+    "children": {
+      "same": "No, the same price",
+      "less": "Yes, they pay less"
+    },
+    "tickets": {
+      "included": "In the price",
+      "free": "Free entry",
+      "extra": "They pay at the gate"
+    },
+    "costs": {
+      "included": "In the price",
+      "extra": "Paid extra"
+    },
+    "mealCosts": {
+      "included": "In the price",
+      "extra": "Not in the price"
+    },
+    "reject": {
+      "text": "It has text on it. Send a plain photo",
+      "logo": "It has a logo or a watermark",
+      "not_real": "It is not a photo taken on your trip",
+      "no_people": "This box needs travelers in the picture",
+      "unclear": "It is dark, blurry, or has a heavy filter",
+      "wrong_box": "It does not show what this box asks for",
+      "repeated": "It shows the same moment as another photo",
+      "private": "It shows a plate, a document, or a person who did not agree"
+    }
+  },
+  "text": {
+    "title": "From {city}: {things}",
+    "leadFull": "Full day {destination} trip from {city}",
+    "leadHours": "{hours} hour {destination} trip from {city}",
+    "leadDays": "{n} day {destination} trip from {city}",
+    "leadFullLocal": "Full day trip from {city}",
+    "leadHoursLocal": "{hours} hour trip from {city}",
+    "leadDaysLocal": "{n} day trip from {city}",
+    "summary": "{lead}: {sees}.",
+    "summaryMeals": "{lead}: {sees}, with {meals}.",
+    "hours": "{count, plural, one {{n} hour} other {{n} hours}}",
+    "minutes": "{count, plural, one {{n} minute} other {{n} minutes}}",
+    "hoursMinutes": "{hours} {minutes}",
+    "days": "{count, plural, one {{n} day} other {{n} days}}",
+    "nights": "{count, plural, one {{n} night} other {{n} nights}}",
+    "travelers": "{count, plural, one {{n} traveler} other {{n} travelers}}",
+    "smallGroup": "Small group trip: up to {travelers}",
+    "group": "Group trip: up to {travelers}",
+    "runsAlways": "Runs even with one traveler.",
+    "runsFrom": "Runs from {travelers}. If fewer book, you get a full refund or another date, your choice.",
+    "speaks": "Guide speaks {languages}",
+    "allAges": "All ages",
+    "ages": "Ages {age} and over",
+    "doAt": "{verb} at {place}",
+    "see": "See {see}",
+    "eatAt": "Eat {meal} at {place}",
+    "joinGroup": "Join a group of up to {travelers}",
+    "leave": "Leave {city}",
+    "meet": "Meet your guide at {point}.",
+    "meetDrive": "Meet your guide at {point}, then drive about {duration} to {destination}.",
+    "meetDriveLocal": "Meet your guide at {point}, then drive about {duration}.",
+    "pickup": "We pick you up from your hotel.",
+    "pickupDrive": "We pick you up from your hotel, then drive about {duration} to {destination}.",
+    "pickupDriveLocal": "We pick you up from your hotel, then drive about {duration}.",
+    "stop": "{line}. Here you {actions}.",
+    "stopOnly": "{line}.",
+    "have": "have {meal}",
+    "ticketIncluded": "Entry ticket included",
+    "ticketFree": "Free entry",
+    "ticketExtra": "Entry ticket not included: {price}, paid at the gate",
+    "extraPrice": "{price} per person, paid on the day",
+    "perPerson": "{price} per person",
+    "back": "Back in {city}",
+    "backMeeting": "The trip ends where it started.",
+    "backHotel": "We drop you at your hotel.",
+    "transport": "Return transport from {city} by {vehicle}",
+    "transportHotel": "Return transport from your hotel in {city} by {vehicle}",
+    "tickets": "Entry tickets and permits for {places}",
+    "guide": "A guide who speaks {languages} for the whole trip",
+    "mealAt": "{line} at {place}",
+    "mealRoad": "{line} on the way",
+    "mealDays": "{line} on {days}",
+    "doing": "{noun} at {place}",
+    "doingGear": "{noun} at {place}, with {gear}",
+    "photographer": "Photos of your group by a photographer",
+    "stay": "{nights} {stay}",
+    "transportOut": "Transport to {point}: you come on your own",
+    "ticketOut": "Entry ticket for {place}, paid at the gate",
+    "mealsOut": "{meals}: bring or buy your own",
+    "drinksOther": "Any other drinks you order",
+    "drinksOut": "Water and other drinks",
+    "gearOut": "{gear}, rented on the day",
+    "photographerOut": "Photos by a photographer",
+    "extraOut": "{noun} at {place}, if you want it",
+    "tips": "Tips for the guide and driver, up to you",
+    "tipsGuide": "Tips for the guide, up to you",
+    "estimates": "Times are estimates and can change with traffic",
+    "hotelPickup": "Your hotel in {city}"
+  },
+  "photoAlt": {
+    "cover": "Travelers at {main}",
+    "place": "{main}, a stop on this trip",
+    "activity": "Travelers taking part in the trip’s activities",
+    "group": "The guide with a group of travelers",
+    "second_place": "Another stop on this trip",
+    "food": "The food or the camp on this trip",
+    "room": "Where travelers sleep on this trip",
+    "vehicle": "The vehicle used on this trip",
+    "more": "A photo from this trip"
+  },
+  "chapters": {
+    "basics": "The trip",
+    "group": "The group",
+    "fit": "Guide and fitness",
+    "plan": "The plan",
+    "travel": "Getting there",
+    "included": "What the price covers",
+    "prepare": "Before they come",
+    "price": "Price",
+    "photos": "Photos"
+  },
+  "questions": {
+    "destination": {
+      "ask": "Where does the trip go?",
+      "why": "Travelers find it on this destination's page."
+    },
+    "city": {
+      "ask": "Which city does it leave from?",
+      "why": "The title starts with it: \"From Cairo\"."
+    },
+    "length": {
+      "ask": "Do travelers go home the same day?",
+      "why": "A trip with a night asks where they sleep."
+    },
+    "nights": {
+      "ask": "How many nights?",
+      "why": "Count the nights they sleep there."
+    },
+    "stay": {
+      "ask": "Where do they sleep?",
+      "why": "If it changes from night to night, pick the simplest one."
+    },
+    "start": {
+      "ask": "What time do you leave?",
+      "why": "New dates use this time. Dates that are already open keep their own."
+    },
+    "end": {
+      "ask": "What time are you back?",
+      "why": "Count normal traffic, so travelers can plan their evening."
+    },
+    "groupMax": {
+      "ask": "What is the largest group you take on one date?",
+      "why": "It shows on the page, and no date can sell more seats than this."
+    },
+    "groupMin": {
+      "ask": "How many travelers does the trip need to run?",
+      "why": "If fewer book, each traveler gets a full refund or another date, their choice. Answer 1 if you always run it."
+    },
+    "languages": {
+      "ask": "Which languages does the guide speak?",
+      "why": "Only the ones the guide can lead the whole trip in."
+    },
+    "minAge": {
+      "ask": "What is the youngest age you take?",
+      "why": "0 means any age."
+    },
+    "effort": {
+      "ask": "How hard is the trip?",
+      "why": "Travelers use it to decide if they can do it."
+    },
+    "audience": {
+      "ask": "Who is it good for?",
+      "why": "Pick all that fit."
+    },
+    "notSuitable": {
+      "ask": "Who should not come?",
+      "why": "For their safety. Pick all that are true."
+    },
+    "stops": {
+      "ask": "Where do you stop, and what happens there?",
+      "why": "Add the stops in order. For each one: how long, what travelers do, and the entry ticket. The page writes the sentences."
+    },
+    "shopping": {
+      "ask": "Do you stop at a shop?",
+      "why": "If you do, the page says so, and that nobody has to buy."
+    },
+    "join": {
+      "ask": "How do travelers join?",
+      "why": "The trip ends the same way it starts."
+    },
+    "meetingPoint": {
+      "ask": "Where do you meet?",
+      "why": "The page shows this point with a map link."
+    },
+    "vehicle": {
+      "ask": "What do you drive?",
+      "why": "The one most of your trips use."
+    },
+    "ac": {
+      "ask": "Does it have air conditioning?",
+      "why": "Say yes only if it works on every trip."
+    },
+    "driveMinutes": {
+      "ask": "How many minutes is the drive, one way?",
+      "why": "In normal traffic. We count it twice: there and back."
+    },
+    "meals": {
+      "ask": "Which meals are in the price?",
+      "why": "For a meal in the price: what kind, and where."
+    },
+    "drinks": {
+      "ask": "Which drinks are in the price?",
+      "why": "Any other drink shows as not included."
+    },
+    "gear": {
+      "ask": "Is the equipment in the price?",
+      "why": "This trip needs: {gear}."
+    },
+    "gearEgp": {
+      "ask": "How much is the rental?",
+      "why": "In EGP, per person, for each item."
+    },
+    "photography": {
+      "ask": "Does a photographer come along?",
+      "why": "Say yes only if the photos are in the price."
+    },
+    "bring": {
+      "ask": "What should travelers bring?",
+      "why": "We ticked what your plan needs. Add or remove. An ID always stays, and at least 4 things."
+    },
+    "notAllowed": {
+      "ask": "What is not allowed?",
+      "why": "Pick all that are true."
+    },
+    "price": {
+      "ask": "What does one adult pay?",
+      "why": "In EGP, for everything you said is in the price."
+    },
+    "children": {
+      "ask": "Do children pay less?",
+      "why": "Asked because you take children under 12."
+    },
+    "childPrice": {
+      "ask": "What does one child pay?",
+      "why": "In EGP, less than an adult."
+    },
+    "childMaxAge": {
+      "ask": "Up to which age?",
+      "why": "A child of this age still pays the child price."
+    }
+  },
+  "clashes": {
+    "timeTooLong": "The stops and the drive take {used}, but the trip is {total}. Shorten a stop or change the times.",
+    "dayWithoutStop": "Day {day} has no stop. Add one, or take off a night.",
+    "dayAfterTrip": "A stop is on a day after the trip ends. Change its day.",
+    "mealTooOften": "{meal}: more days than the trip has.",
+    "mealNotOnPlan": "{meal}: the place is not on your plan any more. Pick another one.",
+    "groupMinAboveMax": "The smallest group is larger than the largest one.",
+    "childAgeBelowMinimum": "The child price ends below the youngest age you take.",
+    "childPriceNotLower": "The child price must be lower than the adult price.",
+    "placeTwice": "The same place is on the plan twice. Keep one, with all its activities.",
+    "placeElsewhere": "A stop is not in this destination. Remove it.",
+    "activityElsewhere": "An activity is not offered at its stop. Untick it.",
+    "freeActivityPriced": "Free time and a sunset cannot cost extra.",
+    "oneStopNeedsTwoActivities": "With one stop, the price must cover at least 2 activities there.",
+    "nothingInPrice": "The price must cover at least one activity.",
+    "hotelNeedsVehicle": "You pick travelers up from their hotel, so the trip needs a vehicle.",
+    "tooManyPaidLines": "Too many things cost extra. Keep at most {max}.",
+    "meetingPointElsewhere": "The meeting point is in another city. Pick one in the city you leave from.",
+    "unknownDestination": "This destination is not on {brand} any more. Pick another one.",
+    "standsAlone": "One answer means \"none\", so it cannot be ticked with others."
+  },
+  "boxes": {
+    "cover": {
+      "label": "Travelers at the main place",
+      "hint": "The first picture everyone sees: people from a real trip, with the place behind them."
+    },
+    "place": {
+      "label": "The main place",
+      "hint": "The place itself, wide and clear, in daylight."
+    },
+    "activity": {
+      "label": "People doing the main activity",
+      "hint": "Caught in the middle of it, not posing: riding, swimming, sandboarding."
+    },
+    "group": {
+      "label": "Your guide with a group",
+      "hint": "Travelers want to see who they will be with."
+    },
+    "second_place": {
+      "label": "Another stop on your plan",
+      "hint": "A different place from the first two pictures."
+    },
+    "food": {
+      "label": "The meal or the camp",
+      "hint": "The real food your travelers get, or where they eat it."
+    },
+    "room": {
+      "label": "Where travelers sleep",
+      "hint": "The real tent, room, or cabin, made ready."
+    },
+    "vehicle": {
+      "label": "The vehicle",
+      "hint": "Outside or inside, clean. Hide the number plate."
+    },
+    "more": {
+      "label": "More moments",
+      "hint": "Up to 7 extra pictures. Trips with 10 or more give travelers more to go on."
+    }
+  },
+  "photoRules": {
+    "title": "How to choose photos",
+    "intro": "Travelers book what they can see. Send photos taken on your trips, never a poster or a flyer. Everything you want to say in words is already on the page.",
+    "alwaysTitle": "Send",
+    "always1": "Photos taken on this trip, by you or your travelers",
+    "always2": "Wide photos (landscape), at least 1280 pixels across",
+    "always3": "Sharp, in color, in daylight",
+    "always4": "Real people in at least 3 of them, who agreed to be shown",
+    "neverTitle": "Never send",
+    "never1": "Text of any kind: prices, the program, phone numbers",
+    "never2": "Posters, flyers, collages, or frames",
+    "never3": "Logos or watermarks, yours included",
+    "never4": "Pictures from the internet or made by a computer",
+    "never5": "Screenshots, selfies, black and white, or heavy filters",
+    "never6": "The same moment twice",
+    "flyerCaption": "Not this: a flyer",
+    "goodCaption": "Like this: people at the place",
+    "checked": "A person at {brand} looks at every photo before travelers see it."
+  },
+  "form": {
+    "step": "Step {n} of {total}",
+    "steps": "Steps",
+    "next": "Save and continue",
+    "back": "Back",
+    "toCheck": "Go to the check page",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "notSaved": "Not saved yet",
+    "tryAgain": "Try again",
+    "leave": "Every answer is saved as you give it. You can stop and come back.",
+    "openHere": "{count, plural, one {{n} question still open here} other {{n} questions still open here}}",
+    "done": "Done",
+    "choose": "Choose",
+    "less": "Less",
+    "more": "More",
+    "unitPeople": "travelers",
+    "unitMinutes": "minutes",
+    "unitEgp": "EGP",
+    "unitNights": "nights",
+    "unitAge": "years old",
+    "between": "Between {min} and {max}.",
+    "notInList": "Not in the list?",
+    "requestLabel": "What is missing?",
+    "requestHint": "Write its name only. {brand} adds it in both languages, then you can pick it here.",
+    "requestSend": "Ask {brand} to add it",
+    "requestSent": "Sent. You can finish the other answers in the meantime.",
+    "cancel": "Cancel",
+    "stopsLeft": "Pick a place to add it to the plan",
+    "pickDestinationFirst": "Answer \"Where does the trip go?\" first. The places depend on it.",
+    "pickCityFirst": "Answer \"Which city does it leave from?\" first.",
+    "noPoints": "No meeting point in this city yet. Ask {brand} to add yours.",
+    "stopTitle": "{n}. {place}",
+    "stopMinutes": "Minutes at this stop",
+    "stopDay": "Which day?",
+    "dayN": "Day {n}",
+    "stopMain": "The trip is mainly about this place",
+    "stopMainHint": "It leads the title and the first photo.",
+    "stopTicket": "Entry ticket",
+    "ticketPrice": "Ticket price at the gate, per person",
+    "stopDoing": "What do travelers do here?",
+    "stopDoingHint": "Tick everything, then say if it is in the price.",
+    "activityCost": "{activity}: is it in the price?",
+    "activityPrice": "{activity}: price per person",
+    "moveUp": "Move {place} up",
+    "moveDown": "Move {place} down",
+    "removeStop": "Remove {place}",
+    "remove": "Remove",
+    "timeUsed": "Planned so far: {used} of {total}",
+    "mealKind": "{meal}: what kind?",
+    "mealWhere": "{meal}: where?",
+    "mealTimes": "{meal}: on how many days?",
+    "onTheRoad": "On the way",
+    "preview": "What travelers will read",
+    "previewEmpty": "Your answers turn into sentences here.",
+    "checkTitle": "Check your trip",
+    "checkIntro": "This is what travelers read. {brand} writes the sentences from your answers, in English and Arabic. To change one, press Edit beside it.",
+    "edit": "Edit",
+    "editPart": "Edit: {part}",
+    "openTitle": "Still open",
+    "allDone": "Everything is answered.",
+    "publish": "Publish the trip",
+    "publishAgain": "Publish it again",
+    "update": "Update the live page",
+    "send": "Send to {brand} and publish",
+    "sendHint": "{brand} looks at your new photos first. Then the trip goes live by itself.",
+    "updateHint": "Travelers keep seeing the old page until you press this.",
+    "publishing": "One moment…",
+    "photoBackTitle": "The trip needs another photo",
+    "photoBackText": "Open Photos to see which one and why, and add a new one. The trip goes live by itself when it passes.",
+    "waitingTitle": "{brand} is checking your photos",
+    "waitingText": "The trip goes live by itself when they pass. If you change an answer, send it again.",
+    "liveTitle": "The trip is live",
+    "liveUpdated": "The live page is up to date.",
+    "liveText": "Add dates so travelers can book it.",
+    "unsentChanges": "You changed answers that travelers do not see yet.",
+    "oldTripTitle": "This trip moves to the standard page",
+    "oldTripText": "Your page stays live as it is while you answer. It changes only when you publish here. Then the text and photos you see below replace the old ones.",
+    "changedElsewhere": "This trip was changed in another window. Load the newer answers before you go on.",
+    "reload": "Load the newer answers",
+    "photosMissing": "Photos still needed: {boxes}",
+    "photosCount": "{count, plural, one {{n} photo} other {{n} photos}}. A trip needs at least {min}, and {goal} is better.",
+    "photosFew": "Add extra pictures until there are at least {min}.",
+    "photoAdd": "Add a photo",
+    "photoAddTo": "Add a photo: {box}",
+    "photoReplace": "Replace the photo: {box}",
+    "replace": "Replace",
+    "photoRemove": "Remove the photo: {box}",
+    "photoUploading": "Uploading…",
+    "photoPending": "Waiting for the check",
+    "photoApproved": "Approved",
+    "photoRejected": "Sent back",
+    "photoLive": "The old photo stays on the page until this one passes.",
+    "photoOld": "{count, plural, one {Your old page has {n} photo. It leaves the page when you publish here.} other {Your old page has {n} photos. They leave the page when you publish here.}}",
+    "optional": "Optional",
+    "videoTitle": "Videos",
+    "videoHint": "Up to 3 short videos from your trips, MP4, at most 60 seconds and 25 MB. The same rules: no text, no logos.",
+    "videoAdd": "Add a video",
+    "videoRemove": "Remove the video",
+    "video": "Video {n}"
+  },
+  "start": {
+    "title": "New trip",
+    "intro": "Nine short steps. You pick answers, {brand} writes the page in English and Arabic. Have your photos ready: at least 6 from real trips.",
+    "destination": "Where does the trip go?",
+    "destinationHint": "Not here yet? Write to {brand} and we add it.",
+    "begin": "Start",
+    "copyTitle": "Or start from one of your trips",
+    "copyIntro": "Copies its answers. Photos and dates start empty.",
+    "copy": "Copy",
+    "copyTrip": "Copy: {trip}",
+    "agency": "Agency"
+  }
+}

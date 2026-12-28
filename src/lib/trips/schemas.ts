@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { slugSchema } from "@/lib/admin/schemas";
 import { platform } from "@/config/platform";
+import { PHOTO_BOXES } from "./standard/lists";
 import {
   AUDIENCE_VALUES,
   childrenAllowed,
@@ -165,13 +166,6 @@ const audienceSchema = z
   .transform((values) => AUDIENCE_VALUES.filter((value) => values.includes(value)));
 
 export const tripTitleSchema = requiredText(TITLE_MAX, "invalid_title");
-
-export const createTripSchema = z.object({
-  agencyId: uuid("invalid_agency"),
-  destinationId: uuid("invalid_destination"),
-  title: tripTitleSchema,
-  slug: slugSchema,
-});
 
 // ------------------------------------------------------------------------------ duration
 
@@ -463,6 +457,8 @@ export const prepareMediaUploadSchema = z
     byteSize: z.number("too_large").int("too_large").min(1, "too_large"),
     /** A video's poster (spec 0027: each upload is signed for its exact size). */
     posterBytes: z.number("too_large").int("too_large").min(1, "too_large").optional(),
+    /** Spec 0031: photos for the form's boxes are counted apart from an old trip's photos. */
+    boxed: z.boolean().default(false),
   })
   .superRefine(checkUploadSize);
 
@@ -490,6 +486,8 @@ export const addTripMediaSchema = z
       .int("invalid_input")
       .min(1, "invalid_input")
       .max(10000, "invalid_input"),
+    /** Spec 0031: the photo box of the standard form this picture fills. */
+    slot: z.enum(PHOTO_BOXES, { message: "invalid_input" }).nullable().default(null),
   })
   .transform((value, context) => {
     const posterPath = value.kind === "video" ? (value.posterPath ?? null) : null;
@@ -501,7 +499,7 @@ export const addTripMediaSchema = z
       context.addIssue({ code: "custom", message: "upload_missing" });
       return z.NEVER;
     }
-    return { ...value, posterPath };
+    return { ...value, posterPath, slot: value.kind === "photo" ? value.slot : null };
   });
 
 export const updateMediaCaptionSchema = z.object({

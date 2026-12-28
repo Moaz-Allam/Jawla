@@ -18,7 +18,7 @@ import { addDeparture, cairoDate, completeAndPublish, createDraft } from "./supp
 // follows the chosen date; the card reads "From EGP 1,200" and the price filter uses it; a hold of 2
 // adults on the EGP 1,200 date is charged EGP 2,400.
 // Spec 0025 (optional activities and notes), AC-2, AC-4, AC-5: an optional step with its price and a
-// note, written by the agency in its editor, show on the trip page.
+// note, written in the admin editor of a trip from before the form (spec 0031), show on its page.
 
 test("an agency's date with its own price sells at that price (spec 0024)", async ({
   page,
@@ -27,29 +27,28 @@ test("an agency's date with its own price sells at that price (spec 0024)", asyn
   const agency = await freshAgencyLogin("dateprice");
   await signIn(page, seeded.admin.email, seeded.admin.password());
   await expectPath(page, "/admin");
-  const { title, slug } = await createDraft(page, agency.name, "dateprice");
+  const { title, slug, editorUrl: adminUrl } = await createDraft(page, agency.name, "dateprice");
   await completeAndPublish(page);
 
-  // The agency itself, in its portal: spec 0025 AC-4, a note and an optional activity with its price.
-  const portal = await (await browser.newContext({ viewport: PHONE })).newPage();
-  await signIn(portal, agency.email, agency.password);
-  await expectPath(portal, "/portal");
-  const editorUrl = `/portal/trips/${tripIdOf(slug)}/edit`;
-  await portal.goto(editorUrl);
-  await expect(portal.getByRole("button", { name: "Save changes" })).toBeEnabled();
-  const notes = portal.getByRole("group", { name: "Notes" });
+  // Spec 0025 AC-4: a note and an optional activity with its price.
+  await page.goto(adminUrl);
+  await expect(page.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  const notes = page.getByRole("group", { name: "Notes" });
   await notes.getByRole("button", { name: "Add item" }).click();
   await notes.getByRole("textbox", { name: "Item 1" }).fill("Bring a passport copy");
-  const itinerary = portal.getByRole("region", { name: "Itinerary" });
+  const itinerary = page.getByRole("region", { name: "Itinerary" });
   await itinerary.getByRole("button", { name: "Add step" }).click();
   await itinerary.getByLabel("Title", { exact: true }).fill("Kayaking on the Nile");
   await itinerary.getByLabel("Optional activity (not in the trip price)").check();
   await itinerary.getByLabel("Price per person (EGP, optional)").fill("350");
-  await portal.getByRole("button", { name: "Save changes" }).click();
-  await expect(portal.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 
-  // AC-10: one date at its own adult price, one following the trip.
-  await portal.goto(editorUrl);
+  // AC-10: the agency, in its portal: one date at its own adult price, one following the trip.
+  const portal = await (await browser.newContext({ viewport: PHONE })).newPage();
+  await signIn(portal, agency.email, agency.password);
+  await expectPath(portal, "/portal");
+  await portal.goto(`/portal/trips/${tripIdOf(slug)}/edit`);
   const panel = portal.getByRole("region", { name: "Departures" });
   await expect(panel.getByText("Leave empty to use the trip price, EGP 1,500.")).toBeVisible();
   await addDeparture(portal, cairoDate(5), 10, { adultPriceEgp: "1200" });

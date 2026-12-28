@@ -36,11 +36,14 @@ import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/dis
 import { durationMessage, formatEgp } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
+import type { PhotoBox } from "@/lib/trips/standard/lists";
 import type { ExtraCost } from "@/lib/trips/schemas";
 import { BookingWidget } from "./booking-widget";
 import type { PickerDeparture } from "./departure-picker";
 import { Itinerary } from "./itinerary";
+import { SectionHeading } from "./section-heading";
 import { SectionTabs } from "./section-tabs";
+import { StandardSections } from "./standard-sections";
 import { type GalleryItemView, TripGallery } from "./trip-gallery";
 
 // The public trip page (spec 0003 AC-11, AC-12; layout per docs/design/README.md; gallery first and
@@ -48,23 +51,13 @@ import { type GalleryItemView, TripGallery } from "./trip-gallery";
 // tourists by /trips/<slug> and for admins by the preview page, which passes `preview` so empty
 // fields show a "Missing" placeholder. Trip content is English: every content block is marked
 // lang="en" dir="auto" so it reads correctly inside Arabic pages. No agency contact ever appears.
+// Spec 0031: a trip published from the standard form shows `StandardSections`, written in both
+// languages; a trip from before the form keeps the sections below until its agency moves it.
 
 const CONTENT = { lang: "en", dir: "auto" } as const;
 const GALLERY_ID = "trip-gallery";
 
 type MissingField = "summary" | "description" | "price" | "duration" | "pickupArea" | "photo";
-
-function SectionHeading({ id, children }: { id?: string; children: ReactNode }) {
-  // The reference's tour sections (live page): 36px Inter Display 600 over a dashed line.
-  return (
-    <h2
-      id={id}
-      className="w-full border-b border-dashed border-ink/30 pb-5 font-display text-h3-md font-semibold tracking-display text-ink md:text-section"
-    >
-      {children}
-    </h2>
-  );
-}
 
 function Chip({ children }: { children: ReactNode }) {
   return (
@@ -123,8 +116,18 @@ export async function TripPageView({
   const agencyName = useArabicName ? trip.agency.name_ar! : trip.agency.name;
   const agencyLang = useArabicName ? "ar" : "en";
 
+  const standard = trip.page?.[locale] ?? null;
+
   // Gallery: cover first, then everything else in order (AC-12).
   let videoNumber = 0;
+  let extraPhotos = 0;
+  const photoAlt = (item: { slot: PhotoBox | null; caption: string | null }, number: number) => {
+    if (!standard || !item.slot) {
+      return item.caption ?? t("gallery.photoAlt", { title: text.title.text, number });
+    }
+    const alt = standard.photos[item.slot];
+    return item.slot === "more" ? t("standard.photoMore", { alt, number: ++extraPhotos }) : alt;
+  };
   const gallery: GalleryItemView[] = galleryOrder(trip.media).map((item) => ({
     id: item.id,
     kind: item.kind,
@@ -134,16 +137,22 @@ export async function TripPageView({
     height: item.height,
     alt:
       item.kind === "photo"
-        ? (item.caption ??
-          t("gallery.photoAlt", { title: text.title.text, number: item.photoNumber ?? 1 }))
+        ? photoAlt(item, item.photoNumber ?? 1)
         : t("gallery.videoLabel", { number: ++videoNumber }),
   }));
 
   const nextDeparture = departures[0] ?? null;
   // Owner 2026-12-21: the departure time is each date's own time (Egypt time), never typed twice.
-  const departureTimes = [
-    ...new Set(departures.map((departure) => formatDepartureTime(departure.departsAt, locale))),
-  ].sort();
+  // A trip from the standard form leaves at one time, so it has one before its first date too.
+  const planned = standard?.plan[0]?.time;
+  const departureTimes =
+    departures.length === 0 && planned
+      ? [planned]
+      : [
+          ...new Set(
+            departures.map((departure) => formatDepartureTime(departure.departsAt, locale)),
+          ),
+        ].sort();
   const audience = audienceList(trip.audience);
   const ageChip =
     trip.min_age === null
@@ -159,6 +168,13 @@ export async function TripPageView({
       ? t("duration.hours", duration.values)
       : t("duration.daysNights", duration.values)
     : null;
+  const timesText =
+    departureTimes.length > 0
+      ? t.rich("pickup.times", {
+          times: departureTimes.join(" · "),
+          clock: (chunks) => <span dir="ltr">{chunks}</span>,
+        })
+      : t("pickup.timeNote");
   const included = inclusionsWith(trip, "included");
   const notIncluded = inclusionsWith(trip, "not_included");
   const costs = sortExtraCosts(trip.extra_costs);
@@ -237,8 +253,16 @@ export async function TripPageView({
 
   const tabs = [
     { id: "overview", label: t("sections.overview") },
-    { id: "details", label: t("sections.details") },
-    { id: "expect", label: t("sections.expect") },
+    ...(standard
+      ? [
+          { id: "plan", label: t("standard.plan") },
+          { id: "details", label: t("standard.included") },
+          { id: "prepare", label: t("standard.prepare") },
+        ]
+      : [
+          { id: "details", label: t("sections.details") },
+          { id: "expect", label: t("sections.expect") },
+        ]),
     { id: "agency", label: t("sections.agency") },
     ...(reviews ? [{ id: "reviews", label: t("sections.reviews") }] : []),
   ];
@@ -371,7 +395,13 @@ export async function TripPageView({
                     {durationText}
                   </Chip>
                 )}
-                {trip.pickup_area && (
+                {standard?.people && (
+                  <Chip>
+                    <PeopleIcon className="size-4" />
+                    {standard.people}
+                  </Chip>
+                )}
+                {!standard && trip.pickup_area && (
                   <Chip>
                     <PinIcon className="size-4" />
                     <span>
@@ -402,7 +432,7 @@ export async function TripPageView({
                     </span>
                   </Chip>
                 ))}
-                {included.map((key) => (
+                {(standard ? [] : included).map((key) => (
                   <Chip key={key}>
                     <CheckIcon className="size-4 text-success" />
                     {t(`inclusion.${key}`)}
@@ -422,228 +452,236 @@ export async function TripPageView({
               )}
             </div>
 
-            {/* Spec 0025: the agency's highlighted notes, in its order. */}
-            {trip.notes.length > 0 && (
-              <section aria-labelledby="notes-title" className="rounded-card bg-butter p-5 md:p-6">
-                <h2 id="notes-title" className="font-display text-lead font-semibold text-ink">
-                  {t("notes.title")}
-                </h2>
-                <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-body text-ink">
-                  {trip.notes.map((note, index) => (
-                    <li key={index} lang="en" dir="auto">
-                      {note}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            {standard ? (
+              <StandardSections
+                page={standard}
+                mapUrl={trip.meeting_point_map_url}
+                times={timesText}
+              />
+            ) : (
+              <>
+                {/* Spec 0025: the agency's highlighted notes, in its order. */}
+                {trip.notes.length > 0 && (
+                  <section
+                    aria-labelledby="notes-title"
+                    className="rounded-card bg-butter p-5 md:p-6"
+                  >
+                    <h2 id="notes-title" className="font-display text-lead font-semibold text-ink">
+                      {t("notes.title")}
+                    </h2>
+                    <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-body text-ink">
+                      {trip.notes.map((note, index) => (
+                        <li key={index} lang="en" dir="auto">
+                          {note}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
 
-            <section aria-labelledby="itinerary-title" className="flex flex-col gap-5">
-              <SectionHeading id="itinerary-title">{t("sections.itinerary")}</SectionHeading>
-              {itinerary}
-            </section>
+                <section aria-labelledby="itinerary-title" className="flex flex-col gap-5">
+                  <SectionHeading id="itinerary-title">{t("sections.itinerary")}</SectionHeading>
+                  {itinerary}
+                </section>
 
-            <section
-              id="details"
-              aria-labelledby="included-title"
-              className="scroll-mt-20 grid gap-8 md:grid-cols-2"
-            >
-              <div className="flex flex-col gap-4">
-                <SectionHeading id="included-title">{t("sections.included")}</SectionHeading>
-                {included.length + trip.included_other.length === 0 ? (
-                  <p className="text-body text-ink-muted">{t("lists.includedEmpty")}</p>
-                ) : (
-                  <ul className="flex flex-col gap-2.5">
-                    {included.map((key) => (
-                      <li key={key} className="flex items-start gap-3 text-body text-ink">
-                        <CheckIcon className="mt-0.5 size-5 text-success" />
-                        {t(`inclusion.${key}`)}
-                      </li>
-                    ))}
-                    {trip.included_other.map((item, index) => (
-                      <li
-                        key={`other-${index}`}
-                        className="flex items-start gap-3 text-body text-ink"
-                      >
-                        <CheckIcon className="mt-0.5 size-5 text-success" />
-                        <span {...CONTENT}>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div className="flex flex-col gap-4">
-                <SectionHeading>{t("sections.notIncluded")}</SectionHeading>
-                {notIncluded.length + trip.not_included_other.length === 0 ? (
-                  <p className="text-body text-ink-muted">{t("lists.notIncludedEmpty")}</p>
-                ) : (
-                  <ul className="flex flex-col gap-2.5">
-                    {notIncluded.map((key) => (
-                      <li key={key} className="flex items-start gap-3 text-body text-ink">
-                        <CrossCircleIcon className="mt-0.5 size-5 text-ink-muted" />
-                        {t(`inclusion.${key}`)}
-                      </li>
-                    ))}
-                    {trip.not_included_other.map((item, index) => (
-                      <li
-                        key={`other-${index}`}
-                        className="flex items-start gap-3 text-body text-ink"
-                      >
-                        <CrossCircleIcon className="mt-0.5 size-5 text-ink-muted" />
-                        <span {...CONTENT}>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </section>
-
-            <section
-              id="extra-costs"
-              aria-labelledby="extra-costs-title"
-              className="scroll-mt-20 flex flex-col gap-4"
-            >
-              <SectionHeading id="extra-costs-title">{t("sections.extraCosts")}</SectionHeading>
-              {trip.extra_costs.length === 0 ? (
-                <p className="text-body text-ink-muted">{t("extraCosts.none")}</p>
-              ) : (
-                <>
-                  <p className="text-small text-ink-muted">{t("extraCosts.intro")}</p>
-                  {(
-                    [
-                      ["mandatory", costs.mandatory],
-                      ["optional", costs.optional],
-                    ] as const
-                  ).map(([group, list]) =>
-                    list.length === 0 ? null : (
-                      <div key={group} className="flex flex-col gap-2">
-                        <h3 className="text-body font-semibold text-ink">
-                          {t(`extraCosts.${group}`)}
-                        </h3>
-                        <ul className="divide-y divide-ink-muted/15 rounded-card border border-ink-muted/20">
-                          {list.map((cost, index) => (
-                            <li
-                              key={index}
-                              className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3"
-                            >
-                              <div className="flex flex-col">
-                                <span className="text-body text-ink" {...CONTENT}>
-                                  {cost.label}
-                                </span>
-                                <span className="text-small text-ink-muted">
-                                  {t("extraCosts.paidOnSite")}
-                                </span>
-                              </div>
-                              <span className="text-body font-semibold text-ink">
-                                {costAmount(cost)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ),
-                  )}
-                </>
-              )}
-            </section>
-
-            {/* Owner 2026-12-21: where the trip starts, how travelers get there and move around,
-                the meeting point with its Google Maps link, and the departure time. */}
-            <section aria-labelledby="pickup-title" className="flex flex-col gap-4">
-              <SectionHeading id="pickup-title">{t("sections.pickup")}</SectionHeading>
-              <dl className="flex flex-col gap-4 rounded-card bg-muted p-5">
-                {trip.departure_location && (
-                  <div className="flex items-start gap-3">
-                    <PinIcon className="mt-0.5 size-5 text-primary" />
-                    <div>
-                      <dt className="text-small text-ink-muted">{t("pickup.departureLocation")}</dt>
-                      <dd className="text-body font-semibold text-ink" {...CONTENT}>
-                        {trip.departure_location}
-                      </dd>
-                    </div>
-                  </div>
-                )}
-                {trip.transport_to_destination && (
-                  <div className="flex items-start gap-3">
-                    <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
-                    <div>
-                      <dt className="text-small text-ink-muted">
-                        {trip.departure_location
-                          ? t("pickup.transportFrom", { place: trip.departure_location })
-                          : t("pickup.transportTo")}
-                      </dt>
-                      <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
-                        {trip.transport_to_destination}
-                      </dd>
-                    </div>
-                  </div>
-                )}
-                {trip.transport_at_destination && (
-                  <div className="flex items-start gap-3">
-                    <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
-                    <div>
-                      <dt className="text-small text-ink-muted">
-                        {t("pickup.transportAt", { place: place.text })}
-                      </dt>
-                      <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
-                        {trip.transport_at_destination}
-                      </dd>
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-start gap-3">
-                  <PinIcon className="mt-0.5 size-5 text-primary" />
-                  <div className="flex flex-col gap-1">
-                    <dt className="text-small text-ink-muted">{t("pickup.area")}</dt>
-                    <dd className="text-body font-semibold text-ink">
-                      {trip.pickup_area ? (
-                        <span {...CONTENT}>{trip.pickup_area}</span>
-                      ) : (
-                        missing("pickupArea")
-                      )}
-                    </dd>
-                    {trip.meeting_point_map_url && (
-                      <dd>
-                        <a
-                          href={trip.meeting_point_map_url}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow"
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-control text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        >
-                          {t("pickup.map")}
-                          <span className="sr-only"> {t("pickup.mapNewTab")}</span>
-                        </a>
-                      </dd>
+                <section
+                  id="details"
+                  aria-labelledby="included-title"
+                  className="scroll-mt-20 grid gap-8 md:grid-cols-2"
+                >
+                  <div className="flex flex-col gap-4">
+                    <SectionHeading id="included-title">{t("sections.included")}</SectionHeading>
+                    {included.length + trip.included_other.length === 0 ? (
+                      <p className="text-body text-ink-muted">{t("lists.includedEmpty")}</p>
+                    ) : (
+                      <ul className="flex flex-col gap-2.5">
+                        {included.map((key) => (
+                          <li key={key} className="flex items-start gap-3 text-body text-ink">
+                            <CheckIcon className="mt-0.5 size-5 text-success" />
+                            {t(`inclusion.${key}`)}
+                          </li>
+                        ))}
+                        {trip.included_other.map((item, index) => (
+                          <li
+                            key={`other-${index}`}
+                            className="flex items-start gap-3 text-body text-ink"
+                          >
+                            <CheckIcon className="mt-0.5 size-5 text-success" />
+                            <span {...CONTENT}>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </div>
-                </div>
-                {trip.pickup_instructions && (
-                  <div className="flex items-start gap-3">
-                    <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
-                    <div>
-                      <dt className="text-small text-ink-muted">{t("pickup.instructions")}</dt>
-                      <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
-                        {trip.pickup_instructions}
-                      </dd>
+                  <div className="flex flex-col gap-4">
+                    <SectionHeading>{t("sections.notIncluded")}</SectionHeading>
+                    {notIncluded.length + trip.not_included_other.length === 0 ? (
+                      <p className="text-body text-ink-muted">{t("lists.notIncludedEmpty")}</p>
+                    ) : (
+                      <ul className="flex flex-col gap-2.5">
+                        {notIncluded.map((key) => (
+                          <li key={key} className="flex items-start gap-3 text-body text-ink">
+                            <CrossCircleIcon className="mt-0.5 size-5 text-ink-muted" />
+                            {t(`inclusion.${key}`)}
+                          </li>
+                        ))}
+                        {trip.not_included_other.map((item, index) => (
+                          <li
+                            key={`other-${index}`}
+                            className="flex items-start gap-3 text-body text-ink"
+                          >
+                            <CrossCircleIcon className="mt-0.5 size-5 text-ink-muted" />
+                            <span {...CONTENT}>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+
+                <section
+                  id="extra-costs"
+                  aria-labelledby="extra-costs-title"
+                  className="scroll-mt-20 flex flex-col gap-4"
+                >
+                  <SectionHeading id="extra-costs-title">{t("sections.extraCosts")}</SectionHeading>
+                  {trip.extra_costs.length === 0 ? (
+                    <p className="text-body text-ink-muted">{t("extraCosts.none")}</p>
+                  ) : (
+                    <>
+                      <p className="text-small text-ink-muted">{t("extraCosts.intro")}</p>
+                      {(
+                        [
+                          ["mandatory", costs.mandatory],
+                          ["optional", costs.optional],
+                        ] as const
+                      ).map(([group, list]) =>
+                        list.length === 0 ? null : (
+                          <div key={group} className="flex flex-col gap-2">
+                            <h3 className="text-body font-semibold text-ink">
+                              {t(`extraCosts.${group}`)}
+                            </h3>
+                            <ul className="divide-y divide-ink-muted/15 rounded-card border border-ink-muted/20">
+                              {list.map((cost, index) => (
+                                <li
+                                  key={index}
+                                  className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3"
+                                >
+                                  <div className="flex flex-col">
+                                    <span className="text-body text-ink" {...CONTENT}>
+                                      {cost.label}
+                                    </span>
+                                    <span className="text-small text-ink-muted">
+                                      {t("extraCosts.paidOnSite")}
+                                    </span>
+                                  </div>
+                                  <span className="text-body font-semibold text-ink">
+                                    {costAmount(cost)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ),
+                      )}
+                    </>
+                  )}
+                </section>
+
+                {/* Owner 2026-12-21: where the trip starts, how travelers get there and move around,
+                the meeting point with its Google Maps link, and the departure time. */}
+                <section aria-labelledby="pickup-title" className="flex flex-col gap-4">
+                  <SectionHeading id="pickup-title">{t("sections.pickup")}</SectionHeading>
+                  <dl className="flex flex-col gap-4 rounded-card bg-muted p-5">
+                    {trip.departure_location && (
+                      <div className="flex items-start gap-3">
+                        <PinIcon className="mt-0.5 size-5 text-primary" />
+                        <div>
+                          <dt className="text-small text-ink-muted">
+                            {t("pickup.departureLocation")}
+                          </dt>
+                          <dd className="text-body font-semibold text-ink" {...CONTENT}>
+                            {trip.departure_location}
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+                    {trip.transport_to_destination && (
+                      <div className="flex items-start gap-3">
+                        <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
+                        <div>
+                          <dt className="text-small text-ink-muted">
+                            {trip.departure_location
+                              ? t("pickup.transportFrom", { place: trip.departure_location })
+                              : t("pickup.transportTo")}
+                          </dt>
+                          <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
+                            {trip.transport_to_destination}
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+                    {trip.transport_at_destination && (
+                      <div className="flex items-start gap-3">
+                        <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
+                        <div>
+                          <dt className="text-small text-ink-muted">
+                            {t("pickup.transportAt", { place: place.text })}
+                          </dt>
+                          <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
+                            {trip.transport_at_destination}
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-start gap-3">
+                      <PinIcon className="mt-0.5 size-5 text-primary" />
+                      <div className="flex flex-col gap-1">
+                        <dt className="text-small text-ink-muted">{t("pickup.area")}</dt>
+                        <dd className="text-body font-semibold text-ink">
+                          {trip.pickup_area ? (
+                            <span {...CONTENT}>{trip.pickup_area}</span>
+                          ) : (
+                            missing("pickupArea")
+                          )}
+                        </dd>
+                        {trip.meeting_point_map_url && (
+                          <dd>
+                            <a
+                              href={trip.meeting_point_map_url}
+                              target="_blank"
+                              rel="noopener noreferrer nofollow"
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-control text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                            >
+                              {t("pickup.map")}
+                              <span className="sr-only"> {t("pickup.mapNewTab")}</span>
+                            </a>
+                          </dd>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
-                <div className="flex items-start gap-3">
-                  <ClockIcon className="mt-0.5 size-5 text-primary" />
-                  <div>
-                    <dt className="text-small text-ink-muted">{t("pickup.timeLabel")}</dt>
-                    <dd className="text-body text-ink">
-                      {departureTimes.length > 0
-                        ? t.rich("pickup.times", {
-                            times: departureTimes.join(" · "),
-                            clock: (chunks) => <span dir="ltr">{chunks}</span>,
-                          })
-                        : t("pickup.timeNote")}
-                    </dd>
-                  </div>
-                </div>
-              </dl>
-            </section>
+                    {trip.pickup_instructions && (
+                      <div className="flex items-start gap-3">
+                        <ChevronEndIcon className="mt-0.5 size-5 text-primary" />
+                        <div>
+                          <dt className="text-small text-ink-muted">{t("pickup.instructions")}</dt>
+                          <dd className="text-body whitespace-pre-line text-ink" {...CONTENT}>
+                            {trip.pickup_instructions}
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-start gap-3">
+                      <ClockIcon className="mt-0.5 size-5 text-primary" />
+                      <div>
+                        <dt className="text-small text-ink-muted">{t("pickup.timeLabel")}</dt>
+                        <dd className="text-body text-ink">{timesText}</dd>
+                      </div>
+                    </div>
+                  </dl>
+                </section>
+              </>
+            )}
 
             <section aria-labelledby="cancellation-title" className="flex flex-col gap-4">
               <SectionHeading id="cancellation-title">{t("sections.cancellation")}</SectionHeading>
@@ -657,28 +695,30 @@ export async function TripPageView({
               </ul>
             </section>
 
-            <section
-              id="expect"
-              aria-labelledby="expect-title"
-              className="scroll-mt-20 flex flex-col gap-4"
-            >
-              <SectionHeading id="expect-title">{t("sections.expect")}</SectionHeading>
-              {text.description ? (
-                <div
-                  className="flex max-w-prose flex-col gap-4 text-body text-ink"
-                  lang={text.description.lang}
-                  dir="auto"
-                >
-                  {paragraphs(text.description.text).map((paragraph, index) => (
-                    <p key={index} className="whitespace-pre-line">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              ) : (
-                missing("description")
-              )}
-            </section>
+            {!standard && (
+              <section
+                id="expect"
+                aria-labelledby="expect-title"
+                className="scroll-mt-20 flex flex-col gap-4"
+              >
+                <SectionHeading id="expect-title">{t("sections.expect")}</SectionHeading>
+                {text.description ? (
+                  <div
+                    className="flex max-w-prose flex-col gap-4 text-body text-ink"
+                    lang={text.description.lang}
+                    dir="auto"
+                  >
+                    {paragraphs(text.description.text).map((paragraph, index) => (
+                      <p key={index} className="whitespace-pre-line">
+                        {paragraph}
+                      </p>
+                    ))}
+                  </div>
+                ) : (
+                  missing("description")
+                )}
+              </section>
+            )}
 
             <section
               id="agency"

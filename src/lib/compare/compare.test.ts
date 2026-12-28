@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { platform } from "@/config/platform";
 import en from "../../../messages/en.json";
+import exampleFile from "../../../scripts/trip-grader/trips/example-complete.json";
 import { extraCostMessage, priceView } from "@/lib/trips/display";
+import { answersSchema } from "@/lib/trips/standard/answers";
+import { compose } from "@/lib/trips/standard/compose";
+import type { TripOptions } from "@/lib/trips/standard/lists";
+import optionsFixture from "@/lib/trips/standard/options.fixture.json";
+import { tripWords } from "@/lib/trips/standard/words";
 import { compareHref, parseCompareSlugs } from "./params";
 import { buildCompareRows, type CompareCell, type CompareTrip, type Translate } from "./rows";
 
@@ -50,6 +56,7 @@ function trip(overrides: Partial<CompareTrip> = {}): CompareTrip {
     transport_at_destination: null,
     audience: [],
     min_age: null,
+    page: null,
     agency: { slug: "nile", name: "Nile Tours", name_ar: "نايل" },
     destination: { slug: "dahab", name: "Dahab", name_ar: null },
     media: [],
@@ -247,6 +254,7 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
               position: 0,
               caption: null,
               created_at: "a",
+              slot: null,
             },
             {
               id: "m2",
@@ -255,6 +263,7 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
               position: 1,
               caption: null,
               created_at: "b",
+              slot: null,
             },
           ],
         }),
@@ -450,6 +459,34 @@ describe("buildCompareRows (AC-5, AC-6)", () => {
     expect(lines(dates.cells[1])).toEqual(["discovery.card.soldOut"]);
     expect(lines(dates.cells[2])).toEqual(["discovery.card.noDates"]);
     expect(lines(dates.cells[3])).toEqual(["compare.datesUnavailable"]);
+  });
+
+  it("words a trip from the standard form as its page does, with its group size (spec 0031)", async () => {
+    const answers = answersSchema.parse(exampleFile.answers);
+    const write = async (locale: "en" | "ar") =>
+      compose(answers, optionsFixture as TripOptions, locale, await tripWords(locale));
+    const page = { en: await write("en"), ar: await write("ar") };
+    const none = { failed: false, rows: [] };
+    const compareRows = (trips: CompareTrip[]) =>
+      buildCompareRows(
+        trips,
+        trips.map(() => none),
+        "en",
+        t,
+      );
+    const rows = compareRows([trip({ page }), trip({ id: "t2", slug: "older" })]);
+    expect(lines(row(rows, "group").cells[0])).toEqual([page.en.people]);
+    expect(lines(row(rows, "inclusions").cells[0])[0]).toBe(page.en.included[0]);
+    // The stops, without leaving and coming back; a day trip has no bed.
+    expect(lines(row(rows, "activities").cells[0])).toEqual(
+      page.en.plan
+        .slice(1, -1)
+        .slice(0, platform.compareActivitiesShown)
+        .map((step) => step.title),
+    );
+    expect(lines(row(rows, "accommodation").cells[0])).toEqual(["compare.none"]);
+    // Two trips from before the form have no group size to show, so the row is left out.
+    expect(compareRows([trip(), trip()]).map((item) => item.id)).not.toContain("group");
   });
 
   it("never reorders trips: the cheaper trip stays where the address put it (rule 2)", () => {

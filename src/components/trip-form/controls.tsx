@@ -1,0 +1,241 @@
+"use client";
+
+import { type ReactNode, useId, useState } from "react";
+import { MinusIcon, PlusIcon } from "@/components/ui/icons";
+import { formatNumber } from "@/lib/trips/format";
+import { useTripForm } from "./context";
+
+// The trip form's controls (spec 0031): big targets for a phone, one question each, and no text field.
+
+export type Choice = { value: string; label: string };
+
+const choiceClass =
+  "flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-ink-muted/40 bg-surface px-3.5 py-2 text-body text-ink transition-colors hover:border-primary has-checked:border-primary has-checked:bg-primary/5 has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary has-disabled:cursor-default has-disabled:opacity-70";
+
+/** One answer out of a list, shown whole: no menu to open. */
+export function PickOne({
+  label,
+  hint,
+  choices,
+  value,
+  onChange,
+  small = false,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  choices: Choice[];
+  value: string | undefined;
+  onChange: (value: string) => void;
+  /** A follow up inside another question. */
+  small?: boolean;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <Legend small={small} label={label} hint={hint} />
+      <div className="flex flex-wrap gap-2.5">
+        {choices.map((choice) => (
+          <label key={choice.value} className={choiceClass}>
+            <input
+              type="radio"
+              name={name}
+              value={choice.value}
+              checked={value === choice.value}
+              onChange={() => onChange(choice.value)}
+              className="size-4 accent-primary outline-none"
+            />
+            {choice.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function PickSeveral({
+  label,
+  hint,
+  choices,
+  values,
+  locked = [],
+  onToggle,
+  small = false,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  choices: Choice[];
+  values: readonly string[];
+  /** Ticked for good. */
+  locked?: readonly string[];
+  onToggle: (value: string) => void;
+  small?: boolean;
+}) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-3">
+      <Legend small={small} label={label} hint={hint} />
+      <div className="flex flex-wrap gap-2.5">
+        {choices.map((choice) => (
+          <label key={choice.value} className={choiceClass}>
+            <input
+              type="checkbox"
+              checked={values.includes(choice.value)}
+              disabled={locked.includes(choice.value) && values.includes(choice.value)}
+              onChange={() => onToggle(choice.value)}
+              className="size-4 accent-primary outline-none"
+            />
+            {choice.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Legend({ label, hint, small }: { label: ReactNode; hint?: ReactNode; small: boolean }) {
+  return (
+    <legend className="mb-3 flex flex-col gap-1 p-0">
+      <span className={small ? "text-small font-semibold text-ink" : questionClass}>{label}</span>
+      {hint && <span className="text-small text-ink-muted">{hint}</span>}
+    </legend>
+  );
+}
+
+export const questionClass = "text-body font-bold text-ink md:text-h3";
+
+/** A whole number. An answer outside the range is not kept, and the range is said. */
+export function NumberInput({
+  label,
+  hint,
+  unit,
+  value,
+  range,
+  step,
+  onChange,
+  small = false,
+}: {
+  label: string;
+  hint?: string;
+  unit: string;
+  value: number | undefined;
+  range: { min: number; max: number };
+  /** Shows less and more buttons that move by this much. */
+  step?: number;
+  onChange: (value: number | undefined) => void;
+  small?: boolean;
+}) {
+  const { w, locale } = useTripForm();
+  const id = useId();
+  // What is typed, kept while it is not (yet) an answer.
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = typed ?? (value === undefined ? "" : String(value));
+  const outside = typed !== null && typed !== "";
+
+  const change = (text: string) => {
+    const number = /^\d+$/.test(text) ? Number(text) : null;
+    const valid = number !== null && number >= range.min && number <= range.max;
+    setTyped(valid ? null : text);
+    onChange(valid ? number : undefined);
+  };
+  const move = (by: number) => {
+    const from = value ?? (by > 0 ? range.min - by : range.max - by);
+    change(String(Math.min(range.max, Math.max(range.min, from + by))));
+  };
+  const button =
+    "inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-ink-muted/40 bg-surface text-primary hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40";
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className={small ? "text-small font-semibold text-ink" : questionClass}>
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-small text-ink-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {step && (
+          <button
+            type="button"
+            aria-label={`${w("form.less")}: ${label}`}
+            disabled={value !== undefined && value <= range.min}
+            onClick={() => move(-step)}
+            className={button}
+          >
+            <MinusIcon />
+          </button>
+        )}
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          dir="ltr"
+          value={shown}
+          onChange={(event) => change(event.target.value.trim())}
+          aria-invalid={outside || undefined}
+          aria-describedby={
+            [hint ? `${id}-hint` : "", outside ? `${id}-range` : ""].join(" ").trim() || undefined
+          }
+          className="min-h-11 w-28 rounded-field border border-ink-muted bg-surface px-3 text-center text-body font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-invalid:border-danger"
+        />
+        {step && (
+          <button
+            type="button"
+            aria-label={`${w("form.more")}: ${label}`}
+            disabled={value !== undefined && value >= range.max}
+            onClick={() => move(step)}
+            className={button}
+          >
+            <PlusIcon />
+          </button>
+        )}
+        <span className="text-small text-ink-muted">{unit}</span>
+      </div>
+      {outside && (
+        <p id={`${id}-range`} role="alert" className="text-small font-semibold text-danger">
+          {w("form.between", {
+            min: formatNumber(range.min, locale),
+            max: formatNumber(range.max, locale),
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function TimeInput({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className={questionClass}>
+          {label}
+        </label>
+        <p id={`${id}-hint`} className="text-small text-ink-muted">
+          {hint}
+        </p>
+      </div>
+      <input
+        id={id}
+        type="time"
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value.slice(0, 5) || undefined)}
+        aria-describedby={`${id}-hint`}
+        className="min-h-11 w-40 rounded-field border border-ink-muted bg-surface px-3 text-body font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+      />
+    </div>
+  );
+}

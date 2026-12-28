@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePublicPages } from "@/lib/cache/public-pages";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { firstIssueCode } from "@/lib/auth/schemas";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/media/server";
 import { pingTripPagesById } from "@/lib/seo/indexnow-pages";
 import type { PreparedUpload } from "@/lib/media/types";
+import type { Database } from "@/lib/supabase/database.types";
 import { moveInOrder } from "./content";
 import {
   addTripMediaSchema,
@@ -24,6 +26,8 @@ import {
   prepareMediaUploadSchema,
   updateMediaCaptionSchema,
 } from "./schemas";
+import type { PhotoBox } from "./standard/lists";
+import { publishIfReady } from "./standard/publish";
 
 // Trip media actions (spec 0003 AC-5, upload flow; spec 0027: files live in Cloudflare R2).
 // prepareMediaUpload checks the limits, reserves a fresh server generated path in the caller's
@@ -62,13 +66,16 @@ export async function prepareMediaUpload(input: unknown): Promise<ActionResult<P
   if (tripError) return refusal(tripError, "prepareMediaUpload trip");
   if (!trip) return fail("not_found");
 
-  const { count, error } = await guard.supabase
+  // The same limits as the database (spec 0031: boxes hold a waiting photo beside the live one).
+  const boxed = kind === "photo" && parsed.data.boxed;
+  const stored = guard.supabase
     .from("trip_media")
     .select("id", { count: "exact", head: true })
     .eq("trip_id", tripId)
     .eq("kind", kind);
+  const { count, error } = await (boxed ? stored.not("slot", "is", null) : stored.is("slot", null));
   if (error) return refusal(error, "prepareMediaUpload count");
-  if ((count ?? 0) >= MEDIA_LIMITS[kind]) return fail("media_limit");
+  if ((count ?? 0) >= MEDIA_LIMITS[kind] * (boxed ? 2 : 1)) return fail("media_limit");
   // Every editor sweeps first (an admin every folder): rows held back 30 minutes go here.
   await removeStaleUploads(guard.supabase);
 
@@ -118,19 +125,55 @@ export async function addTripMedia(input: unknown): Promise<ActionResult<{ id: s
       poster_path: media.posterPath,
       width: media.width,
       height: media.height,
+      slot: media.slot,
     })
-    .select("id")
+    .select("id, review")
     .single();
   if (error) {
     // The database releases only files nothing uses (security review 02a #1).
     await removeMediaFiles(guard.supabase, files, { tripId: media.tripId });
     return refusal(error, "addTripMedia");
   }
+  if (media.slot) await settleBox(guard.supabase, media.tripId, data.id, media.slot, data.review);
 
   revalidateAdmin();
   // SEO and GEO plan §10: photos and videos change the public trip page.
   await pingTripPagesById(guard.supabase, { tripId: media.tripId });
   return ok({ id: data.id });
+}
+
+/**
+ * Spec 0031: a new photo in a box replaces the ones nobody sees (waiting or sent back). The approved
+ * one stays on the page until the new one passes; an admin's own upload passes at once, and may be
+ * the last thing a waiting trip needed.
+ */
+async function settleBox(
+  supabase: SupabaseClient<Database>,
+  tripId: string,
+  mediaId: string,
+  slot: PhotoBox,
+  review: string,
+): Promise<void> {
+  if (slot !== "more") {
+    const { data, error } = await supabase
+      .from("trip_media")
+      .delete()
+      .eq("trip_id", tripId)
+      .eq("slot", slot)
+      .neq("id", mediaId)
+      .in(
+        "review",
+        review === "approved" ? ["pending", "rejected", "approved"] : ["pending", "rejected"],
+      )
+      .select("storage_path");
+    if (error) throw new Error(`Replacing a box photo failed (${error.code ?? "unknown"}).`);
+    await removeMediaFiles(
+      supabase,
+      data.map((row) => row.storage_path),
+      { tripId },
+    );
+  }
+  if (review === "approved") await publishIfReady(supabase, tripId);
 }
 
 /** Captions are photos only; they are the photo's alt text. */

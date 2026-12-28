@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { CreateTripForm } from "@/app/[locale]/(staff)/admin/trips/new/create-trip-form";
+import { StartTrip } from "@/components/trip-form/start-trip";
 import { ChevronStartIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { loadPortalTrips } from "@/lib/portal/queries";
 import { requirePortalPage } from "@/lib/portal/session";
 import { createClient } from "@/lib/supabase/server";
-import { listDestinations } from "@/lib/trips/queries";
+import { loadTripOptions } from "@/lib/trips/standard/load";
+import { tripFormMessages, tripWords } from "@/lib/trips/standard/words";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
 
@@ -17,15 +19,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("trips.new")} · ${t("metaTitle")} · ${brand.name[locale]}` };
 }
 
-// Owner 2026-12-11: an agency starts a draft of its own (the server always uses its own agency),
-// then fills it in and publishes it from the editor.
+// Spec 0031: an agency starts a trip from its destination, or from the answers of a trip it already
+// has (the server always uses its own agency); the form asks everything else.
 export default async function PortalNewTrip({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   await requirePortalPage(locale);
-  const destinations = await listDestinations(await createClient());
+  const [{ options }, trips, messages, w] = await Promise.all([
+    loadTripOptions(await createClient()),
+    loadPortalTrips(),
+    tripFormMessages(locale),
+    tripWords(locale),
+  ]);
   const t = await getTranslations({ locale, namespace: "portal" });
-  const tCreate = await getTranslations({ locale, namespace: "admin.trips.create" });
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,11 +44,19 @@ export default async function PortalNewTrip({ params }: Props) {
           {t("trip.back")}
         </Link>
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("trips.new")}</h1>
-        <p className="max-w-prose text-body text-ink-muted">{tCreate("intro")}</p>
+        <p className="max-w-prose text-body text-ink-muted">
+          {w("start.intro", { brand: brand.name[locale] })}
+        </p>
       </div>
-      <section className="max-w-3xl rounded-card bg-surface p-5 shadow-card md:p-6">
-        <CreateTripForm agencies={[]} destinations={destinations} basePath="/portal/trips" />
-      </section>
+      <StartTrip
+        messages={messages}
+        editPath="portal"
+        destinations={options.destinations.map((item) => ({
+          value: item.slug,
+          label: (locale === "ar" ? item.nameAr : null) ?? item.name,
+        }))}
+        trips={trips.map((trip) => ({ value: trip.id, label: trip.title }))}
+      />
     </div>
   );
 }

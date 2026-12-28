@@ -45,6 +45,8 @@ export type ConfirmationEmailData = {
   pickupArea: string | null;
   pickupInstructions: string | null;
   itinerary: readonly ItineraryStep[];
+  /** Spec 0031: what to bring, in the email's language; empty for a trip from before the form. */
+  bring?: readonly string[];
   mandatoryFees: readonly MandatoryFee[];
   freeCancellationHours: number;
   bookingUrl: string;
@@ -180,6 +182,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
 
   const itinerary = groupItinerary(data.itinerary);
   const stepText = (step: ItineraryStep) => [step.time, step.title].filter(Boolean).join(" · ");
+  const bring = data.bring ?? [];
   const itineraryText: string[] = [];
   const itineraryHtml: string[] = [];
   if (itinerary.undated.length > 0) {
@@ -249,6 +252,9 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
         : []),
     ]),
     paragraph(t("confirmation.pickupTime")),
+    ...(bring.length > 0
+      ? [heading(t("confirmation.bringTitle")), list(bring.map(escapeHtml))]
+      : []),
     ...(itineraryHtml.length > 0
       ? [heading(t("confirmation.itineraryTitle")), ...itineraryHtml]
       : []),
@@ -288,6 +294,9 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
       ? [`${t("confirmation.pickupInstructions")}: ${data.pickupInstructions}`]
       : []),
     t("confirmation.pickupTime"),
+    ...(bring.length > 0
+      ? ["", t("confirmation.bringTitle"), ...bring.map((line) => `- ${line}`)]
+      : []),
     ...(itineraryText.length > 0 ? ["", t("confirmation.itineraryTitle"), ...itineraryText] : []),
     ...(fees.length > 0
       ? [

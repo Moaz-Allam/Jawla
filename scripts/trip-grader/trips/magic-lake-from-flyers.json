@@ -1,0 +1,145 @@
+{
+  "name": "Magic Lake, rebuilt only from what the agency already wrote",
+  "note": "Every answer comes from the four flyers or the live page. The end time is 8 AM plus the 12 hours on the page. Missing answers are left out, not guessed. Photos are the four flyers.",
+  "answers": {
+    "destination": "fayoum",
+    "city": "cairo",
+    "length": "day",
+    "start": "08:00",
+    "end": "20:00",
+    "audience": ["adults", "families", "solo", "couples", "groups"],
+    "stops": [
+      {
+        "place": "tunis_village",
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "walk",
+            "cost": "included"
+          },
+          {
+            "id": "workshop_visit",
+            "cost": "included"
+          },
+          {
+            "id": "pottery",
+            "cost": "extra"
+          }
+        ]
+      },
+      {
+        "place": "wadi_el_rayan",
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "waterfalls",
+            "cost": "included"
+          }
+        ]
+      },
+      {
+        "place": "mudawara",
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "hike",
+            "cost": "included"
+          },
+          {
+            "id": "photo_stop",
+            "cost": "included"
+          }
+        ]
+      },
+      {
+        "place": "magic_lake",
+        "main": true,
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "sandboard",
+            "cost": "included"
+          },
+          {
+            "id": "sunset",
+            "cost": "included"
+          },
+          {
+            "id": "games",
+            "cost": "included"
+          },
+          {
+            "id": "campfire",
+            "cost": "included"
+          },
+          {
+            "id": "safari",
+            "cost": "extra"
+          },
+          {
+            "id": "horse",
+            "cost": "extra"
+          }
+        ]
+      }
+    ],
+    "join": "meeting",
+    "meetingPoint": "gobus_tahrir",
+    "meals": [
+      {
+        "id": "breakfast",
+        "cost": "included",
+        "at": "tunis_village"
+      },
+      {
+        "id": "lunch",
+        "cost": "extra"
+      },
+      {
+        "id": "dinner",
+        "cost": "included",
+        "style": "bedouin",
+        "at": "magic_lake"
+      },
+      {
+        "id": "snack",
+        "cost": "extra"
+      }
+    ],
+    "drinks": "none",
+    "gear": "included",
+    "photography": "yes",
+    "bring": ["id", "power_bank", "sunglasses", "hat", "snacks", "comfy", "backpack"],
+    "price": 1500
+  },
+  "photos": [
+    {
+      "slot": null,
+      "width": 1788,
+      "height": 1415,
+      "text": true,
+      "people": false
+    },
+    {
+      "slot": null,
+      "width": 1697,
+      "height": 2400,
+      "text": true,
+      "people": false
+    },
+    {
+      "slot": null,
+      "width": 1697,
+      "height": 2400,
+      "text": true,
+      "people": false
+    },
+    {
+      "slot": null,
+      "width": 1697,
+      "height": 2400,
+      "text": true,
+      "people": false
+    }
+  ]
+}

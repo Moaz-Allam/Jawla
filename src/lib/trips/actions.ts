@@ -13,7 +13,6 @@ import { releaseTripFolder } from "@/lib/media/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { publishReadiness, type ReadinessItem } from "./readiness";
 import {
-  createTripSchema,
   setTripStatusSchema,
   tripIdSchema,
   type TripRowUpdate,
@@ -97,49 +96,6 @@ async function missingItems(supabase: Client, tripId: string): Promise<Readiness
   if (error) throw new Error(`Reading trip readiness failed (${error.code ?? "unknown"}).`);
   if (!data) return [];
   return publishReadiness(data, await photoCount(supabase, tripId));
-}
-
-/**
- * AC-2: a draft for an active agency; the agency never changes afterwards. An agency login always
- * creates for its own agency, whatever the form says.
- */
-export async function createTrip(
-  _previous: unknown,
-  formData: FormData,
-): Promise<ActionResult<{ id: string }>> {
-  const guard = await requireListingEditor();
-  if (!guard.ok) return guard;
-  const agencyId =
-    guard.staff.role === "admin" ? field(formData, "agencyId") : (guard.staff.agency?.id ?? "");
-
-  const parsed = createTripSchema.safeParse({
-    agencyId,
-    destinationId: field(formData, "destinationId"),
-    title: field(formData, "title"),
-    slug: field(formData, "slug"),
-  });
-  if (!parsed.success) return fail(firstIssueCode(parsed.error));
-
-  const { data, error } = await guard.supabase
-    .from("trips")
-    .insert({
-      agency_id: parsed.data.agencyId,
-      destination_id: parsed.data.destinationId,
-      title: parsed.data.title,
-      slug: parsed.data.slug,
-    })
-    .select("id")
-    .single();
-  if (error) {
-    // 23503: the agency or destination row does not exist (or this admin cannot see it).
-    if (error.code === "23503") {
-      return fail(error.message.includes("destination") ? "invalid_destination" : "invalid_agency");
-    }
-    return refusal(error, "createTrip");
-  }
-
-  revalidateAdmin();
-  return ok({ id: data.id });
 }
 
 /**

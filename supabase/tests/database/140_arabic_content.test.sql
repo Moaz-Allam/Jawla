@@ -128,8 +128,8 @@ select is(
 );
 
 -- ---------------------------------------------------------------- an agency login
--- Owner 2026-12-11: an agency now edits its own trips, Arabic text included; the update runs in a
--- block that raises afterwards, so it rolls back and the checks below still see the admin's text.
+-- Spec 0031 (owner 2026-12-28): an agency edits its trips through the form, which writes both
+-- languages; typed text is refused.
 reset role;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000140b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal1","session_id":"00000000-0000-4000-8000-0000000140b1"}', true);
 insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
@@ -141,8 +141,8 @@ select is(
        update public.trips set title_ar = 'عنوان آخر' where id = 'c0000000-0000-4000-8000-000000000141';
        raise exception 'rolled_back';
      end $b$ $$),
-  'rolled_back',
-  'an agency updates its own trip''s Arabic title'
+  'trip_form_required',
+  'an agency no longer types an Arabic title: the form writes it (spec 0031)'
 );
 select is(
   pg_temp.error_message($$ update public.destinations set name_ar = 'أسوان' where slug = 'aswan' $$),

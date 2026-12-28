@@ -18,6 +18,7 @@ import { platform } from "@/config/platform";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bookingLinkHours, bookingSignInUrl } from "@/lib/tourists/booking-link";
 import type { ItineraryStep } from "@/lib/trips/schemas";
+import { storedPage } from "@/lib/trips/standard/page";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { adminDepartureUrl, bookingLinkUrl, myBookingsUrl } from "./links";
@@ -42,7 +43,7 @@ const COLUMNS = `id, reference, status, locale, adults, children, total_piasters
   mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
   cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
   refund_email_sent_at, cancellation_email_sent_at,
-  trip:trips(title, status, pickup_area, pickup_instructions, itinerary),
+  trip:trips(title, status, pickup_area, pickup_instructions, itinerary, page),
   agency:agencies(name, disabled_at),
   refunds(amount_piasters, currency, created_at, reason)`;
 
@@ -161,6 +162,8 @@ export async function sendBookingEmails(
       : { amountPiasters: row.total_piasters, currency: "EGP" };
     let sent = 0;
 
+    // Spec 0031: a standard trip's text, in the booking's language.
+    const page = storedPage(row.trip.page)?.[locale] ?? null;
     if (now.confirmation && row.lead_email) {
       const email = confirmationEmail({
         locale,
@@ -171,11 +174,19 @@ export async function sendBookingEmails(
         adults: row.adults,
         children: row.children,
         totalPiasters: row.total_piasters,
-        pickupArea: row.trip.pickup_area,
+        pickupArea: page?.meeting ?? row.trip.pickup_area,
         pickupInstructions: row.trip.pickup_instructions,
-        itinerary: Array.isArray(row.trip.itinerary)
-          ? (row.trip.itinerary as unknown as ItineraryStep[])
-          : [],
+        itinerary: page
+          ? page.plan.map((step) => ({
+              title: step.title,
+              details: step.text,
+              ...(step.time ? { time: step.time } : {}),
+              ...(step.day === null ? {} : { day: step.day }),
+            }))
+          : Array.isArray(row.trip.itinerary)
+            ? (row.trip.itinerary as unknown as ItineraryStep[])
+            : [],
+        bring: page?.bring ?? [],
         mandatoryFees: fees(row.mandatory_fees),
         freeCancellationHours: row.free_cancellation_hours,
         bookingUrl,

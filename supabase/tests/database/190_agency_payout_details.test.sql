@@ -67,10 +67,7 @@ select throws_ok(
   $$ select public.create_departures('c0000000-0000-4000-8000-000000001902', array[current_date + 5], '07:00', 10) $$,
   'P0001', 'payout_details_required', 'an agency cannot add dates before the step, not even to a live trip'
 );
-select lives_ok(
-  $$ update public.trips set title = 'Still editable' where id = 'c0000000-0000-4000-8000-000000001902' $$,
-  'a trip already live stays live and editable'
-);
+select is((select status from public.trips where id = 'c0000000-0000-4000-8000-000000001902'), 'published', 'a trip already live stays live');
 select throws_ok(
   $$ select api.save_agency_payout_details('00000000-0000-4000-8000-0000000190b1', 'vodafone_cash', '', 'Sample Agency', '01000000000') $$,
   '42501', null, 'an agency session cannot save by itself: only the server, after the password check'
@@ -138,9 +135,9 @@ select is_empty(
   'an agency never reads another agency''s details'
 );
 select is((select count(*)::int from api.payout_details('a0000000-0000-4000-8000-000000001901', true)), 1, 'earlier details are for admins');
-select lives_ok(
+select throws_ok(
   $$ update public.trips set status = 'published' where id = 'c0000000-0000-4000-8000-000000001901' $$,
-  'with the step done, the agency publishes'
+  'P0001', 'trip_form_required', 'with the step done, only the form is left (spec 0031)'
 );
 select lives_ok(
   $$ select public.create_departures('c0000000-0000-4000-8000-000000001901', array[current_date + 5], '07:00', 10) $$,

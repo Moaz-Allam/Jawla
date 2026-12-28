@@ -247,6 +247,31 @@ commission rate at time of booking.
   alternates, Open Graph image = cover at 1200px; `metadataBase` from `VERCEL_PROJECT_PRODUCTION_URL`
   (`src/lib/site.ts`). Trip pages are indexable; staff pages stay `noindex`.
 
+## Standard trips (spec 0031)
+
+- **A trip is answers, not text.** `trips.standard` marks a trip made or published with the form. `trip_drafts`
+  holds the answers being written (own agency and admins; saved after each answer); `trips.answers` and
+  `trips.page` (`{"en": …, "ar": …}`) hold what is live. Questions, follow ups, and clashes live in
+  `src/lib/trips/standard/questions.ts`; the sentences in `compose.ts` with `messages/trip-form.{en,ar}.json`;
+  the older columns every other page reads in `derive.ts`.
+- **One write path:** `publishForm` (`publish.ts`) checks the answers against the lists, writes the page, and
+  calls `api.apply_trip_form` (service role only). Triggers beside the existing guards
+  (`private.guard_standard_trips`, `guard_trip_photo_check`, `guard_departure_group`) keep an agency login from
+  writing any content column, publishing an unfinished form, or offering more seats than `trips.group_max`. The
+  function names the person for the audit log through the `leal.audit_actor` setting, which never replaces a
+  real session.
+- **Photos** have a box (`trip_media.slot`) and a review (`pending`, `approved`, `rejected` with a reason). Anon
+  reads only approved media, and on a standard trip only photos in a box. An agency's upload waits for Admin →
+  Photo check; an admin's passes at once. `publishIfReady` runs after each approval: a sent trip goes live with
+  its last needed photo. Media from before the spec counts as approved.
+- **Lists:** `trip_options` (places per destination, activities, meeting points; English and Arabic; admin
+  writes, switched off rather than deleted) and `trip_option_requests` ("Not in the list?", at most 20 open per
+  agency). A changed list text reaches a live page only when its trip is published again.
+- **Old trips** (`standard = false`) are untouched and keep the old editor for admins; an agency's next edit
+  opens the form, prefilled by `load.ts`. Unlimited seats stay possible only on them.
+- **Readers of `trips.page`:** the trip page (`StandardSections`), comparison (group size row), the booking page,
+  and the confirmation email (what to bring).
+
 ## Departures and live seats (position 03, spec 0004 slice 03)
 
 - **Table:** `departures` (trip, `departs_at` instant, `allocated_seats` 0 to 500, `scheduled` → `cancelled` final). Never deleted, except with a never published draft trip (cascade). Admins write through RLS and `private.guard_departures`: future times only, no duplicate time per trip among scheduled ones, date or time change and cancel only with zero confirmed and zero held seats, seats never below confirmed + held (`allocation_below_floor`, rule 1), nothing changes once departed. Trips gain an optional child price and child age (set together, child price ≤ adult price).

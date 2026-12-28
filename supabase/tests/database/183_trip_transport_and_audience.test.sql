@@ -1,5 +1,5 @@
 -- Trip transport details and audience (owner 2026-12-21, migration trip_transport_and_audience):
--- an agency sets them on its own trip; the contact rule covers the new texts; the map link takes
+-- set on a trip made before the form (spec 0031); the contact rule covers the new texts; the map link takes
 -- Google Maps addresses only; the audience takes the five known values, each once; anon reads them.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -8,11 +8,13 @@ select plan(18);
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-4000-8000-0000000183b1', 'ta.agency@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-4000-8000-0000000183b1', 'ta.admin@test.local', 'authenticated', 'authenticated');
 insert into public.agencies (id, slug, name) values
   ('a0000000-0000-4000-8000-000000001831', 'ta-one', 'TA One');
 insert into public.staff_members (user_id, role, agency_id, email, display_name, must_change_password) values
-  ('00000000-0000-4000-8000-0000000183b1', 'agency', 'a0000000-0000-4000-8000-000000001831', 'ta.agency@test.local', 'Agency', false);
+  ('00000000-0000-4000-8000-0000000183b1', 'admin', null, 'ta.admin@test.local', 'Admin', false);
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
+  ('00000000-0000-4000-8000-0000000183b1', '00000000-0000-4000-8000-0000000183b1', now(), now(), 'aal2');
 insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,
   price_per_person_piasters, duration_hours, pickup_area, status, first_published_at, published_at)
 select 'c0000000-0000-4000-8000-000000001831', 'a0000000-0000-4000-8000-000000001831', d.id, 'ta-trip',
@@ -23,8 +25,8 @@ insert into public.trip_media (trip_id, kind, storage_path, width, height) value
    'trips/c0000000-0000-4000-8000-000000001831/e0000000-0000-4000-8000-000000001831.jpg', 800, 600);
 set local session_replication_role = origin;
 
--- ---------------------------------------------------------------- agency
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000183b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+-- ---------------------------------------------------------------- an admin on an old trip (spec 0031: an agency uses the form)
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000183b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000183b1"}', true);
 set local role authenticated;
 
 select lives_ok(
@@ -36,7 +38,7 @@ select lives_ok(
        audience = array['families', 'couples'],
        min_age = 6
      where id = 'c0000000-0000-4000-8000-000000001831' $$,
-  'an agency sets the transport details and audience of its own trip'
+  'an admin sets the transport details and audience of an old trip'
 );
 select is(
   (select array[departure_location, transport_at_destination, audience::text, min_age::text]

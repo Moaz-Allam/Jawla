@@ -1,0 +1,221 @@
+{
+  "name": "Magic Lake, a finished example",
+  "note": "SAMPLE. Group size, languages, times, extra prices, vehicle, child price, and photos are made up to show a finished page. They are not facts about any agency.",
+  "sample": true,
+  "answers": {
+    "destination": "fayoum",
+    "city": "cairo",
+    "length": "day",
+    "start": "08:00",
+    "end": "20:00",
+    "audience": ["adults", "families", "solo", "couples", "groups"],
+    "stops": [
+      {
+        "place": "tunis_village",
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "walk",
+            "cost": "included"
+          },
+          {
+            "id": "workshop_visit",
+            "cost": "included"
+          },
+          {
+            "id": "pottery",
+            "cost": "extra",
+            "egp": 150
+          }
+        ],
+        "minutes": 90
+      },
+      {
+        "place": "wadi_el_rayan",
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "waterfalls",
+            "cost": "included"
+          }
+        ],
+        "minutes": 75
+      },
+      {
+        "place": "mudawara",
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "hike",
+            "cost": "included"
+          },
+          {
+            "id": "photo_stop",
+            "cost": "included"
+          }
+        ],
+        "minutes": 60
+      },
+      {
+        "place": "magic_lake",
+        "main": true,
+        "ticket": "included",
+        "doing": [
+          {
+            "id": "sandboard",
+            "cost": "included"
+          },
+          {
+            "id": "sunset",
+            "cost": "included"
+          },
+          {
+            "id": "games",
+            "cost": "included"
+          },
+          {
+            "id": "campfire",
+            "cost": "included"
+          },
+          {
+            "id": "safari",
+            "cost": "extra",
+            "egp": 400
+          },
+          {
+            "id": "horse",
+            "cost": "extra",
+            "egp": 200
+          }
+        ],
+        "minutes": 210
+      }
+    ],
+    "join": "meeting",
+    "meetingPoint": "gobus_tahrir",
+    "meals": [
+      {
+        "id": "breakfast",
+        "cost": "included",
+        "at": "tunis_village",
+        "style": "village"
+      },
+      {
+        "id": "lunch",
+        "cost": "extra"
+      },
+      {
+        "id": "dinner",
+        "cost": "included",
+        "style": "bedouin",
+        "at": "magic_lake"
+      },
+      {
+        "id": "snack",
+        "cost": "extra"
+      }
+    ],
+    "drinks": "water_tea",
+    "gear": "included",
+    "photography": "yes",
+    "bring": [
+      "id",
+      "closed_shoes",
+      "sunglasses",
+      "hat",
+      "jacket",
+      "comfy",
+      "backpack",
+      "power_bank",
+      "snacks",
+      "cash"
+    ],
+    "price": 1500,
+    "groupMax": 15,
+    "groupMin": 4,
+    "languages": ["en", "ar"],
+    "minAge": 8,
+    "effort": "moderate",
+    "notSuitable": ["pregnant", "back", "wheelchair"],
+    "shopping": "no",
+    "vehicle": "minibus",
+    "ac": "yes",
+    "driveMinutes": 120,
+    "notAllowed": ["alcohol", "pets"],
+    "children": "less",
+    "childPrice": 1100,
+    "childMaxAge": 11
+  },
+  "photos": [
+    {
+      "slot": "cover",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": true
+    },
+    {
+      "slot": "place",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": false
+    },
+    {
+      "slot": "activity",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": true
+    },
+    {
+      "slot": "group",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": true
+    },
+    {
+      "slot": "second_place",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": false
+    },
+    {
+      "slot": "food",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": true
+    },
+    {
+      "slot": "vehicle",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": false
+    },
+    {
+      "slot": "more",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": true
+    },
+    {
+      "slot": "more",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": true
+    },
+    {
+      "slot": "more",
+      "width": 2048,
+      "height": 1536,
+      "text": false,
+      "people": false
+    }
+  ]
+}

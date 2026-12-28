@@ -8,7 +8,9 @@ import type { AppLocale } from "@/i18n/routing";
 import { requirePortalPage } from "@/lib/portal/session";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { loadPortalTrips, type PortalTrip } from "@/lib/portal/queries";
+import { createClient } from "@/lib/supabase/server";
 import { formatEgp, formatNumber } from "@/lib/trips/format";
+import { loadTripFlags, type TripFlag } from "@/lib/trips/standard/review-queries";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
 
@@ -25,13 +27,18 @@ export default async function PortalTrips({ params }: Props) {
   setRequestLocale(locale);
   await requirePortalPage(locale);
   const t = await getTranslations({ locale, namespace: "portal" });
-  const trips = await loadPortalTrips();
+  const [trips, flags] = await Promise.all([
+    loadPortalTrips(),
+    loadTripFlags(await createClient()),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("trips.heading")}</h1>
-        <p className="max-w-prose text-body text-ink-muted">{t("trips.intro")}</p>
+        <p className="max-w-prose text-body text-ink-muted">
+          {t("trips.intro", { brand: brand.name[locale] })}
+        </p>
         <div>
           <Link href="/portal/trips/new" className={buttonClasses("primary")}>
             {t("trips.new")}
@@ -47,7 +54,7 @@ export default async function PortalTrips({ params }: Props) {
         <ul className="flex flex-col gap-4">
           {trips.map((trip) => (
             <li key={trip.id}>
-              <TripRow trip={trip} locale={locale} />
+              <TripRow trip={trip} flag={flags.get(trip.id) ?? null} locale={locale} />
             </li>
           ))}
         </ul>
@@ -56,7 +63,15 @@ export default async function PortalTrips({ params }: Props) {
   );
 }
 
-async function TripRow({ trip, locale }: { trip: PortalTrip; locale: AppLocale }) {
+async function TripRow({
+  trip,
+  flag,
+  locale,
+}: {
+  trip: PortalTrip;
+  flag: TripFlag | null;
+  locale: AppLocale;
+}) {
   const t = await getTranslations({ locale, namespace: "portal.trips" });
   const price = (piasters: number) => formatEgp(piasters, locale);
 
@@ -84,6 +99,7 @@ async function TripRow({ trip, locale }: { trip: PortalTrip; locale: AppLocale }
           >
             {t(`status.${trip.status}`)}
           </StatusBadge>
+          {flag && <StatusBadge tone="warning">{t(flag)}</StatusBadge>}
         </div>
         <p className="text-body text-ink-muted">{trip.destinationName}</p>
         {trip.pricePiasters !== null && (

@@ -1,24 +1,28 @@
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
+import { localSql } from "./db";
 import { unique } from "./staff";
 
-// Helpers for the trip journeys (spec 0003). Trips are made through the real admin UI, so each
-// journey exercises the create form, the editor, the browser upload, and publishing.
+// Helpers for the trip journeys (spec 0003). These trips are the ones from before the standard form
+// (spec 0031): the draft is a row, since nobody can start one any more, and the rest goes through the
+// real admin editor, the browser upload, and publishing. trip-form.spec.ts covers the form.
 
 export const FIXTURE_PHOTO = fileURLToPath(new URL("../fixtures/trip-photo.jpg", import.meta.url));
 
-/** Creates a draft for the agency through /admin/trips/new and returns its title and slug. */
+/** Adds a draft from before the form for the agency, opens its editor, and returns its title and slug. */
 export async function createDraft(page: Page, agencyName: string, label: string) {
   const id = unique();
   const title = `E2E ${label} trip ${id}`;
-  await page.goto("/admin/trips/new");
-  await expect(page.getByRole("button", { name: "Create draft" })).toBeEnabled();
-  await page.getByLabel("Agency").selectOption({ label: agencyName });
-  await page.getByLabel("Destination", { exact: true }).selectOption({ label: "Dahab" });
-  await page.getByLabel("Trip title").fill(title);
   const slug = `e2e-${label}-trip-${id}`;
-  await expect(page.getByLabel("Web address")).toHaveValue(slug);
-  await page.getByRole("button", { name: "Create draft" }).click();
+  const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
+  const out = localSql(`insert into public.trips (agency_id, destination_id, title, slug)
+    select a.id, d.id, ${text(title)}, ${text(slug)}
+    from public.agencies a, public.destinations d
+    where a.name = ${text(agencyName)} and d.slug = 'dahab'
+    returning id;`);
+  const tripId = /[0-9a-f-]{36}/.exec(out)?.[0];
+  if (!tripId) throw new Error(`No draft was added for ${agencyName}.`);
+  await page.goto(`/admin/trips/${tripId}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
   return { title, slug, editorUrl: page.url() };
 }
