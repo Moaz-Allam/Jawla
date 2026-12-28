@@ -9,7 +9,7 @@
 -- to see that nothing changed, and send Claude the error.
 --
 -- Stays: every admin login (staff row, auth user, authenticator, sessions, identities), the admins'
--- own audit and auth log entries, destinations, site settings, exchange rates, database jobs, Vault
+-- own audit and auth log entries, destinations, the trip form's lists, site settings, exchange rates, database jobs, Vault
 -- secrets, and the schema. Goes: every other auth user (agency logins and tourist accounts, with their
 -- sessions and identities), agencies and everything under them, trips, departures, bookings,
 -- payments, refunds, settlements, notes, cancellation requests, reviews and their replies and
@@ -52,6 +52,8 @@ union all select 'auth users (not admins)', (select count(*) from auth.users whe
 union all select 'staff rows (not admins)', (select count(*) from public.staff_members where role <> 'admin')
 union all select 'agencies', (select count(*) from public.agencies)
 union all select 'trips', (select count(*) from public.trips)
+union all select 'trip_drafts', (select count(*) from public.trip_drafts)
+union all select 'trip_option_requests', (select count(*) from public.trip_option_requests)
 union all select 'departures', (select count(*) from public.departures)
 union all select 'bookings', (select count(*) from public.bookings)
 union all select 'cancellation_requests', (select count(*) from public.cancellation_requests)
@@ -65,7 +67,7 @@ union all select 'refunds', (select count(*) from public.refunds)
 union all select 'settlements', (select count(*) from public.settlements)
 union all select 'audit_log entries not kept', (select count(*) from public.audit_log a
   where ((a.entity_type = 'staff' and a.entity_id in (select id from g3_admins))
-         or a.entity_type in ('destination', 'site_settings')
+         or a.entity_type in ('destination', 'site_settings', 'trip_option')
          or a.action = 'system.prelaunch_wipe') is not true)
 union all select 'auth log entries not about admins', (select count(*) from auth.audit_log_entries e
   where (e.payload ->> 'actor_id' in (select id from g3_admins)
@@ -95,6 +97,8 @@ truncate table
   public.bookings,
   public.departures,
   public.trip_media,
+  public.trip_drafts,
+  public.trip_option_requests,
   public.trips,
   public.agency_media,
   public.agency_contacts,
@@ -123,7 +127,7 @@ alter table public.agencies enable trigger user;
 delete from private.media_objects where name like 'trips/%' or name like 'agencies/%';
 
 -- 4. Logs. Supabase Auth's log keeps only rows about the admins. Our audit log keeps entries about the
---    admins' own logins, destinations, site settings, and any earlier wipe; its append only guard is
+--    admins' own logins, destinations, the trip form's lists, site settings, and any earlier wipe; its append only guard is
 --    off for this statement only. Then one entry records the wipe.
 delete from auth.audit_log_entries e
 where (
@@ -135,7 +139,7 @@ alter table public.audit_log disable trigger audit_log_immutable;
 delete from public.audit_log a
 where (
   (a.entity_type = 'staff' and a.entity_id in (select id from g3_admins))
-  or a.entity_type in ('destination', 'site_settings')
+  or a.entity_type in ('destination', 'site_settings', 'trip_option')
   or a.action = 'system.prelaunch_wipe'
 ) is not true;
 alter table public.audit_log enable trigger audit_log_immutable;

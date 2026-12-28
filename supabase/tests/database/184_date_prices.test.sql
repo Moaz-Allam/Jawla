@@ -125,6 +125,9 @@ select lives_ok(
 );
 
 -- AC-2, the trip side: a trip change that would leave a date asking more for a child is refused.
+-- (Without a login: an agency changes prices through the form, spec 0031.)
+reset role;
+select set_config('request.jwt.claims', '', true);
 select throws_ok(
   $$ update public.trips set child_price_per_person_piasters = 120000 where id = 'c0000000-0000-4000-8000-000000001841' $$,
   'P0001', 'date_price_conflict', 'raising the trip''s child price above a date''s own adult price is refused'
@@ -138,6 +141,8 @@ select lives_ok(
   $$ update public.trips set price_per_person_piasters = 160000 where id = 'c0000000-0000-4000-8000-000000001841' $$,
   'a trip price change that leaves every date valid passes'
 );
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000184b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
 
 -- Another agency never changes these dates.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000184b2","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
@@ -274,13 +279,13 @@ select results_eq(
 );
 
 -- ---------------------------------------------------------------- review fixes (2026-12-21)
--- A trip that stops pricing children drops its upcoming dates' own child prices, audited.
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000184b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
-set local role authenticated;
+-- A trip that stops pricing children drops its upcoming dates' own child prices, audited. (Without a
+-- login: an agency changes prices through the form, spec 0031.)
+select set_config('request.jwt.claims', '', true);
 select lives_ok(
   $$ update public.trips set child_max_age = null, child_price_per_person_piasters = null
      where id = 'c0000000-0000-4000-8000-000000001841' $$,
-  'an agency removes the trip''s child price'
+  'the trip''s child price is removed'
 );
 reset role;
 select results_eq(

@@ -24,6 +24,7 @@ const EXPECTED = new Set([
   "departure_departed",
   "invalid_seats",
   "allocation_below_floor",
+  "seats_above_group",
 ]);
 
 export async function setDepartureSeats(input: unknown): Promise<SetSeatsResult> {

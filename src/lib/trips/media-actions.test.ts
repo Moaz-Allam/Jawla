@@ -10,6 +10,7 @@ const FILE = `trips/${TRIP}/e0000000-0000-4000-8000-000000000001.jpg`;
 
 let insertError: { code: string; message: string } | null = null;
 let mediaCount = 0;
+let boxedCount = 0;
 let role: "admin" | "agency" = "admin";
 const removed = vi.fn<(paths: string[]) => void>();
 const confirmed = vi.fn<(paths: string[]) => void>();
@@ -43,7 +44,12 @@ const supabase = {
     select: (_columns: string, options?: { head?: boolean }) => ({
       eq: () =>
         options?.head
-          ? { eq: async () => ({ count: mediaCount, error: null }) }
+          ? {
+              eq: () => ({
+                is: async () => ({ count: mediaCount, error: null }),
+                not: async () => ({ count: boxedCount, error: null }),
+              }),
+            }
           : {
               maybeSingle: async () => ({
                 data: table === "trips" ? { id: TRIP } : null,
@@ -65,12 +71,14 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { error: vi.fn() } }));
 
 const { addTripMedia, prepareMediaUpload } = await import("./media-actions");
+const { MEDIA_LIMITS } = await import("./schemas");
 
 const photo = { tripId: TRIP, kind: "photo", path: FILE, width: 1600, height: 1200 };
 
 beforeEach(() => {
   insertError = null;
   mediaCount = 0;
+  boxedCount = 0;
   role = "admin";
   removed.mockClear();
   confirmed.mockClear();
@@ -116,6 +124,23 @@ describe("prepareMediaUpload", () => {
     const prepared = await prepareMediaUpload(input);
     expect(prepared.ok && prepared.data.poster).toBeNull();
     expect(staleRemoved).toHaveBeenCalledOnce();
+  });
+
+  it("counts the form's box photos apart, with room for a waiting one beside each live one", async () => {
+    const input = {
+      target: "trip",
+      id: TRIP,
+      kind: "photo",
+      contentType: "image/jpeg",
+      byteSize: 1000,
+      boxed: true,
+    };
+    // A trip full of photos from before the form still takes the form's own.
+    mediaCount = 100;
+    boxedCount = MEDIA_LIMITS.photo * 2 - 1;
+    expect((await prepareMediaUpload(input)).ok).toBe(true);
+    boxedCount = MEDIA_LIMITS.photo * 2;
+    expect(await prepareMediaUpload(input)).toEqual({ ok: false, code: "media_limit" });
   });
 });
 

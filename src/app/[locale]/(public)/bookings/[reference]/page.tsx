@@ -14,6 +14,7 @@ import { SupportLine, SupportLink } from "@/components/checkout/support-line";
 import { LegalFooter } from "@/components/legal/legal-links";
 import { PublicHeader } from "@/components/public/public-header";
 import { Itinerary } from "@/components/trips/itinerary";
+import { Plan, Sentences } from "@/components/trips/standard-parts";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { buttonClasses } from "@/components/ui/button";
@@ -260,6 +261,8 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
   const summary = await getTranslations({ locale, namespace: "checkout.summary" });
   const costs = await getTranslations({ locale, namespace: "trip.extraCosts" });
   const tItinerary = await getTranslations({ locale, namespace: "trip.itinerary" });
+  const tStandard = await getTranslations({ locale, namespace: "trip.standard" });
+  const page = booking.trip.page?.[locale] ?? null;
   const shareUrl = bookingLinkUrl({
     id: booking.id,
     tokenVersion: booking.tokenVersion,
@@ -345,13 +348,20 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
         <Card>
           <h2 className="text-body font-bold text-ink">{t("pickupTitle")}</h2>
           <dl className="flex flex-col gap-3 text-small">
-            {booking.trip.pickupArea && (
+            {page?.meeting ? (
               <div className="flex flex-col gap-0.5">
                 <dt className="text-ink-muted">{t("pickupArea")}</dt>
-                <dd className="text-body text-ink" lang="en" dir="auto">
-                  {booking.trip.pickupArea}
-                </dd>
+                <dd className="text-body text-ink">{page.meeting}</dd>
               </div>
+            ) : (
+              booking.trip.pickupArea && (
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-ink-muted">{t("pickupArea")}</dt>
+                  <dd className="text-body text-ink" lang="en" dir="auto">
+                    {booking.trip.pickupArea}
+                  </dd>
+                </div>
+              )
             )}
             {booking.trip.pickupInstructions && (
               <div className="flex flex-col gap-0.5">
@@ -365,18 +375,30 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
           <p className="text-small font-semibold text-ink">{t("pickupTime")}</p>
         </Card>
 
+        {page && page.bring.length > 0 && (
+          <Card>
+            <h2 className="text-body font-bold text-ink">{tStandard("bring")}</h2>
+            <Sentences lines={page.bring} icon="check" />
+          </Card>
+        )}
+
         <Card>
           <h2 className="text-body font-bold text-ink">{t("itineraryTitle")}</h2>
-          <Itinerary
-            steps={booking.trip.itinerary}
-            dayLabel={(day) => t("day", { day: formatNumber(day, locale) })}
-            emptyLabel={t("itineraryEmpty")}
-            optional={{
-              lang: locale,
-              badge: tItinerary("optional"),
-              price: (amount) => tItinerary("optionalPrice", { amount: formatEgp(amount, locale) }),
-            }}
-          />
+          {page ? (
+            <Plan steps={page.plan} />
+          ) : (
+            <Itinerary
+              steps={booking.trip.itinerary}
+              dayLabel={(day) => t("day", { day: formatNumber(day, locale) })}
+              emptyLabel={t("itineraryEmpty")}
+              optional={{
+                lang: locale,
+                badge: tItinerary("optional"),
+                price: (amount) =>
+                  tItinerary("optionalPrice", { amount: formatEgp(amount, locale) }),
+              }}
+            />
+          )}
         </Card>
       </div>
 
@@ -586,6 +608,8 @@ async function WhatHappensNext({
     support("message", { reference: booking.reference }),
   );
   const deadline = freeCancellationDeadline(booking.departsAt, booking.freeCancellationHours);
+  const written = booking.trip.page?.[locale].meeting ?? null;
+  const meeting = written ?? booking.trip.pickupArea;
   const ltr = (chunks: ReactNode) => <span dir="ltr">{chunks}</span>;
 
   return (
@@ -599,13 +623,13 @@ async function WhatHappensNext({
             time: formatDepartureTime(booking.departsAt, locale),
             ltr,
           })}
-          {booking.trip.pickupArea && (
+          {meeting && (
             <>
               {" "}
               {t.rich("where", {
-                area: booking.trip.pickupArea,
+                area: meeting,
                 place: (chunks) => (
-                  <span lang="en" dir="auto">
+                  <span lang={written ? locale : "en"} dir="auto">
                     {chunks}
                   </span>
                 ),

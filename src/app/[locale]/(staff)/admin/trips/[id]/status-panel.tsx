@@ -26,6 +26,7 @@ export function StatusPanel({
   firstPublished,
   hiddenByAdmin = false,
   viewer = "admin",
+  inForm = false,
 }: {
   tripId: string;
   status: TripStatus;
@@ -34,6 +35,8 @@ export function StatusPanel({
   /** Owner 2026-12-11: an admin hid the trip; only an admin publishes it again. */
   hiddenByAdmin?: boolean;
   viewer?: "admin" | "agency";
+  /** Spec 0031: the trip is published from its form, so this panel only takes it down. */
+  inForm?: boolean;
 }) {
   const t = useTranslations("admin.trips.readiness");
   const brandName = brand.name[useLocale() as AppLocale];
@@ -74,7 +77,7 @@ export function StatusPanel({
       {firstPublished && (
         <p className="text-small text-ink-muted">{t("firstPublished", { date: firstPublished })}</p>
       )}
-      {status === "published" && <p className="text-small text-ink">{t("liveNote")}</p>}
+      {status === "published" && !inForm && <p className="text-small text-ink">{t("liveNote")}</p>}
       {status === "published" && viewer === "admin" && (
         <p className="text-small text-ink-muted">{t("hideNote")}</p>
       )}
@@ -84,7 +87,9 @@ export function StatusPanel({
         </Notice>
       )}
 
-      {shownMissing.length === 0 ? (
+      {inForm ? (
+        target === "published" && <p className="text-small text-ink">{t("inForm")}</p>
+      ) : shownMissing.length === 0 ? (
         <p className="flex items-center gap-2 text-small font-semibold text-success">
           <CheckIcon className="size-5" />
           {t("ready")}
@@ -119,22 +124,24 @@ export function StatusPanel({
         </Notice>
       )}
       {state && !state.ok && !refusedMissing && <Notice tone="error">{message(state.code)}</Notice>}
-      {dirty && target === "published" && <Notice tone="info">{t("saveFirst")}</Notice>}
+      {dirty && target === "published" && !inForm && <Notice tone="info">{t("saveFirst")}</Notice>}
 
-      <form method="post" onSubmit={onSubmit}>
-        <input type="hidden" name="id" value={tripId} />
-        <input type="hidden" name="status" value={target} />
-        <Button
-          type="submit"
-          variant={target === "published" ? "primary" : "secondary"}
-          disabled={!ready || blocked}
-          pending={pending}
-          pendingLabel={tStaff("saving")}
-          className="w-full"
-        >
-          {label}
-        </Button>
-      </form>
+      {!(inForm && target === "published") && (
+        <form method="post" onSubmit={onSubmit}>
+          <input type="hidden" name="id" value={tripId} />
+          <input type="hidden" name="status" value={target} />
+          <Button
+            type="submit"
+            variant={target === "published" ? "primary" : "secondary"}
+            disabled={!ready || blocked}
+            pending={pending}
+            pendingLabel={tStaff("saving")}
+            className="w-full"
+          >
+            {label}
+          </Button>
+        </form>
+      )}
       {canHide && (
         <form method="post" onSubmit={onSubmit} className="flex flex-col gap-2">
           <input type="hidden" name="id" value={tripId} />

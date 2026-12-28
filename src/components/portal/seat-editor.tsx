@@ -209,6 +209,8 @@ function Feedback({
       confirmed: n(Number(detail.confirmed ?? 0)),
       held: n(Number(detail.held ?? 0)),
     });
+  } else if (code === "seats_above_group") {
+    message = t("errors.seats_above_group", { max: n(Number(detail.max ?? 0)) });
   } else if (
     code === "departure_departed" ||
     code === "departure_cancelled" ||

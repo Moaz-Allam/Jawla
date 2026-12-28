@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { firstIssueCode } from "@/lib/auth/schemas";
 import {
   addTripMediaSchema,
-  createTripSchema,
   durationSchema,
   egpToPiasters,
   isTripMediaPath,
@@ -10,6 +9,7 @@ import {
   type UpdateTripInput,
   updateMediaCaptionSchema,
   updateTripSchema,
+  tripTitleSchema,
 } from "./schemas";
 
 // Spec 0003 AC-2, AC-3, AC-5, rule 2: trip inputs are validated on the server with the same rules
@@ -17,7 +17,6 @@ import {
 
 const TRIP_ID = "c0000000-0000-4000-8000-000000000001";
 const DEST_ID = "f0000000-0000-4000-8000-000000000001";
-const AGENCY_ID = "a0000000-0000-4000-8000-000000000001";
 const FILE = "e0000000-0000-4000-8000-000000000001";
 
 function code(result: { success: boolean; error?: Parameters<typeof firstIssueCode>[0] }) {
@@ -71,35 +70,11 @@ describe("egpToPiasters", () => {
   });
 });
 
-describe("createTripSchema (AC-2)", () => {
-  it("trims the title and trims and lowercases the slug", () => {
-    expect(
-      createTripSchema.parse({
-        agencyId: AGENCY_ID,
-        destinationId: DEST_ID,
-        title: "  Blue Hole  ",
-        slug: " Blue-Hole ",
-      }),
-    ).toEqual({
-      agencyId: AGENCY_ID,
-      destinationId: DEST_ID,
-      title: "Blue Hole",
-      slug: "blue-hole",
-    });
-  });
-
-  it("refuses a missing or long title and a bad slug", () => {
-    const base = { agencyId: AGENCY_ID, destinationId: DEST_ID, slug: "x" };
-    expect(code(createTripSchema.safeParse({ ...base, title: "  " }))).toBe("invalid_title");
-    expect(code(createTripSchema.safeParse({ ...base, title: "a".repeat(121) }))).toBe(
-      "invalid_title",
-    );
-    expect(code(createTripSchema.safeParse({ ...base, title: "T", slug: "blue hole" }))).toBe(
-      "invalid_slug",
-    );
-    expect(code(createTripSchema.safeParse({ ...base, title: "T", agencyId: "" }))).toBe(
-      "invalid_agency",
-    );
+describe("tripTitleSchema (AC-2)", () => {
+  it("trims the title, and refuses an empty or long one", () => {
+    expect(tripTitleSchema.parse("  Blue Hole  ")).toBe("Blue Hole");
+    expect(code(tripTitleSchema.safeParse("  "))).toBe("invalid_title");
+    expect(code(tripTitleSchema.safeParse("a".repeat(121)))).toBe("invalid_title");
   });
 });
 

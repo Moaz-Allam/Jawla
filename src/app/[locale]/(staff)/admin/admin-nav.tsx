@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 
 // The admin menu (admin dashboard plan, "Shell and menu"): grouped by kind of work, with a count on
-// the two items that wait on an admin. A sidebar from `lg` up; on phones a Menu button opens the
+// the items that wait on an admin. A sidebar from `lg` up; on phones a Menu button opens the
 // same list. The <nav> itself always stays rendered, so its name is there at every width.
 
 type Key =
@@ -15,6 +15,8 @@ type Key =
   | "payments"
   | "settlements"
   | "trips"
+  | "photos"
+  | "tripLists"
   | "agencies"
   | "destinations"
   | "reviews"
@@ -42,6 +44,8 @@ const GROUPS: { key: string; links: { href: string; key: Key }[] }[] = [
     key: "catalogue",
     links: [
       { href: "/admin/trips", key: "trips" },
+      { href: "/admin/photos", key: "photos" },
+      { href: "/admin/trip-lists", key: "tripLists" },
       { href: "/admin/agencies", key: "agencies" },
       { href: "/admin/destinations", key: "destinations" },
       { href: "/admin/reviews", key: "reviews" },

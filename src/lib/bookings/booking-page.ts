@@ -4,6 +4,7 @@ import { logger } from "@/lib/observability/logger";
 import type { PaymentStatus } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ItineraryStep } from "@/lib/trips/schemas";
+import { type StoredPage, storedPage } from "@/lib/trips/standard/page";
 import { addressKey, clientHash } from "./client-address";
 import { fees, type MandatoryFee } from "./queries";
 import { consumeRateLimit, rateLimitRetryAfter } from "./rate-limit";
@@ -36,6 +37,8 @@ export type BookingPageData = {
     pickupArea: string | null;
     pickupInstructions: string | null;
     itinerary: ItineraryStep[];
+    /** Spec 0031: the standard page's text, in both languages; null for an older trip. */
+    page: StoredPage | null;
   };
   agencyName: string;
   latestPayment: { status: PaymentStatus; createdAt: string } | null;
@@ -62,7 +65,7 @@ export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[n
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
   total_piasters, departs_at, mandatory_fees, free_cancellation_hours, cancelled_by,
-  trip:trips(title, slug, pickup_area, pickup_instructions, itinerary),
+  trip:trips(title, slug, pickup_area, pickup_instructions, itinerary, page),
   agency:agencies(name),
   payments(status, created_at),
   refunds(amount_piasters, currency, created_at, reason),
@@ -155,6 +158,7 @@ function toBookingPageData(data: BookingRow): BookingPageData {
       itinerary: Array.isArray(data.trip.itinerary)
         ? (data.trip.itinerary as unknown as ItineraryStep[])
         : [],
+      page: storedPage(data.trip.page),
     },
     agencyName: data.agency.name,
     latestPayment: latest

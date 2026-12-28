@@ -81,14 +81,15 @@ select is(
     'agencies.name', 'agencies.name_ar', 'agencies.office_area', 'agencies.slug', 'agencies.tagline', 'agencies.verified_at',
     'destinations.id', 'destinations.image_credit', 'destinations.image_credit_url', 'destinations.image_path', 'destinations.name', 'destinations.name_ar', 'destinations.slug',
     'trip_media.byte_size', 'trip_media.caption', 'trip_media.created_at', 'trip_media.height', 'trip_media.id',
-    'trip_media.kind', 'trip_media.position', 'trip_media.poster_path', 'trip_media.storage_path',
+    'trip_media.kind', 'trip_media.position', 'trip_media.poster_path', 'trip_media.review', 'trip_media.slot',
+    'trip_media.storage_path',
     'trip_media.trip_id', 'trip_media.width',
     'trips.agency_id', 'trips.audience', 'trips.child_max_age', 'trips.child_price_per_person_piasters', 'trips.created_at', 'trips.departure_location', 'trips.description', 'trips.description_ar', 'trips.destination_id', 'trips.duration_days',
-    'trips.duration_hours', 'trips.duration_nights', 'trips.extra_costs', 'trips.first_published_at', 'trips.id',
+    'trips.duration_hours', 'trips.duration_nights', 'trips.extra_costs', 'trips.first_published_at', 'trips.group_max', 'trips.group_min', 'trips.id',
     'trips.incl_accommodation', 'trips.incl_entry_tickets', 'trips.incl_equipment', 'trips.incl_guide',
     'trips.incl_meals', 'trips.incl_transport', 'trips.included_other', 'trips.is_featured', 'trips.itinerary',
-    'trips.meeting_point_map_url', 'trips.min_age', 'trips.not_included_other', 'trips.notes', 'trips.pickup_area', 'trips.pickup_instructions',
-    'trips.price_per_person_piasters', 'trips.published_at', 'trips.slug', 'trips.status', 'trips.summary', 'trips.summary_ar',
+    'trips.meeting_point_map_url', 'trips.min_age', 'trips.not_included_other', 'trips.notes', 'trips.page', 'trips.pickup_area', 'trips.pickup_instructions',
+    'trips.price_per_person_piasters', 'trips.published_at', 'trips.slug', 'trips.standard', 'trips.status', 'trips.summary', 'trips.summary_ar',
     'trips.title', 'trips.title_ar', 'trips.transport_at_destination', 'trips.transport_to_destination',
     'trips.updated_at'
   ],
@@ -120,8 +121,8 @@ select is(
       and has_column_privilege('authenticated', 'public.trip_media', c.column_name, 'UPDATE')
     order by 1
   ),
-  array['caption', 'position'],
-  'after upload only a media row''s position and caption can be updated'
+  array['caption', 'position', 'reject_reason', 'review'],
+  'after upload only a media row''s position, caption, and check can be updated'
 );
 
 select ok(

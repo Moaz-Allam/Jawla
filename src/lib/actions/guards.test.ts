@@ -55,6 +55,8 @@ const adminActions = await import("@/lib/admin/actions");
 const authActions = await import("@/lib/auth/actions");
 const tripActions = await import("@/lib/trips/actions");
 const mediaActions = await import("@/lib/trips/media-actions");
+const formActions = await import("@/lib/trips/standard/actions");
+const optionActions = await import("@/lib/trips/standard/option-actions");
 const departureActions = await import("@/lib/departures/actions");
 const contentActions = await import("@/lib/content/actions");
 const agencyActions = await import("@/lib/agencies/actions");
@@ -73,6 +75,8 @@ const admin = [
   ...exported(adminActions),
   ...exported(tripActions),
   ...exported(mediaActions),
+  ...exported(formActions),
+  ...exported(optionActions),
   ...exported(departureActions),
   ...exported(contentActions),
   ...exported(agencyActions),
@@ -91,7 +95,11 @@ const SELF_MEDIA_BY_ID = [
   "moveAgencyMedia",
   "deleteAgencyMedia",
   // Owner 2026-12-11: an agency runs its own trips, their media, and their departures.
-  "createTrip",
+  // Spec 0031: the standard trip form.
+  "createStandardTrip",
+  "saveTripDraft",
+  "submitTripForm",
+  "requestTripOption",
   "updateTrip",
   "setTripStatus",
   "deleteTrip",
@@ -153,6 +161,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "addAgencyMedia",
       "addBookingNote",
       "addTripMedia",
+      "answerOptionRequest",
       "approveAgencyWithoutChecks",
       "cancelBooking",
       "cancelDeparture",
@@ -162,7 +171,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "createDestination",
       "createRecoveryCodes",
       "createStaffUser",
-      "createTrip",
+      "createStandardTrip",
       "declineCancellationRequest",
       "deleteAgencyMedia",
       "deleteTrip",
@@ -179,7 +188,11 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "recordTwoStepSetup",
       "removeVerificationDocument",
       "renameDestination",
+      "requestTripOption",
+      "reviewTripMedia",
       "saveAgencyVerification",
+      "saveTripDraft",
+      "saveTripOption",
       "saveVerificationItem",
       "setAgencyDisabled",
       "setAgencyLogo",
@@ -189,9 +202,12 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "setDestinationImageCredit",
       "setHeroImage",
       "setStaffDisabled",
+      "setTripFeatured",
+      "setTripOptionActive",
       "setTripStatus",
       "setVerificationDocument",
       "signOutOtherSessions",
+      "submitTripForm",
       "turnOffTwoStep",
       "updateAgency",
       "updateAgencyMediaCaption",

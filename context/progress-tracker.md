@@ -1183,6 +1183,16 @@ in `project-overview.md` §6).*
   private repo; its Vercel preview built without the R2 variables. Not merged: the merge waits for the
   owner's yes, after the R2 token and the five Vercel variables.
 
+- **2026-12-28, spec 0031 (one standard trip listing)**: owner asked for complete, uniform trip pages (what to
+  bring, sentences instead of words, real trip photos, group trips, a form of follow up questions, a grader),
+  then chose all four recommended options and lifted the `main` freeze for it. Built on
+  `feat/standard-trips` (migration `20261228100000_standard_trips`, pgTAP 195, `e2e/trip-form.spec.ts`), **not
+  merged**. Checked in a real browser at 390px and 1280px, English and Arabic, from an empty form to a paid test
+  booking; 11 problems found and fixed on the way. Checks: unit, pgTAP, lint, RTL, types, format, and the build
+  pass locally; e2e has only been written (it runs on GitHub Actions). Not done: fresh slice and security
+  reviews. The unmerged branch `claude/activities-db` (its own spec 0030, migration `20261227150000`)
+  overlaps with the activity list here: decide which one stays before merging either.
+
 ## Blockers
 
 - ✅ **GitHub Actions** runs again since 2026-11-29: the repository is public (owner), so Actions is free.
@@ -1260,6 +1270,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-28 | **Standard trip form** (spec 0031): agencies answer closed questions, Leal writes the page in both languages; group trips are shown (largest, smallest, refund or another date) with payment and seats unchanged; an admin approves each agency photo before it shows; no unlimited seats on new trips, the largest group caps every date (**supersedes** 2026-12-11 "unlimited seats per trip" and "agencies write their trips' text" for new trips); the freeze is lifted for this spec | Owner | spec 0031 |
 | 2026-12-21 | **A price per date** (spec 0024): an optional override on each date, following the trip price when empty; edits for new bookings only; "From" the lowest open date. **Optional activities and notes** (spec 0025, assistant's reading of the owner's screenshot, open to change): optional itinerary steps priced per person and paid on the day, never online; up to 5 notes; no USD or nationality prices (EGP only) | Owner (0024), Default (0025 details) | `docs/specs/0024-date-prices.md`, `docs/specs/0025-optional-activities-and-notes.md`, migrations `date_prices`, `optional_activities_and_notes` |
 | 2026-12-21 | **Owner feedback round:** Terms and Privacy lose their draft notes; a Cancellation and Refund Policy page built from the Terms' own sections (closes Q22); a meeting point map link (Google Maps addresses only, pasted by the agency; **partly supersedes** 2026-09-26 "maps dropped": still no geocoding, embedded map, or place picker; any Google Maps link, the risk that a place page shows the agency's phone accepted for the pilot); per trip audience and minimum age; Arabic search and suggestions; picker choices kept across a language switch | Owner | progress-tracker, migration `trip_transport_and_audience` |
 | 2026-12-13 | **Staff sign in follow up** (owner, after the final security review): a temporary password from Admin → Staff also clears the email's sign in lock; admins' security emails get their own budget (3 an hour, 6 a day; reset links 8 → 6 a day; with the tourist cap the total rises from 66 to 70, the limit), so strangers and agency logins can never drop an admin's new device warning; the 7 staff login functions any signed in user can call were checked: each acts only on the caller's own login; recording a device and spending a recovery code now need a live session, and a recovery code works only at the code step (aal1). A fresh code to turn two step off was tried and dropped (Supabase Auth's own endpoint removes a factor at aal2 anyway; spec 0023 Accepted limits). Migration `staff_sign_in_hardening` (goes live with its merge) | Owner | `docs/specs/0023-staff-sign-in-security.md`, `context/architecture.md` → Staff auth |

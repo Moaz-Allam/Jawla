@@ -64,6 +64,8 @@ select kind, name, rows from (
   union all select 'wiped', 'agency_verification_items', (select count(*) from public.agency_verification_items)
   union all select 'wiped', 'trips', (select count(*) from public.trips)
   union all select 'wiped', 'trip_media', (select count(*) from public.trip_media)
+  union all select 'wiped', 'trip_drafts (spec 0031)', (select count(*) from public.trip_drafts)
+  union all select 'wiped', 'trip_option_requests', (select count(*) from public.trip_option_requests)
   union all select 'wiped', 'departures', (select count(*) from public.departures)
   union all select 'wiped', 'bookings', (select count(*) from public.bookings)
   union all select 'wiped', 'booking_travelers', (select count(*) from public.booking_travelers)
@@ -84,7 +86,7 @@ select kind, name, rows from (
     (select count(*) from public.audit_log a
      where (
        (a.entity_type = 'staff' and a.entity_id in (select id from admin_ids))
-       or a.entity_type in ('destination', 'site_settings')
+       or a.entity_type in ('destination', 'site_settings', 'trip_option')
        or a.action = 'system.prelaunch_wipe') is not true)
   union all select 'wiped', 'auth log entries not about admins',
     (select count(*) from auth.audit_log_entries e

@@ -182,6 +182,7 @@ export const AUDIT_ENTITIES = [
   "staff",
   "trip",
   "trip_media",
+  "trip_option",
   "destination",
   "agency_contact",
   "agency_payout",
@@ -448,6 +449,8 @@ export async function listAudit(
       }
       case "destination":
         return destinationName.get(row.entity_id) ?? valueOf(row, "name");
+      case "trip_option":
+        return valueOf(row, "label");
       case "departure": {
         const info = departureInfo.get(row.entity_id);
         const title = info ? tripTitle.get(info.tripId) : undefined;

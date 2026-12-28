@@ -553,7 +553,7 @@
     "trips": {
       "metaTitle": "Trips",
       "heading": "Your trips",
-      "intro": "Create, edit, and publish your trips. Published trips go live at once.",
+      "intro": "Create, edit, and publish your trips. {brand} checks new photos before travelers see them.",
       "status": {
         "published": "Published",
         "unpublished": "Unpublished",
@@ -568,7 +568,9 @@
       "viewOnSite": "View on site",
       "empty": "No trips yet. Create your first trip.",
       "new": "New trip",
-      "edit": "Edit trip"
+      "edit": "Edit trip",
+      "waiting": "Photo check",
+      "sentBack": "A photo came back"
     },
     "trip": {
       "back": "All trips",
@@ -595,10 +597,11 @@
         "departure_cancelled": "This departure was cancelled.",
         "invalid_seats": "Enter a whole number from 0 to 500.",
         "not_found": "This departure is no longer available.",
-        "unexpected": "We couldn't save the seats just now. Nothing was changed. Please try again."
+        "unexpected": "We couldn't save the seats just now. Nothing was changed. Please try again.",
+        "seats_above_group": "This trip takes at most {max} travelers, so a date cannot have more seats."
       },
       "backToTrip": "Back to the trip",
-      "liveNote": "Changes to a published trip show on the site as soon as you save."
+      "liveNote": "Answer the questions, check the page, then publish."
     },
     "bookings": {
       "metaTitle": "Bookings",
@@ -816,7 +819,9 @@
         "site": "Site content",
         "team": "Team"
       },
-      "analytics": "Analytics"
+      "analytics": "Analytics",
+      "photos": "Photo check",
+      "tripLists": "Trip lists"
     },
     "pagination": {
       "label": "Pages",
@@ -1030,7 +1035,8 @@
         "tourist": "Tourist accounts",
         "review": "Reviews",
         "review_reply": "Review replies",
-        "agency_payout": "Payout details"
+        "agency_payout": "Payout details",
+        "trip_option": "Trip lists"
       },
       "entity": {
         "agency": "Agency",
@@ -1049,7 +1055,8 @@
         "agency_verification_item": "Verification item",
         "settlement": "Settlement",
         "tourist": "Tourist account",
-        "agency_payout": "Payout details"
+        "agency_payout": "Payout details",
+        "trip_option": "Trip list item"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -1117,7 +1124,19 @@
         "edited": "Edited",
         "without_checks": "Without checks",
         "method": "Paid by",
-        "account_ending": "Account ending in"
+        "account_ending": "Account ending in",
+        "standard": "Standard form",
+        "group_max": "Largest group",
+        "group_min": "Smallest group",
+        "answers": "Form answers",
+        "review": "Photo check",
+        "reject_reason": "Sent back because",
+        "label": "Name",
+        "label_ar": "Arabic name",
+        "code": "Code",
+        "city": "City",
+        "details": "Page wording",
+        "is_active": "In use"
       },
       "bookingFilter": "Showing every change to booking {reference}, its payments, refunds, and settlement."
     },
@@ -1245,7 +1264,21 @@
       "invalid_image_credit": "Keep the credit to one line of 160 characters. A source link needs a credit.",
       "invalid_image_credit_url": "Enter a link that starts with https:// (500 characters at most).",
       "already_approved": "This agency is already approved.",
-      "payout_details_required": "Add your payout details first, then publish or add dates."
+      "payout_details_required": "Add your payout details first, then publish or add dates.",
+      "trip_form_required": "This trip is written by the form. Open the form to change it.",
+      "trip_form_incomplete": "Some questions are still open. Answer them, then publish.",
+      "trip_photos_needed": "This page still needs a photo in every box, and at least 6 in all.",
+      "group_below_dates": "The date {date} already offers {seats} seats. Lower its seats first, or take a larger group.",
+      "seats_above_group": "This trip takes at most {max} travelers, so a date cannot have more seats.",
+      "unlimited_not_offered": "Unlimited seats are not offered on this trip. Its largest group sets the seats.",
+      "photo_box_required": "Add the photo to one of the form's boxes.",
+      "photo_not_landscape": "This photo is upright. Send one that is wider than it is tall.",
+      "photo_too_small": "This photo is too small. Send one that is at least 1280 pixels wide.",
+      "too_many_option_requests": "You already have 20 open requests. Wait for an answer to one of them.",
+      "invalid_option_request": "Write a name between 2 and 80 characters.",
+      "option_exists": "The list already has this item. Look for it under the same name.",
+      "draft_changed": "This trip was changed in another window. Load the newer answers first.",
+      "invalid_option_text": "Fill every field in both languages. Check the lengths and the map link."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1278,22 +1311,6 @@
       },
       "empty": "No trips yet. Create the first one.",
       "emptyFiltered": "No trips match these filters.",
-      "create": {
-        "title": "New trip",
-        "intro": "Start with the basics. You add photos, prices, and the rest on the next page, then publish when it's ready.",
-        "back": "All trips",
-        "agency": "Agency",
-        "agencyPlaceholder": "Choose an agency",
-        "agencyHint": "Can't change later. Disabled agencies aren't listed.",
-        "noAgencies": "There are no active agencies yet. Create one on the Agencies page first.",
-        "destination": "Destination",
-        "destinationPlaceholder": "Choose a destination",
-        "titleLabel": "Trip title",
-        "titleHint": "Up to 120 characters, in English.",
-        "slug": "Web address",
-        "slugHint": "Lowercase letters, digits, and single hyphens. Fixed once the trip is first published.",
-        "submit": "Create draft"
-      },
       "editor": {
         "back": "All trips",
         "preview": "Preview",
@@ -1425,7 +1442,8 @@
         "hide": "Hide from the site",
         "hideNote": "Hiding takes the page down and stops the agency from publishing it again until you publish it.",
         "hiddenAdmin": "Hidden by an admin. The agency cannot publish it until you publish it again.",
-        "hiddenAgency": "{brand} hid this trip. Contact {brand} to publish it again; you can still edit it."
+        "hiddenAgency": "{brand} hid this trip. Contact {brand} to publish it again; you can still edit it.",
+        "inForm": "Publish it from the form's check page."
       },
       "media": {
         "title": "Photos and videos",
@@ -1472,6 +1490,7 @@
       "departures": {
         "title": "Departures",
         "intro": "Dates tourists can book, in Egypt time (Cairo). Online sales close {hours} hours before each departure. Seats never go below what is booked or held, unless the trip has unlimited seats.",
+        "introForm": "Dates tourists can book, in Egypt time (Cairo). Online sales close {hours} hours before each departure. Seats never go below what is booked or held.",
         "columns": {
           "when": "Departure (Egypt time)",
           "status": "Status",
@@ -1505,7 +1524,9 @@
           "added": "{count, plural, one {# departure added.} other {# departures added.}}",
           "adultPrice": "Price per adult (EGP, optional)",
           "childPrice": "Price per child (EGP, optional)",
-          "pricesHint": "Leave empty to use the trip price, {price}. Bookings keep the price they were made at."
+          "pricesHint": "Leave empty to use the trip price, {price}. Bookings keep the price they were made at.",
+          "timeFromForm": "The time you gave in the form. Change it there.",
+          "seatsFromForm": "1 to {max}, your largest group."
         },
         "edit": {
           "open": "Edit",
@@ -1520,7 +1541,8 @@
           "saved": "Saved.",
           "adultPrice": "Price per adult (EGP, optional)",
           "childPrice": "Price per child (EGP, optional)",
-          "pricesHint": "Leave empty to use the trip price, {price}. A new price is for new bookings only: booked and held seats keep their price."
+          "pricesHint": "Leave empty to use the trip price, {price}. A new price is for new bookings only: booked and held seats keep their price.",
+          "timeFromForm": "The time you gave in the form. Change it there."
         },
         "cancel": {
           "open": "Cancel departure",
@@ -1534,6 +1556,18 @@
         "thisDate": "This date",
         "unlimited": "Unlimited",
         "tripPrice": "Trip price"
+      },
+      "form": {
+        "featured": "Featured on the home page",
+        "moveTitle": "Standard form",
+        "moveBody": "This trip was made before the form. Open it in the form to write the standard page. The old page stays live until you publish from there.",
+        "move": "Open in the standard form",
+        "old": "Back to the old editor"
+      },
+      "create": {
+        "title": "New trip",
+        "back": "All trips",
+        "noAgencies": "There are no active agencies yet. Create one on the Agencies page first."
       }
     },
     "departure": {
@@ -2103,7 +2137,8 @@
         "eligibleSettlements": "{count, plural, one {# settlement ready to pay, {amount}} other {# settlements ready to pay, {amount} in all}}",
         "refundedAfterPayout": "{count, plural, one {# booking refunded after its payout} other {# bookings refunded after their payout}}",
         "verificationsWaiting": "{count, plural, one {# agency waiting for verification} other {# agencies waiting for verification}}",
-        "open": "Open"
+        "open": "Open",
+        "tripsWaiting": "{count, plural, one {# trip waits for its photo check} other {# trips wait for their photo check}}"
       },
       "customers": {
         "title": "Customers so far",
@@ -2310,6 +2345,134 @@
       "saved": "Saved {date}.",
       "changed": "Changed {date}. Check with the agency before you pay.",
       "earlier": "{count, plural, one {# earlier set of details} other {# earlier sets of details}}"
+    },
+    "photos": {
+      "metaTitle": "Photo check · Admin",
+      "title": "Photo check",
+      "intro": "Look at each photo before travelers see it. When the last one a trip needs passes, the trip goes live by itself.",
+      "sendBackIf": "Send a photo back if it has any of these",
+      "empty": "No photos are waiting.",
+      "count": "{count, plural, one {# file is waiting.} other {# files are waiting.}}",
+      "submitted": "Waiting to go live",
+      "approve": "Approve",
+      "reason": "What is wrong with it?",
+      "chooseReason": "Choose a reason",
+      "sendBack": "Send back",
+      "photoAlt": "Sent as: {box}",
+      "video": "Video",
+      "videoHint": "Press the picture to play it. No text, prices, or logos.",
+      "notPublished": "Approved, but the trip could not go live: {reason}"
+    },
+    "tripLists": {
+      "metaTitle": "Trip lists · Admin",
+      "title": "Trip lists",
+      "intro": "Agencies pick from these lists and never type their own text. The words here go straight into every trip page, so write them in both languages.",
+      "requestsTitle": "Agencies asked for these",
+      "requestsIntro": "Add the item below first, then mark the request as added. Decline what does not belong on the lists.",
+      "kindsLabel": "Lists",
+      "kinds": {
+        "place": "Places",
+        "activity": "Activities",
+        "meeting_point": "Meeting points"
+      },
+      "one": {
+        "place": "Place",
+        "activity": "Activity",
+        "meeting_point": "Meeting point"
+      },
+      "addTitle": {
+        "place": "Add a place",
+        "activity": "Add an activity",
+        "meeting_point": "Add a meeting point"
+      },
+      "add": "Add",
+      "save": "Save",
+      "added": "Added. Agencies can pick it now.",
+      "saved": "Saved.",
+      "editNote": "A page that is already live keeps its old wording until its trip is published again.",
+      "off": "Off",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "switchOffItem": "Switch off {name}",
+      "switchOnItem": "Switch on {name}",
+      "markAdded": "Mark as added",
+      "decline": "Decline",
+      "markAddedItem": "Mark {name} as added",
+      "declineItem": "Decline {name}",
+      "fields": {
+        "destination": {
+          "label": "Destination"
+        },
+        "city": {
+          "label": "City"
+        },
+        "label": {
+          "label": "Name",
+          "hint": "As travelers know it, for example Magic Lake."
+        },
+        "labelAr": {
+          "label": "Arabic name"
+        },
+        "line": {
+          "label": "What it is",
+          "hint": "Completes \"Magic Lake, …\". Start with a or the: a salt lake between golden dunes."
+        },
+        "lineAr": {
+          "label": "What it is, in Arabic",
+          "hint": "Completes the same sentence in Arabic."
+        },
+        "see": {
+          "label": "Worth seeing",
+          "hint": "Completes \"See …\" in the highlights: the Wadi El Rayan waterfalls."
+        },
+        "seeAr": {
+          "label": "Worth seeing, in Arabic",
+          "hint": "Completes the same sentence in Arabic."
+        },
+        "do": {
+          "label": "What travelers can do there",
+          "hint": "The form offers only these activities at this place."
+        },
+        "noun": {
+          "label": "As a thing",
+          "hint": "Used in the price lists: short camel ride."
+        },
+        "nounAr": {
+          "label": "As a thing, in Arabic",
+          "hint": "Arabic uses this one in the plan too."
+        },
+        "verb": {
+          "label": "As an action",
+          "hint": "Used in the plan and highlights: ride a camel."
+        },
+        "headline": {
+          "label": "In the title (optional)",
+          "hint": "Only for an activity people book the trip for: Sandboarding."
+        },
+        "headlineAr": {
+          "label": "In the title, in Arabic",
+          "hint": "Needed when the English one is filled in."
+        },
+        "gear": {
+          "label": "Equipment (optional)",
+          "hint": "If travelers need any: board. The form then asks if it is in the price."
+        },
+        "gearAr": {
+          "label": "Equipment, in Arabic",
+          "hint": "Needed when the English one is filled in."
+        },
+        "free": {
+          "label": "Never sold as an extra (a sunset, free time)"
+        },
+        "bring": {
+          "label": "What travelers bring for it",
+          "hint": "Ticked by itself when an agency picks this activity."
+        },
+        "mapUrl": {
+          "label": "Google Maps link",
+          "hint": "Open the place in Google Maps, press Share, and paste the link."
+        }
+      }
     }
   },
   "trip": {
@@ -2508,6 +2671,33 @@
     },
     "notes": {
       "title": "Good to know"
+    },
+    "standard": {
+      "highlights": "Highlights",
+      "plan": "The plan",
+      "day": "Day {day}",
+      "included": "Included in the price",
+      "notIncluded": "Not included",
+      "bring": "What to bring",
+      "notAllowed": "Not allowed",
+      "goodFor": "Good for",
+      "notSuitable": "Not suitable for",
+      "know": "Good to know",
+      "gettingThere": "Meeting and transport",
+      "meeting": "Where you meet",
+      "transport": "How you travel",
+      "returns": "Where it ends",
+      "ticket": "Entry ticket",
+      "extras": "You can add here",
+      "extrasNote": "Extras are your choice. You pay for them on the day, never online.",
+      "paidOnDay": "Anything with a price here is paid on the day, never online.",
+      "people": "Group size",
+      "languages": "Guide",
+      "ages": "Ages",
+      "effort": "Fitness",
+      "expect": "What it is like",
+      "prepare": "Before you come",
+      "photoMore": "{alt}, photo {number}"
     }
   },
   "checkout": {
@@ -2667,7 +2857,8 @@
       "linkNote": "Anyone with this link can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it.",
       "myBookings": "See all your bookings any time: sign in with this email at {url}",
       "signInButton": "Sign in and save my details",
-      "signInNote": "One press signs you in to {brand} with this email and saves your name, phone, and nationality for your next booking. It works once, within {hours, plural, one {# hour} other {# hours}} of this email; after that, sign in with your email any time. Only you should use it."
+      "signInNote": "One press signs you in to {brand} with this email and saves your name, phone, and nationality for your next booking. It works once, within {hours, plural, one {# hour} other {# hours}} of this email; after that, sign in with your email any time. Only you should use it.",
+      "bringTitle": "What to bring"
     },
     "refund": {
       "subject": "We couldn't confirm your booking {reference}: full refund on its way",
@@ -2849,7 +3040,8 @@
       "dates": "Available dates",
       "rating": "Rating",
       "departure": "Departure location",
-      "audience": "Suitable for"
+      "audience": "Suitable for",
+      "group": "Group size"
     },
     "included": "Included",
     "notIncluded": "Not included",

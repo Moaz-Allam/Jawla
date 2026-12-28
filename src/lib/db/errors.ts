@@ -98,6 +98,18 @@ const GUARD_CODES = new Set([
   // spec 0024 (a price per date); date_price_conflict carries {"date"}
   "no_child_price",
   "date_price_conflict",
+  // spec 0031 (the standard trip form); group_below_dates carries {"date", "seats"}, seats_above_group
+  // carries {"max"}
+  "trip_form_required",
+  "trip_form_incomplete",
+  "trip_photos_needed",
+  "group_below_dates",
+  "seats_above_group",
+  "unlimited_not_offered",
+  "photo_box_required",
+  "photo_not_landscape",
+  "photo_too_small",
+  "too_many_option_requests",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {
@@ -118,6 +130,7 @@ const UNIQUE_CONSTRAINTS: Record<string, string> = {
   agency_verification_items_document_path_key: "already_added",
   // Two admins creating the same item at once: the second reloads and saves again.
   agency_verification_items_agency_id_requirement_key: "item_changed",
+  trip_options_kind_code_key: "option_exists",
 };
 
 export type DbError = { code?: string; message?: string; details?: string | null };

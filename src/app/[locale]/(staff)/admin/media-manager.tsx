@@ -17,19 +17,9 @@ import {
   updateAgencyMediaCaption,
 } from "@/lib/agencies/actions";
 import { AGENCY_MEDIA_LIMITS } from "@/lib/agencies/schemas";
-import {
-  checkPhoto,
-  checkVideo,
-  MediaError,
-  type MediaProblem,
-  PHOTO_PICK_TYPES,
-  readVideo,
-  shrinkPhoto,
-  VIDEO_TYPE,
-} from "@/lib/media/browser";
-import { discardUploads } from "@/lib/media/actions";
-import type { MediaOwner, MediaRow, PreparedUpload } from "@/lib/media/types";
-import { putUpload } from "@/lib/media/upload";
+import { type MediaProblem, PHOTO_PICK_TYPES, VIDEO_TYPE } from "@/lib/media/browser";
+import { type SendActions, sendPhoto, sendVideo } from "@/lib/media/send";
+import type { MediaOwner, MediaRow } from "@/lib/media/types";
 import {
   addTripMedia,
   deleteTripMedia,
@@ -53,24 +43,9 @@ const PROBLEM_KEYS: Record<MediaProblem, string> = {
   video_unreadable: "videoUnreadable",
 };
 
-type Registered = {
-  kind: MediaKind;
-  path: string;
-  posterPath?: string | null;
-  width: number;
-  height: number;
-};
-
 /** The server actions for one owner's media, with the owner's id bound in. */
-type MediaActions = {
+type MediaActions = SendActions & {
   limits: { photo: number; video: number };
-  prepare: (
-    kind: MediaKind,
-    contentType: string,
-    byteSize: number,
-    posterBytes?: number,
-  ) => Promise<ActionResult<PreparedUpload>>;
-  add: (media: Registered) => Promise<ActionResult<{ id: string }>>;
   caption: (mediaId: string, caption: string) => Promise<ActionResult>;
   move: (mediaId: string, direction: "up" | "down") => Promise<ActionResult<{ order: string[] }>>;
   remove: (mediaId: string) => Promise<ActionResult>;
@@ -106,11 +81,6 @@ function actionsFor(owner: MediaOwner): MediaActions {
   };
 }
 
-/** Hands back uploads the browser could not finish; the server removes only unused files. */
-async function discard(paths: string[]) {
-  await discardUploads({ paths }).catch(() => undefined);
-}
-
 // Spec 0003 AC-5 (trips) and spec 0006 AC-8 (agencies): add photos (shrunk to 2400px JPEG in the
 // browser) and videos (MP4 with a poster), caption, reorder, delete. A trip's first photo is its
 // cover. Limits and file checks are enforced again by the server action, the signed upload (spec
@@ -144,67 +114,16 @@ export function MediaManager({
   const photos = media.filter((item) => item.kind === "photo").length;
   const videos = media.length - photos;
 
-  const problem = (name: string, error: unknown) =>
-    error instanceof MediaError
-      ? t(PROBLEM_KEYS[error.problem], { name })
-      : message("upload_failed");
-
-  async function uploadPhoto(file: File): Promise<Feedback> {
-    const refused = checkPhoto(file);
-    if (refused) return { tone: "error", text: t(PROBLEM_KEYS[refused], { name: file.name }) };
-    let shrunk;
-    try {
-      shrunk = await shrinkPhoto(file);
-    } catch (error) {
-      return { tone: "error", text: problem(file.name, error) };
-    }
-    const prepared = await actions.prepare("photo", "image/jpeg", shrunk.blob.size);
-    if (!prepared.ok) return { tone: "error", text: `${file.name}: ${message(prepared.code)}` };
-    const upload = prepared.data.file;
-    if (!(await putUpload(upload, shrunk.blob))) {
-      await discard([upload.path]);
-      return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
-    }
-    const added = await actions.add({
-      kind: "photo",
-      path: upload.path,
-      width: shrunk.width,
-      height: shrunk.height,
-    });
-    if (!added.ok) return { tone: "error", text: `${file.name}: ${message(added.code)}` };
-    return { tone: "success", text: `${file.name}: ${t("uploaded")}` };
-  }
-
-  async function uploadVideo(file: File): Promise<Feedback> {
-    const refused = checkVideo(file);
-    if (refused) return { tone: "error", text: t(PROBLEM_KEYS[refused], { name: file.name }) };
-    let read;
-    try {
-      read = await readVideo(file);
-    } catch (error) {
-      return { tone: "error", text: problem(file.name, error) };
-    }
-    const prepared = await actions.prepare("video", VIDEO_TYPE, file.size, read.poster.size);
-    if (!prepared.ok) return { tone: "error", text: `${file.name}: ${message(prepared.code)}` };
-    const { file: video, poster } = prepared.data;
-    if (!poster) {
-      await discard([video.path]);
-      return { tone: "error", text: message("unexpected") };
-    }
-    // The small poster first, so both uploads start well within the 5 minutes their URLs live.
-    if (!(await putUpload(poster, read.poster)) || !(await putUpload(video, file))) {
-      await discard([video.path, poster.path]);
-      return { tone: "error", text: `${file.name}: ${message("upload_failed")}` };
-    }
-    const added = await actions.add({
-      kind: "video",
-      path: video.path,
-      posterPath: poster.path,
-      width: read.width,
-      height: read.height,
-    });
-    if (!added.ok) return { tone: "error", text: `${file.name}: ${message(added.code)}` };
-    return { tone: "success", text: `${file.name}: ${t("uploaded")}` };
+  async function send(file: File, kind: MediaKind): Promise<Feedback> {
+    const result = await (kind === "photo" ? sendPhoto(actions, file) : sendVideo(actions, file));
+    if (result.ok) return { tone: "success", text: `${file.name}: ${t("uploaded")}` };
+    return {
+      tone: "error",
+      text:
+        "problem" in result
+          ? t(PROBLEM_KEYS[result.problem], { name: file.name })
+          : `${file.name}: ${message(result.code)}`,
+    };
   }
 
   async function onPick(event: ChangeEvent<HTMLInputElement>, kind: MediaKind) {
@@ -217,7 +136,7 @@ export function MediaManager({
       for (const file of files) {
         setFeedback([...results, { tone: "info", text: t("uploading", { name: file.name }) }]);
         try {
-          results.push(kind === "photo" ? await uploadPhoto(file) : await uploadVideo(file));
+          results.push(await send(file, kind));
         } catch {
           // An unexpected server error: report it for this file and carry on with the next one.
           results.push({ tone: "error", text: `${file.name}: ${message("upload_failed")}` });

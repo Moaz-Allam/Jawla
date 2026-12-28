@@ -1,0 +1,816 @@
+{
+  "destinations": [
+    {
+      "slug": "fayoum",
+      "name": "Fayoum",
+      "nameAr": "الفيوم"
+    },
+    {
+      "slug": "aswan",
+      "name": "Aswan",
+      "nameAr": "أسوان"
+    },
+    {
+      "slug": "dahab",
+      "name": "Dahab",
+      "nameAr": "دهب"
+    },
+    {
+      "slug": "hurghada",
+      "name": "Hurghada",
+      "nameAr": "الغردقة"
+    },
+    {
+      "slug": "luxor",
+      "name": "Luxor",
+      "nameAr": "الأقصر"
+    },
+    {
+      "slug": "marsa-alam",
+      "name": "Marsa Alam",
+      "nameAr": "مرسى علم"
+    },
+    {
+      "slug": "siwa",
+      "name": "Siwa",
+      "nameAr": "سيوة"
+    }
+  ],
+  "places": [
+    {
+      "code": "tunis_village",
+      "destination": "fayoum",
+      "label": "Tunis Village",
+      "labelAr": "قرية تونس",
+      "line": "a lakeside village known for its pottery workshops",
+      "lineAr": "قرية على ضفاف البحيرة مشهورة بورش الفخار",
+      "see": "the potters' village of Tunis",
+      "seeAr": "قرية تونس وورش الفخار",
+      "do": ["walk", "workshop_visit", "pottery", "horse", "free_time", "photo_stop"]
+    },
+    {
+      "code": "wadi_el_rayan",
+      "destination": "fayoum",
+      "label": "Wadi El Rayan",
+      "labelAr": "وادي الريان",
+      "line": "a protected desert area with waterfalls between two lakes",
+      "lineAr": "محمية صحراوية فيها شلالات بين بحيرتين",
+      "see": "the Wadi El Rayan waterfalls",
+      "seeAr": "شلالات وادي الريان",
+      "do": ["waterfalls", "walk", "safari", "horse", "photo_stop"]
+    },
+    {
+      "code": "mudawara",
+      "destination": "fayoum",
+      "label": "Al Mudawara Mountain",
+      "labelAr": "جبل المدورة",
+      "line": "a rocky viewpoint above the Wadi El Rayan lakes",
+      "lineAr": "مطل صخري فوق بحيرات وادي الريان",
+      "see": "the lakes from Al Mudawara Mountain",
+      "seeAr": "البحيرات من فوق جبل المدورة",
+      "do": ["hike", "safari", "photo_stop", "sunset"]
+    },
+    {
+      "code": "magic_lake",
+      "destination": "fayoum",
+      "label": "Magic Lake",
+      "labelAr": "البحيرة المسحورة",
+      "line": "a lake among sand dunes whose colors change with the light",
+      "lineAr": "بحيرة بين الكثبان الرملية تتغير ألوانها مع الضوء",
+      "see": "Magic Lake among the sand dunes",
+      "seeAr": "البحيرة المسحورة بين الكثبان",
+      "do": [
+        "sandboard",
+        "sunset",
+        "campfire",
+        "games",
+        "safari",
+        "quad",
+        "horse",
+        "camel",
+        "swim",
+        "stargazing",
+        "photo_stop"
+      ]
+    },
+    {
+      "code": "wadi_al_hitan",
+      "destination": "fayoum",
+      "label": "Wadi Al Hitan",
+      "labelAr": "وادي الحيتان",
+      "line": "a desert site on the UNESCO list with fossil whale skeletons",
+      "lineAr": "موقع صحراوي على قائمة اليونسكو فيه هياكل حيتان متحجرة",
+      "see": "the fossil whales of Wadi Al Hitan",
+      "seeAr": "حفريات الحيتان في وادي الحيتان",
+      "do": ["guided_visit", "walk", "hike", "campfire", "stargazing", "photo_stop"]
+    },
+    {
+      "code": "lake_qarun",
+      "destination": "fayoum",
+      "label": "Lake Qarun",
+      "labelAr": "بحيرة قارون",
+      "line": "a large natural lake with fishing boats and birdlife",
+      "lineAr": "بحيرة طبيعية كبيرة فيها قوارب صيد وطيور",
+      "see": "Lake Qarun and its fishing boats",
+      "seeAr": "بحيرة قارون وقوارب الصيد",
+      "do": ["walk", "boat", "sunset", "photo_stop"]
+    },
+    {
+      "code": "blue_hole",
+      "destination": "dahab",
+      "label": "Blue Hole",
+      "labelAr": "البلو هول",
+      "line": "a deep round drop in the reef, north of Dahab",
+      "lineAr": "حفرة بحرية عميقة وسط الشعاب شمال دهب",
+      "see": "the reef around the Blue Hole",
+      "seeAr": "الشعاب حول البلو هول",
+      "do": ["snorkel", "swim", "free_time", "photo_stop"]
+    },
+    {
+      "code": "three_pools",
+      "destination": "dahab",
+      "label": "Three Pools",
+      "labelAr": "الثري بولز",
+      "line": "three shallow pools in the reef, south of Dahab",
+      "lineAr": "ثلاث برك ضحلة وسط الشعاب جنوب دهب",
+      "see": "the coral of the Three Pools",
+      "seeAr": "شعاب الثري بولز",
+      "do": ["snorkel", "swim", "camel", "photo_stop"]
+    },
+    {
+      "code": "ras_abu_galum",
+      "destination": "dahab",
+      "label": "Ras Abu Galum",
+      "labelAr": "رأس أبو جالوم",
+      "line": "a protected coast with coral reef and Bedouin huts",
+      "lineAr": "محمية ساحلية فيها شعاب مرجانية وعشش بدوية",
+      "see": "the coast of Ras Abu Galum",
+      "seeAr": "ساحل رأس أبو جالوم",
+      "do": ["snorkel", "swim", "hike", "camel", "boat", "free_time", "photo_stop"]
+    },
+    {
+      "code": "blue_lagoon",
+      "destination": "dahab",
+      "label": "Blue Lagoon",
+      "labelAr": "البلو لاجون",
+      "line": "a shallow turquoise lagoon north of Ras Abu Galum",
+      "lineAr": "بحيرة ضحلة بلون الفيروز شمال رأس أبو جالوم",
+      "see": "the turquoise Blue Lagoon",
+      "seeAr": "البلو لاجون بمياهها الفيروزية",
+      "do": ["swim", "free_time", "campfire", "stargazing", "photo_stop"]
+    },
+    {
+      "code": "coloured_canyon",
+      "destination": "dahab",
+      "label": "Coloured Canyon",
+      "labelAr": "الوادي الملون",
+      "line": "a narrow sandstone canyon with bands of color",
+      "lineAr": "وادٍ ضيق من الحجر الرملي بخطوط ملونة",
+      "see": "the colored walls of the Coloured Canyon",
+      "seeAr": "جدران الوادي الملون",
+      "do": ["hike", "walk", "photo_stop"]
+    },
+    {
+      "code": "mount_sinai",
+      "destination": "dahab",
+      "label": "Mount Sinai",
+      "labelAr": "جبل موسى",
+      "line": "the mountain people climb at night to see the sunrise",
+      "lineAr": "الجبل الذي يصعده الزوار ليلًا لمشاهدة الشروق",
+      "see": "the sunrise from Mount Sinai",
+      "seeAr": "الشروق من فوق جبل موسى",
+      "do": ["hike", "camel", "photo_stop"]
+    },
+    {
+      "code": "st_catherine",
+      "destination": "dahab",
+      "label": "Saint Catherine's Monastery",
+      "labelAr": "دير سانت كاترين",
+      "line": "a working monastery from the sixth century on the UNESCO list",
+      "lineAr": "دير قائم منذ القرن السادس على قائمة اليونسكو",
+      "see": "Saint Catherine's Monastery",
+      "seeAr": "دير سانت كاترين",
+      "do": ["guided_visit", "walk", "photo_stop"]
+    },
+    {
+      "code": "great_sand_sea",
+      "destination": "siwa",
+      "label": "Great Sand Sea",
+      "labelAr": "بحر الرمال الأعظم",
+      "line": "a wide field of high dunes that starts at the oasis",
+      "lineAr": "كثبان عالية ممتدة تبدأ من عند الواحة",
+      "see": "the dunes of the Great Sand Sea",
+      "seeAr": "كثبان بحر الرمال الأعظم",
+      "do": ["safari", "sandboard", "sunset", "campfire", "camel", "stargazing", "photo_stop"]
+    },
+    {
+      "code": "shali",
+      "destination": "siwa",
+      "label": "Shali Fortress",
+      "labelAr": "قلعة شالي",
+      "line": "the old mud and salt brick town above the oasis",
+      "lineAr": "المدينة القديمة المبنية بالطين والملح فوق الواحة",
+      "see": "the old town of Shali",
+      "seeAr": "مدينة شالي القديمة",
+      "do": ["walk", "guided_visit", "free_time", "sunset", "photo_stop"]
+    },
+    {
+      "code": "cleopatra_spring",
+      "destination": "siwa",
+      "label": "Cleopatra's Spring",
+      "labelAr": "عين كليوباترا",
+      "line": "a round stone pool fed by a natural spring",
+      "lineAr": "بركة حجرية مستديرة تملؤها عين طبيعية",
+      "see": "Cleopatra's Spring among the palms",
+      "seeAr": "عين كليوباترا بين النخيل",
+      "do": ["spring", "free_time", "photo_stop"]
+    },
+    {
+      "code": "oracle_temple",
+      "destination": "siwa",
+      "label": "Temple of the Oracle",
+      "labelAr": "معبد الوحي",
+      "line": "the temple where Alexander the Great came to the oracle",
+      "lineAr": "المعبد الذي زاره الإسكندر الأكبر ليسأل الوحي",
+      "see": "the Temple of the Oracle",
+      "seeAr": "معبد الوحي",
+      "do": ["guided_visit", "walk", "photo_stop"]
+    },
+    {
+      "code": "salt_lakes",
+      "destination": "siwa",
+      "label": "Siwa salt lakes",
+      "labelAr": "بحيرات الملح في سيوة",
+      "line": "clear salt pools where swimmers float",
+      "lineAr": "برك ملح صافية يطفو فيها السابحون",
+      "see": "the salt lakes of Siwa",
+      "seeAr": "بحيرات الملح في سيوة",
+      "do": ["swim", "free_time", "photo_stop"]
+    },
+    {
+      "code": "fatnas",
+      "destination": "siwa",
+      "label": "Fatnas Island",
+      "labelAr": "جزيرة فطناس",
+      "line": "a palm grove on the lake, known for its sunset",
+      "lineAr": "بستان نخيل على البحيرة مشهور بمنظر الغروب",
+      "see": "the palm grove of Fatnas",
+      "seeAr": "نخيل جزيرة فطناس",
+      "do": ["sunset", "walk", "free_time", "photo_stop"]
+    },
+    {
+      "code": "abu_dabbab",
+      "destination": "marsa-alam",
+      "label": "Abu Dabbab",
+      "labelAr": "أبو دباب",
+      "line": "a sandy bay where sea turtles come to feed",
+      "lineAr": "خليج رملي تأتي إليه السلاحف البحرية لتأكل",
+      "see": "the bay of Abu Dabbab",
+      "seeAr": "خليج أبو دباب",
+      "do": ["snorkel", "swim", "free_time", "photo_stop"]
+    },
+    {
+      "code": "sataya",
+      "destination": "marsa-alam",
+      "label": "Sataya Reef",
+      "labelAr": "شعاب صطايح",
+      "line": "a large offshore reef, also called Dolphin Reef",
+      "lineAr": "شعاب كبيرة في عرض البحر تُعرف بشعاب الدلافين",
+      "see": "the lagoon of Sataya Reef",
+      "seeAr": "بحيرة شعاب صطايح",
+      "do": ["boat", "snorkel", "swim", "photo_stop"]
+    },
+    {
+      "code": "samadai",
+      "destination": "marsa-alam",
+      "label": "Samadai Reef",
+      "labelAr": "شعاب صمداي",
+      "line": "a horseshoe reef with marked areas that protect dolphins",
+      "lineAr": "شعاب على شكل حدوة حصان فيها مناطق محددة لحماية الدلافين",
+      "see": "the horseshoe reef of Samadai",
+      "seeAr": "شعاب صمداي",
+      "do": ["boat", "snorkel", "swim", "photo_stop"]
+    },
+    {
+      "code": "sharm_el_luli",
+      "destination": "marsa-alam",
+      "label": "Sharm El Luli",
+      "labelAr": "شرم اللولي",
+      "line": "a white sand beach inside Wadi El Gemal National Park",
+      "lineAr": "شاطئ رمال بيضاء داخل محمية وادي الجمال",
+      "see": "the beach of Sharm El Luli",
+      "seeAr": "شاطئ شرم اللولي",
+      "do": ["swim", "snorkel", "free_time", "photo_stop"]
+    },
+    {
+      "code": "wadi_el_gemal",
+      "destination": "marsa-alam",
+      "label": "Wadi El Gemal",
+      "labelAr": "وادي الجمال",
+      "line": "a national park of desert valleys, mangroves, and coast",
+      "lineAr": "محمية تجمع الوديان الصحراوية والمانجروف والساحل",
+      "see": "the desert of Wadi El Gemal",
+      "seeAr": "صحراء وادي الجمال",
+      "do": ["safari", "walk", "hike", "camel", "campfire", "stargazing", "photo_stop"]
+    },
+    {
+      "code": "giftun",
+      "destination": "hurghada",
+      "label": "Giftun Island",
+      "labelAr": "جزيرة الجفتون",
+      "line": "a protected island with sandy beaches and coral reef",
+      "lineAr": "جزيرة محمية فيها شواطئ رملية وشعاب مرجانية",
+      "see": "the beaches of Giftun Island",
+      "seeAr": "شواطئ جزيرة الجفتون",
+      "do": ["boat", "snorkel", "swim", "free_time", "photo_stop"]
+    },
+    {
+      "code": "eastern_desert",
+      "destination": "hurghada",
+      "label": "Eastern Desert",
+      "labelAr": "الصحراء الشرقية",
+      "line": "the rocky desert between the Red Sea and the Nile",
+      "lineAr": "الصحراء الصخرية بين البحر الأحمر والنيل",
+      "see": "the mountains of the Eastern Desert",
+      "seeAr": "جبال الصحراء الشرقية",
+      "do": [
+        "quad",
+        "safari",
+        "camel",
+        "campfire",
+        "sunset",
+        "stargazing",
+        "home_visit",
+        "photo_stop"
+      ]
+    },
+    {
+      "code": "hurghada_marina",
+      "destination": "hurghada",
+      "label": "Hurghada Marina",
+      "labelAr": "مارينا الغردقة",
+      "line": "the harbor walk with cafes and boats",
+      "lineAr": "ممشى الميناء بمقاهيه وقواربه",
+      "see": "Hurghada Marina",
+      "seeAr": "مارينا الغردقة",
+      "do": ["walk", "free_time", "boat", "photo_stop"]
+    },
+    {
+      "code": "valley_of_the_kings",
+      "destination": "luxor",
+      "label": "Valley of the Kings",
+      "labelAr": "وادي الملوك",
+      "line": "the desert valley with the painted tombs of the pharaohs",
+      "lineAr": "الوادي الذي يضم مقابر الفراعنة الملونة",
+      "see": "the tombs of the Valley of the Kings",
+      "seeAr": "مقابر وادي الملوك",
+      "do": ["guided_visit", "photo_stop"]
+    },
+    {
+      "code": "karnak",
+      "destination": "luxor",
+      "label": "Karnak Temples",
+      "labelAr": "معابد الكرنك",
+      "line": "a vast temple complex with a hall of 134 columns",
+      "lineAr": "مجموعة معابد ضخمة فيها بهو من 134 عمودًا",
+      "see": "the great columns of Karnak",
+      "seeAr": "أعمدة معابد الكرنك",
+      "do": ["guided_visit", "free_time", "photo_stop"]
+    },
+    {
+      "code": "luxor_temple",
+      "destination": "luxor",
+      "label": "Luxor Temple",
+      "labelAr": "معبد الأقصر",
+      "line": "a temple on the Nile in the middle of the city",
+      "lineAr": "معبد على النيل في قلب المدينة",
+      "see": "Luxor Temple beside the Nile",
+      "seeAr": "معبد الأقصر على النيل",
+      "do": ["guided_visit", "free_time", "photo_stop"]
+    },
+    {
+      "code": "hatshepsut",
+      "destination": "luxor",
+      "label": "Temple of Hatshepsut",
+      "labelAr": "معبد حتشبسوت",
+      "line": "the terraced temple of a queen, cut below the cliffs",
+      "lineAr": "معبد ملكة مدرج أسفل الجبل",
+      "see": "the terraces of Hatshepsut's temple",
+      "seeAr": "مدرجات معبد حتشبسوت",
+      "do": ["guided_visit", "photo_stop"]
+    },
+    {
+      "code": "memnon",
+      "destination": "luxor",
+      "label": "Colossi of Memnon",
+      "labelAr": "تمثالا ممنون",
+      "line": "two stone statues of Amenhotep III, about 18 meters high",
+      "lineAr": "تمثالان من الحجر لأمنحتب الثالث بارتفاع نحو 18 مترًا",
+      "see": "the Colossi of Memnon",
+      "seeAr": "تمثالي ممنون",
+      "do": ["photo_stop", "guided_visit"]
+    },
+    {
+      "code": "west_bank",
+      "destination": "luxor",
+      "label": "West Bank of Luxor",
+      "labelAr": "البر الغربي",
+      "line": "the side of the Nile with the tombs, temples, and fields",
+      "lineAr": "جانب النيل الذي يضم المقابر والمعابد والحقول",
+      "see": "the West Bank of the Nile",
+      "seeAr": "البر الغربي للنيل",
+      "do": ["balloon", "walk", "camel", "horse", "free_time", "photo_stop"]
+    },
+    {
+      "code": "philae",
+      "destination": "aswan",
+      "label": "Philae Temple",
+      "labelAr": "معبد فيلة",
+      "line": "the island temple of Isis, reached by boat",
+      "lineAr": "معبد إيزيس على جزيرة تصل إليها بالقارب",
+      "see": "the island temple of Philae",
+      "seeAr": "معبد فيلة على جزيرته",
+      "do": ["boat", "guided_visit", "photo_stop"]
+    },
+    {
+      "code": "abu_simbel",
+      "destination": "aswan",
+      "label": "Abu Simbel",
+      "labelAr": "أبو سمبل",
+      "line": "two temples of Ramses II, moved above Lake Nasser",
+      "lineAr": "معبدان لرمسيس الثاني نُقلا إلى أعلى بحيرة ناصر",
+      "see": "the temples of Abu Simbel",
+      "seeAr": "معبدي أبو سمبل",
+      "do": ["guided_visit", "free_time", "photo_stop"]
+    },
+    {
+      "code": "nubian_village",
+      "destination": "aswan",
+      "label": "Nubian village",
+      "labelAr": "القرية النوبية",
+      "line": "a village of painted houses on the west bank of the Nile",
+      "lineAr": "قرية ببيوت ملونة على البر الغربي للنيل",
+      "see": "the painted houses of a Nubian village",
+      "seeAr": "البيوت الملونة في القرية النوبية",
+      "do": ["walk", "home_visit", "camel", "felucca", "free_time", "photo_stop"]
+    },
+    {
+      "code": "high_dam",
+      "destination": "aswan",
+      "label": "Aswan High Dam",
+      "labelAr": "السد العالي",
+      "line": "the dam that holds back Lake Nasser",
+      "lineAr": "السد الذي يحجز مياه بحيرة ناصر",
+      "see": "the view from the High Dam",
+      "seeAr": "المنظر من فوق السد العالي",
+      "do": ["guided_visit", "photo_stop"]
+    },
+    {
+      "code": "unfinished_obelisk",
+      "destination": "aswan",
+      "label": "Unfinished Obelisk",
+      "labelAr": "المسلة الناقصة",
+      "line": "an ancient obelisk still lying in its granite quarry",
+      "lineAr": "مسلة قديمة ما زالت في محجر الجرانيت",
+      "see": "the Unfinished Obelisk in its quarry",
+      "seeAr": "المسلة الناقصة في محجرها",
+      "do": ["guided_visit", "photo_stop"]
+    },
+    {
+      "code": "elephantine",
+      "destination": "aswan",
+      "label": "Elephantine Island",
+      "labelAr": "جزيرة إلفنتين",
+      "line": "a Nile island with ruins and a Nubian village",
+      "lineAr": "جزيرة في النيل فيها آثار وقرية نوبية",
+      "see": "Elephantine Island from the water",
+      "seeAr": "جزيرة إلفنتين من النيل",
+      "do": ["felucca", "walk", "guided_visit", "photo_stop"]
+    }
+  ],
+  "activities": [
+    {
+      "code": "balloon",
+      "label": "Hot air balloon flight",
+      "labelAr": "رحلة بالمنطاد",
+      "verb": "fly in a hot air balloon",
+      "noun": "hot air balloon flight",
+      "nounAr": "رحلة بالمنطاد",
+      "headline": "Hot air balloon",
+      "headlineAr": "رحلة بالمنطاد",
+      "bring": ["jacket"]
+    },
+    {
+      "code": "boat",
+      "label": "Boat trip",
+      "labelAr": "رحلة بالقارب",
+      "verb": "go out by boat",
+      "noun": "shared boat trip",
+      "nounAr": "رحلة جماعية بالقارب",
+      "headline": "Boat trip",
+      "headlineAr": "رحلة بالقارب",
+      "bring": ["sunscreen"]
+    },
+    {
+      "code": "camel",
+      "label": "Camel ride",
+      "labelAr": "ركوب الجمال",
+      "verb": "ride a camel",
+      "noun": "short camel ride",
+      "nounAr": "جولة قصيرة على الجمال",
+      "headline": "Camel ride",
+      "headlineAr": "ركوب الجمال",
+      "bring": []
+    },
+    {
+      "code": "campfire",
+      "label": "Campfire",
+      "labelAr": "جلسة نار",
+      "verb": "sit around the campfire with Bedouin tea and marshmallows",
+      "noun": "campfire with Bedouin tea and marshmallows",
+      "nounAr": "جلسة نار مع شاي بدوي ومارشميلو",
+      "headline": "Campfire",
+      "headlineAr": "جلسة النار",
+      "bring": ["jacket"]
+    },
+    {
+      "code": "felucca",
+      "label": "Felucca sail",
+      "labelAr": "جولة بالفلوكة",
+      "verb": "sail on a felucca",
+      "noun": "felucca sail on the Nile",
+      "nounAr": "جولة بالفلوكة في النيل",
+      "headline": "Felucca sail",
+      "headlineAr": "جولة بالفلوكة",
+      "bring": []
+    },
+    {
+      "code": "free_time",
+      "label": "Free time",
+      "labelAr": "وقت حر",
+      "verb": "have free time to explore",
+      "noun": "free time to explore",
+      "nounAr": "وقت حر لاستكشاف المكان",
+      "free": true,
+      "bring": []
+    },
+    {
+      "code": "games",
+      "label": "Group games",
+      "labelAr": "ألعاب جماعية",
+      "verb": "join group games",
+      "noun": "group games session",
+      "nounAr": "ألعاب جماعية مع المجموعة",
+      "bring": []
+    },
+    {
+      "code": "guided_visit",
+      "label": "Guided visit",
+      "labelAr": "زيارة مع المرشد",
+      "verb": "visit with your guide",
+      "noun": "guided visit",
+      "nounAr": "زيارة مع المرشد",
+      "bring": []
+    },
+    {
+      "code": "hike",
+      "label": "Hike",
+      "labelAr": "صعود الجبل سيرًا على الأقدام",
+      "verb": "hike up for the view",
+      "noun": "guided hike",
+      "nounAr": "صعود سيرًا على الأقدام مع المرشد",
+      "headline": "Hiking",
+      "headlineAr": "الهايكنج",
+      "bring": ["closed_shoes", "sunscreen"]
+    },
+    {
+      "code": "home_visit",
+      "label": "Visit to a local home",
+      "labelAr": "زيارة بيت من بيوت القرية",
+      "verb": "visit a local home",
+      "noun": "visit to a local home",
+      "nounAr": "زيارة بيت من بيوت القرية",
+      "bring": []
+    },
+    {
+      "code": "horse",
+      "label": "Horse riding",
+      "labelAr": "ركوب الخيل",
+      "verb": "ride a horse",
+      "noun": "short horse ride",
+      "nounAr": "جولة قصيرة على الخيل",
+      "bring": []
+    },
+    {
+      "code": "photo_stop",
+      "label": "Photo stop",
+      "labelAr": "وقفة للتصوير",
+      "verb": "stop for photos",
+      "noun": "photo stop",
+      "nounAr": "وقفة للتصوير",
+      "free": true,
+      "bring": []
+    },
+    {
+      "code": "pottery",
+      "label": "Make your own pottery",
+      "labelAr": "اصنع قطعة فخار بيدك",
+      "verb": "make your own piece of pottery",
+      "noun": "pottery making session",
+      "nounAr": "ورشة لصنع قطعة فخار بيدك",
+      "bring": []
+    },
+    {
+      "code": "quad",
+      "label": "Quad bike ride",
+      "labelAr": "جولة بيتش باجي",
+      "verb": "ride a quad bike in the desert",
+      "noun": "quad bike ride in the desert",
+      "nounAr": "جولة بيتش باجي في الصحراء",
+      "headline": "Quad biking",
+      "headlineAr": "البيتش باجي",
+      "bring": ["closed_shoes", "sunglasses"]
+    },
+    {
+      "code": "safari",
+      "label": "4x4 desert drive",
+      "labelAr": "جولة بسيارات الدفع الرباعي",
+      "verb": "ride a 4x4 over the dunes",
+      "noun": "4x4 desert drive over the dunes",
+      "nounAr": "جولة بسيارات الدفع الرباعي على الكثبان",
+      "headline": "4x4 desert safari",
+      "headlineAr": "سفاري بسيارات الدفع الرباعي",
+      "bring": []
+    },
+    {
+      "code": "sandboard",
+      "label": "Sandboarding",
+      "labelAr": "التزلج على الرمال",
+      "verb": "try sandboarding on the dunes",
+      "noun": "sandboarding session",
+      "nounAr": "تجربة التزلج على الرمال",
+      "headline": "Sandboarding",
+      "headlineAr": "التزلج على الرمال",
+      "gear": "sandboards",
+      "gearAr": "ألواح التزلج",
+      "bring": ["closed_shoes", "sunglasses"]
+    },
+    {
+      "code": "snorkel",
+      "label": "Snorkeling",
+      "labelAr": "السنوركلينج",
+      "verb": "snorkel over the reef",
+      "noun": "snorkeling with your guide",
+      "nounAr": "سنوركلينج مع المرشد",
+      "headline": "Snorkeling",
+      "headlineAr": "السنوركلينج",
+      "gear": "masks, snorkels, and fins",
+      "gearAr": "أقنعة وأنابيب تنفس وزعانف",
+      "bring": ["swimwear", "towel", "sunscreen"]
+    },
+    {
+      "code": "spring",
+      "label": "Swim in the spring",
+      "labelAr": "السباحة في العين",
+      "verb": "swim in the spring",
+      "noun": "time to swim in the spring",
+      "nounAr": "وقت للسباحة في عين الماء",
+      "free": true,
+      "bring": ["swimwear", "towel"]
+    },
+    {
+      "code": "stargazing",
+      "label": "Stargazing",
+      "labelAr": "مشاهدة النجوم",
+      "verb": "watch the stars",
+      "noun": "stargazing",
+      "nounAr": "مشاهدة النجوم",
+      "headline": "Stargazing",
+      "headlineAr": "مشاهدة النجوم",
+      "free": true,
+      "bring": ["jacket"]
+    },
+    {
+      "code": "sunset",
+      "label": "Watch the sunset",
+      "labelAr": "مشاهدة الغروب",
+      "verb": "watch the sunset",
+      "noun": "sunset stop",
+      "nounAr": "مشاهدة الغروب",
+      "headline": "Sunset",
+      "headlineAr": "الغروب",
+      "free": true,
+      "bring": []
+    },
+    {
+      "code": "swim",
+      "label": "Swimming",
+      "labelAr": "السباحة",
+      "verb": "swim",
+      "noun": "time to swim",
+      "nounAr": "وقت للسباحة",
+      "free": true,
+      "bring": ["swimwear", "towel"]
+    },
+    {
+      "code": "walk",
+      "label": "Guided walk",
+      "labelAr": "جولة مشي مع المرشد",
+      "verb": "take a guided walk",
+      "noun": "guided walk",
+      "nounAr": "جولة مشي مع المرشد",
+      "bring": []
+    },
+    {
+      "code": "waterfalls",
+      "label": "See the waterfalls",
+      "labelAr": "مشاهدة الشلالات",
+      "verb": "see the waterfalls",
+      "noun": "waterfall visit",
+      "nounAr": "مشاهدة الشلالات",
+      "free": true,
+      "bring": []
+    },
+    {
+      "code": "workshop_visit",
+      "label": "Pottery workshop visit",
+      "labelAr": "زيارة ورش الفخار",
+      "verb": "visit the pottery workshops",
+      "noun": "pottery workshop visit",
+      "nounAr": "زيارة ورش الفخار",
+      "bring": []
+    }
+  ],
+  "meetingPoints": [
+    {
+      "code": "aswan_station",
+      "city": "aswan",
+      "label": "Aswan Railway Station",
+      "labelAr": "محطة قطار أسوان",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Aswan+Railway+Station"
+    },
+    {
+      "code": "dahab_lighthouse",
+      "city": "dahab",
+      "label": "Dahab Lighthouse",
+      "labelAr": "فنار دهب",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Dahab+Lighthouse"
+    },
+    {
+      "code": "giza_metro",
+      "city": "giza",
+      "label": "Giza Metro station",
+      "labelAr": "محطة مترو الجيزة",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Giza+Metro+Station"
+    },
+    {
+      "code": "gobus_tahrir",
+      "city": "cairo",
+      "label": "Go Bus station, Tahrir Square",
+      "labelAr": "محطة جو باص، ميدان التحرير",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Go+Bus+Tahrir+Cairo"
+    },
+    {
+      "code": "hurghada_marina_gate",
+      "city": "hurghada",
+      "label": "Hurghada Marina, main entrance",
+      "labelAr": "مارينا الغردقة، المدخل الرئيسي",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Hurghada+Marina"
+    },
+    {
+      "code": "luxor_temple_gate",
+      "city": "luxor",
+      "label": "Luxor Temple, main entrance",
+      "labelAr": "معبد الأقصر، المدخل الرئيسي",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Luxor+Temple"
+    },
+    {
+      "code": "port_ghalib_marina",
+      "city": "marsa_alam",
+      "label": "Port Ghalib Marina",
+      "labelAr": "مارينا بورت غالب",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Port+Ghalib+Marina"
+    },
+    {
+      "code": "ramses_station",
+      "city": "cairo",
+      "label": "Ramses Railway Station, main entrance",
+      "labelAr": "محطة قطار رمسيس، المدخل الرئيسي",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Ramses+Railway+Station+Cairo"
+    },
+    {
+      "code": "shali_square",
+      "city": "siwa",
+      "label": "Shali Fortress, main square",
+      "labelAr": "ميدان قلعة شالي",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Shali+Fortress+Siwa"
+    },
+    {
+      "code": "sidi_gaber",
+      "city": "alexandria",
+      "label": "Sidi Gaber Railway Station",
+      "labelAr": "محطة قطار سيدي جابر",
+      "mapUrl": "https://www.google.com/maps/search/?api=1&query=Sidi+Gaber+Railway+Station+Alexandria"
+    }
+  ]
+}

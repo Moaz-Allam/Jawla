@@ -1,0 +1,185 @@
+"use client";
+
+import { localeTag } from "@/lib/trips/format";
+import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
+import { toggled } from "@/lib/trips/standard/edit";
+import {
+  AUDIENCES,
+  BRING,
+  BRING_ALWAYS,
+  CHILDREN,
+  CITIES,
+  DRINKS,
+  EFFORTS,
+  GEAR,
+  JOINS,
+  LANGUAGES,
+  LENGTHS,
+  LIMITS,
+  NOT_ALLOWED,
+  NOT_SUITABLE,
+  STAYS,
+  VEHICLES,
+  YES_NO,
+} from "@/lib/trips/standard/lists";
+import { gearNeeded, type Question } from "@/lib/trips/standard/questions";
+import { useLabel, useTripForm } from "./context";
+import {
+  type Choice,
+  NumberInput,
+  PickOne,
+  PickSeveral,
+  questionClass,
+  TimeInput,
+} from "./controls";
+import { MealsField } from "./meals-field";
+import { MissingItem } from "./missing-item";
+import { StopsField } from "./stops-field";
+
+// One question of the trip form (spec 0031), drawn from its kind. The ask and the why come from
+// `questions.<id>`, the choices from `lists`.
+
+/** Each fixed list: its ids and where the words are (`label`: the word sits beside longer texts). */
+const LISTS: Partial<Record<AnswerId, { ids: readonly string[]; words: (id: string) => string }>> =
+  {
+    city: { ids: CITIES, words: (id) => `lists.cities.${id}` },
+    length: { ids: LENGTHS, words: (id) => `lists.lengths.${id}` },
+    stay: { ids: STAYS, words: (id) => `lists.stays.${id}.label` },
+    languages: { ids: LANGUAGES, words: (id) => `lists.languages.${id}` },
+    effort: { ids: EFFORTS, words: (id) => `lists.efforts.${id}.label` },
+    audience: { ids: AUDIENCES, words: (id) => `lists.audiences.${id}` },
+    notSuitable: { ids: NOT_SUITABLE, words: (id) => `lists.notSuitable.${id}` },
+    shopping: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
+    join: { ids: JOINS, words: (id) => `lists.joins.${id}` },
+    vehicle: { ids: VEHICLES, words: (id) => `lists.vehicles.${id}.label` },
+    ac: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
+    drinks: { ids: DRINKS, words: (id) => `lists.drinks.${id}.label` },
+    gear: { ids: GEAR, words: (id) => `lists.gear.${id}` },
+    photography: { ids: YES_NO, words: (id) => `lists.photography.${id}` },
+    bring: { ids: BRING, words: (id) => `lists.bring.${id}.label` },
+    notAllowed: { ids: NOT_ALLOWED, words: (id) => `lists.notAllowed.${id}` },
+    children: { ids: CHILDREN, words: (id) => `lists.children.${id}` },
+  };
+
+const NUMBERS: Partial<
+  Record<AnswerId, { range: { min: number; max: number }; unit: string; step?: number }>
+> = {
+  nights: { range: LIMITS.nights, unit: "form.unitNights", step: 1 },
+  groupMax: { range: LIMITS.groupMax, unit: "form.unitPeople", step: 1 },
+  groupMin: { range: { min: 1, max: LIMITS.groupMax.max }, unit: "form.unitPeople", step: 1 },
+  minAge: { range: LIMITS.minAge, unit: "form.unitAge", step: 1 },
+  childMaxAge: { range: LIMITS.childMaxAge, unit: "form.unitAge", step: 1 },
+  driveMinutes: { range: LIMITS.driveMinutes, unit: "form.unitMinutes", step: 15 },
+  gearEgp: { range: LIMITS.egp, unit: "form.unitEgp" },
+  price: { range: LIMITS.egp, unit: "form.unitEgp" },
+  childPrice: { range: LIMITS.egp, unit: "form.unitEgp" },
+};
+
+export function QuestionCard({ question }: { question: Question }) {
+  const { answers, set, options, w, locale } = useTripForm();
+  const label = useLabel();
+  const { id } = question;
+  // An answer of any question, saved under the question's own id.
+  const save = (value: unknown) => set(id, value as Answers[typeof id]);
+
+  if (question.kind === "stops") return <StopsField />;
+  if (question.kind === "meals") return <MealsField />;
+
+  const ask = w(`questions.${id}.ask`);
+  const why =
+    id === "gear"
+      ? w("questions.gear.why", {
+          gear: new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
+            gearNeeded(answers, options).map(
+              (item) => (locale === "ar" ? item.gearAr : item.gear) ?? "",
+            ),
+          ),
+        })
+      : w(`questions.${id}.why`);
+  const value = answers[id];
+
+  if (question.kind === "time") {
+    return <TimeInput label={ask} hint={why} value={value as string | undefined} onChange={save} />;
+  }
+  const number = NUMBERS[id];
+  if (number) {
+    return (
+      <NumberInput
+        label={ask}
+        hint={why}
+        unit={w(number.unit)}
+        range={number.range}
+        step={number.step}
+        value={value as number | undefined}
+        onChange={save}
+      />
+    );
+  }
+
+  if (id === "destination") {
+    return (
+      <PickOne
+        label={ask}
+        hint={why}
+        choices={options.destinations.map((item) => ({
+          value: item.slug,
+          label: (locale === "ar" ? item.nameAr : null) ?? item.name,
+        }))}
+        value={answers.destination}
+        onChange={save}
+      />
+    );
+  }
+  if (id === "meetingPoint") {
+    const points = options.meetingPoints.filter(
+      (item) => item.city === answers.city && (!item.off || item.code === answers.meetingPoint),
+    );
+    return (
+      <div className="flex flex-col gap-3">
+        {answers.city && points.length > 0 ? (
+          <PickOne
+            label={ask}
+            hint={why}
+            choices={points.map((item) => ({ value: item.code, label: label(item) }))}
+            value={answers.meetingPoint}
+            onChange={save}
+          />
+        ) : (
+          <>
+            <h3 className={questionClass}>{ask}</h3>
+            <p className="text-body text-ink">
+              {w(answers.city ? "form.noPoints" : "form.pickCityFirst")}
+            </p>
+          </>
+        )}
+        <MissingItem kind="meeting_point" />
+      </div>
+    );
+  }
+
+  const list = LISTS[id];
+  if (!list) throw new Error(`The trip form has no control for "${id}".`);
+  const choices: Choice[] = list.ids.map((item) => ({ value: item, label: w(list.words(item)) }));
+  if (question.kind === "several") {
+    const values = (value as readonly string[] | undefined) ?? [];
+    return (
+      <PickSeveral
+        label={ask}
+        hint={why}
+        choices={choices}
+        values={values}
+        locked={id === "bring" ? BRING_ALWAYS : []}
+        onToggle={(item) => save(toggled(id, values, item))}
+      />
+    );
+  }
+  return (
+    <PickOne
+      label={ask}
+      hint={why}
+      choices={choices}
+      value={value as string | undefined}
+      onChange={save}
+    />
+  );
+}

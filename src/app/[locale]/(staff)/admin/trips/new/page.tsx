@@ -1,18 +1,22 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { StartTrip } from "@/components/trip-form/start-trip";
+import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { activeAgencies, listDestinations } from "@/lib/trips/queries";
-import { CreateTripForm } from "./create-trip-form";
+import { tripFormMessages, tripWords } from "@/lib/trips/standard/words";
 
-// AC-2: a new draft needs an active agency, a destination, a title, and a slug.
+// Spec 0031: a new trip needs an active agency and a destination; the form asks everything else.
 export default async function NewTripPage() {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const supabase = await createClient();
-  const [agencies, destinations] = await Promise.all([
+  const [agencies, destinations, messages, w] = await Promise.all([
     activeAgencies(supabase),
     listDestinations(supabase),
+    tripFormMessages("en"),
+    tripWords("en"),
   ]);
   const t = await getTranslations({ locale: "en", namespace: "admin.trips.create" });
 
@@ -26,16 +30,20 @@ export default async function NewTripPage() {
           {t("back")}
         </Link>
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("title")}</h1>
-        <p className="mt-2 max-w-2xl text-body text-ink-muted">{t("intro")}</p>
+        <p className="mt-2 max-w-2xl text-body text-ink-muted">
+          {w("start.intro", { brand: brand.name.en })}
+        </p>
       </header>
-
-      <section className="max-w-3xl rounded-card bg-surface p-5 shadow-card md:p-6">
-        {agencies.length === 0 ? (
-          <p className="text-body text-ink-muted">{t("noAgencies")}</p>
-        ) : (
-          <CreateTripForm agencies={agencies} destinations={destinations} />
-        )}
-      </section>
+      {agencies.length === 0 ? (
+        <p className="text-body text-ink-muted">{t("noAgencies")}</p>
+      ) : (
+        <StartTrip
+          messages={messages}
+          editPath="admin"
+          agencies={agencies.map((agency) => ({ value: agency.id, label: agency.name }))}
+          destinations={destinations.map((item) => ({ value: item.slug, label: item.name }))}
+        />
+      )}
     </div>
   );
 }

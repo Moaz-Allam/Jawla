@@ -413,6 +413,8 @@ export type Attention = {
   eligibleSettlements: { count: number; amount: number };
   refundedAfterPayout: number;
   verificationsWaiting: number;
+  /** Spec 0031: trips an agency sent for publishing, waiting for an admin to look at their photos. */
+  tripsWaiting: number;
 };
 
 /** A payment still open this long after it started is worth a look (normal checkouts end in minutes). */
@@ -427,35 +429,37 @@ export async function attention(
 ): Promise<Attention> {
   const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
   const head = { count: "exact" as const, head: true };
-  const [requests, oldest, cancelled, stuck, slow, afterPayout, verifications] = await Promise.all([
-    supabase.from("cancellation_requests").select("id", head).eq("status", "PENDING"),
-    supabase
-      .from("cancellation_requests")
-      .select("created_at")
-      .eq("status", "PENDING")
-      .order("created_at", { ascending: true })
-      .limit(1),
-    supabase.schema("api").rpc("admin_bookings_on_cancelled_departures"),
-    supabase
-      .from("payments")
-      .select("id", head)
-      .in("status", ["CREATED", "PENDING"])
-      .lt("created_at", minutesAgo(STUCK_PAYMENT_MINUTES)),
-    supabase
-      .from("refunds")
-      .select("id", head)
-      .eq("status", "REFUND_PENDING")
-      .lt("created_at", minutesAgo(SLOW_REFUND_HOURS * 60)),
-    supabase
-      .from("settlements")
-      .select("id", head)
-      .in("status", ["PROCESSING", "SETTLED"])
-      .not("booking_refunded_at", "is", null),
-    supabase
-      .from("agency_verifications")
-      .select("agency_id", head)
-      .in("status", ["pending", "under_review"]),
-  ]);
+  const [requests, oldest, cancelled, stuck, slow, afterPayout, verifications, trips] =
+    await Promise.all([
+      supabase.from("cancellation_requests").select("id", head).eq("status", "PENDING"),
+      supabase
+        .from("cancellation_requests")
+        .select("created_at")
+        .eq("status", "PENDING")
+        .order("created_at", { ascending: true })
+        .limit(1),
+      supabase.schema("api").rpc("admin_bookings_on_cancelled_departures"),
+      supabase
+        .from("payments")
+        .select("id", head)
+        .in("status", ["CREATED", "PENDING"])
+        .lt("created_at", minutesAgo(STUCK_PAYMENT_MINUTES)),
+      supabase
+        .from("refunds")
+        .select("id", head)
+        .eq("status", "REFUND_PENDING")
+        .lt("created_at", minutesAgo(SLOW_REFUND_HOURS * 60)),
+      supabase
+        .from("settlements")
+        .select("id", head)
+        .in("status", ["PROCESSING", "SETTLED"])
+        .not("booking_refunded_at", "is", null),
+      supabase
+        .from("agency_verifications")
+        .select("agency_id", head)
+        .in("status", ["pending", "under_review"]),
+      supabase.from("trip_drafts").select("trip_id", head).not("submitted_at", "is", null),
+    ]);
   for (const [name, result] of Object.entries({
     requests,
     oldest,
@@ -464,6 +468,7 @@ export async function attention(
     slow,
     afterPayout,
     verifications,
+    trips,
   })) {
     if (result.error) failed(`attention ${name}`, result.error);
   }
@@ -480,19 +485,31 @@ export async function attention(
     },
     refundedAfterPayout: afterPayout.count ?? 0,
     verificationsWaiting: verifications.count ?? 0,
+    tripsWaiting: trips.count ?? 0,
   };
 }
 
 /** The two counts the admin menu shows beside Bookings and Settlements, kept to two cheap reads. */
-export async function menuCounts(
-  supabase: Client,
-): Promise<{ openRequests: number; eligibleSettlements: number }> {
+export async function menuCounts(supabase: Client): Promise<{
+  openRequests: number;
+  eligibleSettlements: number;
+  waitingPhotos: number;
+  optionRequests: number;
+}> {
   const head = { count: "exact" as const, head: true };
-  const [requests, eligible] = await Promise.all([
+  const [requests, eligible, photos, options] = await Promise.all([
     supabase.from("cancellation_requests").select("id", head).eq("status", "PENDING"),
     supabase.from("settlements").select("id", head).eq("status", "ELIGIBLE"),
+    // Spec 0031: photos nobody has looked at, and list items agencies asked for.
+    supabase.from("trip_media").select("id", head).eq("review", "pending"),
+    supabase.from("trip_option_requests").select("id", head).eq("status", "open"),
   ]);
-  return { openRequests: requests.count ?? 0, eligibleSettlements: eligible.count ?? 0 };
+  return {
+    openRequests: requests.count ?? 0,
+    eligibleSettlements: eligible.count ?? 0,
+    waitingPhotos: photos.count ?? 0,
+    optionRequests: options.count ?? 0,
+  };
 }
 
 export type Activity = { bookings: number; value: number };

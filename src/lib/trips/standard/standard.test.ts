@@ -1,0 +1,381 @@
+import { describe, expect, it } from "vitest";
+import { randomForms } from "../../../../scripts/trip-grader/random-forms";
+import exampleFile from "../../../../scripts/trip-grader/trips/example-complete.json";
+import ar from "../../../../messages/trip-form.ar.json";
+import en from "../../../../messages/trip-form.en.json";
+import { type Answers, answersSchema, readAnswers } from "./answers";
+import { compose } from "./compose";
+import { deriveFields } from "./derive";
+import { applyAnswer, toggled } from "./edit";
+import { standardDates } from "./form-props";
+import { PHOTO_BOXES, REJECT_REASONS, type TripOptions } from "./lists";
+import { type FormMedia, photoState } from "./photos";
+import optionsFixture from "./options.fixture.json";
+import {
+  askedQuestions,
+  CHAPTERS,
+  clashes,
+  shownClashes,
+  isComplete,
+  openQuestions,
+  photoBoxes,
+  QUESTIONS,
+  suggestedBring,
+  withoutUnasked,
+} from "./questions";
+import { tripWords } from "./words";
+
+// Spec 0031: the closed form's rules and the writer, over the lists the migration seeds.
+
+const options = optionsFixture as TripOptions;
+const words = { en: await tripWords("en"), ar: await tripWords("ar") };
+const example = answersSchema.parse(exampleFile.answers);
+const write = (answers: Answers) => ({
+  en: compose(answers, options, "en", words.en),
+  ar: compose(answers, options, "ar", words.ar),
+});
+const { forms } = randomForms(300, options, 7);
+
+const leaves = (value: unknown, path = ""): [string, string][] =>
+  typeof value === "string"
+    ? [[path, value]]
+    : value && typeof value === "object"
+      ? Object.entries(value).flatMap(([key, item]) => leaves(item, path ? `${path}.${key}` : key))
+      : [];
+
+describe("the words", () => {
+  it("say the same things in both languages", () => {
+    expect(leaves(ar).map(([key]) => key)).toEqual(leaves(en).map(([key]) => key));
+    for (const [key, text] of [...leaves(en), ...leaves(ar)]) expect(text.trim(), key).not.toBe("");
+  });
+
+  it("never promise that a trip is the best", () => {
+    for (const [key, text] of leaves(en)) {
+      expect(text, key).not.toMatch(/\b(best|amazing|unforgettable|perfect)\b/i);
+    }
+  });
+});
+
+describe("the form's words", () => {
+  it("are there for every question, step, box, and refusal", () => {
+    for (const messages of [en, ar]) {
+      expect(Object.keys(messages.questions).sort()).toEqual(QUESTIONS.map((q) => q.id).sort());
+      expect(Object.keys(messages.chapters)).toEqual([...CHAPTERS]);
+      expect(Object.keys(messages.boxes).sort()).toEqual([...PHOTO_BOXES].sort());
+      expect(Object.keys(messages.lists.reject).sort()).toEqual([...REJECT_REASONS].sort());
+    }
+  });
+
+  it("never name the brand themselves", () => {
+    for (const [key, text] of [...leaves(en), ...leaves(ar)]) expect(text, key).not.toMatch(/Leal/);
+  });
+});
+
+describe("a live trip's dates", () => {
+  it("leave at the form's time and stop at its largest group", () => {
+    expect(standardDates(example)).toEqual({ time: example.start, maxSeats: example.groupMax });
+    expect(standardDates(null)).toBeNull();
+    expect(standardDates({ ...example, groupMax: undefined })).toBeNull();
+  });
+});
+
+describe("the page", () => {
+  it("reads as sentences in English", () => {
+    const page = write(example).en;
+    expect(page.title).toBe("From Cairo: Magic Lake, Tunis Village, and Sandboarding");
+    expect(page.summary).toBe(
+      "Full day Fayoum trip from Cairo: Magic Lake among the sand dunes and the potters' village of Tunis, with breakfast and dinner.",
+    );
+    expect(page.people).toBe("Small group trip: up to 15 travelers");
+    expect(page.running).toBe(
+      "Runs from 4 travelers. If fewer book, you get a full refund or another date, your choice.",
+    );
+    expect(page.plan[0]).toMatchObject({
+      time: "08:00",
+      title: "Leave Cairo",
+      text: "Meet your guide at Go Bus station, Tahrir Square, then drive about 2 hours to Fayoum.",
+    });
+    expect(page.plan[1]).toMatchObject({
+      time: "10:00",
+      duration: "1 hour 30 minutes",
+      title: "Tunis Village",
+      ticket: "Entry ticket included",
+    });
+    expect(page.included).toContain("Return transport from Cairo by air conditioned minibus");
+    expect(page.included).toContain("Egyptian home style breakfast at Tunis Village");
+    expect(page.included).toContain("Sandboarding session at Magic Lake, with sandboards");
+    expect(page.notIncluded).toContainEqual({
+      text: "Pottery making session at Tunis Village, if you want it",
+      price: "EGP\u00a0150 per person",
+    });
+    expect(page.bring[0]).toBe("Your ID card or passport (the original)");
+  });
+
+  it("reads as sentences in Arabic, with Western digits", () => {
+    const page = write(example).ar;
+    expect(page.title).toBe("من القاهرة: البحيرة المسحورة وقرية تونس والتزلج على الرمال");
+    expect(page.people).toBe("رحلة لمجموعة صغيرة: حتى 15 مسافرًا");
+    expect(page.included).toContain("النقل ذهابًا وعودة من القاهرة في ميني باص مكيف");
+    expect(page.plan[1]!.duration).toBe("ساعة و30 دقيقة");
+    expect(JSON.stringify(page)).not.toMatch(/[٠-٩]/);
+  });
+
+  it("never leaves a gap, a key, or English words on an Arabic page", () => {
+    // Every line of every page is checked; only what is wrong is reported (an assertion per line is slow).
+    const wrong: { key: string; text: string; answers: Answers }[] = [];
+    for (const form of forms) {
+      const pages = write(form);
+      const english = leaves(pages.en);
+      const arabic = leaves(pages.ar);
+      const report = ([key, text]: [string, string]) => wrong.push({ key, text, answers: form });
+      [...english, ...arabic]
+        .filter(
+          ([, text]) => !/\S/.test(text) || /[{}]|undefined|null|NaN|text\.|lists\./.test(text),
+        )
+        .forEach(report);
+      arabic
+        .filter(([, text]) => /[A-Za-z]{2,}/.test(text.replace(/EGP|x4|4x4/g, "")))
+        .forEach(report);
+      if (new Set(pages.en.included).size !== pages.en.included.length) {
+        report(["included", pages.en.included.join(" | ")]);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("draws what is there while the form is half done", () => {
+    let half: Answers = {};
+    for (const question of QUESTIONS) {
+      expect(() => write(half)).not.toThrow();
+      half = { ...half, [question.id]: example[question.id] };
+    }
+    expect(write({}).en.included).toEqual([]);
+  });
+});
+
+describe("the older columns", () => {
+  it("fit the database's own limits for every form", () => {
+    for (const form of forms) {
+      const fields = deriveFields(form, options, write(form));
+      expect(fields.title.length).toBeGreaterThan(0);
+      expect(fields.title.length).toBeLessThanOrEqual(120);
+      expect(fields.title_ar.length).toBeGreaterThan(0);
+      expect(fields.title_ar.length).toBeLessThanOrEqual(120);
+      expect(fields.summary!.length).toBeLessThanOrEqual(160);
+      expect(fields.summary_ar!.length).toBeLessThanOrEqual(160);
+      expect(fields.slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(fields.slug.length).toBeLessThanOrEqual(56);
+      expect(fields.pickup_area!.length).toBeLessThanOrEqual(120);
+      expect(fields.itinerary.length).toBeLessThanOrEqual(30);
+      expect(fields.extra_costs.length).toBeLessThanOrEqual(15);
+      for (const step of fields.itinerary) expect(step.details.length).toBeLessThanOrEqual(500);
+      for (const cost of fields.extra_costs) {
+        expect(cost.label.length).toBeLessThanOrEqual(100);
+        expect(cost.amount_piasters).toBeGreaterThanOrEqual(100);
+      }
+      if (form.length === "day") {
+        expect(fields.duration_hours! % 0.5).toBe(0);
+        expect(fields.incl_accommodation).toBeNull();
+      } else {
+        expect(fields.duration_days).toBe(form.nights! + 1);
+      }
+    }
+  });
+
+  it("say up front what a traveler must pay on the day (rule 2)", () => {
+    const stops = example.stops!.map((stop, index) =>
+      index === 0 ? { ...stop, ticket: "extra" as const, ticketEgp: 100 } : stop,
+    );
+    const form = { ...example, stops };
+    const fields = deriveFields(form, options, write(form));
+    expect(fields.extra_costs[0]).toEqual({
+      label: "Entry ticket for Tunis Village",
+      amount_piasters: 10000,
+      mandatory: true,
+      per: "person",
+    });
+    expect(fields.extra_costs.filter((cost) => cost.mandatory)).toHaveLength(1);
+    expect(fields.incl_entry_tickets).toBeNull();
+  });
+});
+
+describe("the closed form", () => {
+  it("does not finish while any asked question is open", () => {
+    for (const question of askedQuestions(example, options)) {
+      const rest = { ...example, [question.id]: undefined };
+      expect(isComplete(rest, options), question.id).toBe(false);
+    }
+  });
+
+  it("asks a follow up only when an answer needs it", () => {
+    const ids = (answers: Answers) => askedQuestions(answers, options).map((item) => item.id);
+    expect(ids({ length: "day" })).not.toContain("stay");
+    expect(ids({ length: "overnight" })).toEqual(expect.arrayContaining(["nights", "stay"]));
+    expect(ids({ join: "hotel" })).not.toContain("meetingPoint");
+    expect(ids({ vehicle: "none" })).not.toContain("driveMinutes");
+    expect(ids({ minAge: 18 })).not.toContain("children");
+    expect(ids(example)).toContain("gear");
+    expect(ids({ ...example, gear: "extra" })).toContain("gearEgp");
+  });
+
+  it("forgets answers nobody asks for any more", () => {
+    const kept = withoutUnasked({ ...example, nights: 2, stay: "hotel3" }, options);
+    expect(kept).not.toHaveProperty("nights");
+    expect(kept).not.toHaveProperty("stay");
+    expect(openQuestions(kept, options)).toEqual([]);
+  });
+
+  it("refuses answers that contradict each other", () => {
+    const ids = (over: Answers) => clashes({ ...example, ...over }, options).map((item) => item.id);
+    expect(clashes(example, options)).toEqual([]);
+    // A stop just added is not a mistake yet; the same plan, finished without it, is.
+    const [stop] = example.stops!;
+    const shown = (stops: Answers["stops"]) =>
+      shownClashes({ ...example, meals: [], stops }, options).map((item) => item.id);
+    expect(shown([{ ...stop!, doing: [] }])).not.toContain("nothingInPrice");
+    expect(shown([{ ...stop!, doing: [{ id: "photo_stop", cost: "included" }] }])).toContain(
+      "oneStopNeedsTwoActivities",
+    );
+    expect(ids({ driveMinutes: 300 })).toEqual(["timeTooLong"]);
+    expect(ids({ groupMin: 20 })).toEqual(["groupMinAboveMax"]);
+    expect(ids({ childPrice: 1500 })).toEqual(["childPriceNotLower"]);
+    expect(ids({ childMaxAge: 5 })).toEqual(["childAgeBelowMinimum"]);
+    expect(ids({ city: "giza" })).toEqual(["meetingPointElsewhere"]);
+    expect(ids({ join: "hotel", vehicle: "none" })).toContain("hotelNeedsVehicle");
+    expect(ids({ destination: "dahab" })).toContain("placeElsewhere");
+    expect(ids({ notSuitable: ["everyone", "heart"] })).toEqual(["standsAlone"]);
+    const dinner = example.meals!.map((meal) =>
+      meal.id === "dinner" ? { ...meal, at: "lake_qarun" } : meal,
+    );
+    expect(ids({ meals: dinner })).toEqual(["mealNotOnPlan"]);
+    const one = [{ ...example.stops![3]!, doing: [{ id: "sunset", cost: "included" as const }] }];
+    expect(ids({ stops: one })).toContain("oneStopNeedsTwoActivities");
+    const priced = example.stops!.map((stop, index) =>
+      index === 3 ? { ...stop, doing: [{ id: "sunset", cost: "extra" as const, egp: 50 }] } : stop,
+    );
+    expect(ids({ stops: priced })).toContain("freeActivityPriced");
+    const twice = [...example.stops!, example.stops![0]!];
+    expect(ids({ stops: twice })).toContain("placeTwice");
+  });
+
+  it("takes no free text and no unknown field", () => {
+    expect(answersSchema.safeParse({ note: "Call 01000000000" }).success).toBe(false);
+    expect(answersSchema.safeParse({ meetingPoint: "Call me on 0100" }).success).toBe(false);
+    expect(answersSchema.safeParse({ bring: ["id", "id"] }).success).toBe(false);
+    expect(readAnswers({ city: "cairo", effort: "extreme", nights: "2" })).toEqual({
+      city: "cairo",
+    });
+    expect(readAnswers("text")).toEqual({});
+  });
+
+  it("proposes what to bring from the plan", () => {
+    expect(suggestedBring(example, options)).toEqual(
+      expect.arrayContaining(["id", "closed_shoes", "jacket", "cash"]),
+    );
+  });
+
+  it("asks for the photo boxes the trip needs", () => {
+    expect(photoBoxes(example)).toEqual([
+      "cover",
+      "place",
+      "activity",
+      "group",
+      "second_place",
+      "food",
+      "vehicle",
+    ]);
+    expect(
+      photoBoxes({ length: "overnight", stops: [example.stops![0]!], vehicle: "none" }),
+    ).toEqual(["cover", "place", "activity", "group", "room"]);
+  });
+});
+
+describe("changing one answer", () => {
+  const change = applyAnswer;
+
+  it("clears what lost its meaning", () => {
+    const moved = change(example, "destination", "dahab", options);
+    expect(moved.stops).toBeUndefined();
+    expect(moved.meals!.every((meal) => meal.at === undefined)).toBe(true);
+    expect(change(example, "city", "giza", options).meetingPoint).toBeUndefined();
+    expect(change(example, "city", "cairo", options).meetingPoint).toBe("gobus_tahrir");
+    const without = change(example, "stops", example.stops!.slice(0, 3), options);
+    expect(without.meals!.find((meal) => meal.id === "dinner")!.at).toBeUndefined();
+    expect(without.meals!.find((meal) => meal.id === "breakfast")!.at).toBe("tunis_village");
+  });
+
+  it("keeps exactly one main place", () => {
+    const mains = (answers: Answers) =>
+      answers.stops!.filter((stop) => stop.main).map((s) => s.place);
+    expect(mains(example)).toEqual(["magic_lake"]);
+    expect(mains(change(example, "stops", example.stops!.slice(0, 3), options))).toEqual([
+      "tunis_village",
+    ]);
+  });
+
+  it("asks again for days and places when the length changes", () => {
+    const longer = change({ ...example, nights: 1 }, "length", "overnight", options);
+    expect(longer.meals!.some((meal) => meal.at)).toBe(false);
+    const stops = longer.stops!.map((stop) => ({ ...stop, day: 1 }));
+    expect(change({ ...longer, stops }, "length", "day", options).stops![0]).not.toHaveProperty(
+      "day",
+    );
+  });
+
+  it("lets an answer that means none stand alone", () => {
+    expect(toggled("notSuitable", ["heart", "back"], "everyone")).toEqual(["everyone"]);
+    expect(toggled("notSuitable", ["everyone"], "heart")).toEqual(["heart"]);
+    expect(toggled("notSuitable", ["heart"], "heart")).toEqual([]);
+  });
+});
+
+describe("the photos", () => {
+  const photo = (slot: FormMedia["slot"], review: FormMedia["review"] = "approved"): FormMedia => ({
+    id: `${slot}-${review}-${Math.random()}`,
+    kind: "photo",
+    slot,
+    review,
+    rejectReason: review === "rejected" ? "text" : null,
+    path: "x",
+    posterPath: null,
+    width: 1600,
+    height: 1000,
+  });
+  const boxes = photoBoxes(example);
+
+  it("can go live only when every box is approved", () => {
+    expect(photoState(example, [])).toMatchObject({ missing: boxes, count: 0, complete: false });
+    const all = boxes.map((box) => photo(box));
+    expect(photoState(example, all)).toEqual({
+      missing: [],
+      count: 7,
+      complete: true,
+      approved: true,
+    });
+    const waiting = [...all.slice(1), photo("cover", "pending")];
+    expect(photoState(example, waiting)).toMatchObject({ complete: true, approved: false });
+    const sentBack = [...all.slice(1), photo("cover", "rejected")];
+    expect(photoState(example, sentBack)).toMatchObject({ missing: ["cover"], complete: false });
+  });
+
+  it("goes live with the approved photo while its replacement waits", () => {
+    const all = boxes.map((box) => photo(box));
+    expect(photoState(example, [...all, photo("cover", "pending")])).toMatchObject({
+      count: 7,
+      approved: true,
+    });
+  });
+
+  it("asks for extra pictures until there are 6, and ignores photos from before the form", () => {
+    const small: Answers = {
+      length: "day",
+      stops: [example.stops![0]!],
+      vehicle: "none",
+      meals: [],
+    };
+    const four = photoBoxes(small).map((box) => photo(box));
+    expect(photoState(small, four)).toMatchObject({ missing: [], count: 4, complete: false });
+    expect(photoState(small, [...four, photo(null), photo(null)]).complete).toBe(false);
+    expect(photoState(small, [...four, photo("more"), photo("more")]).approved).toBe(true);
+  });
+});

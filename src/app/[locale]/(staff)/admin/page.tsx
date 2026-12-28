@@ -329,6 +329,13 @@ async function AttentionList() {
       href: "/admin/settlements?status=all",
     });
   }
+  if (items.tripsWaiting > 0) {
+    rows.push({
+      key: "trips",
+      text: t("tripsWaiting", { count: items.tripsWaiting }),
+      href: "/admin/photos",
+    });
+  }
   if (items.verificationsWaiting > 0) {
     rows.push({
       key: "verifications",

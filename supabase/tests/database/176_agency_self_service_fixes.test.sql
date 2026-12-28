@@ -107,18 +107,9 @@ select lives_ok(
   $$ update public.trips set summary = 'New summary' where id = 'c0000000-0000-4000-8000-000000001761' $$,
   'text already there is not checked again when another field changes'
 );
-
--- ---------------------------------------------------------------- agency
-reset role;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000176b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
-set local role authenticated;
-select throws_ok(
-  $$ select * from api.admin_bookings_on_cancelled_departures() $$,
-  '42501', 'forbidden', 'agencies do not read the admin list'
-);
 select throws_ok(
   $$ update public.trips set title_ar = 'اتصل 01012345678' where id = 'c0000000-0000-4000-8000-000000001761' $$,
-  'P0001', 'contact_in_text', 'an agency cannot put a phone number in the Arabic title'
+  'P0001', 'contact_in_text', 'nor a phone number in the Arabic title'
 );
 select throws_ok(
   $$ update public.trips set itinerary = '[{"title": "Meet", "details": "Mail us: tours@fix.example"}]' where id = 'c0000000-0000-4000-8000-000000001761' $$,
@@ -135,6 +126,15 @@ select lives_ok(
 select throws_ok(
   $$ update public.trips set included_other = array[repeat('x', 101)] where id = 'c0000000-0000-4000-8000-000000001761' $$,
   'P0001', 'invalid_input', 'a list item has at most 100 characters'
+);
+
+-- ---------------------------------------------------------------- agency
+reset role;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000176b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
+select throws_ok(
+  $$ select * from api.admin_bookings_on_cancelled_departures() $$,
+  '42501', 'forbidden', 'agencies do not read the admin list'
 );
 select throws_ok(
   $$ insert into public.trips (agency_id, destination_id, slug, title)

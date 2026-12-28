@@ -17,6 +17,7 @@ import {
   type UpdateDepartureInput,
   updateDepartureSchema,
 } from "./schemas";
+import { cairoParts } from "./time";
 
 // Departure actions (spec 0004 API surface). Each checks the caller first (an admin, or since the
 // owner's 2026-12-11 decision an agency login for its own trips) and writes with the caller's own
@@ -55,10 +56,19 @@ export async function createDepartures(
   const duplicate = firstDuplicate(parsed.data.dates);
   if (duplicate) return { ok: false, code: "departure_exists", detail: { date: duplicate } };
 
+  // Spec 0031: a standard trip's page tells the whole day from one leaving time, so its new dates use
+  // that time whatever the browser sent.
+  const { data: trip, error: tripError } = await guard.supabase
+    .from("trips")
+    .select("start:answers->>start")
+    .eq("id", parsed.data.tripId)
+    .maybeSingle();
+  if (tripError) return refusal(tripError, "createDepartures trip");
+
   const { data, error } = await guard.supabase.rpc("create_departures", {
     p_trip_id: parsed.data.tripId,
     p_dates: parsed.data.dates,
-    p_local_time: parsed.data.time,
+    p_local_time: trip?.start ?? parsed.data.time,
     p_seats: parsed.data.seats,
     p_adult_price: datePricePiasters(parsed.data.adultPriceEgp),
     p_child_price: datePricePiasters(parsed.data.childPriceEgp),
@@ -79,10 +89,21 @@ export async function updateDeparture(input: UpdateDepartureInput): Promise<Depa
   const parsed = updateDepartureSchema.safeParse(input);
   if (!parsed.success) return fail(firstIssueCode(parsed.error));
 
+  // Spec 0031: a standard trip's date keeps its own time or takes the form's, never another one.
+  const { data: before, error: readError } = await guard.supabase
+    .from("departures")
+    .select("departs_at, trip:trips!inner(start:answers->>start)")
+    .eq("id", parsed.data.id)
+    .maybeSingle();
+  if (readError) return refusal(readError, "updateDeparture read");
+  const own = before ? cairoParts(before.departs_at).time : null;
+  const time =
+    before?.trip.start && parsed.data.time !== own ? before.trip.start : parsed.data.time;
+
   const { error } = await guard.supabase.rpc("update_departure", {
     p_id: parsed.data.id,
     p_local_date: parsed.data.date,
-    p_local_time: parsed.data.time,
+    p_local_time: time,
     p_seats: parsed.data.seats,
     // Spec 0024: empty prices follow the trip again (allowed with holds and bookings; they keep
     // the prices they were held at).

@@ -64,6 +64,8 @@ export default async function AdminLayout({ children, params }: Props) {
             counts={{
               bookings: counts.openRequests,
               settlements: counts.eligibleSettlements,
+              photos: counts.waitingPhotos,
+              tripLists: counts.optionRequests,
             }}
           />
         </aside>

@@ -8,11 +8,13 @@ select plan(17);
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-4000-8000-0000000185b1', 'oa.agency@test.local', 'authenticated', 'authenticated');
+  ('00000000-0000-4000-8000-0000000185b1', 'oa.admin@test.local', 'authenticated', 'authenticated');
 insert into public.agencies (id, slug, name) values
   ('a0000000-0000-4000-8000-000000001851', 'oa-one', 'OA One');
 insert into public.staff_members (user_id, role, agency_id, email, display_name, must_change_password) values
-  ('00000000-0000-4000-8000-0000000185b1', 'agency', 'a0000000-0000-4000-8000-000000001851', 'oa.agency@test.local', 'Agency', false);
+  ('00000000-0000-4000-8000-0000000185b1', 'admin', null, 'oa.admin@test.local', 'Admin', false);
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values
+  ('00000000-0000-4000-8000-0000000185b1', '00000000-0000-4000-8000-0000000185b1', now(), now(), 'aal2');
 insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,
   price_per_person_piasters, duration_hours, pickup_area, status, first_published_at, published_at)
 select 'c0000000-0000-4000-8000-000000001851', 'a0000000-0000-4000-8000-000000001851', d.id, 'oa-trip',
@@ -23,7 +25,7 @@ insert into public.trip_media (trip_id, kind, storage_path, width, height) value
    'trips/c0000000-0000-4000-8000-000000001851/e0000000-0000-4000-8000-000000001851.jpg', 800, 600);
 set local session_replication_role = origin;
 
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000185b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000185b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000185b1"}', true);
 set local role authenticated;
 
 -- ---------------------------------------------------------------- itinerary
@@ -34,7 +36,7 @@ select lives_ok(
        {"title": "Abu Simbel visit", "optional": true},
        {"title": "Lunch", "optional": false}
      ]' where id = 'c0000000-0000-4000-8000-000000001851' $$,
-  'an agency marks steps optional, with or without a price'
+  'an admin marks steps optional, with or without a price'
 );
 select throws_ok(
   $$ update public.trips set itinerary = '[{"title": "Lunch", "amount_piasters": 35000}]'
@@ -71,7 +73,7 @@ select throws_ok(
 select lives_ok(
   $$ update public.trips set notes = array['Bring a passport copy', 'Single rooms on request']
      where id = 'c0000000-0000-4000-8000-000000001851' $$,
-  'an agency writes notes'
+  'an admin writes notes'
 );
 select throws_ok(
   $$ update public.trips set notes = array['a', 'b', 'c', 'd', 'e', 'f']

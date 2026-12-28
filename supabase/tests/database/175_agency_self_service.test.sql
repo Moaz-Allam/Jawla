@@ -85,10 +85,16 @@ select is_empty(
 );
 
 -- ---------------------------------------------------------------- agency login: trips
-select lives_ok(
+-- Spec 0031: a trip made before the form moves to it before the agency can publish it.
+select throws_ok(
   $$ update public.trips set status = 'published' where id = 'c0000000-0000-4000-8000-000000001751' $$,
-  'an agency publishes its own complete trip, live at once'
+  'P0001', 'trip_form_required', 'an agency publishes through the form'
 );
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.trips set status = 'published' where id = 'c0000000-0000-4000-8000-000000001751';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000175b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
+set local role authenticated;
 select throws_ok(
   $$ update public.trips set is_featured = true where id = 'c0000000-0000-4000-8000-000000001751' $$,
   'P0001', 'forbidden_column', 'an agency never features its trip'
@@ -130,8 +136,8 @@ select api.confirm_media_upload('trips/c0000000-0000-4000-8000-000000001751/e000
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000175b1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}]}', true);
 set local role authenticated;
 select lives_ok(
-  $$ insert into public.trip_media (trip_id, kind, storage_path, width, height, caption) values
-       ('c0000000-0000-4000-8000-000000001751', 'photo', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001752.jpg', 800, 600, 'Reef') $$,
+  $$ insert into public.trip_media (trip_id, kind, storage_path, width, height, slot) values
+       ('c0000000-0000-4000-8000-000000001751', 'photo', 'trips/c0000000-0000-4000-8000-000000001751/e0000000-0000-4000-8000-000000001752.jpg', 1600, 1000, 'cover') $$,
   'an agency registers the photo it uploaded'
 );
 select lives_ok(
@@ -164,12 +170,15 @@ select throws_ok(
   $$ update public.trips set status = 'published' where id = 'c0000000-0000-4000-8000-000000001751' $$,
   'P0001', 'trip_hidden_by_admin', 'the agency cannot publish a trip the admin hid'
 );
-select lives_ok(
-  $$ update public.trips set title = 'Service trip, edited', unlimited_seats = true where id = 'c0000000-0000-4000-8000-000000001751' $$,
-  'the agency still edits its hidden trip, and switches on unlimited seats'
+select throws_ok(
+  $$ update public.trips set unlimited_seats = true where id = 'c0000000-0000-4000-8000-000000001751' $$,
+  'P0001', 'trip_form_required', 'nor switch on unlimited seats, which are no longer offered (spec 0031)'
 );
 
+-- An old trip that already had them keeps them.
 reset role;
+select set_config('request.jwt.claims', '', true);
+update public.trips set unlimited_seats = true where id = 'c0000000-0000-4000-8000-000000001751';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000175a1","role":"authenticated","amr":[{"method":"password","timestamp":1764460800}],"aal":"aal2","session_id":"00000000-0000-4000-8000-0000000175a1"}', true);
 set local role authenticated;
 select lives_ok(

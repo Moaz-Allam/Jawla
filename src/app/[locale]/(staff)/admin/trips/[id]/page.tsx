@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { KpiSkeleton } from "@/components/admin/kpi-card";
 import { PerformancePanel } from "@/components/admin/performance-panel";
+import { TripForm } from "@/components/trip-form/trip-form";
 import { platform } from "@/config/platform";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { buttonClasses } from "@/components/ui/button";
@@ -16,31 +17,41 @@ import { galleryOrder } from "@/lib/trips/content";
 import { getTripForEditor, listDestinations } from "@/lib/trips/queries";
 import { publishReadiness } from "@/lib/trips/readiness";
 import { tripIdSchema } from "@/lib/trips/schemas";
+import { standardDates, tripFormProps } from "@/lib/trips/standard/form-props";
 import { TripStatusBadge } from "../trip-status-badge";
 import { DeleteTripPanel } from "./delete-trip-panel";
 import { DeparturesPanel } from "./departures-panel";
 import { EditorDirtyProvider } from "./editor-dirty";
+import { FeaturedToggle } from "./featured-toggle";
 import { MediaManager } from "../../media-manager";
 import { StatusPanel } from "./status-panel";
 import { TripEditor } from "./trip-editor";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ form?: string | string[] }>;
+};
 
-// AC-3 to AC-7: one page to edit every field, manage media, publish or unpublish, preview, and
-// delete a never published draft.
-export default async function TripEditorPage({ params }: Props) {
+// AC-3 to AC-7: one page to edit a trip, publish or unpublish, preview, and delete a never published
+// draft. Spec 0031: a standard trip shows its form; a trip from before the form keeps the old editor
+// and can be opened in the form (`?form=1`).
+export default async function TripEditorPage({ params, searchParams }: Props) {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const id = tripIdSchema.safeParse((await params).id);
   if (!id.success) notFound();
 
   const supabase = await createClient();
-  const [trip, destinations, departures] = await Promise.all([
+  const [trip, editor, destinations, departures, query] = await Promise.all([
     getTripForEditor(supabase, id.data),
+    tripFormProps(supabase, id.data, "admin", "en"),
     listDestinations(supabase),
     adminTripDepartures(supabase, id.data),
+    searchParams,
   ]);
-  if (!trip) notFound();
+  if (!trip || !editor) notFound();
+  const inForm = trip.standard || query.form === "1";
+  const live = editor.form.live;
 
   // Server clock, so the "sales closed" marks and the earliest pickable date match the database.
   const now = new Date();
@@ -80,9 +91,14 @@ export default async function TripEditorPage({ params }: Props) {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link href={`/admin/trips/${trip.id}/preview`} className={buttonClasses("secondary")}>
-                {t("editor.preview")}
-              </Link>
+              {(!trip.standard || live) && (
+                <Link
+                  href={`/admin/trips/${trip.id}/preview`}
+                  className={buttonClasses("secondary")}
+                >
+                  {t("editor.preview")}
+                </Link>
+              )}
               {trip.status === "published" && !trip.agency_disabled_at && (
                 <Link
                   href={`/trips/${trip.slug}`}
@@ -104,35 +120,44 @@ export default async function TripEditorPage({ params }: Props) {
           </Suspense>
         )}
 
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="flex flex-col gap-8">
-            <MediaManager
-              owner={{ kind: "trip", id: trip.id }}
-              title={trip.title}
-              media={media}
-              coverId={coverId}
-            />
-            <TripEditor
-              trip={trip}
-              destinations={destinations}
-              slugLocked={trip.first_published_at !== null}
-            />
-            <DeparturesPanel
-              tripId={trip.id}
-              departures={departures}
-              today={cairoToday(now)}
-              salesCloseBefore={closeBefore}
-              cutoffHours={platform.bookingCutoffHours}
-              unlimited={trip.unlimited_seats}
-              tripPrices={{
-                adultPiasters: trip.price_per_person_piasters,
-                childPiasters:
-                  trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
-              }}
-            />
+        {inForm && <TripForm {...editor.props} />}
+
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="flex min-w-0 flex-col gap-8">
+            {!inForm && (
+              <>
+                <MediaManager
+                  owner={{ kind: "trip", id: trip.id }}
+                  title={trip.title}
+                  media={media}
+                  coverId={coverId}
+                />
+                <TripEditor
+                  trip={trip}
+                  destinations={destinations}
+                  slugLocked={trip.first_published_at !== null}
+                />
+              </>
+            )}
+            {(!trip.standard || live) && (
+              <DeparturesPanel
+                tripId={trip.id}
+                departures={departures}
+                today={cairoToday(now)}
+                salesCloseBefore={closeBefore}
+                cutoffHours={platform.bookingCutoffHours}
+                unlimited={trip.unlimited_seats}
+                tripPrices={{
+                  adultPiasters: trip.price_per_person_piasters,
+                  childPiasters:
+                    trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
+                }}
+                standard={standardDates(live)}
+              />
+            )}
             <DeleteTripPanel tripId={trip.id} wasPublished={trip.first_published_at !== null} />
           </div>
-          <aside className="lg:sticky lg:top-6">
+          <aside className="flex flex-col gap-6 lg:sticky lg:top-6">
             <StatusPanel
               key={missing.join(",")}
               tripId={trip.id}
@@ -140,7 +165,27 @@ export default async function TripEditorPage({ params }: Props) {
               missing={missing}
               firstPublished={trip.first_published_at ? formatCairo(trip.first_published_at) : null}
               hiddenByAdmin={trip.hidden_by_admin}
+              inForm={inForm}
             />
+            {trip.standard ? (
+              <FeaturedToggle tripId={trip.id} featured={trip.is_featured} />
+            ) : (
+              <section
+                aria-labelledby="standard-form"
+                className="flex flex-col items-start gap-3 rounded-card bg-surface p-5 shadow-card"
+              >
+                <h2 id="standard-form" className="text-h3 font-bold text-ink">
+                  {t("form.moveTitle")}
+                </h2>
+                {!inForm && <p className="text-small text-ink-muted">{t("form.moveBody")}</p>}
+                <Link
+                  href={`/admin/trips/${trip.id}${inForm ? "" : "?form=1"}`}
+                  className={buttonClasses("secondary")}
+                >
+                  {t(inForm ? "form.old" : "form.move")}
+                </Link>
+              </section>
+            )}
           </aside>
         </div>
       </div>

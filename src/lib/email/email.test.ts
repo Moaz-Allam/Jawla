@@ -224,6 +224,17 @@ describe("confirmation email (AC-29)", () => {
     expect(email.subject).toMatch(/^Booking confirmed: .+ \(BK-7KQ2MX\)$/);
   });
 
+  it("lists what to bring for a trip from the standard form, escaped (spec 0031)", () => {
+    const bring = ["Swimwear, worn under your clothes", "A <b>towel</b>"];
+    const listed = confirmationEmail({ ...confirmation, bring });
+    expect(plain(listed.text)).toContain("What to bring\n- Swimwear, worn under your clothes");
+    expect(listed.html).toContain("A &lt;b&gt;towel&lt;/b&gt;");
+    expect(listed.html).not.toContain("<b>towel</b>");
+    for (const none of [email, confirmationEmail({ ...confirmation, bring: [] })]) {
+      expect(none.text).not.toContain("What to bring");
+    }
+  });
+
   it("escapes every value in the HTML", () => {
     expect(email.html).not.toContain("<script>");
     expect(email.html).toContain("Sunrise Balloon &lt;script&gt;alert(1)&lt;/script&gt;");

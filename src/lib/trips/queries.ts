@@ -4,6 +4,8 @@ import { pageRange } from "@/lib/admin/paging";
 import type { MediaRow } from "@/lib/media/types";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ExtraCost, ItineraryStep } from "./schemas";
+import type { PhotoBox } from "./standard/lists";
+import type { StoredPage } from "./standard/page";
 
 // Trip reads (spec 0003). Every loader names its columns, embeds included: anon has column grants
 // only, so `select *` fails for it by design. The page loader takes a client, so the public page
@@ -27,14 +29,17 @@ const TRIP_PAGE_COLUMNS = `
   included_other, not_included_other, notes, itinerary, extra_costs, pickup_area, pickup_instructions,
   departure_location, transport_to_destination, transport_at_destination, meeting_point_map_url,
   audience, min_age,
-  status, published_at, updated_at,
+  status, published_at, updated_at, standard, page, group_max, group_min,
   agency:agencies!inner(id, slug, name, name_ar, logo_path, about, office_area, founded_year, verified_at),
   destination:destinations!inner(id, slug, name, name_ar),
-  media:trip_media(id, kind, storage_path, poster_path, position, width, height, caption, created_at)
+  media:trip_media(id, kind, storage_path, poster_path, position, width, height, caption, created_at, slot, review)
 `;
 
-/** A trip's photo or video row; agency media share the shape (`MediaRow`). */
-export type TripMedia = MediaRow;
+/** A trip's photo or video row: the shape agency media share, plus the form's box (spec 0031). */
+export type TripMedia = MediaRow & {
+  slot: PhotoBox | null;
+  review: "pending" | "approved" | "rejected";
+};
 
 export type TripPage = {
   id: string;
@@ -78,6 +83,11 @@ export type TripPage = {
   status: TripStatus;
   published_at: string | null;
   updated_at: string;
+  /** Spec 0031: made or published with the standard form; `page` is its text, once published. */
+  standard: boolean;
+  page: StoredPage | null;
+  group_max: number | null;
+  group_min: number | null;
   agency: {
     id: string;
     slug: string;
@@ -111,6 +121,12 @@ export async function loadTripPage(
   return {
     ...row,
     duration_hours: row.duration_hours === null ? null : Number(row.duration_hours),
+    // Row level security already does this for tourists; staff sessions read every photo.
+    media: row.media.filter(
+      (item) =>
+        item.review === "approved" &&
+        (!row.standard || item.slot !== null || item.kind === "video"),
+    ),
   };
 }
 

@@ -12,6 +12,8 @@ import { galleryOrder, groupItinerary, inclusionsWith } from "@/lib/trips/conten
 import { CANCELLATION_RULES, extraCostMessage, priceView } from "@/lib/trips/display";
 import { durationMessage, formatNumber } from "@/lib/trips/format";
 import type { ExtraCost, ItineraryStep } from "@/lib/trips/schemas";
+import type { PhotoBox } from "@/lib/trips/standard/lists";
+import type { StoredPage } from "@/lib/trips/standard/page";
 
 // The comparison table's rows (spec 0008 AC-5, AC-6): one column per trip in the address order, every
 // value from the database and worded as the trip page and trip card word it. Pure: the page passes a
@@ -47,6 +49,8 @@ export type CompareTrip = {
   transport_at_destination: string | null;
   audience: string[];
   min_age: number | null;
+  /** Spec 0031: the standard page's sentences, in both languages; null for older trips. */
+  page: StoredPage | null;
   agency: { slug: string; name: string; name_ar: string | null };
   destination: { slug: string; name: string; name_ar: string | null };
   media: {
@@ -56,6 +60,7 @@ export type CompareTrip = {
     position: number;
     caption: string | null;
     created_at: string;
+    slot: PhotoBox | null;
   }[];
 };
 
@@ -167,7 +172,10 @@ export function buildCompareRows(
           cover: cover
             ? {
                 path: cover.storage_path,
-                alt: cover.caption ?? t("trip.gallery.photoAlt", { title: title.text, number: 1 }),
+                alt:
+                  (cover.slot && trip.page?.[locale].photos[cover.slot]) ??
+                  cover.caption ??
+                  t("trip.gallery.photoAlt", { title: title.text, number: 1 }),
               }
             : null,
         };
@@ -245,7 +253,11 @@ export function buildCompareRows(
       id: "departure",
       label: t("compare.rows.departure"),
       cells: trips.map((trip) =>
-        trip.departure_location ? text(trip.departure_location, true) : notStated(),
+        trip.page?.[locale].from
+          ? text(trip.page[locale].from!)
+          : trip.departure_location
+            ? text(trip.departure_location, true)
+            : notStated(),
       ),
     },
     {
@@ -254,6 +266,8 @@ export function buildCompareRows(
       // Owner 2026-12-21: the inclusion, then the agency's own words on getting there and around,
       // each under the trip page's label.
       cells: trips.map((trip) => {
+        const written = trip.page?.[locale].transport;
+        if (written) return text(written);
         const inclusion = inclusionText(trip.incl_transport, t);
         const extra: CompareLine[] = [];
         if (trip.transport_to_destination) {
@@ -288,12 +302,28 @@ export function buildCompareRows(
     {
       id: "accommodation",
       label: t("compare.rows.accommodation"),
-      cells: trips.map((trip) => inclusionText(trip.incl_accommodation, t)),
+      // Spec 0031: a day trip has no bed to state, so it says none rather than "Not stated".
+      cells: trips.map((trip) =>
+        trip.page && trip.incl_accommodation === null
+          ? text(t("compare.none"))
+          : inclusionText(trip.incl_accommodation, t),
+      ),
     },
     {
       id: "activities",
       label: t("compare.rows.activities"),
       cells: trips.map((trip) => {
+        const page = trip.page?.[locale];
+        if (page) {
+          return {
+            type: "lines",
+            // The stops only: a plan always opens with leaving and closes with coming back.
+            lines: page.plan
+              .slice(1, -1)
+              .slice(0, platform.compareActivitiesShown)
+              .map((step) => ({ text: step.title })),
+          };
+        }
         const groups = groupItinerary(trip.itinerary);
         const titles = [...groups.undated, ...groups.days.flatMap((day) => day.steps)]
           // Spec 0025 AC-3: an optional activity says so.
@@ -308,8 +338,25 @@ export function buildCompareRows(
     {
       id: "pickup",
       label: t("compare.rows.pickup"),
-      cells: trips.map((trip) => (trip.pickup_area ? text(trip.pickup_area, true) : notStated())),
+      cells: trips.map((trip) => {
+        const meeting = trip.page?.[locale].meeting;
+        if (meeting) return text(meeting);
+        return trip.pickup_area ? text(trip.pickup_area, true) : notStated();
+      }),
     },
+    // Spec 0031: only when one of the trips states it, so older trips add no empty row.
+    ...(trips.some((trip) => trip.page?.[locale].people)
+      ? [
+          {
+            id: "group",
+            label: t("compare.rows.group"),
+            cells: trips.map((trip) => {
+              const people = trip.page?.[locale].people;
+              return people ? text(people) : notStated();
+            }),
+          },
+        ]
+      : []),
     {
       id: "audience",
       label: t("compare.rows.audience"),
@@ -333,10 +380,15 @@ export function buildCompareRows(
       id: "inclusions",
       label: t("compare.rows.inclusions"),
       cells: trips.map((trip) => {
-        const all: CompareLine[] = [
-          ...inclusionsWith(trip, "included").map((key) => ({ text: t(`trip.inclusion.${key}`) })),
-          ...trip.included_other.map((item) => ({ text: item, content: true })),
-        ];
+        const page = trip.page?.[locale];
+        const all: CompareLine[] = page
+          ? page.included.map((line) => ({ text: line }))
+          : [
+              ...inclusionsWith(trip, "included").map((key) => ({
+                text: t(`trip.inclusion.${key}`),
+              })),
+              ...trip.included_other.map((item) => ({ text: item, content: true })),
+            ];
         if (all.length === 0) return notStated();
         const shown = all.slice(0, platform.compareInclusionsShown);
         const hidden = all.length - shown.length;

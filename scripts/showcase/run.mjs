@@ -381,6 +381,8 @@ const ERASE_TABLES = [
   ["bookings", "id in (select id from sc_bookings)"],
   ["departures", "trip_id in (select id from sc_trips)"],
   ["trip_media", "trip_id in (select id from sc_trips)"],
+  // Spec 0031: list items a sample agency asked for (its trips' drafts go with the trips).
+  ["trip_option_requests", "agency_id in (select id from sc_agencies)"],
   ["trips", "id in (select id from sc_trips)"],
   ["agency_media", "agency_id in (select id from sc_agencies)"],
   ["agency_contacts", "agency_id in (select id from sc_agencies)"],
