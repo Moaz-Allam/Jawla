@@ -17,7 +17,6 @@ import { ReviewList } from "@/components/reviews/review-list";
 import { RatingSummary } from "@/components/reviews/stars";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ChevronEndIcon } from "@/components/ui/icons";
-import { standIn } from "@/config/stand-in-media";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
@@ -217,7 +216,6 @@ export default async function AgencyPage({ params, searchParams }: Props) {
             </nav>
           }
           kicker={tDesign("kicker")}
-          imageSrc={gallery.find((item) => item.kind === "photo")?.src ?? standIn.spotlight}
           title={
             <span lang={nameLang} dir="auto">
               {name}

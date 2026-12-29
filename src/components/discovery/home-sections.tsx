@@ -7,7 +7,7 @@ import { PhotoCredit } from "@/components/public/photo-credit";
 import { ScrollRow } from "@/components/public/scroll-row";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 import { brand } from "@/config/brand";
-import { standIn } from "@/config/stand-in-media";
+import { brandPhotos } from "@/config/brand-photos";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -32,8 +32,9 @@ import { TripGrid } from "./trip-grid";
  * AC-9, spec 0013: the reference's hero (its export), at most about 70% of the screen (round 4, AC-21,
  * so the first trips show sooner): ink ground, a 700px centred column with
  * the butter label, the 90 / 60 / 44px title, the 20px line, and the 560px white search pill with
- * its 50px dark button; the photo (the admin's, else the stand-in) under the reference's overlay
- * (darker at the top here so white text stays readable), and three clouds melting into the page.
+ * its 50px dark button; the photo (the admin's, else the owner's) under the reference's overlay
+ * (darker at the top here so white text stays readable), fading into the page (no white clouds since
+ * 2026-12-29: they showed an edge on the warm white page).
  */
 /** The owner's photo of Sharm el Sheikh bay (2026-12-05), the home hero when no admin image is set. */
 const HOME_HERO_PHOTO = "/images/home-hero.jpg";
@@ -71,37 +72,9 @@ export async function HomeHero({
         <div className="absolute inset-0 bg-linear-to-b from-black/50 via-black/10 via-50% to-transparent" />
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-2">
-        <span className="absolute start-[-150px] bottom-[-260px] w-125 md:bottom-[-382px] md:w-150 xl:bottom-[-524px] xl:w-245">
-          <Image
-            src={standIn.clouds[0]!}
-            alt=""
-            width={980}
-            height={637}
-            className="h-auto w-full"
-          />
-        </span>
-        <span className="absolute inset-x-0 bottom-[-250px] mx-auto w-125 md:bottom-[-372px] md:w-200 xl:bottom-[-524px] xl:w-250">
-          <Image
-            src={standIn.clouds[1]!}
-            alt=""
-            width={1000}
-            height={533}
-            className="h-auto w-full"
-          />
-        </span>
-        <span className="absolute end-[-220px] bottom-[-190px] w-125 md:bottom-[-252px] md:w-150 xl:bottom-[-394px] xl:w-225">
-          <Image
-            src={standIn.clouds[1]!}
-            alt=""
-            width={900}
-            height={480}
-            className="h-auto w-full"
-          />
-        </span>
         <span className="absolute inset-x-[-70px] bottom-[-150px] h-50 bg-bg blur-[15px]" />
       </div>
-      {/* Owner 2026-12-21: a shorter hero (56% of the screen, less space under the search, the clouds
-          lowered by the same amount). Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
+      {/* Owner 2026-12-21: a shorter hero (56% of the screen, less space under the search). Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
       <div className="relative z-3 flex w-full max-w-360 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
         {/* Owner 2026-12-07: transparent over the photo (no blur: ui-rules bans glassmorphism). */}
         <Eyebrow tone="dark">{t("design.heroEyebrow")}</Eyebrow>
@@ -109,11 +82,11 @@ export async function HomeHero({
           as="h1"
           id="home-title"
           size="display"
+          tone="dark"
           reveal
           parts={{
             before: t("design.hero.before"),
             accent: t("design.hero.accent"),
-            after: t("design.hero.after"),
           }}
         />
         <p className="text-body text-balance md:text-lead">{t("supporting")}</p>
@@ -203,7 +176,7 @@ export async function DestinationTiles({
           nextLabel={t("design.destinationsNext")}
           className="-mx-5 scroll-px-5 gap-3 px-5 py-2 md:-mx-7.5 md:scroll-px-7.5 md:gap-5 md:px-7.5 xl:gap-7.5"
         >
-          {destinations.map((destination, index) => {
+          {destinations.map((destination) => {
             const name = destinationName(destination, locale);
             return (
               <li
@@ -212,19 +185,17 @@ export async function DestinationTiles({
               >
                 <Link
                   href={`/destinations/${destination.slug}`}
-                  className="group relative block aspect-[4/5] overflow-hidden rounded-card bg-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:aspect-[5/4]"
+                  className="group relative block aspect-[4/5] overflow-hidden rounded-card bg-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary md:aspect-[5/4]"
                 >
-                  <Image
-                    src={
-                      destination.imagePath
-                        ? mediaUrl(destination.imagePath)
-                        : standIn.categories[index % standIn.categories.length]!
-                    }
-                    alt=""
-                    fill
-                    sizes="(min-width: 1460px) 310px, (min-width: 1280px) 22vw, (min-width: 768px) 40vw, 70vw"
-                    className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
-                  />
+                  {destination.imagePath && (
+                    <Image
+                      src={mediaUrl(destination.imagePath)}
+                      alt=""
+                      fill
+                      sizes="(min-width: 1460px) 310px, (min-width: 1280px) 22vw, (min-width: 768px) 40vw, 70vw"
+                      className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                    />
+                  )}
                   <span
                     aria-hidden="true"
                     className="absolute inset-0 bg-linear-to-t from-ink/80 via-ink/20 via-45% to-transparent"
@@ -281,7 +252,6 @@ export async function FeaturedTrips({
       <div className="relative z-3 flex w-full max-w-[91.25rem] flex-col items-center gap-10 px-5 md:px-7.5">
         <div className="flex w-full flex-col items-start gap-2.5 md:flex-row md:items-end">
           <div className="flex w-full flex-col items-start gap-2.5 md:flex-1 md:gap-5">
-            <Eyebrow>{t("design.tripsEyebrow")}</Eyebrow>
             <DisplayHeading
               id="home-trips"
               className="max-w-137.5"
@@ -350,7 +320,7 @@ export async function SupportBand({
     >
       <div className="relative flex flex-col items-start gap-7.5 rounded-[20px] border border-dashed border-surface p-5 md:flex-row md:items-center md:p-7.5">
         <div aria-hidden="true" className="relative h-32.5 w-45 shrink-0">
-          {standIn.cta.map((src, i) => (
+          {brandPhotos.supportFan.map((src, i) => (
             <span
               key={src}
               className={`absolute bottom-0 block h-32.5 w-22.5 overflow-hidden rounded-[20px] ${fan[i]}`}
@@ -376,7 +346,7 @@ export async function SupportBand({
             className={buttonClasses("light", "", { arrow: true })}
           >
             {t("supportCta")}
-            <ButtonArrow tone={tone === "sky" ? "blush" : "dark"} />
+            <ButtonArrow tone={tone === "sky" ? "amber" : "dark"} />
           </a>
         </div>
         <Image

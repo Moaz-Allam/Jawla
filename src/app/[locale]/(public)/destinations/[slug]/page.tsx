@@ -29,7 +29,6 @@ import { breadcrumbJsonLd } from "@/lib/seo/json-ld";
 import { localePath, siteUrl } from "@/lib/site";
 import { formatNumber } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
-import { standIn } from "@/config/stand-in-media";
 
 type Props = {
   params: Promise<{ locale: string; slug: string }>;
@@ -114,7 +113,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
         <PageHero
           id="destination-title"
           eyebrow={t("design.kicker")}
-          imageSrc={destination.imagePath ? mediaUrl(destination.imagePath) : standIn.hero}
+          imageSrc={destination.imagePath ? mediaUrl(destination.imagePath) : null}
           credit={destination.imageCredit}
           parts={{ before: name.text }}
           breadcrumb={

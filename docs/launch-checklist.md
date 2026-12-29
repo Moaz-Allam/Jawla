@@ -115,7 +115,7 @@ Don't create staff or agencies while it runs.
 - [ ] Sentry (`jawla-i1`/`jawla`): no new errors. PostHog: events arriving.
 - [ ] After 00:41 UTC: SQL editor, `select jobname, status, start_time from cron.job_run_details join
   cron.job using (jobid) order by start_time desc limit 20;`: the jobs succeed.
-- [ ] Stand-in photos (S17): replaced with Leal's own, or the template's license confirmed.
+- [x] Template photos (S17): replaced with Leal's own (2026-12-29).
 
 ## 9. The freeze
 

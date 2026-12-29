@@ -12,7 +12,7 @@ import { CtaBand, PageHero } from "@/components/public/story-sections";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 import { ArrowEndIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
-import { standIn } from "@/config/stand-in-media";
+import { brandPhotos } from "@/config/brand-photos";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { destinationsWithTrips, homeNumbers, tripLengthCounts } from "@/lib/discovery/home";
@@ -61,7 +61,7 @@ export default async function DestinationsPage({ params }: Props) {
   const numbers = homeNumbers(trips);
   const lengths = tripLengthCounts(trips);
   const first = destinations.find((d) => d.imagePath);
-  const heroSrc = first?.imagePath ? mediaUrl(first.imagePath) : standIn.hero;
+  const heroSrc = first?.imagePath ? mediaUrl(first.imagePath) : brandPhotos.destinationsHero;
   const stats = [
     { label: tHome("design.numberPills.destinations"), value: numbers.destinations },
     { label: tHome("design.numberPills.agencies"), value: numbers.agencies },
@@ -81,7 +81,7 @@ export default async function DestinationsPage({ params }: Props) {
           parts={{
             before: t("title.before"),
             accent: t("title.accent"),
-            after: t("title.after"),
+            after: t.has("title.after") ? t("title.after") : undefined,
           }}
         />
 
@@ -94,23 +94,21 @@ export default async function DestinationsPage({ params }: Props) {
             />
           ) : (
             <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {destinations.map((destination, index) => (
+              {destinations.map((destination) => (
                 <li key={destination.id}>
                   <Link
                     href={`/destinations/${destination.slug}`}
-                    className="group relative block aspect-[4/5] overflow-hidden rounded-card bg-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                    className="group relative block aspect-[4/5] overflow-hidden rounded-card bg-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                   >
-                    <Image
-                      src={
-                        destination.imagePath
-                          ? mediaUrl(destination.imagePath)
-                          : standIn.categories[index % standIn.categories.length]!
-                      }
-                      alt=""
-                      fill
-                      sizes="(min-width: 1200px) 380px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw"
-                      className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
-                    />
+                    {destination.imagePath && (
+                      <Image
+                        src={mediaUrl(destination.imagePath)}
+                        alt=""
+                        fill
+                        sizes="(min-width: 1200px) 380px, (min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw"
+                        className="object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                      />
+                    )}
                     <PhotoCredit
                       credit={destination.imageCredit}
                       className="absolute end-3 top-3"
@@ -193,7 +191,7 @@ export default async function DestinationsPage({ params }: Props) {
         <CtaBand
           id="destinations-cta"
           eyebrow={tHome("design.ctaEyebrow")}
-          imageSrc={standIn.tours[1]!}
+          imageSrc={brandPhotos.destinationsCta}
           parts={{
             before: tHome("design.cta.before"),
             accent: tHome("design.cta.accent"),

@@ -64,7 +64,7 @@ test("admin adds a destination with an image and features a trip; tourists find 
   // The destinations section (spec 0013 also lists destinations in the strip and the footer).
   await expect(
     visitor
-      .getByRole("region", { name: "Featured destinations" })
+      .getByRole("region", { name: "Places beyond the familiar" })
       .getByRole("link", { name: new RegExp(destinationName) }),
   ).toBeVisible();
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);

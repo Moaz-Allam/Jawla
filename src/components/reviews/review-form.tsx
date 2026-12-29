@@ -83,7 +83,7 @@ export function StarInput({
                 aria-hidden="true"
                 focusable="false"
                 className={`size-8 rounded-control peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
-                  star <= shown ? "text-accent" : "text-ink-faint"
+                  star <= shown ? "text-accent" : "text-ink/25"
                 }`}
               >
                 <path

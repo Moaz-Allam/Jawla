@@ -6,6 +6,9 @@ a token.*
 
 ## Color
 
+**The main colours (owner, 2026-12-29), on every page:** Deep Blue `#163B5C`, Teal `#2B8C87`, Verified
+`#2F7A58`, Amber `#E7A33E`, Sand `#E7D8BE`, Warm White `#FAF9F6`. New tints come from these.
+
 | Token | Hex | Role (brief §27) |
 |---|---|---|
 | `primary` | `#163B5C` | Deep Mediterranean Blue. Dominant brand: header, main buttons, nav emphasis, selected states, key headings, trust elements |
@@ -45,6 +48,7 @@ a token.*
 | `h2` | 24–28px | 28–32px |
 | `body` | 16px | 16px |
 | `small` | 14px | 14px (minimum; no smaller text) |
+| `slogan` | 11px | not used (`small` instead). Only the slogan under the logo (owner 2026-12-29) |
 
 ## Breakpoints / test widths
 
@@ -99,17 +103,19 @@ from one config module (`src/config/brand.ts`), never hardcoded in components.
 Customer pages (everything under `src/app/[locale]/(public)/`, the not found page, and the admin trip
 preview) render inside `PublicSurface` (`[data-surface="public"]`), which overrides the values above
 and adds new ones. Staff, admin, and portal pages keep the values above. Measured from the reference
-export (Framer template "Travelio"); the hybrid palette keeps Leal navy for buttons and the logo.
+export (Framer template "Travelio") for shapes and type; the colours are the brand palette since
+2026-12-29 (owner). The tint tokens keep the reference's names.
 
 | Token | Customer value | Utility |
 |---|---|---|
-| `bg` / `surface` | `#FFFFFF` | `bg-bg`, `bg-surface` |
-| `muted` (new) | `#F7F7F7` | `bg-muted`: cards, chips, inputs, panels |
-| `ink` / `ink-muted` | `#1A1A17` / `#404040` | `text-ink`, `text-ink-muted` |
-| `ink-faint` (new) | `#B4B4B4` | `text-ink-faint`: on `ink` only |
-| `butter` / `peach` / `blush` / `sky` (new) | `#FFF6C7` / `#FFDFCD` / `#FEDBE5` / `#D2E6F6` | tiles, chips, badges, always with `ink` text |
-| `primary`, `success`, `danger` | unchanged | |
-| `secondary`, `accent`, `sand` | **not used on customer pages** | |
+| `bg` / `surface` | `#FAF9F6` Warm White / `#FFFFFF` | `bg-bg`, `bg-surface` |
+| `muted` (new) | `#F4F0E7` pale sand | `bg-muted`: cards, chips, inputs, panels |
+| `ink` / `ink-muted` | `#163B5C` Deep Blue / `#45596B` | `text-ink`, `text-ink-muted` |
+| `ink-faint` (new) | `#E7D8BE` Sand | `text-ink-faint`: on `ink` only |
+| `butter` / `peach` / `blush` / `sky` (new) | `#EEE4D2` light sand / `#F5E1C3` amber tint / `#E7D8BE` Sand / `#D1E3E0` teal tint | tiles, chips, badges, always with `ink` text |
+| `primary`, `success` | unchanged | |
+| `danger` | `#A63F3F` | darker than staff pages, so it passes on `muted` |
+| `secondary` / `accent` | Teal / Amber | the accent phrase of a heading: teal on light grounds, amber on photos and deep blue (`DisplayHeading` `tone`); the amber button arrow. Large text only |
 | `font-sans` (customer pages) | Stack Sans Headline 400 to 600 (Cairo in Arabic) | body, labels, pills (the reference's text presets) |
 | `font-display` | Inter Display: Inter with the optical size axis, 600 (Cairo in Arabic) | headings, the numbers counter (700) |
 | `font-accent` | Source Serif 4 italic 600 (Amiri upright in Arabic) | one accent phrase per heading via `DisplayHeading`; the numbers band figures |
@@ -122,8 +128,9 @@ export (Framer template "Travelio"); the hybrid palette keeps Leal navy for butt
 | `shadow-card` | none | flat cards on `muted` |
 | `shadow-float` (new) | `0 2px 4px rgb(5 8 12 / .1)` | search pill, buttons on photos |
 
-**Measured contrast (WCAG 2.x), 2026-11-30:** `ink` on white 17.44, on `muted` 16.28; `ink-muted` on
-white 10.37, on `muted` 9.68, on peach 8.24; white on `ink` 17.44, on `primary` 11.58; `ink-faint` on
-`ink` 8.41; `ink` on butter / peach / blush / sky 16.00 / 13.86 / 13.69 / 13.61; `success` / `danger`
-on `muted` 4.85 / 4.69. Never used: `#999999` (2.85) and `#0099FF` (3.00) from the reference. Hero
-photos sit under a flat `ink/60` overlay (white text at 4.5:1 or more over any photo).
+**Measured contrast (WCAG 2.x), 2026-12-29:** `ink` on `bg` 10.99, on white 11.58, on `muted` 10.18, on
+butter / peach / blush / sky 9.18 / 9.06 / 8.25 / 8.70; `ink-muted` on `bg` 6.89, on `muted` 6.38, on the
+tints 5.17 or more; `ink-faint` on `ink` 8.25; amber on `ink` 5.35; `success` / `danger` on `muted` 4.56 /
+5.42; teal on `bg` / `muted` / butter / peach / sky 3.83 / 3.55 / 3.20 / 3.16 / 3.03 (large text only; on
+`blush` 2.88, never). Text over a photo needs a flat `ink/70` overlay or darker: deep blue is lighter than
+the old ink, so 60% no longer reaches 4.5:1 on a white photo.

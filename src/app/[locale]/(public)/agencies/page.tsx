@@ -12,7 +12,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { BROWSE_BODY, SEARCH_INPUT, SEARCH_PILL } from "@/components/public/layout";
 import { PublicHeader } from "@/components/public/public-header";
 import { PageHero } from "@/components/public/story-sections";
-import { standIn } from "@/config/stand-in-media";
+import { brandPhotos } from "@/config/brand-photos";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { buttonClasses } from "@/components/ui/button";
 import { SearchIcon } from "@/components/ui/icons";
@@ -93,7 +93,7 @@ export default async function AgenciesPage({ params, searchParams }: Props) {
         {/* Spec 0013 round 4, AC-23: the browse page hero, then the list. */}
         <PageHero
           id="agencies-title"
-          imageSrc={heroCover ? mediaUrl(heroCover) : standIn.spotlight}
+          imageSrc={heroCover ? mediaUrl(heroCover) : brandPhotos.agenciesHero}
           intro={t("intro", { brand: brand.name[locale] })}
           parts={{ before: t("title") }}
         />

@@ -63,8 +63,8 @@ export async function PublicHeader({
     <HeaderShell overlay={overlay} sticky={site}>
       <div className="flex w-full items-center justify-between gap-4 px-5 py-3 md:px-7.5 xl:px-10">
         <div className="flex min-w-0 items-center gap-6">
-          {/* Spec 0019 AC-2 (owner 2026-12-10): a short slogan (3 words at most, owner's second
-              round) under the logo, outside the home link so the link's name stays "Leal home". The
+          {/* Spec 0019 AC-2 (owner 2026-12-10): the brand's slogan (owner
+              2026-12-29) under the logo, outside the home link so the link's name stays "Leal home". The
               long tagline stays the site's description and share image text. */}
           <div className="flex min-w-0 flex-col items-start">
             <Link
@@ -75,7 +75,7 @@ export async function PublicHeader({
               <Logo className="h-7" />
             </Link>
             <p
-              className={`-mt-1.5 text-small leading-snug whitespace-nowrap ${overlay ? "text-surface/85 group-data-[stuck]/header:text-ink-muted" : "text-ink-muted"}`}
+              className={`-mt-1.5 text-slogan whitespace-nowrap md:text-small md:leading-snug ${overlay ? "text-surface/85 group-data-[stuck]/header:text-ink-muted" : "text-ink-muted"}`}
             >
               {th("slogan")}
             </p>

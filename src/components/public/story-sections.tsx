@@ -6,8 +6,8 @@ import { VerifiedBadge } from "@/components/agencies/verified-badge";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 import { PinIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
+import { brandPhotos } from "@/config/brand-photos";
 import { platform } from "@/config/platform";
-import { standIn } from "@/config/stand-in-media";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import type { AgencySpotlight, HomeNumbers } from "@/lib/discovery/home";
@@ -20,7 +20,7 @@ import { DisplayHeading, Eyebrow, type HeadingParts } from "./display-heading";
 
 // Spec 0013 round 2: sections the reference repeats across its pages (page hero, numbers band,
 // agencies spotlight, closing call to action). Every figure is counted from live data (rule 2);
-// stand-in photos (src/config/stand-in-media.ts) only fill decorative slots.
+// the owner's photos (src/config/brand-photos.ts) only fill decorative slots.
 
 const SECTION = "mx-auto w-full max-w-page px-4 lg:px-8";
 
@@ -48,8 +48,8 @@ export function PageHero({
   eyebrow?: string;
   parts: HeadingParts;
   intro?: string;
-  /** Any image URL: a storage photo through `mediaUrl`, or a stand-in under /design. */
-  imageSrc: string;
+  /** A storage photo through `mediaUrl`, or one of `brandPhotos`; null shows plain deep blue. */
+  imageSrc: string | null;
   children?: ReactNode;
 }) {
   return (
@@ -58,14 +58,18 @@ export function PageHero({
       className="relative isolate flex w-full flex-col items-center bg-ink pt-20.5 md:pt-29.5"
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
-        <Image src={imageSrc} alt="" fill sizes="100vw" preload className="object-cover" />
-        <div className="absolute inset-0 bg-ink/70" />
+        {imageSrc && (
+          <>
+            <Image src={imageSrc} alt="" fill sizes="100vw" preload className="object-cover" />
+            <div className="absolute inset-0 bg-ink/70" />
+          </>
+        )}
         <div className="absolute inset-2.5 rounded-card border border-surface/15" />
       </div>
       <div className="flex w-full max-w-265 flex-col items-center gap-5 px-5 pt-12 pb-14 text-center text-surface md:px-7.5 md:pt-16 md:pb-20 xl:pb-24">
         {breadcrumb}
         {eyebrow && <Eyebrow tone="dark">{eyebrow}</Eyebrow>}
-        <DisplayHeading as="h1" id={id} size="display" reveal parts={parts} />
+        <DisplayHeading as="h1" id={id} size="display" tone="dark" reveal parts={parts} />
         {intro && <p className="max-w-150 text-body text-ink-faint md:text-lead">{intro}</p>}
         {children}
       </div>
@@ -81,7 +85,7 @@ export function PageHero({
  * world map; three Source Serif 600 italic figures (120 / 70 / 40px) with tinted pills rotated
  * -3, -3, 3deg at bottom 10px, end -40px; 75% dashed dividers; Stack Sans notes; and the photo row in
  * perspective(1200px) rotateY(-20deg), 350 x 400 cards, fading into white. Figures are live counts
- * (rule 2); avatars and photos are decorative stand-ins and no text says who they are. The row is
+ * (rule 2); the circles and photos are the owner's own Sinai photos (decorative). The row is
  * static (the reference animates it; spec 0013 AC-7 keeps marquees out).
  */
 const PILL_TINTS = ["bg-blush", "bg-peach", "bg-sky"] as const;
@@ -129,7 +133,7 @@ export async function NumbersBand({
         <dl className="flex w-full flex-col items-center gap-10 md:gap-30">
           <div className="relative flex w-full flex-col items-center gap-10 md:gap-15">
             <Eyebrow tone="surface">{t("design.numbersEyebrow")}</Eyebrow>
-            {standIn.avatars.map((src, i) => (
+            {brandPhotos.dots.map((src, i) => (
               <span
                 key={src}
                 aria-hidden="true"
@@ -153,7 +157,13 @@ export async function NumbersBand({
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 z-0 mx-auto aspect-[2.2738] w-[62.5rem] max-w-none opacity-50 md:-top-[70px] md:w-[106.25rem] md:opacity-100"
             >
-              <Image src={standIn.worldMap} alt="" fill sizes="1700px" className="object-contain" />
+              <Image
+                src="/design/framer/world-map.png"
+                alt=""
+                fill
+                sizes="1700px"
+                className="object-contain"
+              />
             </div>
             <div className="relative z-2 grid w-full max-w-75 grid-cols-1 gap-10 md:max-w-none md:grid-cols-3 md:gap-12.5 xl:gap-50">
               {stats.map((stat, i) => (
@@ -189,7 +199,7 @@ export async function NumbersBand({
         aria-hidden="true"
         className="relative z-2 flex w-[150%] shrink-0 items-center gap-5 [transform:perspective(1200px)_rotateY(-20deg)] md:gap-7.5 rtl:[transform:perspective(1200px)_rotateY(20deg)]"
       >
-        {standIn.strip.map((src) => (
+        {brandPhotos.strip.map((src) => (
           <li
             key={src}
             className="relative h-60 w-52.5 shrink-0 overflow-hidden rounded-card md:h-100 md:w-87.5"
@@ -303,14 +313,16 @@ export async function AgencySpotlightSection({
                     className="flex w-full shrink-0 snap-center justify-center px-1"
                   >
                     <article className="grid w-full max-w-170 overflow-hidden rounded-card bg-surface text-start md:min-h-81.25 md:grid-cols-2 md:gap-7.5">
-                      <div className="relative aspect-[1.8] overflow-hidden md:aspect-auto md:h-full md:rounded-e-card">
-                        <Image
-                          src={agency.coverPath ? mediaUrl(agency.coverPath) : standIn.spotlight}
-                          alt=""
-                          fill
-                          sizes="(min-width: 768px) 340px, 90vw"
-                          className="object-cover"
-                        />
+                      <div className="relative aspect-[1.8] overflow-hidden bg-secondary md:aspect-auto md:h-full md:rounded-e-card">
+                        {agency.coverPath && (
+                          <Image
+                            src={mediaUrl(agency.coverPath)}
+                            alt=""
+                            fill
+                            sizes="(min-width: 768px) 340px, 90vw"
+                            className="object-cover"
+                          />
+                        )}
                       </div>
                       <div className="flex flex-col justify-between gap-5 px-5 pt-5 pb-7.5 md:ps-0 md:pe-7.5 md:pt-7.5 md:pb-10">
                         <div className="flex flex-col gap-5">
@@ -422,9 +434,9 @@ export function CtaBand({
           sizes="(min-width: 1200px) 1136px, 100vw"
           className="-z-10 object-cover"
         />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-ink/60" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-ink/70" />
         <Eyebrow tone="butter">{eyebrow}</Eyebrow>
-        <DisplayHeading id={id} size="display" className="max-w-4xl" parts={parts} />
+        <DisplayHeading id={id} size="display" tone="dark" className="max-w-4xl" parts={parts} />
         {body && <p className="max-w-xl text-lead">{body}</p>}
         <div className="mt-2 flex flex-wrap justify-center gap-3">{children}</div>
       </div>

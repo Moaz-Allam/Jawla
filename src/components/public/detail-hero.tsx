@@ -1,4 +1,3 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 
@@ -17,7 +16,6 @@ export function DetailHero({
   badge,
   rows,
   action,
-  imageSrc,
   visual,
 }: {
   id: string;
@@ -31,9 +29,9 @@ export function DetailHero({
   badge?: ReactNode;
   rows: readonly (readonly [string, ReactNode])[];
   action?: { href: string; label: string };
-  imageSrc: string;
   /**
-   * Replaces the photo side (owner 2026-12-05: the agency profile's collage). The panel then stays in
+   * The photo side (owner 2026-12-05: the agency profile's collage); without one, a plain teal block on
+   * wide screens and nothing on phones (owner 2026-12-29). With it the panel stays in
    * view beside it on wide screens while a tall collage scrolls.
    */
   visual?: ReactNode;
@@ -44,16 +42,7 @@ export function DetailHero({
         {visual ? (
           <div className="w-full p-2.5 md:p-5 lg:min-w-0 lg:flex-1">{visual}</div>
         ) : (
-          <div className="relative min-h-80 w-full md:min-h-120 lg:min-h-166 lg:flex-1">
-            <Image
-              src={imageSrc}
-              alt=""
-              fill
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              preload
-              className="object-cover"
-            />
-          </div>
+          <div aria-hidden="true" className="hidden bg-secondary lg:block lg:flex-1" />
         )}
         <div
           className={`flex w-full bg-ink p-2.5 md:p-5 lg:w-175 lg:shrink-0 ${visual ? "lg:sticky lg:top-20 lg:m-5 lg:ms-0 lg:w-150 lg:rounded-card" : ""}`}
@@ -96,7 +85,7 @@ export function DetailHero({
                 className={buttonClasses("light", "self-start", { arrow: true })}
               >
                 {action.label}
-                <ButtonArrow tone="blush" />
+                <ButtonArrow tone="amber" />
               </a>
             )}
           </div>

@@ -1,8 +1,8 @@
 {
   "home": {
-    "tagline": "Discover and book trusted experiences across Egypt.",
+    "tagline": "The honest way to discover Egypt, with trips run by local agencies.",
     "switchLanguage": "العربية",
-    "slogan": "Trusted Egypt trips"
+    "slogan": "Meet Egypt, As Promised"
   },
   "discovery": {
     "header": {
@@ -33,7 +33,7 @@
     },
     "listing": {
       "title": "Trips across Egypt",
-      "intro": "Live availability and prices in EGP from local agencies. Open a trip to see its dates.",
+      "intro": "Trips run by local agencies across Egypt. See what each one includes and what it costs, then choose with confidence.",
       "metaTitle": "Trips and tours in Egypt | {brand}",
       "metaDescription": "Browse trips and tours across Egypt from local agencies. Compare them side by side, see live availability and prices in EGP, and book online.",
       "searchLabel": "Search trips",
@@ -129,8 +129,8 @@
       }
     },
     "home": {
-      "metaTitle": "{brand} | Trips and experiences across Egypt",
-      "supporting": "Compare local trips, discover exactly what's included, and book with transparent prices and flexible cancellation.",
+      "metaTitle": "{brand} | Meet Egypt, As Promised: trips and experiences",
+      "supporting": "See who runs each trip, what it includes, and every mandatory cost before you pay.",
       "searchLabel": "Where do you want to go?",
       "searchPlaceholder": "Dahab, desert safari, Nile cruise",
       "searchButton": "Search",
@@ -169,23 +169,21 @@
       "supportMessage": "Hello {brand}, I have a question about a trip.",
       "allAgencies": "See all agencies",
       "design": {
-        "heroEyebrow": "Trips by local agencies across Egypt",
+        "heroEyebrow": "The honest way to discover Egypt",
         "hero": {
-          "before": "Discover and book",
-          "accent": "trusted",
-          "after": "experiences across Egypt."
+          "before": "Meet Egypt,",
+          "accent": "As Promised"
         },
         "destinationsEyebrow": "Destinations",
         "destinations": {
-          "before": "Featured",
-          "accent": "destinations"
+          "before": "Places beyond the",
+          "accent": "familiar"
         },
-        "tripsEyebrow": "Trips",
         "trips": {
           "before": "Featured",
           "accent": "trips"
         },
-        "tripsIntro": "Every trip is run by a local agency, priced in EGP, with live availability.",
+        "tripsIntro": "Each trip page shows who runs it, what it includes, and every mandatory cost, priced in EGP.",
         "howEyebrow": "Four steps",
         "how": {
           "before": "How booking",
@@ -233,11 +231,10 @@
           "destinations": "Destinations",
           "cancel": "Hours of free cancellation before departure"
         },
-        "ctaEyebrow": "Start exploring",
+        "ctaEyebrow": "Stay curious",
         "cta": {
-          "before": "All of",
-          "accent": "Egypt",
-          "after": "is waiting for you"
+          "before": "There is always more to",
+          "accent": "discover"
         },
         "agenciesEyebrow": "Our partners",
         "agencies": {
@@ -245,7 +242,7 @@
           "accent": "agencies",
           "after": "behind the trips"
         },
-        "agenciesIntro": "Every trip on {brand} is run by a local agency. See who they are before you book.",
+        "agenciesIntro": "Every trip on {brand} is run by an independent local agency. Know who they are before you book.",
         "agencyCta": "View agency",
         "agencyPrev": "Previous agency",
         "agencyNext": "Next agency",
@@ -267,7 +264,7 @@
       }
     },
     "footer": {
-      "line": "Trips by local agencies across Egypt. Prices in EGP, times in Egypt time.",
+      "line": "Rooted in Egypt. Trips run by independent local agencies. Prices in EGP, times in Egypt time.",
       "rights": "© {year} {brand}",
       "location": "Hurghada, Red Sea, Egypt",
       "phone": "WhatsApp support: {number}",
@@ -281,15 +278,14 @@
       "contactPage": "Contact",
       "allDestinations": "All destinations",
       "ctaTitle": {
-        "before": "Trips by local agencies,",
-        "accent": "booked",
-        "after": "with care"
+        "before": "Meet Egypt,",
+        "accent": "As Promised"
       },
-      "ctaBody": "Live availability, every fee shown, prices in EGP."
+      "ctaBody": "Real places, local agencies, and every mandatory cost shown before you pay."
     },
     "agencies": {
       "title": "Agencies in Egypt",
-      "intro": "The local agencies that run the trips on {brand}. Open one to see who they are and what they run.",
+      "intro": "The independent local agencies that run the trips on {brand}. Open one to see who they are and what they run.",
       "metaTitle": "Tourism agencies in Egypt | {brand}",
       "metaDescription": "Local tourism agencies on {brand}, each with its own page, trips, and dates. See live availability and prices in EGP, and look for the Verified Provider mark.",
       "count": "{count, plural, =0 {No agencies} one {{number} agency} other {{number} agencies}}",
@@ -3085,11 +3081,11 @@
     "metaDescription": "Every place in Egypt you can book a trip to on {brand}. Pick a destination to see its trips from local agencies, with live availability and prices in EGP.",
     "eyebrow": "Destinations",
     "title": {
-      "before": "Where will you",
-      "accent": "go",
-      "after": "next?"
+      "before": "Where will your",
+      "accent": "curiosity",
+      "after": "take you?"
     },
-    "intro": "Every destination with trips you can book today, from local agencies.",
+    "intro": "There is always more beyond the familiar. Every place here has trips you can book today, run by local agencies.",
     "empty": "No destinations yet.",
     "emptyHint": "Destinations appear here as soon as agencies publish trips.",
     "lengthEyebrow": "Not sure where to go?",
@@ -3100,63 +3096,65 @@
     "lengthCount": "{count, plural, one {One trip} other {{number} trips}}"
   },
   "about": {
-    "metaTitle": "About {brand}: book trips with local agencies in Egypt",
-    "metaDescription": "{brand} connects travellers with local tourism agencies across Egypt: live availability, clear fees, prices in EGP, and bookings confirmed once payment is verified.",
-    "eyebrow": "Our story",
+    "metaTitle": "About {brand}: Meet Egypt, As Promised",
+    "metaDescription": "{brand} is a travel brand born in Egypt. We connect curious travellers with independent local agencies through honest information and transparent prices.",
+    "eyebrow": "Our belief",
     "title": {
-      "before": "We don't sell trips we can't",
-      "accent": "confirm"
+      "before": "There is more to the world than",
+      "accent": "what we know"
     },
-    "intro": "{brand} is a new way to book trips run by local agencies across Egypt: compare them side by side, see live availability, and pay in Egyptian pounds.",
+    "intro": "We believe every journey should begin with excitement, not worry. Ours begins in Egypt, but our curiosity has no borders.",
     "whoEyebrow": "Who we are",
     "who": {
-      "before": "One place to book trips",
-      "accent": "with care"
+      "before": "A travel brand",
+      "accent": "born in Egypt"
     },
-    "whoBody": "{brand} is a pilot marketplace that connects travellers with tourism agencies across Egypt. Each trip page shows what's included, every fee you pay on site, and which dates can still be booked, and you pay online in Egyptian pounds.",
-    "valuesEyebrow": "What we stand for",
+    "whoBody": "{brand} connects curious travellers with the independent local agencies that run the trips. Our purpose is to open the world to more people, giving them the confidence to discover all that lies beyond the familiar. Each trip page shows who runs the trip, what it includes, and every mandatory cost.",
+    "valuesEyebrow": "Our four pillars",
     "values": {
       "before": "What we",
       "accent": "stand",
       "after": "for"
     },
-    "value1Title": "Local at heart",
-    "value1Body": "Trips are run by agencies based in Egypt, who know the places they show you.",
-    "value2Title": "Nothing hidden",
-    "value2Body": "Every price, fee, and cancellation rule is on the trip page before you book.",
-    "value3Title": "Seats you can trust",
-    "value3Body": "Seat counts are live, so a trip you reserve really has room for you.",
+    "value1Title": "Trust, without hesitation",
+    "value1Body": "Every journey deserves to begin with reassurance, knowing that the experience promised is the experience you can expect.",
+    "value2Title": "Clarity, without compromise",
+    "value2Body": "The true value of an experience should never be hidden behind uncertain prices, misleading promises, or unexpected costs.",
+    "value3Title": "Discovery, beyond the familiar",
+    "value3Body": "There will always be another place to explore, another story to hear, and another experience that changes the way we see the world.",
+    "value4Title": "A community of people",
+    "value4Body": "Some of the most meaningful parts of travel are the people we meet along the way, and the communities we discover with them.",
     "agenciesEyebrow": "Our partners",
     "agencies": {
-      "before": "The agencies",
+      "before": "The local agencies",
       "accent": "behind",
-      "after": "{brand}"
+      "after": "every trip"
     },
     "cta": {
-      "before": "Let us help you find your",
-      "accent": "trip"
+      "before": "Our journey begins in",
+      "accent": "Egypt"
     },
-    "ctaBody": "Message our team on WhatsApp, or browse every trip."
+    "ctaBody": "Begin yours with excitement, not worry. Browse every trip, or message our team on WhatsApp."
   },
   "contact": {
     "metaTitle": "Contact {brand}: help with trips and bookings",
-    "metaDescription": "Questions about a trip or a booking? Message the {brand} team on WhatsApp for help choosing a trip, paying, or with a booking you have already made.",
+    "metaDescription": "Questions about a trip or a booking? Message the {brand} team on WhatsApp. We listen, and we help you choose a trip, pay, or manage a booking you have made.",
     "eyebrow": "Contact us",
     "title": {
-      "before": "Let's plan your next",
-      "accent": "trip"
+      "before": "People before",
+      "accent": "transactions"
     },
-    "intro": "Questions about a trip, a booking, or how {brand} works? Our team answers on WhatsApp.",
+    "intro": "Behind every journey is a person and a story. Ask us about a trip, a booking, or how {brand} works: our team answers on WhatsApp.",
     "whatsappTitle": "WhatsApp",
-    "whatsappBody": "The fastest way to reach us, before or after you book.",
+    "whatsappBody": "The fastest way to talk to a person on our team, before or after you book.",
     "whatsappSoon": "WhatsApp support is coming soon.",
     "whereTitle": "Where we are",
     "bookingTitle": "Already booked?",
     "bookingBody": "Open your booking from the link in your confirmation email.",
     "faqEyebrow": "Frequently asked",
     "faq": {
-      "before": "Answers before you",
-      "accent": "even ask"
+      "before": "Nothing to hide. Everything to",
+      "accent": "discover"
     },
     "q1": "How does booking work?",
     "a1": "Pick a trip and a date. We hold your seats for {minutes} minutes while you enter your details and pay, and your booking is confirmed as soon as the payment goes through.",
@@ -3166,7 +3164,7 @@
     "a3": "Some trips have fees you pay the agency on site, such as park entry. They are listed on every trip page and at checkout, never hidden.",
     "q4": "Can I cancel?",
     "q5": "Who runs the trips?",
-    "a5": "Local tourism agencies. {brand} lists their trips and handles booking and payment; the agency runs the trip.",
+    "a5": "Independent local agencies. {brand} lists their trips and handles booking and payment; the agency runs the trip.",
     "q6": "How do I see my booking again?",
     "a6": "Open it from the link in your confirmation email. Keep that link to yourself: anyone with it can see your booking and ask to cancel it, but only our team can cancel it, and no one can change it."
   },

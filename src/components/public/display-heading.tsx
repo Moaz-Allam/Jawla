@@ -17,6 +17,9 @@ const sizes: Record<Size, string> = {
 
 // The reference sets accents in Source Serif 4 italic at the heading's own weight (600).
 const ACCENT = "font-accent font-semibold italic rtl:not-italic";
+// Its colour is the brand's (owner 2026-12-29): teal on light grounds, amber on photos and deep blue. Both
+// pass as large text only, which headings are.
+const accentTones = { light: "text-secondary", dark: "text-accent" } as const;
 
 /** Joins the parts into the sentence a screen reader hears. */
 export function headingText({ before, accent, after }: HeadingParts): string {
@@ -45,6 +48,7 @@ export function DisplayHeading({
   as: Tag = "h2",
   size = "section",
   parts,
+  tone = "light",
   reveal = false,
   className = "",
   id,
@@ -52,17 +56,20 @@ export function DisplayHeading({
   as?: Level;
   size?: Size;
   parts: HeadingParts;
+  /** The ground it stands on: `dark` over photos and deep blue. */
+  tone?: keyof typeof accentTones;
   reveal?: boolean;
   className?: string;
   id?: string;
 }) {
   const base = `font-display font-semibold tracking-display text-balance ${sizes[size]} ${className}`;
+  const accentClass = `${ACCENT} ${accentTones[tone]}`;
 
   if (!reveal) {
     return (
       <Tag id={id} className={base}>
         {parts.before ? `${parts.before.trim()} ` : null}
-        {parts.accent ? <span className={ACCENT}>{parts.accent.trim()}</span> : null}
+        {parts.accent ? <span className={accentClass}>{parts.accent.trim()}</span> : null}
         {parts.after ? ` ${parts.after.trim()}` : null}
       </Tag>
     );
@@ -77,7 +84,7 @@ export function DisplayHeading({
         key={i}
         data-word=""
         style={{ "--i": i } as CSSProperties}
-        className={accent ? ACCENT : undefined}
+        className={accent ? accentClass : undefined}
       >
         {word}
       </span>,

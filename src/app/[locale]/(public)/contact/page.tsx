@@ -9,8 +9,8 @@ import { PageHero } from "@/components/public/story-sections";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
 import { ChatIcon, ChevronDownIcon, MailIcon, PinIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
+import { brandPhotos } from "@/config/brand-photos";
 import { platform } from "@/config/platform";
-import { standIn } from "@/config/stand-in-media";
 import { routing } from "@/i18n/routing";
 import { whatsAppSupportUrl } from "@/lib/bookings/support";
 import { pageMetadata } from "@/lib/discovery/seo";
@@ -76,7 +76,7 @@ export default async function ContactPage({ params }: Props) {
         <PageHero
           id="contact-title"
           eyebrow={t("eyebrow")}
-          imageSrc={standIn.tours[0]!}
+          imageSrc={brandPhotos.contactHero}
           intro={t("intro", b)}
           parts={{ before: t("title.before"), accent: t("title.accent") }}
         >

@@ -115,8 +115,9 @@ values are used, never its photos, illustrations, copy, reviews, or figures (rul
   No marquee, parallax, autoplay, or scroll jacking; no animation JavaScript.
 - **Arabic:** Cairo display, Amiri accent upright, tracking 0, taller line heights; words split on
   spaces only.
-- **Stand-in photos:** only through `standIn` (`src/config/stand-in-media.ts`), only in decorative
-  slots, never for a trip, agency, or traveller; real photos always win. Replace before launch (G3).
+- **Decorative photos:** only the owner's Sinai photos, through `brandPhotos` (`src/config/brand-photos.ts`);
+  no template or stock photos (owner 2026-12-29). A destination or an agency without a photo shows a plain
+  brand colour, never one of these; real photos always win.
 - **Numbers:** counted from visible trips or platform settings, never typed in (rule 2). No ratings,
   reviews, testimonials, or team members until real ones exist.
 - **New customer pages** (`/destinations`, `/about`, `/contact`) use `PageHero` + sections + `CtaBand`

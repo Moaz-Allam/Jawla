@@ -20,7 +20,7 @@ export function PhotoCredit({
   const t = useTranslations("discovery.photoCredit");
   if (!credit) return null;
   const text = t("label", { credit: credit.text });
-  const classes = `max-w-[80%] truncate rounded-pill bg-ink/55 px-2.5 py-0.5 text-small text-surface/90 ${className}`;
+  const classes = `max-w-[80%] truncate rounded-pill bg-ink/75 px-2.5 py-0.5 text-small text-surface/90 ${className}`;
   if (linked && credit.url) {
     return (
       <a
