@@ -81,7 +81,7 @@ export default async function DestinationsPage({ params }: Props) {
           parts={{
             before: t("title.before"),
             accent: t("title.accent"),
-            after: t("title.after"),
+            after: t.has("title.after") ? t("title.after") : undefined,
           }}
         />
 

@@ -32,3 +32,12 @@ describe.each([
     expect(invalid).toEqual([]);
   });
 });
+
+// A key only one language has shows as its raw name to the other language's visitors. The admin pages
+// are English only; a heading's last words are optional, and the page asks for them with `t.has`.
+it("customer texts exist in both languages", () => {
+  const OPTIONAL = ["destinations.title.after"];
+  const customerKeys = (tree: Tree) =>
+    keysOf(tree).filter((key) => !key.startsWith("admin.") && !OPTIONAL.includes(key));
+  expect(customerKeys(ar as Tree).sort()).toEqual(customerKeys(en as Tree).sort());
+});
