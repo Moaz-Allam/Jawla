@@ -1213,7 +1213,8 @@ in `project-overview.md` §6).*
   and email wording, and the legal pages. Then every template photo was
   replaced (owner, the same day): Sinai photos on pages, a plain brand colour for a destination or an agency
   without a photo (tracker S17). The slogan under the logo is 11px on phones.
-  Owner 2026-12-30: the home trips section is titled "Featured trips".
+  Owner 2026-12-30: the home trips section is titled "Featured trips", and the line under the home title is the
+  owner's own ("Compare local trips, discover exactly what's included, ..."). Merged in PR #84 the same day.
 
 ## Blockers
 
