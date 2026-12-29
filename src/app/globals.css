@@ -31,6 +31,9 @@
   --text-body--line-height: 1.6;
   --text-small: 0.875rem;
   --text-small--line-height: 1.5;
+  /* The slogan under the logo on phones only (owner 2026-12-29). */
+  --text-slogan: 0.6875rem;
+  --text-slogan--line-height: 1.4;
 
   /* Shape and depth: restrained (brief §28: no heavy decoration) */
   --radius-control: 0.5rem;
@@ -62,12 +65,12 @@
    * their values for customer pages are set under [data-surface="public"] below. Staff values here
    * equal today's look so a stray use on a staff page changes nothing.
    */
-  --color-muted: #f7f7f7;
-  --color-ink-faint: #b4b4b4;
-  --color-butter: #fff6c7;
-  --color-peach: #ffdfcd;
-  --color-blush: #fedbe5;
-  --color-sky: #d2e6f6;
+  --color-muted: #f4f0e7; /* pale sand */
+  --color-ink-faint: #e7d8be; /* Sand, for quiet text on deep blue only */
+  --color-butter: #eee4d2; /* light sand */
+  --color-peach: #f5e1c3; /* Amber tint */
+  --color-blush: #e7d8be; /* Sand */
+  --color-sky: #d1e3e0; /* Teal tint */
   --font-display: var(--font-sans);
   --font-accent: var(--font-sans);
   --text-display: 2.75rem;
@@ -103,15 +106,17 @@
 }
 
 /*
- * Customer pages (spec 0013, measured from the reference export): white ground, near black ink,
- * #f7f7f7 cards, pastel tints, pill controls, 30px cards, flat depth. Leal navy stays `primary`.
+ * Customer pages (spec 0013 shapes and type; colours from the brand palette, owner 2026-12-29): warm
+ * white ground, deep blue ink, pale sand cards, tints of sand, amber, and teal, pill controls, 30px
+ * cards, flat depth. The tint tokens keep the reference's names (butter, peach, blush, sky).
  * Every text pair is in context/ui-tokens.md "Public surface" with its contrast ratio.
  */
 [data-surface="public"] {
-  --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-ink: #1a1a17;
-  --color-ink-muted: #404040;
+  --color-ink: #163b5c;
+  --color-ink-muted: #45596b;
+  /* The staff red, darker so it passes on the pale sand cards. */
+  --color-danger: #a63f3f;
   --radius-control: 100px;
   --radius-card: 1.875rem;
   --radius-media: 1.5rem;

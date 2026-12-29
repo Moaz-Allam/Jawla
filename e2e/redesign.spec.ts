@@ -31,7 +31,7 @@ test("customer pages use the public surface, staff pages do not", async ({ page 
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "Discover and book trusted experiences across Egypt.",
+      name: "Meet Egypt, As Promised",
     }),
   ).toBeVisible();
   const displayFont = await page
@@ -54,14 +54,19 @@ test("destinations, about, and contact pages render in both languages without si
   page,
 }) => {
   const pages = [
-    ["/en/destinations", "Where will you go next?", "/ar/destinations", "إلى أين وجهتك القادمة؟"],
+    [
+      "/en/destinations",
+      "Where will your curiosity take you?",
+      "/ar/destinations",
+      "إلى أين يأخذك فضولك؟",
+    ],
     [
       "/en/about",
-      "We don't sell trips we can't confirm",
+      "There is more to the world than what we know",
       "/ar/about",
-      "لا نبيع رحلات لا يمكننا تأكيدها",
+      "في العالم أكثر مما نعرف",
     ],
-    ["/en/contact", "Let's plan your next trip", "/ar/contact", "لنخطط لرحلتك القادمة"],
+    ["/en/contact", "People before transactions", "/ar/contact", "الناس قبل المعاملات"],
   ] as const;
   for (const [en, enTitle, ar, arTitle] of pages) {
     for (const [path, title] of [

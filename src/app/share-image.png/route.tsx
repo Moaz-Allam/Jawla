@@ -69,7 +69,7 @@ export function GET() {
             textAlign: "center",
           }}
         >
-          {messages.home.tagline}
+          {messages.home.slogan}
         </div>
       </div>
       <div style={{ display: "flex", fontSize: 26, color: FAINT }}>{brand.domain}</div>

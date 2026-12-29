@@ -5,9 +5,7 @@ test("English home renders left-to-right", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Discover and book trusted experiences across Egypt.",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Meet Egypt, As Promised");
 });
 
 test("language switch opens the Arabic home right-to-left", async ({ page }) => {
@@ -17,9 +15,7 @@ test("language switch opens the Arabic home right-to-left", async ({ page }) => 
   await expect(page).toHaveURL(/\/ar$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "اكتشف واحجز تجارب موثوقة في جميع أنحاء مصر.",
-  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("تعرّف على مصر، كما وعدناك");
 });
 
 test("unknown paths show the localized not-found page", async ({ page }) => {

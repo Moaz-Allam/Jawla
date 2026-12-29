@@ -30,8 +30,8 @@ const variants: Record<ButtonVariant, string> = {
  * arrow, white on dark buttons, tinted on light ones). Put it last inside a Button or a link styled
  * with `buttonClasses`; with `framer`, that link gets the reference's 5px 5px 5px 30px padding.
  */
-export function ButtonArrow({ tone = "light" }: { tone?: "light" | "dark" | "blush" }) {
-  const tones = { light: "bg-surface", dark: "bg-primary", blush: "bg-blush" } as const;
+export function ButtonArrow({ tone = "light" }: { tone?: "light" | "dark" | "amber" }) {
+  const tones = { light: "bg-surface", dark: "bg-primary", amber: "bg-accent" } as const;
   return (
     <span
       aria-hidden="true"

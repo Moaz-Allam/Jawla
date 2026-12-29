@@ -10,7 +10,7 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-const COLORS = { primary: "#163b5c", ink: "#20262d", muted: "#68727d", line: "#e3e7eb" };
+const COLORS = { primary: "#163b5c", ink: "#20262d", muted: "#68727d", line: "#e7d8be" };
 
 export function paragraph(text: string, muted = false): string {
   const color = muted ? COLORS.muted : COLORS.ink;
@@ -62,5 +62,5 @@ export function layout(input: {
 }): string {
   const dir = input.locale === "ar" ? "rtl" : "ltr";
   const align = input.locale === "ar" ? "right" : "left";
-  return `<!doctype html><html lang="${input.locale}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(input.title)}</title></head><body dir="${dir}" style="margin:0;padding:0;background:#f5f7f9;font-family:Arial,Helvetica,sans-serif"><div dir="${dir}" style="max-width:560px;margin:0 auto;padding:24px 16px;text-align:${align}"><p style="margin:0 0 16px;color:${COLORS.primary};font-size:20px;font-weight:700">${escapeHtml(input.brand)}</p><div style="background:#ffffff;border:1px solid ${COLORS.line};border-radius:12px;padding:24px">${input.bodyHtml}</div><p style="margin:16px 0 0;color:${COLORS.muted};font-size:12px;line-height:1.5">${escapeHtml(input.footer)}</p></div></body></html>`;
+  return `<!doctype html><html lang="${input.locale}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(input.title)}</title></head><body dir="${dir}" style="margin:0;padding:0;background:#faf9f6;font-family:Arial,Helvetica,sans-serif"><div dir="${dir}" style="max-width:560px;margin:0 auto;padding:24px 16px;text-align:${align}"><p style="margin:0 0 16px;color:${COLORS.primary};font-size:20px;font-weight:700">${escapeHtml(input.brand)}</p><div style="background:#ffffff;border:1px solid ${COLORS.line};border-radius:12px;padding:24px">${input.bodyHtml}</div><p style="margin:16px 0 0;color:${COLORS.muted};font-size:12px;line-height:1.5">${escapeHtml(input.footer)}</p></div></body></html>`;
 }

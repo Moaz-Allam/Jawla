@@ -56,7 +56,7 @@ export function Stars({
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
       className={`relative inline-flex shrink-0 ${className}`}
     >
-      <StarRow className="text-ink-faint" />
+      <StarRow className="text-ink/25" />
       <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: `${percent}%` }}>
         <StarRow className="text-accent" />
       </span>

@@ -10,7 +10,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { SupportBand } from "@/components/discovery/home-sections";
 import { PageHero } from "@/components/public/story-sections";
-import { standIn } from "@/config/stand-in-media";
+import { brandPhotos } from "@/config/brand-photos";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
@@ -83,7 +83,7 @@ export default async function TripsPage({ params, searchParams }: Props) {
         <PageHero
           id="trips-title"
           eyebrow={t("design.eyebrow")}
-          imageSrc={heroCover ? mediaUrl(heroCover) : standIn.tours[0]!}
+          imageSrc={heroCover ? mediaUrl(heroCover) : brandPhotos.tripsHero}
           intro={t("intro")}
           parts={{ before: t("design.title.before"), accent: t("design.title.accent") }}
         />

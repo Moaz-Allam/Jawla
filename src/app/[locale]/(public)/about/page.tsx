@@ -13,9 +13,9 @@ import {
   PageHero,
 } from "@/components/public/story-sections";
 import { ButtonArrow, buttonClasses } from "@/components/ui/button";
-import { CalendarIcon, PinIcon, TicketIcon } from "@/components/ui/icons";
+import { PeopleIcon, PinIcon, ShieldIcon, TicketIcon } from "@/components/ui/icons";
 import { brand } from "@/config/brand";
-import { standIn } from "@/config/stand-in-media";
+import { brandPhotos } from "@/config/brand-photos";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { whatsAppSupportUrl } from "@/lib/bookings/support";
@@ -26,8 +26,8 @@ import { pageMetadata } from "@/lib/discovery/seo";
 type Props = { params: Promise<{ locale: string }> };
 
 // Spec 0013: About Leal, the reference's About page with Leal's own facts. Left out on purpose: the
-// founding story, ratings, team bios, and the customer quote (none exist; rule 2). The wording is a
-// draft from the brief for the owner to edit.
+// founding story, ratings, team bios, and the customer quote (none exist; rule 2). The wording follows the
+// brand identity (phases 1 to 5, owner 2026-12-29): the belief, the purpose, and the four pillars.
 
 const SECTION = "mx-auto w-full max-w-page px-4 lg:px-8";
 
@@ -63,9 +63,10 @@ export default async function AboutPage({ params }: Props) {
     tHome("supportMessage", b),
   );
   const values = [
-    { icon: PinIcon, tint: "bg-butter", title: t("value1Title"), body: t("value1Body") },
+    { icon: ShieldIcon, tint: "bg-butter", title: t("value1Title"), body: t("value1Body") },
     { icon: TicketIcon, tint: "bg-peach", title: t("value2Title"), body: t("value2Body") },
-    { icon: CalendarIcon, tint: "bg-sky", title: t("value3Title"), body: t("value3Body") },
+    { icon: PinIcon, tint: "bg-sky", title: t("value3Title"), body: t("value3Body") },
+    { icon: PeopleIcon, tint: "bg-blush", title: t("value4Title"), body: t("value4Body") },
   ];
 
   return (
@@ -75,7 +76,7 @@ export default async function AboutPage({ params }: Props) {
         <PageHero
           id="about-title"
           eyebrow={t("eyebrow")}
-          imageSrc={standIn.hero}
+          imageSrc={brandPhotos.aboutHero}
           intro={t("intro", b)}
           parts={{ before: t("title.before"), accent: t("title.accent") }}
         />
@@ -96,7 +97,7 @@ export default async function AboutPage({ params }: Props) {
           <div aria-hidden="true" className="relative mx-auto h-96 w-full max-w-md">
             <span className="absolute start-0 top-0 h-80 w-56 -rotate-3 overflow-hidden rounded-card">
               <Image
-                src={standIn.categories[0]!}
+                src={brandPhotos.aboutWho[0]!}
                 alt=""
                 fill
                 sizes="224px"
@@ -105,7 +106,7 @@ export default async function AboutPage({ params }: Props) {
             </span>
             <span className="absolute end-0 bottom-0 h-80 w-56 rotate-3 overflow-hidden rounded-card ring-8 ring-bg">
               <Image
-                src={standIn.categories[2]!}
+                src={brandPhotos.aboutWho[1]!}
                 alt=""
                 fill
                 sizes="224px"
@@ -127,7 +128,7 @@ export default async function AboutPage({ params }: Props) {
               }}
             />
           </div>
-          <ul className="mt-10 grid gap-4 md:grid-cols-3 lg:gap-6">
+          <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:gap-6">
             {values.map((value) => (
               <li
                 key={value.title}
@@ -161,8 +162,8 @@ export default async function AboutPage({ params }: Props) {
 
         <CtaBand
           id="about-cta"
-          eyebrow={tHome("design.supportEyebrow")}
-          imageSrc={standIn.tours[2]!}
+          eyebrow={tHome("design.ctaEyebrow")}
+          imageSrc={brandPhotos.aboutCta}
           body={t("ctaBody")}
           parts={{ before: t("cta.before"), accent: t("cta.accent") }}
         >

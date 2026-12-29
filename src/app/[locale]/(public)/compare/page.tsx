@@ -15,7 +15,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { BROWSE_BODY } from "@/components/public/layout";
 import { PublicHeader } from "@/components/public/public-header";
 import { PageHero } from "@/components/public/story-sections";
-import { standIn } from "@/config/stand-in-media";
+import { brandPhotos } from "@/config/brand-photos";
 import { buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { brand } from "@/config/brand";
@@ -106,7 +106,7 @@ export default async function ComparePage({ params, searchParams }: Props) {
         {/* Spec 0013 round 4, AC-23: the browse page hero, then the table. */}
         <PageHero
           id="compare-title"
-          imageSrc={standIn.tours[1]!}
+          imageSrc={brandPhotos.compareHero}
           intro={t("intro")}
           parts={{ before: t("title") }}
         />

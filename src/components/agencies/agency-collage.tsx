@@ -122,7 +122,7 @@ export function AgencyCollage({
                       {lastOnPhone && (
                         <span
                           aria-hidden="true"
-                          className="absolute inset-0 flex items-center justify-center bg-ink/55 text-h3 font-semibold text-surface lg:hidden"
+                          className="absolute inset-0 flex items-center justify-center bg-ink/70 text-h3 font-semibold text-surface lg:hidden"
                         >
                           <span dir="ltr">+{hiddenOnPhone}</span>
                         </span>
