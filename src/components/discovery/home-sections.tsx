@@ -155,14 +155,14 @@ export async function DestinationTiles({
             <Eyebrow>{t("design.destinationsEyebrow")}</Eyebrow>
             <DisplayHeading
               id="home-destinations"
-              className="max-w-137.5"
+              className="lg:whitespace-nowrap"
               parts={{
                 before: t("design.destinations.before"),
                 accent: t("design.destinations.accent"),
               }}
             />
           </div>
-          <div className="flex w-full flex-col items-start md:flex-1 md:items-end">
+          <div className="flex w-full flex-col items-start md:w-auto md:shrink-0 md:items-end">
             <Link href="/destinations" className={buttonClasses("dark", "", { arrow: true })}>
               {t("design.destinationsCta")}
               <ButtonArrow />
