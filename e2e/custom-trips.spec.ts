@@ -19,9 +19,12 @@ let agency: Agency;
 
 test.beforeAll(async () => {
   agency = await freshAgencyLogin("custom");
+  // One statement for each call: the CLI prepares what it runs.
   localSql(`insert into public.agency_destinations (agency_id, destination_id)
-    select '${agency.agencyId}', d.id from public.destinations d where d.slug in ('luxor', 'aswan');
-  update public.site_settings set custom_trips = 'test', custom_trips_test_agency_id = '${agency.agencyId}' where id;`);
+    select '${agency.agencyId}', d.id from public.destinations d where d.slug in ('luxor', 'aswan');`);
+  localSql(
+    `update public.site_settings set custom_trips = 'test', custom_trips_test_agency_id = '${agency.agencyId}' where id;`,
+  );
 });
 
 test.afterAll(() => {
