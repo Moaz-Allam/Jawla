@@ -340,6 +340,18 @@ create policy promo_code_targets_insert_admin on public.promo_code_targets
 create policy promo_code_targets_delete_admin on public.promo_code_targets
   for delete to authenticated using ((select private.is_admin()));
 
+-- The price before any code: the one place the promo functions read it, so a booking priced another
+-- way (the custom trips group price) changes this function and the bookings_total_matches check only.
+create function private.booking_subtotal(p_booking public.bookings)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_booking.adults * p_booking.adult_price_piasters
+    + p_booking.children * p_booking.child_price_piasters;
+$$;
+
 -- ============================================================================ checkout functions
 -- AC-2: apply one code to a live hold that has no open payment. Replaces a code applied before.
 -- Lock order booking -> promo code (FOR SHARE, so an admin edit waits); no departure lock.
@@ -386,7 +398,7 @@ begin
     raise exception using message = 'promo_not_eligible', detail = 'This email cannot use the promo code.';
   end if;
 
-  v_subtotal := v_booking.adults * v_booking.adult_price_piasters + v_booking.children * v_booking.child_price_piasters;
+  v_subtotal := private.booking_subtotal(v_booking);
   v_discount := private.promo_discount(v_subtotal, v_promo.percent, v_promo.max_discount_piasters);
   if v_discount < 100 then
     raise exception using message = 'promo_too_small', detail = 'The discount on this booking would be under one pound.';
@@ -429,7 +441,7 @@ begin
   perform set_config('leal.promo_change', p_booking_id::text, true);
   update public.bookings b
     set promo_code_id = null, promo_code = null, promo_percent = null, discount_piasters = 0,
-      total_piasters = b.adults * b.adult_price_piasters + b.children * b.child_price_piasters,
+      total_piasters = private.booking_subtotal(b),
       promo_customer_key = null
     where b.id = p_booking_id;
   perform set_config('leal.promo_change', '', true);
@@ -739,7 +751,7 @@ begin
     -- discount the code gives now (review 2026-12-30), so the tourist applies it again.
     if v_promo.code is distinct from v_booking.promo_code
       or private.promo_discount(
-        v_booking.adults * v_booking.adult_price_piasters + v_booking.children * v_booking.child_price_piasters,
+        private.booking_subtotal(v_booking),
         v_promo.percent, v_promo.max_discount_piasters) is distinct from v_booking.discount_piasters then
       raise exception using message = 'promo_changed', detail = 'The promo code changed since it was applied.';
     end if;
@@ -915,6 +927,7 @@ $$;
 -- Supabase grants new functions to PUBLIC, anon, and authenticated by default: revoke everything,
 -- then grant exactly what the spec lists (pgTAP 005 keeps the api list).
 revoke all on function
+  private.booking_subtotal(public.bookings),
   private.promo_normal_code(text),
   private.promo_customer_key(text),
   private.promo_discount(integer, integer, integer),

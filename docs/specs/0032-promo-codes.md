@@ -95,6 +95,9 @@ Leal pays the discount: the agency's settlement is the full price.
   total change only on a CHECKOUT_HOLD inside the three functions that set `leal.promo_change` to the
   booking's id; a hold starts with no code. `guard_settlements` takes gross = total + discount.
 - **Lock order**: booking → payment → promo code → departure.
+- **One subtotal**: every promo function reads the price before a code from
+  `private.booking_subtotal(booking)`. A booking priced another way (custom trips' group price) changes
+  that function and `bookings_total_matches`, and the discount, cap and payout rules follow.
 - **Never stored**: uses are counted from bookings (`api.admin_promo_code_usage`, admins only), like
   seats. It also says whether any booking carries a code and whether one paid, which the admin form
   uses to lock fields.
