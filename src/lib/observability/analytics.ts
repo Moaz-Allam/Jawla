@@ -31,6 +31,10 @@ export type AnalyticsEvent =
   // Spec 0032: a promo code applied (its percent) or refused (the reason); never the code or email.
   | "promo_applied"
   | "promo_refused"
+  // Spec 0033: custom trips, with counts only; never what was asked, a price, or an id.
+  | "custom_request_sent"
+  | "custom_offer_opened"
+  | "custom_offer_booked"
   // Spec 0012 AC-15: tourist accounts, with no email, user id, or booking reference.
   | "tourist_code_requested"
   | "tourist_signed_in"

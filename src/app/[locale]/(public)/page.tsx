@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CompareBar } from "@/components/compare/compare-bar";
+import { CustomTripsEntry } from "@/components/custom-trips/entry";
 import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -102,6 +103,10 @@ export default async function HomePage({ params }: Props) {
         {/* Spec 0019 AC-3 (owner 2026-12-10): destinations right after the hero. */}
         <DestinationTiles locale={locale} destinations={destinations} />
         <FeaturedTrips locale={locale} trips={featured} nextByTrip={next} />
+        <CustomTripsEntry
+          locale={locale}
+          className="flex w-full justify-center px-5 pb-20 md:px-7.5 md:pb-30"
+        />
         <AgencySpotlightSection locale={locale} agencies={spotlightAgencies} />
         <SupportBand
           locale={locale}

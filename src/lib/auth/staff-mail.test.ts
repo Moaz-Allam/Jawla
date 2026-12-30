@@ -65,8 +65,10 @@ beforeEach(() => {
 describe("sendStaffEmail", () => {
   it("keeps 30 of Resend's 100 a day for booking emails", () => {
     const { notices, adminNotices, resetLinks } = platform.staffEmails;
+    const { agenciesPerDay, travelersPerDay } = platform.customTrips.emails;
+    const staff = notices.perDay + adminNotices.perDay + resetLinks.perDay;
     expect(
-      platform.touristSignIn.cap.day + notices.perDay + adminNotices.perDay + resetLinks.perDay,
+      platform.touristSignIn.cap.day + staff + agenciesPerDay + travelersPerDay,
     ).toBeLessThanOrEqual(70);
   });
 

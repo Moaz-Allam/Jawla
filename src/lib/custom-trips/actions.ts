@@ -11,9 +11,11 @@ import type { AppLocale } from "@/i18n/routing";
 import { type DbError, dbError } from "@/lib/db/errors";
 import { removeCustomOfferFiles } from "@/lib/media/server";
 import { logger } from "@/lib/observability/logger";
+import { captureServerEvent } from "@/lib/observability/server-analytics";
 import { localePath } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { getTouristSession } from "@/lib/tourists/queries";
+import { emailRequest } from "./emails";
 import { customRequestSchema } from "./schemas";
 
 // The customer's side of a custom trip request (spec 0033 AC-1 to AC-5). Always the tourist's OWN
@@ -111,10 +113,31 @@ export async function sendCustomRequest(
     }
     return refused;
   }
+  const sent = data?.[0];
   logger.info("custom_request.sent", {
-    requestId: data?.[0]?.request_id,
-    agencies: data?.[0]?.agency_count,
+    requestId: sent?.request_id,
+    agencies: sent?.agency_count,
   });
+  if (sent) {
+    after(() => emailRequest(sent.request_id));
+    after(() =>
+      // Nobody's id: the event stands alone and counts only.
+      captureServerEvent(
+        "custom_request_sent",
+        { analyticsId: null, bookingId: crypto.randomUUID() },
+        {
+          agencies: sent.agency_count,
+          adults: request.adults,
+          children: request.childAges.length,
+          nights: request.nights,
+          places: request.destinationIds.length,
+          activities: request.activities.length,
+          own_activities: request.ownActivities.length,
+          locale: request.locale,
+        },
+      ),
+    );
+  }
   redirect(localePath(request.locale, "/custom-trips"));
 }
 

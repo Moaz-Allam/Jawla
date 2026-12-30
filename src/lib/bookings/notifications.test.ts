@@ -68,6 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.reset();
   opsRecipient.mockReturnValue("ops@leal.local");
+  sendEmail.mockResolvedValue({ status: "sent" });
 });
 
 describe("sendBookingEmails", () => {
@@ -293,5 +294,62 @@ describe("sendCancellationRequestNotice (spec 0019, owner 2026-12-10)", () => {
     db.queue("bookings", booking);
     sendEmail.mockRejectedValueOnce(new Error("resend down"));
     await expect(sendCancellationRequestNotice(BOOKING_ID, REQUEST_ID)).resolves.toBeUndefined();
+  });
+});
+
+describe("the agency of a booked custom trip (spec 0033 AC-22)", () => {
+  const REQUEST = "e0000000-0000-4000-8000-000000000001";
+  const custom = (overrides: Record<string, unknown> = {}) =>
+    row({
+      agency_id: "a0000000-0000-4000-8000-000000000001",
+      agency_email_sent_at: null,
+      confirmation_email_sent_at: "2026-10-12T00:00:00Z",
+      ops_email_sent_at: "2026-10-12T00:00:00Z",
+      discount_piasters: 60_000,
+      total_piasters: 540_000,
+      trip: {
+        ...(row().trip as Record<string, unknown>),
+        title_ar: "رحلة المنطاد",
+        status: "private",
+        custom_request_id: REQUEST,
+      },
+      ...overrides,
+    });
+  const answer = (data: string | null) =>
+    db.answerRpc("custom_agency_email", { data, error: null });
+
+  it("gets the reference, the full price, and a link, but never who is coming", async () => {
+    db.queue("bookings", custom());
+    answer("nile@example.com");
+    expect(await sendBookingEmails(BOOKING_ID)).toBe(1);
+    const input = sendEmail.mock.calls[0]![0] as {
+      to: string;
+      idempotencyKey: string;
+      email: { html: string; text: string };
+    };
+    expect(input).toMatchObject({
+      to: "nile@example.com",
+      idempotencyKey: `${BOOKING_ID}:agency`,
+    });
+    expect(input.email.text).toContain(`/portal/custom-trips/${REQUEST}`);
+    expect(input.email.text).toContain("رحلة المنطاد");
+    // Leal pays the promo discount, so the agency reads its own price.
+    expect(input.email.text).toMatch(/EGP\s6,000/);
+    expect(input.email.html + input.email.text).not.toContain("mona@example.com");
+  });
+
+  it("goes out once, only for a confirmed custom trip, and waits for an address", async () => {
+    answer("nile@example.com");
+    db.queue(
+      "bookings",
+      custom({ agency_email_sent_at: "2026-10-12T00:00:00Z" }),
+      custom({ status: "EXPIRED" }),
+      custom({ trip: row().trip }),
+    );
+    for (let i = 0; i < 3; i++) expect(await sendBookingEmails(BOOKING_ID)).toBe(0);
+    answer(null);
+    db.queue("bookings", custom());
+    expect(await sendBookingEmails(BOOKING_ID)).toBe(0);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

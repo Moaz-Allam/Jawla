@@ -55,6 +55,8 @@ vi.mock("@/lib/media/server", () => ({
 vi.mock("@/lib/trips/standard/load", () => ({
   loadTripOptions: async () => ({ options: optionsFixture as TripOptions }),
 }));
+const emailOffers = vi.fn(async (id: string) => (void id, 1));
+vi.mock("./emails", () => ({ emailOffers }));
 vi.mock("./queries", () => ({ loadAgencyRequest: async () => found }));
 
 const {
@@ -123,6 +125,7 @@ describe("sending", () => {
       p_page: { en: { people: "For your group: 4 travelers" }, ar: {} },
       p_fields: { price_per_person_piasters: 500_000 },
     });
+    expect(emailOffers.mock.calls).toEqual([[REQUEST]]);
   });
 
   it("puts what the traveler fixed over an older draft", async () => {
@@ -141,6 +144,7 @@ describe("sending", () => {
     found = null;
     expect(await send()).toEqual({ ok: false, code: "request_closed" });
     expect(adminRpc).not.toHaveBeenCalled();
+    expect(emailOffers).not.toHaveBeenCalled();
   });
 
   it("says what the database refused, in words for an offer", async () => {
@@ -191,6 +195,15 @@ describe("photos", () => {
     });
     await removeOfferPhoto({ requestId: REQUEST, photoId: `${PHOTO}3` });
     expect(removeCustomOfferFiles).toHaveBeenCalledOnce();
+    // A draft is nobody's business yet (AC-23).
+    expect(emailOffers).not.toHaveBeenCalled();
+  });
+
+  it("tell the traveler when they change a sent offer", async () => {
+    found = { request, offer: offer({ sent: true, live: whole, version: 1 }) };
+    await moveOfferPhoto({ requestId: REQUEST, photoId: `${PHOTO}3`, direction: "up" });
+    await removeOfferPhoto({ requestId: REQUEST, photoId: `${PHOTO}3` });
+    expect(emailOffers.mock.calls).toEqual([[REQUEST], [REQUEST]]);
   });
 });
 

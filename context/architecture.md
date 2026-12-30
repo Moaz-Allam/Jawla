@@ -325,9 +325,9 @@ commission rate at time of booking.
 - **Sending a code** (`requestTouristCode`, `src/lib/tourists/actions.ts`): Turnstile (action
   `tourist_sign_in`), the email's shape, then `api.consume_rate_limit` with `tsign:ip:<client hash>`
   (5 per 10 minutes) and `tsign:email:<HMAC of the email>` (3 per 10 minutes), then a global cap for
-  everyone together (AC-9b, owner 2026-12-06): `tsign:global:hour` (20), then `tsign:global:day` (50,
-  a Sentry warning from the 25th), sized so booking emails keep at least half of Resend's free 100 a
-  day; over either, `busy` for every email and a Sentry error. Past those, the same answer at exactly `platform.touristSignIn.answerMs` (1.5 s) for every email; the work runs in
+  everyone together (AC-9b, owner 2026-12-06): `tsign:global:hour` (20), then `tsign:global:day` (30
+  since spec 0033, 50 before; a Sentry warning from the 15th), sized with the staff and custom trips caps so
+  booking emails keep 30 of Resend's free 100 a day; over either, `busy` for every email and a Sentry error. Past those, the same answer at exactly `platform.touristSignIn.answerMs` (1.5 s) for every email; the work runs in
   `after()` (`src/lib/tourists/send-code.ts`, secret key): a staff email gets nothing; otherwise the
   user is created unconfirmed with the mark (an existing one is fine only when `is_tourist_email`;
   a plain user `generateLink` made because the purge raced the request is deleted again),
@@ -652,7 +652,7 @@ commission rate at time of booking.
 - **Explore destinations** (`ExploreDestinations`, `ExploreDestinationsLink`): My bookings and
   Settings, when no row is labelled `confirmed` (confirmed and ahead).
 
-## Custom trips (spec 0033, slices A to C)
+## Custom trips (spec 0033)
 
 - **Switch:** `site_settings.custom_trips` is `off` (start), `test`, or `on`, set on `/admin/home`. Off: every page
   is a 404 and every function refuses. Test: only the chosen agency receives requests. The portal shows its menu
@@ -712,7 +712,23 @@ commission rate at time of booking.
   address lock first; confirming takes booking, payment, date, request.
 - **Booked trips stay** for the traveler (`/bookings/<ref>?trip=1`), the agency (`/portal/custom-trips`, also while the
   switch is off), and the admin (`/admin/bookings/<ref>?trip=1`). A public review only says "Custom trip".
-- **Later slice:** emails, the admin's list and removal, entry points, and privacy text (D). Keep the switch off for real customers until D brings the privacy text.
+- **Emails (slice D, migration `custom_trip_emails`):** `src/lib/custom-trips/emails.ts` asks the database who is next
+  (`api.custom_agency_email_next`, `api.custom_offers_email_next`), sends, and marks only what was accepted. An agency
+  hears of a request at once, both languages in one email, while the day's cap (14 for all agencies together) has room;
+  the rest comes in one summary per agency from 08:00 Egypt time. A traveler hears of new and changed offers at most
+  every 3 hours for a request, 6 a day for everyone, of which changes alone may use half. A sent change is known by `custom_offers.emailed_version`. A booked
+  one emails its agency with the booking's other emails (`bookings.agency_email_sent_at`, retried by the hourly
+  recheck). A provider that fails ends the run; an address it refuses is skipped for a day (`email_refused_at`), so one bad
+  address never holds back the others, and what was not sent gives its place in the cap back. Agency emails never name the traveler and only count their own ideas; the address is the agency's private
+  contact email, else its login. The caps count only while Resend sends.
+- **Daily email budget** (Resend free, 100): 30 sign in codes, 20 staff security, 20 custom trips, 30 left for bookings.
+  `staff-mail.test.ts` fails when the caps add up to more.
+- **Admin (slice D):** `/admin/custom-trips` lists every request, `/admin/custom-trips/<id>` shows what was asked, the
+  agencies, and each sent offer as its traveler reads it (never a draft). Removing a request or an offer needs a reason,
+  kept in the audit log only; an open checkout is settled with the provider first, and a paid one is never removed.
+- **Ways in:** home, the end of the trips list (also under an empty search), and the account menu, only while the switch
+  is `on` (`customTripsOpen()`, no cookie, so cached pages stay cached; the switch revalidates them).
+- **Events:** `custom_request_sent`, `custom_offer_opened`, `custom_offer_booked`: counts, never words, prices, or ids of a request.
 
 ## Support links and analytics (position 12, spec 0010)
 

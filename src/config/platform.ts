@@ -63,7 +63,7 @@ export const platform = {
   /**
    * Tourist sign in (spec 0012 AC-3, AC-9): code requests per network address and per email in a
    * window, and the fixed time the generic answer takes, so it never depends on the email.
-   * `cap` (AC-9b, owner 2026-12-06): sign in emails for everyone together, per clock hour and per UTC
+   * `cap` (AC-9b, owner 2026-12-06; 30 a day since 2026-12-30, spec 0033): sign in emails for everyone together, per clock hour and per UTC
    * day, with a team warning from `warnAt` in a day. Sized for Resend's free plan (100 emails a day
    * for all of Leal's mail, booking emails included); raise all three with a paid plan. The hourly
    * cap leaves the team about an hour between the warning and the daily cap.
@@ -72,7 +72,7 @@ export const platform = {
    */
   touristSignIn: {
     request: { ip: 5, email: 3, windowMinutes: 10 },
-    cap: { hour: 20, day: 50, warnAt: 25 },
+    cap: { hour: 20, day: 30, warnAt: 15 },
     answerMs: 1500,
     bookingLinkHours: 1,
   },
@@ -106,8 +106,8 @@ export const platform = {
   },
   /**
    * Caps on staff emails sent through Resend (spec 0023 AC-12). Resend's free plan sends 100 a day:
-   * the tourist sign in cap (`touristSignIn.cap.day`) plus these three must stay at or under 70, so
-   * 30 are always left for booking emails (unit tested). Notices (sign in paused, new device, security
+   * the tourist sign in cap (`touristSignIn.cap.day`), these three, and `customTrips.emails` must stay at or
+   * under 70 together, so 30 are always left for booking emails (unit tested). Notices (sign in paused, new device, security
    * change) and reset links count separately, so notices can never use up the reset links. Admins'
    * notices have their own budget, so strangers and agency logins can never drop an admin's new
    * device warning (security review, 2026-12-13); one admin gets at most 3 a day too, so 6 a day
@@ -256,5 +256,10 @@ export const platform = {
     portalPageSize: 25,
     /** An offer's photos: how many, and the least width in pixels (landscape only). */
     offerPhotos: { min: 3, max: 8, minWidth: 1280 },
+    /**
+     * Emails a UTC day through Resend (spec 0033 "Email budget"): new requests and summaries to agencies,
+     * new offers to travelers. What does not fit waits for the next morning or the next hour with room.
+     */
+    emails: { agenciesPerDay: 14, travelersPerDay: 6 },
   },
 } as const;

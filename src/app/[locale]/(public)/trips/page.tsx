@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CompareBar } from "@/components/compare/compare-bar";
+import { CustomTripsEntry } from "@/components/custom-trips/entry";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { hasLocale } from "next-intl";
@@ -105,6 +106,10 @@ export default async function TripsPage({ params, searchParams }: Props) {
           filterDropped={price.dropped}
           emptyScope={trips.length === 0}
           emptyScopeMessage={{ title: t("noTrips"), hint: t("noTripsHint") }}
+        />
+        <CustomTripsEntry
+          locale={locale}
+          className="flex w-full justify-center px-5 pb-10 md:px-7.5"
         />
         <div className="flex w-full justify-center px-5 pb-20 md:px-7.5 xl:pb-45">
           <SupportBand locale={locale} tone="blush" />

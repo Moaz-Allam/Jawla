@@ -46,18 +46,19 @@ const { cronAuthorized, cronSecret, paymentLookupDue, runRecheck } = await impor
 const NOW = new Date("2026-10-11T12:00:00Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
 
-/** The run reads, in order: pending payments, failed payments, accepted refunds, unrequested refunds, two booking lists. */
+/** The run reads, in order: pending payments, failed payments, accepted refunds, unrequested refunds, the booking lists: confirmed, custom trips whose agency was not told, refunded. */
 function queueRun(rows: {
   pending?: unknown[];
   failed?: unknown[];
   accepted?: unknown[];
   unrequested?: unknown[];
   confirmed?: unknown[];
+  agencies?: unknown[];
   refunded?: unknown[];
 }) {
   db.queue("payments", rows.pending ?? [], rows.failed ?? []);
   db.queue("refunds", rows.accepted ?? [], rows.unrequested ?? []);
-  db.queue("bookings", rows.confirmed ?? [], rows.refunded ?? []);
+  db.queue("bookings", rows.confirmed ?? [], rows.refunded ?? [], [], rows.agencies ?? []);
 }
 
 beforeEach(() => {
@@ -284,6 +285,12 @@ describe("runRecheck (AC-30)", () => {
     expect(summary.emails_sent).toBe(2);
     expect(sendRecheckSummary).not.toHaveBeenCalled();
   });
+});
+
+it("tries again to tell an agency that its custom trip was booked (spec 0033 AC-22)", async () => {
+  queueRun({ agencies: [{ id: "b3", trip: { status: "private" } }] });
+  await runRecheck(NOW);
+  expect(sendBookingEmails.mock.calls).toEqual([["b3"]]);
 });
 
 describe("paymentLookupDue (spec 0015: no polling)", () => {

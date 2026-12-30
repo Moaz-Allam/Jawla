@@ -27,6 +27,7 @@ import { deriveFields } from "@/lib/trips/standard/derive";
 import { loadTripOptions } from "@/lib/trips/standard/load";
 import { isComplete, offered, withoutUnasked } from "@/lib/trips/standard/questions";
 import { tripWords } from "@/lib/trips/standard/words";
+import { emailOffers } from "./emails";
 import { offerAnswers, offerRules } from "./offer-rules";
 import { loadAgencyRequest } from "./queries";
 
@@ -56,6 +57,11 @@ function refusal(error: DbError, operation: string): Refusal {
 
 function revalidatePortal() {
   revalidatePath("/portal", "layout");
+}
+
+/** AC-23: a photo change on a sent offer is a change like any other; a draft is nobody's business yet. */
+function tellTraveler(offer: { sent: boolean }, id: string) {
+  if (offer.sent) after(() => emailOffers(id));
 }
 
 const saveSchema = z.strictObject({
@@ -130,6 +136,7 @@ export async function sendOffer(input: unknown): Promise<ActionResult | Refusal>
       : refused;
   }
   logger.info("custom_offer.sent", { offerId: offer.id, version: data });
+  after(() => emailOffers(parsed.data.requestId));
   revalidatePortal();
   return ok(undefined);
 }
@@ -227,6 +234,7 @@ export async function addOfferPhoto(
     await removeMediaFiles(guard.supabase, [path], { offerId: offer.id });
     return refusal(error, "addOfferPhoto");
   }
+  tellTraveler(offer, parsed.data.requestId);
   revalidatePortal();
   return ok({ id: offer.id });
 }
@@ -245,6 +253,7 @@ export async function removeOfferPhoto(input: unknown): Promise<ActionResult | R
     p_photo_id: parsed.data.photoId,
   });
   if (error) return refusal(error, "removeOfferPhoto");
+  tellTraveler(found.offer, parsed.data.requestId);
   after(removeCustomOfferFiles);
   revalidatePortal();
   return ok(undefined);
@@ -266,6 +275,7 @@ export async function moveOfferPhoto(input: unknown): Promise<ActionResult | Ref
     p_photo_ids: moveInOrder(order, parsed.data.photoId, parsed.data.direction),
   });
   if (error) return refusal(error, "moveOfferPhoto");
+  tellTraveler(found.offer, parsed.data.requestId);
   revalidatePortal();
   return ok(undefined);
 }

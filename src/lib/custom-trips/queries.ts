@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import type { AppLocale } from "@/i18n/routing";
+import { logger } from "@/lib/observability/logger";
 import type { Database } from "@/lib/supabase/database.types";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
@@ -27,6 +28,18 @@ export const customTripsMode = cache(async (): Promise<CustomTripsMode> => {
     throw new Error(`Reading the custom trips switch failed (${error.code ?? "unknown"}).`);
   return CUSTOM_TRIPS_MODES.find((mode) => mode === data?.custom_trips) ?? "off";
 });
+
+/** AC-25: whether customer pages show the ways in. A failed read hides them and never breaks a page. */
+export async function customTripsOpen(): Promise<boolean> {
+  try {
+    return (await customTripsMode()) === "on";
+  } catch (error) {
+    logger.warn("custom_trips.switch_read_failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return false;
+  }
+}
 
 export type Named = { id: string; name: string; lang: AppLocale };
 
@@ -80,8 +93,12 @@ export type CustomRequest = {
   closesAt: string;
 };
 
-function requestOf(
-  row: Row<"my_custom_request"> | Row<"agency_custom_requests"> | Row<"agency_custom_request">,
+export function requestOf(
+  row:
+    | Row<"my_custom_request">
+    | Row<"agency_custom_requests">
+    | Row<"agency_custom_request">
+    | Row<"admin_custom_request">,
   locale: AppLocale,
 ): CustomRequest {
   // The generated types say every column of a function's table is set; stay and budget may be null.
