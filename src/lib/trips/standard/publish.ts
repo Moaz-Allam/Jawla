@@ -112,6 +112,7 @@ async function planDates(supabase: Client, tripId: string, answers: TripForm["an
     group.days.push(date.day);
     groups.set(key, group);
   }
+  const kept = new Set<string>();
   for (const group of groups.values()) {
     // One call per date, so one that cannot be sold any more leaves the others on sale.
     for (const day of group.days) {
@@ -124,6 +125,8 @@ async function planDates(supabase: Client, tripId: string, answers: TripForm["an
         ...(group.child === null ? {} : { p_child_price: group.child }),
       });
       if (error) {
+        // Kept on the draft, so the agency still sees it and can add it from the dates panel.
+        kept.add(day);
         logger.warn("trip_form.planned_date_skipped", { trip_id: tripId, code: error.message });
       }
     }
@@ -135,11 +138,16 @@ async function planDates(supabase: Client, tripId: string, answers: TripForm["an
     .maybeSingle();
   if (error) throw new Error(`Reading the draft failed (${error.code ?? "unknown"}).`);
   if (!draft || typeof draft.answers !== "object" || draft.answers === null) return;
-  const { dates: _planned, ...rest } = draft.answers as Record<string, unknown>;
-  if (_planned === undefined) return;
+  const { dates: planned, ...rest } = draft.answers as Record<string, unknown>;
+  if (planned === undefined) return;
+  const left = Array.isArray(planned)
+    ? planned.filter((date) => kept.has((date as { day?: string } | null)?.day ?? ""))
+    : [];
   const { error: failed } = await supabase
     .from("trip_drafts")
-    .update({ answers: rest as { [key: string]: Json } })
+    .update({
+      answers: (left.length > 0 ? { ...rest, dates: left } : rest) as { [key: string]: Json },
+    })
     .eq("trip_id", tripId)
     .eq("updated_at", draft.updated_at);
   if (failed) throw new Error(`Clearing planned dates failed (${failed.code ?? "unknown"}).`);

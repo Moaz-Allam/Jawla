@@ -558,6 +558,49 @@ describe("payBooking (AC-21)", () => {
     ]);
   });
 
+  it("adds the add-ons as one line, so the lines add up to the total (spec 0034)", async () => {
+    withCookie();
+    bookingRow = {
+      ...booking(),
+      total_piasters: 240000 + 105000,
+      add_ons: [
+        {
+          key: "1:snorkel",
+          label: "Snorkeling",
+          label_ar: "الغطس",
+          egp_piasters: 35000,
+          foreign_piasters: 70000,
+        },
+      ],
+      add_ons_piasters: 105000,
+      add_ons_egyptians: 1,
+      add_ons_others: 1,
+    };
+    startAnswers();
+    rpcAnswers.checkout_start_payment = {
+      data: [
+        {
+          payment_id: PAYMENT_ID,
+          amount_piasters: 345000,
+          currency: "EGP",
+          hold_expires_at: "2026-10-10T10:10:00Z",
+        },
+      ],
+    };
+    await payBooking(details);
+    const [checkout] = provider.createCheckout.mock.calls[0] as unknown as [
+      Record<string, unknown> & { lineItems: { unitAmountPiasters: number; quantity: number }[] },
+    ];
+    expect(
+      checkout.lineItems.reduce((sum, item) => sum + item.unitAmountPiasters * item.quantity, 0),
+    ).toBe(345000);
+    expect(checkout.lineItems.at(-1)).toEqual({
+      name: "Trip, Oct 20, 2026 (add-ons for 2 travelers)",
+      unitAmountPiasters: 105000,
+      quantity: 1,
+    });
+  });
+
   it("charges a custom trip's one price for the group as one line, on the account's email (spec 0033)", async () => {
     withCookie();
     bookingRow = {

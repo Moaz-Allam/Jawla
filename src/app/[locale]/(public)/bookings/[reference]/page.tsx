@@ -394,10 +394,8 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
             )}
             {booking.hotelPickup && (
               <div className="flex items-start justify-between gap-4">
-                <dt className="text-ink-muted">{t("hotelPickup")}</dt>
-                <dd className="text-end text-ink" dir="auto">
-                  {booking.hotelPickup}
-                </dd>
+                <dt className="text-ink-muted">{t("joins")}</dt>
+                <dd className="text-end text-ink">{t("hotelPickup")}</dd>
               </div>
             )}
             {booking.promo && (

@@ -3,7 +3,7 @@
 -- that show only once an admin approved them. Rules 2 (the database prices), 5 and 7 (audit).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(51);
 
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
@@ -328,6 +328,22 @@ select ok(
     jsonb_set(pg_temp.answers('both'), '{stops,0,typed,0,text}', '"Fishing trip"')),
   'once approved, the page may carry them'
 );
+select ok(
+  not private.typed_unchecked('c0000000-0000-4000-8000-000000002071',
+    jsonb_set(pg_temp.answers('both'), '{stops,0,typed,0,text}', '"Fishing Trip"')),
+  'the same words in other capitals are the same words'
+);
+select pg_temp.as_admin();
+set local role authenticated;
+select throws_ok(
+  $$ update public.trip_typed_activities set status = 'declined' where text_key = 'fishing trip' $$,
+  'P0001', 'typed_activity_decided', 'a decision is final'
+);
+select throws_ok(
+  $$ select decided_by from public.trip_typed_activities $$,
+  '42501', null, 'nobody reads who decided through the API'
+);
+reset role;
 
 -- ---------------------------------------------------------------- what the agency runs
 select pg_temp.as_agency('00000000-0000-4000-8000-0000000207b1');

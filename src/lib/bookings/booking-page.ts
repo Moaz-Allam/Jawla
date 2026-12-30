@@ -30,9 +30,10 @@ export type BookingPageData = {
   totalPiasters: number;
   /** Spec 0032: the promo code on the booking and the EGP it took off. */
   promo: { code: string; discountPiasters: number } | null;
-  /** Spec 0034: the add-ons bought (words in both languages) and a hotel pickup the booking chose. */
+  /** Spec 0034: the add-ons bought (words in both languages), and whether it is a hotel pickup. The
+   * hotel's name is not read: the view link may be shared, and where someone sleeps is personal. */
   addOns: { label: string; labelAr: string }[];
-  hotelPickup: string | null;
+  hotelPickup: boolean;
   departsAt: string;
   mandatoryFees: MandatoryFee[];
   freeCancellationHours: number;
@@ -72,7 +73,7 @@ export const CANCELLATION_REQUEST_STATUSES = ["PENDING", "APPROVED", "DECLINED",
 export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[number];
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
-  total_piasters, promo_code, discount_piasters, add_ons, joins_by, hotel_name, departs_at,
+  total_piasters, promo_code, discount_piasters, add_ons, joins_by, departs_at,
   mandatory_fees, free_cancellation_hours,
   cancelled_by, trip:trips(title, slug, status, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name),
@@ -159,7 +160,7 @@ function toBookingPageData(data: BookingRow): BookingPageData {
       ? { code: data.promo_code, discountPiasters: data.discount_piasters }
       : null,
     addOns: boughtAddOns(data.add_ons).map(({ label, labelAr }) => ({ label, labelAr })),
-    hotelPickup: data.joins_by === "hotel" ? data.hotel_name : null,
+    hotelPickup: data.joins_by === "hotel",
     departsAt: data.departs_at,
     mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,

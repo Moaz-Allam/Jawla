@@ -260,14 +260,27 @@ function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
       },
     ];
   }
+  // Spec 0034: the add-ons, for every traveler, as one line beside the seats, so the lines add up to the
+  // database's total (the seats plus the add-ons).
+  const people = booking.adults + booking.children;
+  const addOnsLine: CheckoutLineItem[] =
+    booking.addOnsPiasters > 0
+      ? [
+          {
+            name: t("lineAddOns", { trip: booking.trip.title, date, count: people }),
+            unitAmountPiasters: booking.addOnsPiasters,
+            quantity: 1,
+          },
+        ]
+      : [];
   if (booking.groupPricePiasters !== null) {
-    const people = booking.adults + booking.children;
     return [
       {
         name: t("lineGroup", { trip: booking.trip.title, date, count: people }),
         unitAmountPiasters: booking.groupPricePiasters,
         quantity: 1,
       },
+      ...addOnsLine,
     ];
   }
   // The database keeps a price per person on every booking without a group price.
@@ -288,7 +301,7 @@ function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
       quantity: booking.children,
     });
   }
-  return items;
+  return [...items, ...addOnsLine];
 }
 
 /**

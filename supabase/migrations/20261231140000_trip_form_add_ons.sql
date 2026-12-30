@@ -69,7 +69,10 @@ create index trip_typed_activities_pending_idx on public.trip_typed_activities (
 
 alter table public.trip_typed_activities enable row level security;
 revoke all on public.trip_typed_activities from anon, authenticated, service_role;
-grant select, insert (trip_id, text) on public.trip_typed_activities to authenticated;
+-- Agencies and admins read the decision, not who made it (security review 2026-12-30).
+grant select (id, trip_id, agency_id, text, text_key, status, created_at, decided_at)
+  on public.trip_typed_activities to authenticated;
+grant insert (trip_id, text) on public.trip_typed_activities to authenticated;
 grant update (status) on public.trip_typed_activities to authenticated;
 -- The publishing path reads the approvals with the secret key (src/lib/trips/standard/publish.ts).
 grant select on public.trip_typed_activities to service_role;
@@ -126,6 +129,11 @@ begin
     is distinct from (to_jsonb(old) - array['status', 'decided_at', 'decided_by', 'text_key']) then
     raise exception using message = 'immutable_column', detail = 'Only the decision on a typed activity changes.';
   end if;
+  -- A decision is final: words already on a live page are never taken back behind its back (an admin
+  -- hides the trip instead), and declined words are not approved later without the agency asking again.
+  if new.status is distinct from old.status and old.status <> 'pending' then
+    raise exception using message = 'typed_activity_decided', detail = 'This typed activity was already decided.';
+  end if;
   if new.status is distinct from old.status then
     new.decided_at := case when new.status = 'pending' then null else now() end;
     new.decided_by := case when new.status = 'pending' then null else auth.uid() end;
@@ -169,7 +177,8 @@ as $$
     where x.text is null or char_length(x.text) not between 2 and 60 or private.contact_in_text(x.text)
       or not exists (
         select 1 from public.trip_typed_activities t
-        where t.trip_id = p_trip_id and t.text = x.text and t.status = 'approved'
+        -- By key, as the app checks it (`typedKey`): the same words in other capitals are the same words.
+        where t.trip_id = p_trip_id and t.text_key = lower(x.text) and t.status = 'approved'
       )
   )
 $$;
@@ -806,10 +815,11 @@ create trigger bookings_erase_hotel
   before update of details_erased_at on public.bookings
   for each row execute function private.erase_booking_hotel();
 
--- Add-ons chosen or changed on a hold (rule 7); actor `system`, the tourist's path. No personal data.
+-- Add-ons chosen or changed on a hold (rule 7); actor `system`, the tourist's path. No personal data:
+-- the counts by nationality stay out, since for one traveler they would say whether that person is Egyptian.
 create trigger bookings_audit_add_ons
   after update of add_ons, add_ons_piasters on public.bookings
-  for each row execute function private.audit_row_change('booking_add_ons', 'add_ons,add_ons_piasters,add_ons_egyptians,add_ons_others');
+  for each row execute function private.audit_row_change('booking_add_ons', 'add_ons,add_ons_piasters');
 
 -- ============================================================================ the agency's bookings
 -- As in custom_trip_bookings, and each booking says what the agency runs for it (spec 0034).

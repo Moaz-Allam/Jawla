@@ -1375,7 +1375,8 @@
       "offer_in_checkout": "A traveler is paying for this offer right now, so it can't change. Try again in a few minutes.",
       "typed_activity_unchecked": "{brand} has not checked every activity you typed yet. The trip goes live once it has.",
       "typed_activity_declined": "{brand} did not accept the words of an activity you typed. Change it or remove it, then send the trip again.",
-      "too_many_typed_requests": "{brand} is still checking 50 of your typed activities. Try again later."
+      "too_many_typed_requests": "{brand} is still checking 50 of your typed activities. Try again later.",
+      "typed_activity_decided": "This activity was already decided. Refresh to see the latest."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -3036,7 +3037,8 @@
       "continue": "Continue to payment",
       "holdEnded": "Your seats are no longer held. If you finish paying while seats are still free, your booking is confirmed. If they are gone, you get a full refund automatically.",
       "linePromo": "{trip}, {date} ({count, plural, one {# traveler} other {# travelers}}, promo {code})",
-      "payPlain": "Pay"
+      "payPlain": "Pay",
+      "lineAddOns": "{trip}, {date} (add-ons for {count, plural, one {# traveler} other {# travelers}})"
     },
     "return": {
       "metaTitle": "Confirming your payment",
@@ -3285,7 +3287,8 @@
     },
     "promo": "Promo code {code}",
     "addOns": "Add-ons",
-    "hotelPickup": "Hotel pickup"
+    "hotelPickup": "Hotel pickup",
+    "joins": "How you join"
   },
   "compare": {
     "metaTitle": "Compare trips",

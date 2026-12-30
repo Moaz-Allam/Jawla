@@ -56,6 +56,7 @@ const GUARD_CODES = new Set([
   "add_on_unknown",
   "too_many_add_ons",
   "nationality_required",
+  "typed_activity_decided",
   "add_ons_changed",
   "pickup_choice_required",
   "invalid_hotel_name",
