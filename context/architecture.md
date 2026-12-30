@@ -643,7 +643,7 @@ commission rate at time of booking.
 - **Explore destinations** (`ExploreDestinations`, `ExploreDestinationsLink`): My bookings and
   Settings, when no row is labelled `confirmed` (confirmed and ahead).
 
-## Custom trips (spec 0032, slice A)
+## Custom trips (spec 0033, slice A)
 
 - **Switch:** `site_settings.custom_trips` is `off` (start), `test`, or `on`, set on `/admin/home`. Off: every page
   is a 404 and every function refuses. Test: only the chosen agency receives requests. The portal shows its menu
@@ -656,8 +656,13 @@ commission rate at time of booking.
 - **App:** `src/lib/custom-trips/` (schemas, groups, queries, `actions.ts` for tourists, `agency-actions.ts`,
   `admin-actions.ts`, `page.ts` for who may open a page). Limits are in `platform.customTrips`, and
   `schemas.test.ts` fails when they differ from the migration.
-- **Later slices:** offers (B), booking and the hourly job (C), emails, entry points, and privacy text (D).
-  Until C nothing marks an expired request closed; reads leave it out by its closing time.
+- **End of a request:** pg_cron `custom-trips-tick` (hourly at minute 50, SQL only) closes requests past their time and
+  deletes unbooked ones 10 days after closing. A deleted login takes its unbooked requests with it, by a trigger,
+  also when it is removed outside the app. Cancel and extend name the request the page showed.
+- **Contact rule:** checked when a request is sent (each own idea, and all of them read together), never in the table's
+  CHECK: a CHECK runs again on every update, so a stricter rule would stop old requests from closing.
+- **Later slices:** offers (B), booking (C, with promo codes: `docs/specs/0033-custom-trips/promo-codes.md`), emails, entry
+  points, and privacy text (D). Keep the switch off for real customers until D brings the privacy text.
 
 ## Support links and analytics (position 12, spec 0010)
 

@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("customTrips.metaTitle")} · ${t("metaTitle")} · ${brand.name[locale]}` };
 }
 
-// Spec 0032 AC-7: the open requests this agency received, with everything the customer asked and nothing
+// Spec 0033 AC-7: the open requests this agency received, with everything the customer asked and nothing
 // about who asked (the database function has no such column, rule 3). A 404 while the feature is off for
 // this agency (AC-25).
 export default async function PortalCustomTrips({ params, searchParams }: Props) {

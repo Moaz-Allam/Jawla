@@ -113,7 +113,7 @@ const GUARD_CODES = new Set([
   "seats_below_group",
   "date_time_fixed",
   "draft_changed",
-  // spec 0032 (custom trips)
+  // spec 0033 (custom trips)
   "feature_off",
   "request_open",
   "date_out_of_range",

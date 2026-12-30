@@ -5,7 +5,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 
 // Spec 0007 AC-2: the portal's section links, the current one marked with aria-current. On phones the
 // bar scrolls sideways inside itself, never the page. Custom trips shows only to agencies that have it (spec
-// 0032 AC-25).
+// 0033 AC-25).
 
 const ITEMS = [
   { href: "/portal", key: "dashboard", exact: true },

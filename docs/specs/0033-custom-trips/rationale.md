@@ -1,4 +1,4 @@
-# 0032. Custom trips: why this design
+# 0033. Custom trips: why this design
 
 The build spec is [index.md](index.md). This file records the reasoning and is not needed to build.
 

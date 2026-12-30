@@ -53,7 +53,7 @@ export function piasterBounds(
   };
 }
 
-/** Whole units of a currency as whole EGP, rounded half up: a customer's budget (spec 0032). */
+/** Whole units of a currency as whole EGP, rounded half up: a customer's budget (spec 0033). */
 export function unitsToEgp(units: number, rateE10: bigint): number {
   if (!Number.isSafeInteger(units)) throw new RangeError("unitsToEgp needs whole units.");
   return Number((BigInt(units) * RATE_SCALE + rateE10 / 2n) / rateE10);

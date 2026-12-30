@@ -6,7 +6,7 @@ import { plainDigits } from "@/lib/digits";
 import { GROUP_RULES, GROUP_TYPES, type GroupType } from "./groups";
 import { CITIES, STAYS } from "@/lib/trips/standard/lists";
 
-// What a customer may ask for (spec 0032 AC-2, AC-3). `api.create_custom_request` refuses the same
+// What a customer may ask for (spec 0033 AC-2, AC-3). `api.create_custom_request` refuses the same
 // things again; the date limits are checked there only, by the database's own clock. Issue messages are
 // the codes of `customTrips.errors`.
 

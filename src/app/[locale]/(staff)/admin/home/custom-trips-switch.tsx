@@ -10,7 +10,7 @@ import { setCustomTrips } from "@/lib/custom-trips/admin-actions";
 import { CUSTOM_TRIPS_MODES, type CustomTripsMode } from "@/lib/custom-trips/schemas";
 import { useActionError } from "../use-action-error";
 
-/** Spec 0032 AC-25: Custom trips off, in test with one agency, or on. */
+/** Spec 0033 AC-25: Custom trips off, in test with one agency, or on. */
 export function CustomTripsSwitch({
   mode,
   testAgencyId,

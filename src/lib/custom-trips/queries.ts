@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { GROUP_TYPES, type GroupType } from "./groups";
 import { CUSTOM_TRIPS_MODES, type CustomTripsMode } from "./schemas";
 
-// Custom trips reads (spec 0032 slice A). Every read runs under the caller's own session: the `api`
+// Custom trips reads (spec 0033 slice A). Every read runs under the caller's own session: the `api`
 // functions decide in Postgres what a tourist or an agency sees (rule 3), and answer nothing while the
 // feature is off (AC-25).
 

@@ -1,4 +1,4 @@
--- Spec 0032 slice A (owner 2026-12-30): custom trips, "ask and receive". A signed in tourist describes
+-- Spec 0033 slice A (owner 2026-12-30): custom trips, "ask and receive". A signed in tourist describes
 -- the trip they want; the agencies working in those places see the request in their portal.
 --   1. The switch: `site_settings.custom_trips` (off, test, on; starts off) and the one agency a test
 --      reaches. While off, nothing here is read or written.
@@ -66,7 +66,7 @@ create table public.agency_destinations (
 );
 
 comment on table public.agency_destinations is
-  'Spec 0032: places an agency says it works in, beside those of its live trips. Written only by api.save_my_agency_places().';
+  'Spec 0033: places an agency says it works in, beside those of its live trips. Written only by api.save_my_agency_places().';
 
 create index agency_destinations_destination_idx on public.agency_destinations (destination_id);
 
@@ -152,7 +152,7 @@ create table public.custom_requests (
 );
 
 comment on table public.custom_requests is
-  'Spec 0032: a signed in tourist''s request for a custom trip. Read and written only through the api custom trip functions; agencies never see who asked.';
+  'Spec 0033: a signed in tourist''s request for a custom trip. Read and written only through the api custom trip functions; agencies never see who asked.';
 
 create unique index custom_requests_one_open on public.custom_requests (user_id) where status = 'OPEN';
 create index custom_requests_user_idx on public.custom_requests (user_id, created_at desc);
@@ -164,7 +164,7 @@ create table public.custom_request_destinations (
 );
 
 comment on table public.custom_request_destinations is
-  'Spec 0032: the places a request names; none means anywhere.';
+  'Spec 0033: the places a request names; none means anywhere.';
 
 create index custom_request_destinations_destination_idx on public.custom_request_destinations (destination_id);
 
@@ -177,7 +177,7 @@ create table public.custom_request_agencies (
 );
 
 comment on table public.custom_request_agencies is
-  'Spec 0032: the agencies that received a request, fixed when it was sent (AC-6).';
+  'Spec 0033: the agencies that received a request, fixed when it was sent (AC-6).';
 
 create index custom_request_agencies_agency_idx on public.custom_request_agencies (agency_id);
 
@@ -244,7 +244,7 @@ as $$
   select (p_trip_date - 2)::timestamp at time zone 'Africa/Cairo'
 $$;
 
--- Every function that changes a request takes this first (spec 0032, order of locks).
+-- Every function that changes a request takes this first (spec 0033, order of locks).
 create function private.lock_custom_request(p_request_id uuid)
 returns void
 language sql

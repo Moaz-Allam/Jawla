@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-// Spec 0032 AC-1, AC-25: who may open a Custom trips page.
+// Spec 0033 AC-1, AC-25: who may open a Custom trips page.
 
 let mode = "on";
 let session: { status: string; email?: string | null } = { status: "tourist", email: "a@b.co" };

@@ -227,7 +227,7 @@ export const platform = {
   /** Estimates hide when the feed's last update is older than this (AC-23). */
   ratesMaxAgeDays: 3,
   /**
-   * Custom trips (spec 0032): what a customer may ask for. The database holds the same numbers
+   * Custom trips (spec 0033): what a customer may ask for. The database holds the same numbers
    * (migration `custom_trip_requests`; a unit test compares them), so changing one is a migration.
    * `openDays`: how long a request takes offers, never later than `closingDays` before the trip;
    * extending adds `openDays` once. `flexibleDays`: how far an offer's date may move when allowed.

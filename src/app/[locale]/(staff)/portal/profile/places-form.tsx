@@ -8,7 +8,7 @@ import type { ActionResult } from "@/lib/actions/result";
 import { saveMyPlaces } from "@/lib/custom-trips/agency-actions";
 import type { AgencyPlace } from "@/lib/custom-trips/queries";
 
-// "Places we work in" (spec 0032 AC-6): the places this agency gets custom trip requests for. A place
+// "Places we work in" (spec 0033 AC-6): the places this agency gets custom trip requests for. A place
 // with a live trip always counts, so it is ticked for good; one that was also added keeps being sent, so
 // saving never drops it.
 

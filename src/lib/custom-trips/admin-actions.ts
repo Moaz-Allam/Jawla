@@ -8,7 +8,7 @@ import { dbError } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { customTripsSwitchSchema } from "./schemas";
 
-// The Custom trips switch (spec 0032 AC-25): off, test with one agency, or on. The update runs under
+// The Custom trips switch (spec 0033 AC-25): off, test with one agency, or on. The update runs under
 // the admin's own session; the site settings trigger audits it (rule 7).
 
 export async function setCustomTrips(

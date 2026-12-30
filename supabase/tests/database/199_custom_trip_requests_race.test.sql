@@ -1,4 +1,4 @@
--- Spec 0032 AC-5: two requests sent at the same moment from one account. The second waits for the first,
+-- Spec 0033 AC-5: two requests sent at the same moment from one account. The second waits for the first,
 -- then is refused; exactly one is open.
 --
 -- Like 041: fixtures are committed through dblink in `session_replication_role = replica` and removed at

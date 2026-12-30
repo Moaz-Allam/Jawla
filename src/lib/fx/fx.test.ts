@@ -33,7 +33,7 @@ describe("conversion (AC-21)", () => {
     expect(convertPiasters(100, RATE_0_019)).toBe(0); // under 1 unit
   });
 
-  it("turns a budget in units back into whole EGP, rounded half up (spec 0032)", () => {
+  it("turns a budget in units back into whole EGP, rounded half up (spec 0033)", () => {
     expect(unitsToEgp(300, RATE_0_019)).toBe(15_789); // 15,789.47
     expect(unitsToEgp(19, RATE_0_019)).toBe(1000);
     expect(() => unitsToEgp(1.5, RATE_0_019)).toThrow(RangeError);

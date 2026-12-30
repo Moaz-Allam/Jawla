@@ -8,7 +8,7 @@ import { dbError } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
 import { agencyPlacesSchema } from "./schemas";
 
-// "Places we work in" (spec 0032 AC-6), saved with the agency's own session: the function finds the
+// "Places we work in" (spec 0033 AC-6), saved with the agency's own session: the function finds the
 // agency by the caller and audits the change (rule 7).
 
 export async function saveMyPlaces(

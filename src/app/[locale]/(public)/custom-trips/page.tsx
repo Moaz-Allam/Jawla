@@ -20,7 +20,7 @@ import { formatNumber } from "@/lib/trips/format";
 
 type Props = { params: Promise<{ locale: string }> };
 
-// Custom trips (spec 0032): the customer's open request with what it asks, how many agencies got it, and
+// Custom trips (spec 0033): the customer's open request with what it asks, how many agencies got it, and
 // until when it takes offers; or how it works and the way to ask. Their own session only, never indexed.
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

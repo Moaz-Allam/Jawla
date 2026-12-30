@@ -1,4 +1,4 @@
--- Spec 0032 slice A: custom trip requests. The switch (AC-25), the form's limits in the database (AC-2,
+-- Spec 0033 slice A: custom trip requests. The switch (AC-25), the form's limits in the database (AC-2,
 -- AC-3), only served places (AC-4), one open request and 3 a day (AC-5), who receives it (AC-6), what an
 -- agency may read (AC-7, rule 3), closing, extending, account deletion, and the audit log (rule 7).
 begin;

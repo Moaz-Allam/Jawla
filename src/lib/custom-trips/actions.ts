@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getTouristSession } from "@/lib/tourists/queries";
 import { customRequestSchema } from "./schemas";
 
-// The customer's side of a custom trip request (spec 0032 AC-1 to AC-5). Always the tourist's OWN
+// The customer's side of a custom trip request (spec 0033 AC-1 to AC-5). Always the tourist's OWN
 // session: the `api` functions find the request by the caller (the id a page sends only has to match it),
 // and audit in the same transaction (rule 7). What the customer wrote is never logged.
 

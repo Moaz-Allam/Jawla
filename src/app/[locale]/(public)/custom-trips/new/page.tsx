@@ -21,7 +21,7 @@ import { tripWords } from "@/lib/trips/standard/words";
 
 type Props = { params: Promise<{ locale: string }> };
 
-// Ask for a trip (spec 0032 AC-1 to AC-5). One open request at a time, so with one open this page goes
+// Ask for a trip (spec 0033 AC-1 to AC-5). One open request at a time, so with one open this page goes
 // to it instead of showing a form that would be refused.
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

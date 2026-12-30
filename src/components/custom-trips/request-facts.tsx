@@ -9,7 +9,7 @@ import { loadFreshRates } from "@/lib/fx/display";
 import { formatNumber, localeTag } from "@/lib/trips/format";
 import { tripWords } from "@/lib/trips/standard/words";
 
-// Spec 0032 AC-7: everything a request asks for, read the same way by its customer and by the agencies
+// Spec 0033 AC-7: everything a request asks for, read the same way by its customer and by the agencies
 // that received it. The customer's own words are shown escaped (rule 11) and, like the rest of the
 // request (the ages of children, the budget), masked in replays.
 

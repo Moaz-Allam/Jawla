@@ -16,7 +16,7 @@ import { GROUP_RULES, GROUP_TYPES, type GroupType } from "@/lib/custom-trips/gro
 import { formatTripDate } from "@/lib/departures/time";
 import { formatNumber } from "@/lib/trips/format";
 
-// The custom trip request (spec 0032 AC-2 to AC-4): taps where a list can answer, one date, and a few
+// The custom trip request (spec 0033 AC-2 to AC-4): taps where a list can answer, one date, and a few
 // words of the customer's own. What the group decides (a couple is two adults) is not asked. The server
 // and the database check everything again; every refused answer is marked and the first one gets focus.
 

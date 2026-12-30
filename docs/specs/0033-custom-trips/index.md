@@ -1,10 +1,12 @@
-# 0032. Custom trips: ask for a trip, agencies send offers
+# 0033. Custom trips: ask for a trip, agencies send offers
 
 **Date**: 2026-12-30
 **Status**: In Progress (slice A built 2026-12-30; owner request and answers 2026-12-30)
 **Branch**: `feat/custom-trips`
 **Amends**: spec 0031 (owner decision 2, only for private offers), spec 0012 AC-9b (sign in email cap),
 spec 0004 (what a booking snapshots), spec 0022 (reviews of custom trips), the `main` freeze (lifted for this spec)
+
+**Number**: was 0032 until 2026-12-30; promo codes keep that number (`docs/specs/0032-promo-codes.md`)
 
 ## Summary
 
@@ -257,8 +259,8 @@ Customer (own session; the database checks the tourist mark as My bookings does)
 | `api.custom_request_options()` | none | activities, served places, cities | `feature_off` |
 | `api.create_custom_request(...)` | the form's fields, locale | request id, number of agencies | `request_open`, `too_many_requests`, `date_out_of_range`, `contact_in_text`, `no_agency` |
 | `api.my_custom_request()` | none | the open request, its offers with page and photos | none |
-| `api.extend_my_custom_request()` | none | new closing time | `already_extended` |
-| `api.cancel_my_custom_request()` | none | ok | `payment_open` |
+| `api.extend_my_custom_request(p_request_id)` | the request on the page | new closing time | `already_extended` |
+| `api.cancel_my_custom_request(p_request_id)` | the request on the page | ok | `payment_open` |
 | `api.custom_offer_checkout(...)` (secret key; the action proves the session first) | user id, offer id, version, client hash, checkout settings | booking id and reference, hold end | `offer_changed`, `offer_gone`, `other_checkout_open` (with its booking id), `request_closed`, `departure_closed`, `too_many_holds` |
 | `/custom-trips`, `/custom-trips/new` | | pages, `noindex`, `no-referrer` | |
 
@@ -363,6 +365,8 @@ trip page when it shows in the panel. Each shows "Group of N" and the total, nev
 - **Admin**: reads all, removes with a reason. Never edits an offer.
 - **Account deletion**: deleting the account closes its open request in the same step, before the login is removed. During a
   payment it is refused with a message to finish or cancel first. A booked trip stays, as every booking does today.
+- **A login removed outside the app** (the project's dashboard) takes its unbooked requests with it, by a trigger. So does
+  deleting the account, after the open request is closed and audited.
 - **Children's ages** are personal data. Agencies see them without a name, they are cleared from unbooked requests at
   closing, and the Privacy page gains a paragraph.
 - **Audit (rule 7)**: request sent, booked, cancelled, expired, removed; offer sent, changed, withdrawn, removed; the
@@ -418,11 +422,12 @@ bullets: a thin path through every layer first). Order inside a slice: migration
 6. Offer photos, send, edit, withdraw. Satisfies **AC-10**, **AC-11**
 7. Cards and the panel, reusing the trip page's sections. Satisfies **AC-12**, **AC-13**
 
-**Slice C: book and pay**
+**Slice C: book and pay** (first read [promo-codes.md](promo-codes.md): promo codes apply to custom trips, and this slice
+builds on their functions)
 
 8. Migration: `private` trips and the table of rules above, group price on trips and bookings, `custom_offer_checkout`, ending, confirming, finishing. Satisfies **AC-9**, **AC-14** to **AC-17**, **AC-19**
 9. Checkout, booking page, emails, reviews, portal, and admin pages for private trips and group prices. Satisfies **AC-9**, **AC-14**, **AC-18**, **AC-19**
-10. Hourly job: closing, finishing, 10 day cleanup, R2 files. Satisfies **AC-17**, **AC-20**, **AC-21**
+10. Hourly job: finishing and R2 files (closing and the 10 day cleanup came with slice A, after its reviews). Satisfies **AC-17**, **AC-20**, **AC-21**
 
 **Slice D: tell and open**
 

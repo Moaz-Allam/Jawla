@@ -8,7 +8,7 @@ import en from "../../../messages/en.json";
 import { GROUP_TYPES } from "./groups";
 import { customRequestSchema, customTripsSwitchSchema } from "./schemas";
 
-// Spec 0032 AC-2, AC-3, AC-25: what the form accepts, and that the app and the database hold the same
+// Spec 0033 AC-2, AC-3, AC-25: what the form accepts, and that the app and the database hold the same
 // numbers and lists.
 
 const PLACE = "d0000000-0000-4000-8000-000000000001";
@@ -162,7 +162,7 @@ describe("a custom trip request", () => {
 });
 
 describe("the app and the database agree", () => {
-  const sql = readFileSync("supabase/migrations/20261230100000_custom_trip_requests.sql", "utf8");
+  const sql = readFileSync("supabase/migrations/20261231100000_custom_trip_requests.sql", "utf8");
   const listAfter = (start: string) =>
     [
       ...sql

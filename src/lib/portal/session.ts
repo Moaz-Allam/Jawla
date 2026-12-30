@@ -25,7 +25,7 @@ export async function payoutStepOpen(staff: Staff): Promise<boolean> {
   }
 }
 
-/** Whether the menu shows Custom trips (spec 0032 AC-25). A failed read hides it, never the portal. */
+/** Whether the menu shows Custom trips (spec 0033 AC-25). A failed read hides it, never the portal. */
 export async function customTripsShown(): Promise<boolean> {
   try {
     return await agencyCustomTripsOn();
