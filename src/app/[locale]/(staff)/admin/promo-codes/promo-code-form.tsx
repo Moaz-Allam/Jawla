@@ -12,8 +12,9 @@ import { generateCode } from "@/lib/promo/code";
 import type { PromoChoices, PromoCodeRow } from "@/lib/promo/queries";
 import { useActionError } from "../use-action-error";
 
-// Spec 0032 AC-1: create a promo code, or change one. Once a booking paid with a code, its code and
-// percent are locked (the database refuses them); the form says so and shows them read only.
+// Spec 0032 AC-1: create a promo code, or change one. Once any booking carries a code its text is
+// locked, and once a tourist paid with it its percent is too (the database refuses both); the form
+// says so and shows them read only.
 
 type Props = {
   code?: PromoCodeRow;
@@ -34,7 +35,8 @@ export function PromoCodeForm({ code, choices, today }: Props) {
   const [value, setValue] = useState(code?.code ?? "");
   const [round, setRound] = useState(0);
   const [pending, startTransition] = useTransition();
-  const locked = (code?.used ?? 0) > 0;
+  const codeLocked = code?.codeLocked ?? false;
+  const percentLocked = code?.percentLocked ?? false;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,8 +44,8 @@ export function PromoCodeForm({ code, choices, today }: Props) {
     const input = {
       id: code?.id ?? null,
       label: text(data.get("label")),
-      code: locked ? (code?.code ?? "") : value,
-      percent: locked ? String(code?.percent ?? "") : text(data.get("percent")),
+      code: codeLocked ? (code?.code ?? "") : value,
+      percent: percentLocked ? String(code?.percent ?? "") : text(data.get("percent")),
       startsOn: text(data.get("startsOn")),
       endsOn: text(data.get("endsOn")),
       maxDiscountEgp: text(data.get("maxDiscountEgp")),
@@ -111,10 +113,10 @@ export function PromoCodeForm({ code, choices, today }: Props) {
             id={`${id}-code`}
             name="code"
             label={t("fields.code")}
-            hint={locked ? t("fields.lockedHint") : t("fields.codeHint")}
+            hint={codeLocked ? t("fields.lockedHint") : t("fields.codeHint")}
             value={value}
             onChange={(event) => setValue(event.target.value.toUpperCase())}
-            readOnly={locked}
+            readOnly={codeLocked}
             maxLength={20}
             autoComplete="off"
             spellCheck={false}
@@ -122,7 +124,7 @@ export function PromoCodeForm({ code, choices, today }: Props) {
             className="uppercase read-only:bg-muted"
             required
           />
-          {!locked && (
+          {!codeLocked && (
             <button
               type="button"
               onClick={() => setValue(generateCode())}
@@ -141,9 +143,9 @@ export function PromoCodeForm({ code, choices, today }: Props) {
           max={90}
           step={1}
           label={t("fields.percent")}
-          hint={locked ? t("fields.lockedHint") : t("fields.percentHint")}
+          hint={percentLocked ? t("fields.lockedHint") : t("fields.percentHint")}
           defaultValue={code?.percent}
-          readOnly={locked}
+          readOnly={percentLocked}
           className="read-only:bg-muted"
           required
         />

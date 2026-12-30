@@ -95,6 +95,7 @@ truncate table
   public.booking_travelers,
   public.payments,
   public.bookings,
+  public.promo_code_targets,
   public.departures,
   public.trip_media,
   public.trip_drafts,

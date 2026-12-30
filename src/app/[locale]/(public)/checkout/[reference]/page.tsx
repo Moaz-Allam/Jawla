@@ -120,6 +120,8 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   }));
 
   const countries = countryOptions(locale);
+  // Spec 0032: a code goes on a live hold only (the server checks again).
+  const promoOpen = booking.status === "CHECKOUT_HOLD" && Date.parse(booking.holdExpiresAt) > now;
 
   // Spec 0019 AC-10: a signed in tourist books with the account email, and with the saved name and
   // nationality once there are any (read only here; the server applies the same whatever is sent).
@@ -179,8 +181,12 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           countries={countries}
           commonCountries={commonCountryOptions(countries, platform.commonNationalities)}
           payment={paymentState(booking, now)}
-          summaryPhone={<OrderSummaryCollapsible booking={booking} locale={locale} />}
-          summaryDesktop={<OrderSummaryCard booking={booking} locale={locale} />}
+          summaryPhone={
+            <OrderSummaryCollapsible booking={booking} locale={locale} promoOpen={promoOpen} />
+          }
+          summaryDesktop={
+            <OrderSummaryCard booking={booking} locale={locale} promoOpen={promoOpen} />
+          }
           policy={<CheckoutPolicy hours={booking.freeCancellationHours} locale={locale} />}
           support={<SupportLine reference={booking.reference} locale={locale} />}
         />

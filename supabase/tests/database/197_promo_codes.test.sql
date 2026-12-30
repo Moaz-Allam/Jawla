@@ -4,7 +4,7 @@
 -- settlement, locked code and percent after a paid use, the usage counts, and the audit trail.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(69);
 
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
@@ -230,11 +230,11 @@ select lives_ok($$ select api.checkout_apply_promo((select id from ids where nam
   'before the email is known the code applies');
 select pg_temp.details((select id from ids where name = 'h3'), 'saraali@gmail.com');
 select throws_ok($$ select api.checkout_start_payment((select id from ids where name = 'h3'), 'fake', 3, 10, 3) $$,
-  'P0001', 'promo_already_used', 'Pay refuses the same customer under another spelling');
+  'P0001', 'promo_not_eligible', 'Pay refuses the same customer under another spelling');
 select throws_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h3'), 'LAUNCH15') $$,
-  'P0001', 'promo_already_used', 'and applying again says so at once');
+  'P0001', 'promo_not_eligible', 'and applying again says so at once');
 select throws_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h3'), 'FIRST20') $$,
-  'P0001', 'promo_first_booking_only', 'a first booking code refuses a customer with a paid booking');
+  'P0001', 'promo_not_eligible', 'a first booking code refuses a customer with a paid booking, with the same answer');
 -- Decision 4: an agency's or Leal's cancel gives the use back; the tourist's own cancel does not.
 set local session_replication_role = replica;
 update public.bookings set status = 'AGENCY_CANCELLED' where id = (select id from ids where name = 'h1');
@@ -278,8 +278,10 @@ select lives_ok($$ update public.promo_codes set label = 'Launch week', ends_at 
   'the label, dates, and status stay editable');
 select lives_ok($$ update public.promo_codes set percent = 25 where code = 'FIRST20' $$,
   'an unused code''s percent can change');
+select throws_ok($$ update public.promo_codes set code = 'CAPPED60' where code = 'CAPPED50' $$,
+  'P0001', 'promo_code_locked', 'a code carried by a hold keeps its text');
 select results_eq(
-  $$ select u.used, u.held, u.discount_piasters from public.admin_promo_code_usage() u
+  $$ select u.used, u.held, u.discount_piasters from api.admin_promo_code_usage() u
      join public.promo_codes p on p.id = u.promo_code_id where p.code = 'LAUNCH15' $$,
   $$ values (1::bigint, 1::bigint, 65200::bigint) $$,
   'usage: one paid use with its discount, one live hold'
@@ -290,6 +292,88 @@ select ok(
   exists (select 1 from public.audit_log where action = 'promo_code.paused' and actor_role = 'admin'),
   'pausing a code is audited with the admin'
 );
+
+-- ---------------------------------------------------------------- review fixes (2026-12-30)
+insert into public.promo_codes (label, code, percent, starts_at) values
+  ('Change', 'CHANGE10', 10, now() - interval '1 day'),
+  ('Late', 'LATE30', 30, now() - interval '1 day'),
+  ('Tiny', 'ONEPCT', 1, now() - interval '1 day'),
+  ('Commission', 'COMM10', 10, now() - interval '1 day');
+insert into public.promo_codes (label, code, percent, starts_at, scope) values
+  ('Agency two', 'AGENCYTWO', 10, now() - interval '1 day', 'agencies');
+insert into public.promo_code_targets (promo_code_id, agency_id)
+  select id, 'a0000000-0000-4000-8000-000000001972' from public.promo_codes where code = 'AGENCYTWO';
+
+-- Pay charges only the discount the code gives now.
+insert into ids select 'h5', pg_temp.hold('f0000000-0000-4000-8000-000000001971', 2, 'promo-5');
+select lives_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h5'), 'CHANGE10') $$, 'a 10% code applies');
+update public.promo_codes set percent = 5 where code = 'CHANGE10';
+select pg_temp.details((select id from ids where name = 'h5'), 'nour@example.com');
+select throws_ok($$ select api.checkout_start_payment((select id from ids where name = 'h5'), 'fake', 3, 10, 3) $$,
+  'P0001', 'promo_changed', 'Pay refuses a discount the code no longer gives');
+select results_eq(
+  $$ select discount_piasters from api.checkout_apply_promo((select id from ids where name = 'h5'), 'CHANGE10') $$,
+  $$ values (14500) $$, 'applying it again takes the new 5%');
+select lives_ok($$ select api.checkout_start_payment((select id from ids where name = 'h5'), 'fake', 3, 10, 3) $$,
+  'and Pay goes ahead');
+
+-- A payment XPay may still take counts as a use after its hold ended (no reuse by paying late).
+insert into ids select 'h6', pg_temp.hold('f0000000-0000-4000-8000-000000001971', 1, 'promo-6');
+select api.checkout_apply_promo((select id from ids where name = 'h6'), 'LATE30');
+select pg_temp.details((select id from ids where name = 'h6'), 'late@example.com');
+select lives_ok($$ select api.checkout_start_payment((select id from ids where name = 'h6'), 'fake', 3, 10, 3) $$,
+  'the first booking reaches payment');
+set local session_replication_role = replica;
+update public.bookings set hold_expires_at = now() - interval '1 minute' where id = (select id from ids where name = 'h6');
+set local session_replication_role = origin;
+insert into ids select 'h7', pg_temp.hold('f0000000-0000-4000-8000-000000001971', 1, 'promo-7');
+select pg_temp.details((select id from ids where name = 'h7'), 'late@example.com');
+select throws_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h7'), 'LATE30') $$,
+  'P0001', 'promo_not_eligible', 'a second booking cannot use the code while the first payment is still open');
+set local session_replication_role = replica;
+update public.payments set created_at = now() - interval '40 minutes' where booking_id = (select id from ids where name = 'h6');
+set local session_replication_role = origin;
+select lives_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h7'), 'LATE30') $$,
+  'once that payment can no longer be taken, the use comes back');
+
+-- Scope by agency, and a discount under one pound.
+select throws_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h7'), 'AGENCYTWO') $$,
+  'P0001', 'promo_not_for_trip', 'a code for another agency is refused');
+select lives_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h2'), 'AGENCYTWO') $$,
+  'and works on that agency''s trip');
+set local session_replication_role = replica;
+insert into public.trips (id, agency_id, destination_id, slug, title, summary, description,
+  price_per_person_piasters, duration_hours, pickup_area, status, first_published_at, published_at)
+select 'c0000000-0000-4000-8000-000000001973', 'a0000000-0000-4000-8000-000000001971', d.id, 'promo-trip-tiny', 'promo-trip-tiny',
+  'Summary', 'Description', 5000, 4, 'Dahab', 'published', now(), now()
+from public.destinations d where d.slug = 'dahab';
+insert into public.departures (id, trip_id, departs_at, allocated_seats) values
+  ('f0000000-0000-4000-8000-000000001973', 'c0000000-0000-4000-8000-000000001973', now() + interval '10 days', 50);
+set local session_replication_role = origin;
+insert into ids select 'h8', pg_temp.hold('f0000000-0000-4000-8000-000000001973', 1, 'promo-8');
+select throws_ok($$ select api.checkout_apply_promo((select id from ids where name = 'h8'), 'ONEPCT') $$,
+  'P0001', 'promo_too_small', '1% of EGP 50 rounds to nothing and is refused');
+
+-- Commission is taken from the full price the agency is owed.
+insert into ids select 'h9', h.booking_id
+  from api.checkout_create_hold('f0000000-0000-4000-8000-000000001971', 3, 0, encode(sha256(convert_to('promo-9', 'UTF8')), 'hex'), 'en', 10, 24, 10, 5, 1000, 24, null) h;
+select api.checkout_apply_promo((select id from ids where name = 'h9'), 'COMM10');
+select pg_temp.details((select id from ids where name = 'h9'), 'comm@example.com');
+select is(pg_temp.pay((select id from ids where name = 'h9'), 'promo-9'), 'confirmed', 'a 10% commission booking with a code is paid');
+select results_eq(
+  $$ select gross_piasters, commission_piasters, amount_piasters from public.settlements where booking_id = (select id from ids where name = 'h9') $$,
+  $$ values (435000, 43500, 391500) $$,
+  'gross is the full EGP 4,350 and the 10% commission comes from it');
+
+-- Removing needs a live hold.
+set local session_replication_role = replica;
+update public.bookings set hold_expires_at = now() - interval '1 minute' where id = (select id from ids where name = 'h7');
+set local session_replication_role = origin;
+select throws_ok($$ select api.checkout_remove_promo((select id from ids where name = 'h7')) $$,
+  'P0001', 'hold_expired', 'an expired hold''s code is not removed');
+
+-- The usage read is for admins only.
+select throws_ok($$ select * from api.admin_promo_code_usage() $$, null, null, 'nobody but an admin reads the usage');
 
 select * from finish();
 rollback;

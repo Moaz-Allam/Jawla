@@ -28,8 +28,8 @@ const SIMPLE = new Set([
   "promo_not_started",
   "promo_ended",
   "promo_not_for_trip",
-  "promo_already_used",
-  "promo_first_booking_only",
+  "promo_not_eligible",
+  "promo_changed",
   "promo_too_small",
 ]);
 

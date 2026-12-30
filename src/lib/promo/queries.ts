@@ -24,6 +24,10 @@ export type PromoCodeRow = {
   used: number;
   held: number;
   discountPiasters: number;
+  /** The database refuses a new code text once any booking carries it (promo_code_locked). */
+  codeLocked: boolean;
+  /** The database refuses a new percent once a tourist has paid with it. */
+  percentLocked: boolean;
   /** Whether an active code works right now, as checkout decides it; null when not active. */
   live: "live" | "scheduled" | "ended" | null;
 };
@@ -54,17 +58,25 @@ type Raw = {
 };
 
 async function usage(supabase: Client) {
-  const { data, error } = await supabase.rpc("admin_promo_code_usage");
+  const { data, error } = await supabase.schema("api").rpc("admin_promo_code_usage");
   if (error) throw new Error(`admin_promo_code_usage failed (${error.code ?? "unknown"}).`);
-  return new Map(
+  return new Map<string, Usage>(
     (data ?? []).map((row) => [
       row.promo_code_id,
-      { used: Number(row.used), held: Number(row.held), discount: Number(row.discount_piasters) },
+      {
+        used: Number(row.used),
+        held: Number(row.held),
+        discount: Number(row.discount_piasters),
+        everPaid: Boolean(row.ever_paid),
+        carried: Boolean(row.carried),
+      },
     ]),
   );
 }
 
-function toRow(raw: Raw, counts: Map<string, { used: number; held: number; discount: number }>) {
+type Usage = { used: number; held: number; discount: number; everPaid: boolean; carried: boolean };
+
+function toRow(raw: Raw, counts: Map<string, Usage>) {
   const count = counts.get(raw.id);
   return {
     id: raw.id,
@@ -83,6 +95,8 @@ function toRow(raw: Raw, counts: Map<string, { used: number; held: number; disco
     used: count?.used ?? 0,
     held: count?.held ?? 0,
     discountPiasters: count?.discount ?? 0,
+    codeLocked: count?.carried ?? false,
+    percentLocked: count?.everPaid ?? false,
     live: liveState(raw, Date.now()),
   } satisfies PromoCodeRow;
 }

@@ -36,6 +36,7 @@ describe("promo code form (spec 0032)", () => {
     expect(code({ percent: "0" })).toBe("invalid_promo_percent");
     expect(code({ percent: "12.5" })).toBe("invalid_promo_percent");
     expect(code({ startsOn: "30/12/2026" })).toBe("invalid_promo_date");
+    expect(code({ startsOn: "2027-02-30" })).toBe("invalid_promo_date");
     expect(code({ endsOn: "2026-12-01" })).toBe("invalid_promo_dates");
     expect(code({ maxDiscountEgp: "0" })).toBe("invalid_promo_cap");
     expect(code({ maxDiscountEgp: "10.5" })).toBe("invalid_promo_cap");

@@ -55,9 +55,12 @@ export function cairoLastDay(endsAt: string): string {
 }
 
 /** A code's first Cairo day, or with `last` its last one, as "Wed, Dec 30, 2026". */
-export function promoDayLabel(instant: string, { last = false }: { last?: boolean } = {}): string {
+export function promoDayLabel(
+  instant: string,
+  { last = false, localeTag = "en" }: { last?: boolean; localeTag?: string } = {},
+): string {
   const day = last ? cairoLastDay(instant) : cairoDay(instant);
-  return new Intl.DateTimeFormat("en", {
+  return new Intl.DateTimeFormat(localeTag, {
     timeZone: "UTC",
     weekday: "short",
     day: "numeric",

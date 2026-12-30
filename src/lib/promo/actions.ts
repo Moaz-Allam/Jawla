@@ -58,18 +58,32 @@ export async function savePromoCode(input: unknown): Promise<ActionResult<{ id: 
     if (!data) return fail("not_found");
   }
 
-  // Targets: what the form chose replaces what was there (each removal and addition is audited).
+  // Targets: only what changed is written (each addition and removal is audited). New ones go in
+  // before old ones come out, so a code limited to agencies or trips is never briefly open to all.
   const wanted: { promo_code_id: string; agency_id: string | null; trip_id: string | null }[] =
     form.scope === "agencies"
       ? form.agencyIds.map((agency) => ({ promo_code_id: id, agency_id: agency, trip_id: null }))
       : form.scope === "trips"
         ? form.tripIds.map((trip) => ({ promo_code_id: id, agency_id: null, trip_id: trip }))
         : [];
-  const removed = await supabase.from("promo_code_targets").delete().eq("promo_code_id", id);
-  if (removed.error) return refusal(removed.error, "savePromoCode targets delete");
-  if (wanted.length > 0) {
-    const added = await supabase.from("promo_code_targets").insert(wanted);
-    if (added.error) return refusal(added.error, "savePromoCode targets insert");
+  const current = await supabase
+    .from("promo_code_targets")
+    .select("id, agency_id, trip_id")
+    .eq("promo_code_id", id);
+  if (current.error) return refusal(current.error, "savePromoCode targets read");
+  const key = (t: { agency_id: string | null; trip_id: string | null }) =>
+    t.agency_id ? `a:${t.agency_id}` : `t:${t.trip_id}`;
+  const have = new Set((current.data ?? []).map(key));
+  const keep = new Set(wanted.map(key));
+  const added = wanted.filter((t) => !have.has(key(t)));
+  const gone = (current.data ?? []).filter((t) => !keep.has(key(t))).map((t) => t.id);
+  if (added.length > 0) {
+    const inserted = await supabase.from("promo_code_targets").insert(added);
+    if (inserted.error) return refusal(inserted.error, "savePromoCode targets insert");
+  }
+  if (gone.length > 0) {
+    const removed = await supabase.from("promo_code_targets").delete().in("id", gone);
+    if (removed.error) return refusal(removed.error, "savePromoCode targets delete");
   }
 
   refresh();

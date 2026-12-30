@@ -4,7 +4,14 @@ import { CODE_PATTERN, normalizeCode } from "./code";
 // The admin promo code form (spec 0032 AC-1). Refusal codes map to admin.errors.* messages. The
 // database checks every rule again (promo_codes constraints and its guard).
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "invalid_promo_date");
+// A real calendar day: "2027-02-30" passes the shape but not the round trip.
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "invalid_promo_date")
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, "invalid_promo_date");
 const optionalDay = z
   .string()
   .transform((value) => value.trim())

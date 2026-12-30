@@ -38,6 +38,11 @@ export type Database = {
 "admin_hide_review_reply":
 { Args: { "p_reason": string,"p_review_id": string }; Returns: undefined
                            },
+"admin_promo_code_usage":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "carried": boolean,"discount_piasters": number,"ever_paid": boolean,"held": number,"promo_code_id": string,"used": number
+            }[]
+                           },
 "admin_repeat_customers":
 { Args: { "p_agency_id"?: string,"p_destination_id"?: string,"p_from": string,"p_to": string,"p_trip_id"?: string }; Returns: {
               "customers": number,"repeat_customers": number
@@ -1050,11 +1055,6 @@ isOneToOne: false
 "admin_payment_counts":
 { Args: Record<PropertyKey, never>; Returns: {
               "all_count": number,"failed": number,"paid": number,"pending": number,"refund_pending": number,"refunded": number
-            }[]
-                           },
-"admin_promo_code_usage":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "discount_piasters": number,"held": number,"promo_code_id": string,"used": number
             }[]
                            },
 "admin_search_bookings":

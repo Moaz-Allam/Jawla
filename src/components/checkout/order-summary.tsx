@@ -4,17 +4,24 @@ import type { AppLocale } from "@/i18n/routing";
 import type { CheckoutBooking } from "@/lib/bookings/queries";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { costName } from "@/lib/trips/display";
+import { promoDayLabel } from "@/lib/promo/cairo-dates";
 import { bookingSubtotal } from "@/lib/promo/discount";
-import { formatEgp, formatNumber } from "@/lib/trips/format";
+import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 import { PromoCodeField } from "./promo-code-field";
 
 // The checkout order summary (spec 0004 AC-14): trip, agency, date and time in Egypt time, travelers
 // with their unit prices, the total in EGP, and the mandatory fees paid on site. Every number is the
 // booking's snapshot from the hold (rule 2), never the trip's current values.
 
-type Props = { booking: CheckoutBooking; locale: AppLocale };
+// `promoOpen`: the hold is live and has no open payment, so a code can still be applied (spec 0032).
+type Props = { booking: CheckoutBooking; locale: AppLocale; promoOpen?: boolean };
 
-async function SummaryBody({ booking, locale, idSuffix }: Props & { idSuffix: string }) {
+async function SummaryBody({
+  booking,
+  locale,
+  promoOpen = false,
+  idSuffix,
+}: Props & { idSuffix: string }) {
   const t = await getTranslations({ locale, namespace: "checkout.summary" });
   const tc = await getTranslations({ locale, namespace: "trip.extraCosts" });
   const line = (count: number, unit: number) =>
@@ -83,7 +90,12 @@ async function SummaryBody({ booking, locale, idSuffix }: Props & { idSuffix: st
               })}
               {booking.promo.endsAt && (
                 <span className="block text-ink-muted">
-                  {t("promoEnds", { date: formatDepartureDateTime(booking.promo.endsAt, locale) })}
+                  {t("promoEnds", {
+                    date: promoDayLabel(booking.promo.endsAt, {
+                      last: true,
+                      localeTag: localeTag(locale),
+                    }),
+                  })}
                 </span>
               )}
             </dt>
@@ -94,7 +106,7 @@ async function SummaryBody({ booking, locale, idSuffix }: Props & { idSuffix: st
         </dl>
       )}
 
-      {booking.status === "CHECKOUT_HOLD" && (
+      {promoOpen && booking.status === "CHECKOUT_HOLD" && (
         <PromoCodeField
           reference={booking.reference}
           applied={booking.promo ? { code: booking.promo.code } : null}
@@ -138,7 +150,7 @@ async function SummaryBody({ booking, locale, idSuffix }: Props & { idSuffix: st
  * Phones: a collapsible summary showing the total when closed. Open by default (spec 0013 AC-18): the
  * tourist sees what they pay now and what is paid on the day before typing anything.
  */
-export async function OrderSummaryCollapsible({ booking, locale }: Props) {
+export async function OrderSummaryCollapsible({ booking, locale, promoOpen }: Props) {
   const t = await getTranslations({ locale, namespace: "checkout.summary" });
   return (
     <details open className="group rounded-card bg-muted lg:hidden">
@@ -152,14 +164,14 @@ export async function OrderSummaryCollapsible({ booking, locale }: Props) {
         </span>
       </summary>
       <div className="border-t border-ink-muted/20 p-4">
-        <SummaryBody booking={booking} locale={locale} idSuffix="phone" />
+        <SummaryBody booking={booking} locale={locale} promoOpen={promoOpen} idSuffix="phone" />
       </div>
     </details>
   );
 }
 
 /** Desktop: the summary card beside the form. */
-export async function OrderSummaryCard({ booking, locale }: Props) {
+export async function OrderSummaryCard({ booking, locale, promoOpen }: Props) {
   const t = await getTranslations({ locale, namespace: "checkout.summary" });
   return (
     <section
@@ -169,7 +181,7 @@ export async function OrderSummaryCard({ booking, locale }: Props) {
       <h2 id="summary-title" className="text-body font-bold text-ink">
         {t("title")}
       </h2>
-      <SummaryBody booking={booking} locale={locale} idSuffix="desktop" />
+      <SummaryBody booking={booking} locale={locale} promoOpen={promoOpen} idSuffix="desktop" />
     </section>
   );
 }

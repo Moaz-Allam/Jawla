@@ -273,7 +273,7 @@ function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
         name: t("linePromo", {
           trip: booking.trip.title,
           date,
-          travelers: booking.adults + booking.children,
+          count: booking.adults + booking.children,
           code: booking.promo.code,
         }),
         unitAmountPiasters: booking.totalPiasters,
@@ -395,6 +395,9 @@ export async function payBooking(
   }
   const payment = started.data[0];
   if (!payment) throw new Error("payBooking: the start function returned no row.");
+  // Spec 0032: the booking as Pay fixed it (a code applied or removed in another tab a moment ago
+  // changed its total), so the XPay lines add up to exactly the payment.
+  const paying = (await loadCheckoutBooking(reference.data, token)) ?? booking;
 
   // Spec 0029: a signed in tourist's saved cards. Off, or a guest: nothing below differs at all.
   const userId = account && savedCardsEnabled() ? await touristUserId().catch(() => null) : null;
@@ -406,7 +409,7 @@ export async function payBooking(
       bookingReference: booking.reference,
       bookingId: booking.id,
       paymentId: payment.payment_id,
-      lineItems: lineItems(booking),
+      lineItems: lineItems(paying),
       amount: { amountPiasters: payment.amount_piasters, currency: "EGP" },
       customerEmail: details.email,
       locale: booking.locale,

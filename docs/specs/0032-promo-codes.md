@@ -46,20 +46,27 @@ Leal pays the discount: the agency's settlement is the full price.
 
 - **AC-1 (codes)**: admins create, edit, pause, activate and archive codes; nobody else reads or
   writes them (RLS). A code is 4 to 20 of A to Z, 0 to 9 and inner hyphens, stored in capitals, unique
-  forever (`promo_code_taken`). Once a booking paid with a code, its code and percent are locked
-  (`promo_code_locked`); label, dates, cap, scope and status stay editable. Codes are never deleted.
+  forever (`promo_code_taken`). Once any booking carries a code (a hold included), its code text is
+  locked, and once a tourist paid with it its percent is too (`promo_code_locked`); label, dates, cap,
+  scope and status stay editable. Codes are never deleted. Targets are saved as a diff (new ones in
+  before old ones out).
   The list shows each code's percent, status, dates, "used so far" (CONFIRMED and COMPLETED bookings)
   and live holds, and the discount given; a code's page lists every booking that paid with it.
 - **AC-2 (apply)**: `api.checkout_apply_promo` takes a live hold with no open payment and the code
   text only; discount = subtotal × percent, rounded down to a whole pound, then capped. A second code
   replaces the first. `api.checkout_remove_promo` takes it off before payment.
-- **AC-3 (refusals)**: `promo_not_started`, `promo_ended`, `promo_not_for_trip`, `promo_already_used`,
-  `promo_first_booking_only`, `promo_too_small` (a discount under one pound); an unknown and a paused
-  code both answer `promo_invalid`. Each has a plain message in English and Arabic.
+- **AC-3 (refusals)**: `promo_not_started`, `promo_ended`, `promo_not_for_trip`, `promo_not_eligible`
+  (this email used it already, or a first-booking-only code meets an email that has booked before: one
+  answer for both, so the code says nothing about an email's history), `promo_too_small` (a discount
+  under one pound), and at Pay `promo_changed` (the admin changed the code since it was applied; the
+  tourist applies it again). An unknown and a paused code both answer `promo_invalid`. Each has a
+  plain message in English and Arabic.
 - **AC-4 (one use per customer)**: Pay (`checkout_start_payment`) checks the code again, then the
   customer key under an advisory lock on code + key, so two tabs with one email cannot both pay with
-  it. Another booking counts as a use when it is CONFIRMED, COMPLETED, CUSTOMER_CANCELLED, or a live
-  hold that reached Pay.
+  it. Another booking counts as a use when it is CONFIRMED, COMPLETED, CUSTOMER_CANCELLED, a live
+  hold that reached Pay, or has a payment opened in the last 35 minutes (an XPay session lasts 30,
+  so a late payment cannot spend the code twice). A first-booking-only code also takes an advisory
+  lock on the key alone, so two such codes cannot both be paid for at once.
 - **AC-5 (uses move)**: an expired hold never counts; an agency's or Leal's cancel gives the use back;
   a tourist's own cancel keeps it spent.
 - **AC-6 (payment)**: XPay is asked for the discounted total, in one line item for the whole booking
@@ -88,20 +95,27 @@ Leal pays the discount: the agency's settlement is the full price.
   total change only on a CHECKOUT_HOLD inside the three functions that set `leal.promo_change` to the
   booking's id; a hold starts with no code. `guard_settlements` takes gross = total + discount.
 - **Lock order**: booking → payment → promo code → departure.
-- **Never stored**: uses are counted from bookings (`public.admin_promo_code_usage`), like seats.
+- **Never stored**: uses are counted from bookings (`api.admin_promo_code_usage`, admins only), like
+  seats. It also says whether any booking carries a code and whether one paid, which the admin form
+  uses to lock fields.
 - **App**: `src/lib/promo/` (code text, the display copy of the discount, Cairo days, the admin form,
   queries and actions), `src/lib/bookings/promo-actions.ts` (apply and remove behind the checkout
   cookie), `src/components/checkout/promo-code-field.tsx`, Admin → Promo codes
   (`/admin/promo-codes`, `/admin/promo-codes/[id]`).
-- **Tests**: pgTAP `197_promo_codes` (54 checks), unit tests for the code text, discount, Cairo days,
+- **Tests**: pgTAP `197_promo_codes` (69 checks), unit tests for the code text, discount, Cairo days,
   form schema, the promo actions and the one payment line; e2e `promo-codes.spec.ts`.
 
 ## What this gives up
 
 - Agencies can read a booking's promo columns through the API (their RLS reads their bookings); the
   portal shows none of them. The code is Leal's marketing data, not a secret.
-- A late payment (the hold had ended) keeps the discounted price even if the same email paid with the
-  code meanwhile; ops gets the usual late payment alert.
+- A payment that lands more than 35 minutes after it opened (rare; ops gets the usual late payment
+  alert) keeps the discounted price even if the same email paid with the code meanwhile.
+- The customer key is an unsalted SHA-256 of the folded email, so anyone who can read bookings and
+  guesses an email can confirm it. Only Leal's staff and the booking's agency read that column.
+- `promo_not_started`, `promo_ended` and `promo_not_for_trip` say that a code exists. The per-address
+  and per-booking limits keep guessing slow, and the wrong-code count can run one or two over under a
+  race; the per-address cap still holds.
 - "First booking only" compares folded emails of every confirmed booking without an index; fine at
   pilot scale.
 

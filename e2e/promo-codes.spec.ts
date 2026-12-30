@@ -81,16 +81,16 @@ test("a tourist pays less with an admin's promo code, once (spec 0032)", async (
   await expect(main.getByText(`Promo code ${code}`)).toBeVisible();
   await expect(main.getByRole("definition").filter({ hasText: /^EGP\s2,400$/ })).toBeVisible();
   const confirmation = await outboxEmail(reference, "confirmation");
-  expect(confirmation.text).toContain(`Promo code: ${code}, EGP 600 off`);
-  expect(confirmation.text).toContain("Total paid: EGP 2,400");
+  expect(confirmation.text).toMatch(new RegExp(`Promo code: ${code}, EGP\\s600 off`));
+  expect(confirmation.text).toMatch(/Total paid: EGP\s2,400/);
 
   // AC-1: the admin sees one use and the discount Leal pays.
   await page.goto("/admin/promo-codes");
   await page.getByRole("link", { name: code }).click();
-  await expect(page.getByText("Used by 1 person so far, EGP 600 off in all.")).toBeVisible();
+  await expect(page.getByText(/^Used by 1 person so far, EGP\s600 off in all\.$/)).toBeVisible();
   await expect(page.getByRole("link", { name: reference })).toBeVisible();
 
-  // AC-4: the same email (another spelling) applies it, but cannot pay with it again.
+  // AC-4: the same email applies it, but cannot pay with it again.
   const second = await visitorPage(browser);
   await reserve(second, trip.slug, { adults: 1 });
   await second.getByRole("button", { name: "Have a promo code?" }).click();
@@ -100,7 +100,7 @@ test("a tourist pays less with an admin's promo code, once (spec 0032)", async (
   await fillDetails(second, ["Mona Adel"]);
   await second.locator("#checkout-form").locator('button[type="submit"]').click();
   await expect(
-    second.getByText("You've already used this code. Remove it to pay the normal price."),
+    second.getByText("This code can't be used with this email. Remove it to pay the normal price."),
   ).toBeVisible();
 
   // AC-12: the trip page shows the normal price, never a crossed out one.

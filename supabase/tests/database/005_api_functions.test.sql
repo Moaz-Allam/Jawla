@@ -24,6 +24,7 @@ select is(
     'admin_decline_cancellation_request(p_request_id uuid, p_note text): authenticated',
     'admin_hide_review(p_review_id uuid, p_reason text): authenticated',
     'admin_hide_review_reply(p_review_id uuid, p_reason text): authenticated',
+    'admin_promo_code_usage(): authenticated',
     'admin_repeat_customers(p_from date, p_to date, p_agency_id uuid, p_destination_id uuid, p_trip_id uuid): authenticated',
     'admin_restore_review(p_review_id uuid): authenticated',
     'admin_restore_review_reply(p_review_id uuid): authenticated',

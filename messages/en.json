@@ -2553,7 +2553,7 @@
         "labelHint": "For the team only, such as \"Instagram January\". Tourists never see it.",
         "code": "Code",
         "codeHint": "4 to 20 letters or numbers; hyphens in the middle are fine. Case does not matter.",
-        "lockedHint": "Locked: a booking paid with this code. Make a new code to change it.",
+        "lockedHint": "Locked: a booking already uses this code. Make a new code to change it.",
         "percent": "Percent off",
         "percentHint": "A whole number from 1 to 90.",
         "cap": "Largest discount per booking (EGP, optional)",
@@ -2823,7 +2823,7 @@
       "feesIntro": "Paid to the agency on the day, never online.",
       "subtotal": "Price",
       "promo": "Promo {code} ({percent}% off)",
-      "promoEnds": "Code ends {date}, Egypt time"
+      "promoEnds": "Last day: {date}, Egypt time"
     },
     "cancellation": {
       "title": "Cancellation policy",
@@ -2894,9 +2894,9 @@
       "promo_not_started": "This code hasn't started yet. Try it again once it starts.",
       "promo_ended": "This code has ended. You can still book at the normal price.",
       "promo_not_for_trip": "This code doesn't work on this trip. You can still book at the normal price.",
-      "promo_already_used": "You've already used this code. Remove it to pay the normal price.",
-      "promo_first_booking_only": "This code is only for a first booking. Remove it to pay the normal price.",
-      "promo_too_small": "This booking is too small for this code. You can still book at the normal price."
+      "promo_too_small": "This booking is too small for this code. You can still book at the normal price.",
+      "promo_not_eligible": "This code can't be used with this email. Remove it to pay the normal price.",
+      "promo_changed": "This code changed since you applied it. Apply it again to see the new price."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {
@@ -2911,7 +2911,7 @@
       "openBody": "Finish paying on the payment page, or cancel the reservation.",
       "continue": "Continue to payment",
       "holdEnded": "Your seats are no longer held. If you finish paying while seats are still free, your booking is confirmed. If they are gone, you get a full refund automatically.",
-      "linePromo": "{trip}, {date} ({travelers} travelers, promo {code})"
+      "linePromo": "{trip}, {date} ({count, plural, one {# traveler} other {# travelers}}, promo {code})"
     },
     "return": {
       "metaTitle": "Confirming your payment",

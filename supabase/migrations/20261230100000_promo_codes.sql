@@ -157,9 +157,27 @@ as $$
   end
 $$;
 
+-- A payment of this booking that XPay may still take: open, and created less than 35 minutes ago
+-- (XPay sessions last 30 minutes, src/lib/payments/xpay.ts SESSION_EXPIRY_MINUTES).
+create function private.promo_payment_open(p_booking uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.payments p
+    where p.booking_id = p_booking and p.status in ('CREATED', 'PENDING')
+      and p.created_at > now() - interval '35 minutes'
+  )
+$$;
+
 -- One use per customer (decision 3): another booking with the code and the same customer key is paid,
--- completed, cancelled by the tourist (decision 4 keeps that use spent), or a live hold that already
--- reached Pay. `now()` is the transaction's start, as for seats.
+-- completed, cancelled by the tourist (decision 4 keeps that use spent), a live hold that already
+-- reached Pay, or a booking whose open payment can still be paid: XPay keeps a session payable for 30
+-- minutes, longer than the hold, and a late payment still confirms (security review 2026-12-30).
+-- `now()` is the transaction's start, as for seats.
 create function private.promo_used_by(p_promo uuid, p_key text, p_booking uuid)
 returns boolean
 language sql
@@ -173,11 +191,12 @@ as $$
       and (
         b.status in ('CONFIRMED', 'COMPLETED', 'CUSTOMER_CANCELLED')
         or (b.status in ('CHECKOUT_HOLD', 'PAYMENT_PENDING') and b.hold_expires_at > now())
+        or private.promo_payment_open(b.id)
       )
   )
 $$;
 
--- First booking only: no other booking of this customer was ever confirmed.
+-- First booking only: no other booking of this customer was ever confirmed, or may still be paid.
 create function private.promo_has_paid_booking(p_key text, p_booking uuid)
 returns boolean
 language sql
@@ -187,12 +206,14 @@ set search_path = ''
 as $$
   select p_key is not null and exists (
     select 1 from public.bookings b
-    where b.id <> p_booking and b.confirmed_at is not null and b.lead_email is not null
+    where b.id <> p_booking and b.lead_email is not null
+      and (b.confirmed_at is not null or private.promo_payment_open(b.id))
       and private.promo_customer_key(b.lead_email) = p_key
   )
 $$;
 
--- Whether a booking ever paid with this code: then its code and percent are locked.
+-- Whether a booking ever paid with this code: then its percent is locked (the code text locks as soon
+-- as any booking carries it, so every booking names the code it was sold with).
 create function private.promo_code_used(p_promo uuid)
 returns boolean
 language sql
@@ -239,9 +260,12 @@ begin
     or new.created_at is distinct from old.created_at then
     raise exception using message = 'immutable_column', detail = 'A promo code''s identity never changes.';
   end if;
-  if (new.code is distinct from old.code or new.percent is distinct from old.percent)
-    and private.promo_code_used(old.id) then
+  if new.percent is distinct from old.percent and private.promo_code_used(old.id) then
     raise exception using message = 'promo_code_locked', detail = 'A paid booking used this code: make a new code instead.';
+  end if;
+  if new.code is distinct from old.code
+    and exists (select 1 from public.bookings b where b.promo_code_id = old.id) then
+    raise exception using message = 'promo_code_locked', detail = 'A booking carries this code: make a new code instead.';
   end if;
   if new.code is distinct from old.code
     and exists (select 1 from public.promo_codes p where p.code = new.code and p.id <> old.id) then
@@ -356,10 +380,10 @@ begin
   -- Early answers when the email is already saved; Pay checks both again under the customer lock.
   v_key := private.promo_customer_key(v_booking.lead_email);
   if private.promo_used_by(v_promo.id, v_key, p_booking_id) then
-    raise exception using message = 'promo_already_used', detail = 'This email already used the promo code.';
+    raise exception using message = 'promo_not_eligible', detail = 'This email cannot use the promo code.';
   end if;
   if v_promo.first_booking_only and private.promo_has_paid_booking(v_key, p_booking_id) then
-    raise exception using message = 'promo_first_booking_only', detail = 'The promo code is for a first booking.';
+    raise exception using message = 'promo_not_eligible', detail = 'This email cannot use the promo code.';
   end if;
 
   v_subtotal := v_booking.adults * v_booking.adult_price_piasters + v_booking.children * v_booking.child_price_piasters;
@@ -393,6 +417,9 @@ begin
   if v_booking.id is null then
     raise exception using message = 'not_found', detail = 'No such booking.';
   end if;
+  if v_booking.status = 'CHECKOUT_HOLD' and v_booking.hold_expires_at <= clock_timestamp() then
+    raise exception using message = 'hold_expired', detail = 'The seat reservation has ended.';
+  end if;
   if v_booking.status <> 'CHECKOUT_HOLD' then
     raise exception using message = 'invalid_state', detail = 'A code is removed before payment starts.';
   end if;
@@ -412,22 +439,29 @@ $$;
 
 -- ============================================================================ admin reads
 -- AC-1: per code, paid uses (CONFIRMED and COMPLETED), live holds, and the discount Leal paid on
--- those uses. Security invoker: admins read every booking through RLS.
-create function public.admin_promo_code_usage()
-returns table (promo_code_id uuid, used bigint, held bigint, discount_piasters bigint)
-language sql
+-- those uses, plus whether any paid booking ever used it (then its percent is locked) and whether any
+-- booking carries it (then its code text is locked). Admins only.
+create function api.admin_promo_code_usage()
+returns table (promo_code_id uuid, used bigint, held bigint, discount_piasters bigint, ever_paid boolean, carried boolean)
+language plpgsql
 stable
-security invoker
+security definer
 set search_path = ''
 as $$
+begin
+  perform private.require_admin();
+  return query
   select
     b.promo_code_id,
     count(*) filter (where b.status in ('CONFIRMED', 'COMPLETED')),
     count(*) filter (where b.status in ('CHECKOUT_HOLD', 'PAYMENT_PENDING') and b.hold_expires_at > now()),
-    coalesce(sum(b.discount_piasters) filter (where b.status in ('CONFIRMED', 'COMPLETED')), 0)
+    coalesce(sum(b.discount_piasters) filter (where b.status in ('CONFIRMED', 'COMPLETED')), 0)::bigint,
+    bool_or(b.confirmed_at is not null),
+    true
   from public.bookings b
   where b.promo_code_id is not null
-  group by b.promo_code_id
+  group by b.promo_code_id;
+end;
 $$;
 
 -- ============================================================================ booking guard (latest: date_prices) with the promo snapshot
@@ -692,10 +726,22 @@ begin
     v_key := private.promo_customer_key(v_booking.lead_email);
     perform pg_advisory_xact_lock(hashtextextended('promo-customer:' || v_promo.id::text || ':' || v_key, 0));
     if private.promo_used_by(v_promo.id, v_key, p_booking_id) then
-      raise exception using message = 'promo_already_used', detail = 'This email already used the promo code.';
+      raise exception using message = 'promo_not_eligible', detail = 'This email cannot use the promo code.';
     end if;
-    if v_promo.first_booking_only and private.promo_has_paid_booking(v_key, p_booking_id) then
-      raise exception using message = 'promo_first_booking_only', detail = 'The promo code is for a first booking.';
+    if v_promo.first_booking_only then
+      -- One lock per customer across codes, so two first booking codes cannot both pay.
+      perform pg_advisory_xact_lock(hashtextextended('promo-first:' || v_key, 0));
+      if private.promo_has_paid_booking(v_key, p_booking_id) then
+        raise exception using message = 'promo_not_eligible', detail = 'This email cannot use the promo code.';
+      end if;
+    end if;
+    -- An admin may have changed an unused code since it was applied: the booking pays only the
+    -- discount the code gives now (review 2026-12-30), so the tourist applies it again.
+    if v_promo.code is distinct from v_booking.promo_code
+      or private.promo_discount(
+        v_booking.adults * v_booking.adult_price_piasters + v_booking.children * v_booking.child_price_piasters,
+        v_promo.percent, v_promo.max_discount_piasters) is distinct from v_booking.discount_piasters then
+      raise exception using message = 'promo_changed', detail = 'The promo code changed since it was applied.';
     end if;
     perform set_config('leal.promo_change', p_booking_id::text, true);
   end if;
@@ -874,17 +920,18 @@ revoke all on function
   private.promo_discount(integer, integer, integer),
   private.promo_refusal(public.promo_codes, uuid, uuid, timestamptz),
   private.promo_used_by(uuid, text, uuid),
+  private.promo_payment_open(uuid),
   private.promo_has_paid_booking(text, uuid),
   private.promo_code_used(uuid),
   private.guard_promo_codes(),
   private.guard_promo_code_targets(),
   api.checkout_apply_promo(uuid, text),
   api.checkout_remove_promo(uuid),
-  public.admin_promo_code_usage()
+  api.admin_promo_code_usage()
   from public, anon, authenticated, service_role;
 
 grant execute on function
   api.checkout_apply_promo(uuid, text),
   api.checkout_remove_promo(uuid)
   to service_role;
-grant execute on function public.admin_promo_code_usage() to authenticated;
+grant execute on function api.admin_promo_code_usage() to authenticated;
