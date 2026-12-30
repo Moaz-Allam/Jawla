@@ -508,6 +508,7 @@
       "label": "Portal sections",
       "dashboard": "Dashboard",
       "trips": "Trips",
+      "customTrips": "Custom trips",
       "bookings": "Bookings",
       "payout": "Payout details",
       "profile": "Agency",
@@ -652,7 +653,18 @@
       "logoTitle": "Your logo",
       "mediaRule": "Your logo, photos, videos, and captions go live at once. They must not show a phone number, an email address, a web address, a social media handle, or a QR code: the {brand} team removes media that does.",
       "editTitle": "Edit your agency details",
-      "editIntro": "Shown on your agency page. No email addresses, web addresses, or phone numbers."
+      "editIntro": "Shown on your agency page. No email addresses, web addresses, or phone numbers.",
+      "places": {
+        "title": "Places we work in",
+        "intro": "You get custom trip requests for these places. Places with a live trip of yours always count.",
+        "fromTrips": "live trip",
+        "save": "Save places",
+        "saved": "Places saved.",
+        "errors": {
+          "not_found": "One of these places no longer exists. Reload the page.",
+          "feature_off": "Custom trips are switched off right now."
+        }
+      }
     },
     "pagination": {
       "label": "Pages",
@@ -788,6 +800,15 @@
         "wrong_current_password": "That password isn't right. Check it and try again.",
         "rate_limited": "Too many attempts. Wait a few minutes, then try again."
       }
+    },
+    "customTrips": {
+      "metaTitle": "Custom trips",
+      "title": "Custom trips",
+      "intro": "Travelers asking for a trip in the places you work in, soonest to close first. You never see who asked.",
+      "count": "{count, plural, one {{number} open request} other {{number} open requests}}",
+      "none": "No open requests for your places right now.",
+      "placesLink": "Places we work in",
+      "closes": "Closes"
     }
   },
   "admin": {
@@ -950,7 +971,21 @@
       "copyMediaBody": "Photos and videos are stored on Cloudflare R2. This copies any file the site uses that is still only in the old storage. Running it again copies nothing.",
       "copyMedia": "Copy files to R2",
       "copyMediaBusy": "Copying…",
-      "copyMediaResult": "Checked {checked} files: {copied} copied, {present} already there, {missing} not found, {failed} failed."
+      "copyMediaResult": "Checked {checked} files: {copied} copied, {present} already there, {missing} not found, {failed} failed.",
+      "customTrips": {
+        "title": "Custom trips",
+        "body": "Customers describe a trip and agencies answer. Off hides it everywhere. Test opens the pages by address only (/custom-trips) and sends requests to one agency. On opens it to everyone.",
+        "mode": "Custom trips are",
+        "modes": {
+          "off": "Off",
+          "test": "Test with one agency",
+          "on": "On"
+        },
+        "agency": "Test agency",
+        "noAgency": "Choose an agency",
+        "save": "Save",
+        "saved": "Saved."
+      }
     },
     "contentImage": {
       "none": "No image yet",
@@ -1034,7 +1069,8 @@
         "review": "Reviews",
         "review_reply": "Review replies",
         "agency_payout": "Payout details",
-        "trip_option": "Trip lists"
+        "trip_option": "Trip lists",
+        "custom_request": "Custom trip requests"
       },
       "entity": {
         "agency": "Agency",
@@ -1054,7 +1090,8 @@
         "settlement": "Settlement",
         "tourist": "Tourist account",
         "agency_payout": "Payout details",
-        "trip_option": "Trip list item"
+        "trip_option": "Trip list item",
+        "custom_request": "Custom trip request"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -1279,6 +1316,7 @@
       "option_exists": "The list already has this item. Look for it under the same name.",
       "draft_changed": "This trip was changed in another window. Load the newer answers first.",
       "invalid_option_text": "Fill every field in both languages. Check the lengths and the map link.",
+      "custom_trips_agency_needed": "Choose the agency that tests custom trips.",
       "promo_code_taken": "That code is already used by another promo code, now or before. Choose another code.",
       "promo_code_locked": "A booking already paid with this code, so its code and percent can no longer change. Make a new code instead.",
       "promo_targets_required": "Pick at least one agency or trip, or let the code work on all trips.",
@@ -3603,6 +3641,130 @@
       "two_step_on": "Two step sign in was turned on for your {brand} staff account: an authenticator app now gives its sign in codes.",
       "recovery_codes_replaced": "New recovery codes were made for your {brand} staff account, so the old ones stopped working.",
       "payout_details": "The payout details of your agency on {brand} were saved. Settlements now go to the details shown in your portal."
+    }
+  },
+  "customTrips": {
+    "metaTitle": "Custom trips · {brand}",
+    "title": "Custom trips",
+    "intro": "Tell us the trip you want. Agencies that work there answer with a full plan and a price.",
+    "how": {
+      "title": "How it works",
+      "ask": "Describe your trip: the date, who comes, and what you want to do.",
+      "offers": "Agencies send you their offers. Compare them side by side, with no obligation.",
+      "book": "Book the one you like and pay on {brand}. Free cancellation until {hours} hours before."
+    },
+    "start": "Ask for a trip",
+    "form": {
+      "metaTitle": "Ask for a trip · {brand}",
+      "title": "Ask for a trip",
+      "intro": "It takes about two minutes. Agencies see your request without your name, email, or phone.",
+      "when": "When",
+      "date": "Trip date",
+      "dateHint": "From {first} to {last}.",
+      "flexible": "{days} days earlier or later is fine",
+      "length": "Length",
+      "choose": "Choose",
+      "sameDay": "Same day",
+      "nights": "{count, plural, one {{number} night} other {{number} nights}}",
+      "where": "Where",
+      "city": "Starting city",
+      "cityHint": "Where you'll be when the trip begins.",
+      "places": "Places to visit",
+      "placesHint": "Optional. Leave it empty and agencies suggest places.",
+      "who": "Who's coming",
+      "group": "Your group",
+      "adults": "Adults",
+      "children": "Children",
+      "childrenHint": "Ages 0 to {age}",
+      "childAge": "Age of child {number}",
+      "underOne": "Under 1",
+      "fewer": "{label}: one less",
+      "more": "{label}: one more",
+      "peopleMax": "Up to {number} people in one request.",
+      "coupleFixed": "2 adults",
+      "soloFixed": "1 adult",
+      "what": "What you want to do",
+      "activities": "Activities",
+      "activitiesHint": "Pick everything you'd enjoy.",
+      "own": "Something else",
+      "ownHint": "Add up to {number} ideas of your own, a few words each. No phone numbers, emails, or links.",
+      "ownLabel": "Your idea {number}",
+      "addOwn": "Add your own idea",
+      "removeOwn": "Remove idea {number}",
+      "extras": "Good to know",
+      "extrasHint": "All optional.",
+      "stay": "Place to sleep",
+      "noPreference": "No preference",
+      "budget": "Budget per person",
+      "budgetHint": "A rough idea is enough. It helps agencies plan and is never charged.",
+      "currency": "Currency",
+      "send": "Send to agencies",
+      "sending": "Sending…",
+      "none": "No agency can take a request right now. Please look again soon."
+    },
+    "group": {
+      "family": "Family",
+      "youth": "Youth",
+      "couple": "Couple",
+      "solo": "Solo",
+      "friends": "Friends"
+    },
+    "facts": {
+      "date": "Date",
+      "flexible": "{days} days earlier or later is fine",
+      "length": "Length",
+      "city": "Starts from",
+      "places": "Places",
+      "anyPlace": "Open to suggestions",
+      "who": "Who",
+      "ages": "{count, plural, one {age {ages}} other {ages {ages}}}",
+      "stay": "Place to sleep",
+      "budget": "Budget per person",
+      "aboutEgp": "about {amount}",
+      "activities": "Activities",
+      "own": "Something else"
+    },
+    "request": {
+      "title": "Your request",
+      "sentTo": "{count, plural, one {Sent to {number} agency} other {Sent to {number} agencies}}",
+      "openUntil": "Open for offers until",
+      "egyptTime": "Egypt time",
+      "offers": "Offers",
+      "noOffers": "No offers yet. They show up here as agencies send them.",
+      "extend": "Keep it open longer",
+      "extendTitle": "Keep it open longer?",
+      "extendBody": "Agencies get up to {days} more days to answer. You can do this once.",
+      "extendConfirm": "Keep it open",
+      "cancel": "Cancel request",
+      "cancelTitle": "Cancel this request?",
+      "cancelBody": "Agencies stop seeing it, and you can send a new one. This can't be undone.",
+      "cancelConfirm": "Cancel request",
+      "keep": "Go back"
+    },
+    "errors": {
+      "check_fields": "Some answers need another look. They're marked above.",
+      "date_needed": "Pick a date.",
+      "date_out_of_range": "Pick a date at least {lead} days from today and at most a year ahead.",
+      "city_needed": "Choose a city.",
+      "nights_needed": "Choose the length.",
+      "group_needed": "Choose your group.",
+      "invalid_people": "Check who's coming: {number} people at most, with at least 1 adult.",
+      "child_age_needed": "Choose the age.",
+      "activity_needed": "Pick at least one activity, or add your own.",
+      "too_many_activities": "Pick {number} activities at most.",
+      "own_activity_length": "Use {min} to {max} characters.",
+      "contact_in_text": "Leave out phone numbers, emails, and links.",
+      "invalid_budget": "Enter a whole number, or leave it empty.",
+      "invalid_input": "This answer can't be used. Choose again.",
+      "request_open": "You already have an open request. Cancel it first to send a new one.",
+      "too_many_requests": "You can send {number} requests in 24 hours. Please try again tomorrow.",
+      "no_agency": "No agency works in one of these places any more. Pick another place, or leave places empty.",
+      "feature_off": "Custom trips are paused right now. Please try again later.",
+      "not_allowed": "Your session ended. Sign in again to continue.",
+      "not_found": "This request is no longer open. Reload the page.",
+      "already_extended": "You already kept this request open longer.",
+      "extend_not_possible": "The trip is too close to keep the request open longer.",
+      "unavailable": "That didn't go through. Please try again in a moment."
     }
   }
 }

@@ -19,6 +19,7 @@ export function ConfirmDialog<State extends { ok: boolean }>({
   action,
   fields,
   errorText,
+  errorTexts,
   destructive = false,
   children,
 }: {
@@ -31,6 +32,8 @@ export function ConfirmDialog<State extends { ok: boolean }>({
   action: (previous: State | null, formData: FormData) => Promise<State | null>;
   fields: Record<string, string>;
   errorText: string;
+  /** Texts for the codes this action is known to return; any other code shows `errorText`. */
+  errorTexts?: Record<string, string>;
   /** Red trigger and confirm buttons (deleting); otherwise an outline trigger and a blue confirm. */
   destructive?: boolean;
   children: ReactNode;
@@ -39,6 +42,7 @@ export function ConfirmDialog<State extends { ok: boolean }>({
   const titleId = useId();
   const [state, dispatch, pending] = useActionState<State | null, FormData>(action, null);
   const hydrated = useHydrated();
+  const code = state && "code" in state ? String(state.code) : "";
 
   return (
     <>
@@ -69,7 +73,7 @@ export function ConfirmDialog<State extends { ok: boolean }>({
             {title}
           </h2>
           <div className="flex flex-col gap-3 text-body text-ink">{children}</div>
-          {state && !state.ok && <Notice tone="error">{errorText}</Notice>}
+          {state && !state.ok && <Notice tone="error">{errorTexts?.[code] ?? errorText}</Notice>}
           <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
             <Button
               type="button"

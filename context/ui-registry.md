@@ -137,3 +137,8 @@ near-duplicate of a listed component is a bug.*
 | `StandardSections`, `standard-parts` | `src/components/trips/standard-sections.tsx`, `standard-parts.tsx` | Spec 0031: the body of a standard trip page in its fixed order; the parts are shared with the form's preview, the check page, and the booking page | — | 0031 |
 | `SectionHeading` | `src/components/trips/section-heading.tsx` | The trip page's section title, shared by old and standard trips | — | 0031 |
 | `PhotoReview` | `src/app/[locale]/(staff)/admin/photos/photo-review.tsx` | Spec 0031: one waiting photo at full shape with its box, the box's demand, what it must show for this trip, Approve (a video only after it was played), and Send back with a reason | waiting, sent | 0031 |
+| `Stepper` | `src/components/ui/stepper.tsx` | A count with round minus and plus buttons, taken out of `DeparturePicker` so both use one | hint | 0033 |
+| `RequestForm` | `src/components/custom-trips/request-form.tsx` | Spec 0033: the custom trip request: date, length, city, place and activity chips, who comes with an age per child, own ideas, optional stay and budget; every refused answer marked, first one focused | with or without children | 0033 |
+| `RequestFacts`, `Names` | `src/components/custom-trips/request-facts.tsx` | Spec 0033: what a request asks, the same for its customer and the agencies (`budgetInEgp` adds the EGP estimate); own words masked | customer, agency | 0033 |
+| `PlacesForm` | `src/app/[locale]/(staff)/portal/profile/places-form.tsx` | Spec 0033: "Places we work in"; places with a live trip are ticked and locked | | 0033 |
+| `CustomTripsSwitch` | `src/app/[locale]/(staff)/admin/home/custom-trips-switch.tsx` | Spec 0033: off, test with one agency, or on | | 0033 |

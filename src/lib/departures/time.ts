@@ -77,6 +77,17 @@ export function formatLocalDate(date: string): string {
   }).format(new Date(`${date}T12:00:00Z`));
 }
 
+/** The same calendar date in the page language, "Friday 16 October 2026". */
+export function formatTripDate(date: string, locale: AppLocale): string {
+  return new Intl.DateTimeFormat(localeTag(locale), {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${date}T12:00:00Z`));
+}
+
 /** The instant before which departures are inside the sales cutoff (AC-7). */
 export function salesCloseBefore(now: Date, cutoffHours: number): Date {
   return new Date(now.getTime() + cutoffHours * 3_600_000);

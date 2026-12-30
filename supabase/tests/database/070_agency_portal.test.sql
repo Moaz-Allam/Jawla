@@ -121,8 +121,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'api' and p.proname like 'agency\_%' and has_function_privilege('authenticated', p.oid, 'execute')),
-  5,
-  'signed in users may execute the five agency functions (each decides by the caller''s agency)'
+  8,
+  'signed in users may execute the eight agency functions (each decides by the caller''s agency)'
 );
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 set local role anon;

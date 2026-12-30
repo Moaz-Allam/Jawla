@@ -200,6 +200,8 @@ export const AUDIT_ENTITIES = [
   // Spec 0022: reviews and agency replies (never their text).
   "review",
   "review_reply",
+  // Spec 0033: status and dates only, never what the customer wrote.
+  "custom_request",
 ] as const;
 export type AuditEntityFilter = (typeof AUDIT_ENTITIES)[number];
 

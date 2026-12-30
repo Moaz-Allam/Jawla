@@ -234,4 +234,25 @@ export const platform = {
   popularCurrencies: ["USD", "EUR", "GBP", "SAR", "AED"],
   /** Estimates hide when the feed's last update is older than this (AC-23). */
   ratesMaxAgeDays: 3,
+  /**
+   * Custom trips (spec 0033): what a customer may ask for. The database holds the same numbers
+   * (migration `custom_trip_requests`; a unit test compares them), so changing one is a migration.
+   * `openDays`: how long a request takes offers, never later than `closingDays` before the trip;
+   * extending adds `openDays` once. `flexibleDays`: how far an offer's date may move when allowed.
+   */
+  customTrips: {
+    maxPeople: 10,
+    maxChildAge: 17,
+    maxNights: 14,
+    leadDays: 4,
+    maxDaysAhead: 365,
+    openDays: 7,
+    closingDays: 2,
+    flexibleDays: 3,
+    requestsPerDay: 3,
+    ownActivities: { max: 5, minLength: 2, maxLength: 60 },
+    maxActivities: 20,
+    budgetMax: 100_000_000,
+    portalPageSize: 25,
+  },
 } as const;

@@ -55,5 +55,7 @@ export function afterSignInPath(locale: AppLocale, rawNext: unknown): string {
 /** Pages for a signed in tourist (and booking pages): sign out from them goes home (AC-2). */
 export function isAccountOnlyPath(path: string): boolean {
   const page = bare(path);
-  return ["/bookings", "/account"].some((root) => page === root || page.startsWith(`${root}/`));
+  return ["/bookings", "/account", "/custom-trips"].some(
+    (root) => page === root || page.startsWith(`${root}/`),
+  );
 }

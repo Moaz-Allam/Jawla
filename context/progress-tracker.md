@@ -1215,6 +1215,17 @@ in `project-overview.md` §6).*
   without a photo (tracker S17). The slogan under the logo is 11px on phones.
   Owner 2026-12-30: the home trips section is titled "Featured trips", and the line under the home title is the
   owner's own ("Compare local trips, discover exactly what's included, ..."). Merged in PR #84 the same day.
+- **2026-12-30:** Spec 0033 (custom trips: a signed in customer asks, agencies send offers, one is booked) written
+  and accepted by the owner, `docs/specs/0033-custom-trips/`, on `feat/custom-trips`. Cross checked by a second
+  model (21 gaps, all fixed in the spec). No code yet. Next: slice A (ask and receive) with `/develop`.
+- **2026-12-30:** Spec 0033 slice A (ask and receive) built on `feat/custom-trips`, not merged: migration
+  `custom_trip_requests`, `/custom-trips` and `/custom-trips/new`, portal Custom trips and "Places we work in", the
+  switch on `/admin/home` (starts off). Local: pgTAP 2252, unit 1909, typecheck, lint, format, and build pass;
+  checked in the browser at 390px in English and Arabic. The end to end test comes with slice D (task 14).
+  Fresh slice and security reviews the same day: no critical or high finding, fixed on the branch (pgTAP 2279, unit
+  1920). Renumbered from 0032 to 0033 with migration `20261231100000`, because promo codes (PR 88) keep 0032 and
+  merge first. Owner 2026-12-30: promo codes apply to custom trips; slice C follows `promo-codes.md` beside the spec.
+  Slice A is PR #89, brought up to date with promo codes after PR #88 merged (2026-12-30). Next: slice B (offers).
 
 ## Blockers
 
@@ -1293,6 +1304,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-30 | **Custom trips** (spec 0033, the full list of answers is there): one open request per customer, one offer per agency covering all the places, open 7 days, price per person or for the group; offer photos show without an admin check (exception to spec 0031, private offers only); losing offers are deleted after payment and the agency sees one line for 10 days; public reviews show only "Custom trip"; sign in codes go from 50 to 30 a day to make room for 20 emails; merged behind a switch that starts off; the `main` freeze is lifted for this spec | Owner | `docs/specs/0033-custom-trips/` |
 | 2026-12-28 | **Lengths in the trip form are asked in hours and minutes**, not minutes only | Owner | spec 0031 |
 | 2026-12-28 | **Standard trip form** (spec 0031): agencies answer closed questions, Leal writes the page in both languages; group trips are shown (largest, smallest, refund or another date) with payment and seats unchanged; an admin approves each agency photo before it shows; no unlimited seats on new trips, the largest group caps every date (**supersedes** 2026-12-11 "unlimited seats per trip" and "agencies write their trips' text" for new trips); the freeze is lifted for this spec | Owner | spec 0031 |
 | 2026-12-29 | **Main colours** on every page: Deep Blue, Teal, Verified, Amber, Sand, Warm White (replaces the customer pages' white, near black, and pastel look). **Slogan** "Meet Egypt, As Promised" under the logo and as the home title (replaces the 3 word limit of 2026-12-10). Customer text follows the brand identity PDF; its promises stay within what the site does (rule 2: it never says every agency is verified) | Owner | `ui-tokens.md`, `messages/*.json` |

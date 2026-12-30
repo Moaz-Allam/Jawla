@@ -11,9 +11,11 @@ import { AgencyTaglineForm } from "@/app/[locale]/(staff)/admin/agencies/[id]/ta
 import { foundedYearMax } from "@/lib/agencies/schemas";
 import { MediaManager } from "@/app/[locale]/(staff)/admin/media-manager";
 import { listAgencyMedia } from "@/lib/admin/queries";
-import { requirePortalPage } from "@/lib/portal/session";
+import { loadAgencyPlaces } from "@/lib/custom-trips/queries";
+import { customTripsShown, requirePortalPage } from "@/lib/portal/session";
 import { loadPortalProfile } from "@/lib/portal/queries";
 import { createClient } from "@/lib/supabase/server";
+import { PlacesForm } from "./places-form";
 import { ProfileForm } from "./profile-form";
 
 type Props = { params: Promise<{ locale: AppLocale }> };
@@ -43,6 +45,7 @@ export default async function PortalProfile({ params }: Props) {
     ? ((await supabase.from("agencies").select("about").eq("id", agencyId).maybeSingle()).data
         ?.about ?? null)
     : null;
+  const places = (await customTripsShown()) ? await loadAgencyPlaces(locale) : [];
   const brandName = brand.name[locale];
   const shownName = (locale === "ar" ? profile?.nameAr : null) ?? profile?.name ?? "";
 
@@ -130,6 +133,20 @@ export default async function PortalProfile({ params }: Props) {
             </p>
           </section>
         </div>
+      )}
+
+      {places.length > 0 && (
+        <section
+          id="places"
+          aria-labelledby="portal-places"
+          className="rounded-card bg-surface p-6 shadow-card"
+        >
+          <h2 id="portal-places" className="text-h2 font-bold text-ink">
+            {t("profile.places.title")}
+          </h2>
+          <p className="mt-1 mb-4 text-small text-ink-muted">{t("profile.places.intro")}</p>
+          <PlacesForm places={places} />
+        </section>
       )}
 
       {profile && agencyId && (

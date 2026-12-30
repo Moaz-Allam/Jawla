@@ -74,9 +74,22 @@ export type Database = {
               "adults": number,"cancelled_at": string,"children": number,"confirmed_at": string,"departs_at": string,"departure_id": string,"lead_name": string,"lead_phone": string,"reference": string,"status": string,"total_count": number,"trip_id": string,"trip_title": string
             }[]
                            },
+"agency_custom_requests":
+{ Args: { "p_page"?: number }; Returns: {
+              "activities": Json,"adults": number,"budget_amount": number,"budget_currency": string,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"total_count": number,"trip_date": string
+            }[]
+                           },
+"agency_custom_trips_on":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "agency_departures":
 { Args: { "p_departure_id"?: string,"p_limit"?: number,"p_offset"?: number,"p_past"?: boolean,"p_trip_id"?: string }; Returns: {
               "allocated_seats": number,"available_seats": number,"booking_count": number,"confirmed_seats": number,"departed": boolean,"departs_at": string,"held_seats": number,"id": string,"status": string,"total_count": number,"trip_id": string,"trip_title": string
+            }[]
+                           },
+"agency_places":
+{ Args: { "p_agency_id"?: string }; Returns: {
+              "added": boolean,"destination_id": string,"from_trips": boolean,"name": string,"name_ar": string
             }[]
                            },
 "agency_profile":
@@ -109,6 +122,9 @@ export type Database = {
                            },
 "apply_trip_form":
 { Args: { "p_answers": Json,"p_draft_version"?: string,"p_fields": Json,"p_page": Json,"p_publish": boolean,"p_trip_id": string,"p_user_id": string }; Returns: Json
+                           },
+"cancel_my_custom_request":
+{ Args: { "p_request_id": string }; Returns: undefined
                            },
 "checkout_apply_promo":
 { Args: { "p_booking_id": string,"p_code": string }; Returns: {
@@ -155,8 +171,21 @@ export type Database = {
 "consume_rate_limit":
 { Args: { "p_key": string,"p_max": number,"p_window_seconds": number }; Returns: number
                            },
+"create_custom_request":
+{ Args: { "p_activities": (string)[],"p_adults": number,"p_budget_amount": number,"p_budget_currency": string,"p_child_ages": (number)[],"p_city": string,"p_destination_ids": (string)[],"p_flexible": boolean,"p_group_type": string,"p_locale": string,"p_nights": number,"p_own_activities": (string)[],"p_stay": string,"p_trip_date": string }; Returns: {
+              "agency_count": number,"request_id": string
+            }[]
+                           },
 "create_recovery_codes":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"custom_request_options":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "activities": Json,"places": Json
+            }[]
+                           },
+"custom_trips_test_agency":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -180,6 +209,9 @@ export type Database = {
                            },
 "end_user_sessions":
 { Args: { "p_user_id": string }; Returns: number
+                           },
+"extend_my_custom_request":
+{ Args: { "p_request_id": string }; Returns: string
                            },
 "forget_saved_card":
 { Args: { "p_card_id": string,"p_user_id": string }; Returns: boolean
@@ -210,6 +242,11 @@ export type Database = {
 "my_bookings":
 { Args: Record<PropertyKey, never>; Returns: {
               "adults": number,"agency_name": string,"agency_name_ar": string,"children": number,"departs_at": string,"latest_refund_status": string,"reference": string,"status": string,"total_piasters": number,"trip_title": string
+            }[]
+                           },
+"my_custom_request":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "activities": Json,"adults": number,"agency_count": number,"budget_amount": number,"budget_currency": string,"can_extend": boolean,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"trip_date": string
             }[]
                            },
 "my_details":
@@ -307,6 +344,9 @@ export type Database = {
                            },
 "save_agency_payout_details":
 { Args: { "p_account": string,"p_account_name": string,"p_method": string,"p_provider": string,"p_user_id": string }; Returns: string
+                           },
+"save_my_agency_places":
+{ Args: { "p_destination_ids": (string)[] }; Returns: number
                            },
 "save_my_details":
 { Args: { "p_full_name": string,"p_nationality": string,"p_phone": string }; Returns: undefined
@@ -406,6 +446,31 @@ export type Database = {
       columns: ["agency_id"]
 isOneToOne: true
       referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"agency_destinations": {
+                  Row: {
+                    "agency_id": string,"destination_id": string
+                  }
+                  Insert: {
+                    "agency_id": string,"destination_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"destination_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "agency_destinations_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "agency_destinations_destination_id_fkey"
+      columns: ["destination_id"]
+isOneToOne: false
+      referencedRelation: "destinations"
       referencedColumns: ["id"]
     }
                   ]
@@ -607,6 +672,75 @@ isOneToOne: false
       foreignKeyName: "cancellation_requests_booking_id_fkey"
       columns: ["booking_id"]
 isOneToOne: false
+      referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"custom_request_agencies": {
+                  Row: {
+                    "agency_id": string,"emailed_at": string | null,"outcome": string | null,"request_id": string
+                  }
+                  Insert: {
+                    "agency_id": string,"emailed_at"?: string | null,"outcome"?: string | null,"request_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"emailed_at"?: string | null,"outcome"?: string | null,"request_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "custom_request_agencies_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "custom_request_agencies_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "custom_requests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"custom_request_destinations": {
+                  Row: {
+                    "destination_id": string,"request_id": string
+                  }
+                  Insert: {
+                    "destination_id": string,"request_id": string
+                  }
+                  Update: {
+                    "destination_id"?: string,"request_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "custom_request_destinations_destination_id_fkey"
+      columns: ["destination_id"]
+isOneToOne: false
+      referencedRelation: "destinations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "custom_request_destinations_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "custom_requests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"custom_requests": {
+                  Row: {
+                    "activities": (string)[],"adults": number,"booking_id": string | null,"budget_amount": number | null,"budget_currency": string | null,"child_ages": (number)[],"city": string,"closed_at": string | null,"closes_at": string,"created_at": string,"extended_at": string | null,"flexible": boolean,"group_type": string,"id": string,"locale": string,"nights": number,"offers_emailed_at": string | null,"own_activities": (string)[],"status": string,"stay": string | null,"trip_date": string,"user_id": string | null
+                  }
+                  Insert: {
+                    "activities"?: (string)[],"adults": number,"booking_id"?: string | null,"budget_amount"?: number | null,"budget_currency"?: string | null,"child_ages"?: (number)[],"city": string,"closed_at"?: string | null,"closes_at": string,"created_at"?: string,"extended_at"?: string | null,"flexible"?: boolean,"group_type": string,"id"?: string,"locale": string,"nights": number,"offers_emailed_at"?: string | null,"own_activities"?: (string)[],"status"?: string,"stay"?: string | null,"trip_date": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "activities"?: (string)[],"adults"?: number,"booking_id"?: string | null,"budget_amount"?: number | null,"budget_currency"?: string | null,"child_ages"?: (number)[],"city"?: string,"closed_at"?: string | null,"closes_at"?: string,"created_at"?: string,"extended_at"?: string | null,"flexible"?: boolean,"group_type"?: string,"id"?: string,"locale"?: string,"nights"?: number,"offers_emailed_at"?: string | null,"own_activities"?: (string)[],"status"?: string,"stay"?: string | null,"trip_date"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "custom_requests_booking_id_fkey"
+      columns: ["booking_id"]
+isOneToOne: true
       referencedRelation: "bookings"
       referencedColumns: ["id"]
     }
@@ -891,16 +1025,22 @@ isOneToOne: true
                   ]
                 },"site_settings": {
                   Row: {
-                    "hero_image_path": string | null,"id": boolean,"reviews_enabled": boolean,"updated_at": string,"updated_by": string | null
+                    "custom_trips": string,"custom_trips_test_agency_id": string | null,"hero_image_path": string | null,"id": boolean,"reviews_enabled": boolean,"updated_at": string,"updated_by": string | null
                   }
                   Insert: {
-                    "hero_image_path"?: string | null,"id"?: boolean,"reviews_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "custom_trips"?: string,"custom_trips_test_agency_id"?: string | null,"hero_image_path"?: string | null,"id"?: boolean,"reviews_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "hero_image_path"?: string | null,"id"?: boolean,"reviews_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
+                    "custom_trips"?: string,"custom_trips_test_agency_id"?: string | null,"hero_image_path"?: string | null,"id"?: boolean,"reviews_enabled"?: boolean,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "site_settings_custom_trips_test_agency_id_fkey"
+      columns: ["custom_trips_test_agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"staff_members": {
                   Row: {

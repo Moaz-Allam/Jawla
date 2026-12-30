@@ -63,6 +63,8 @@ describe("isAccountOnlyPath (AC-2)", () => {
       "/bookings/BK-K30001",
       "/account",
       "/ar/account",
+      "/custom-trips",
+      "/ar/custom-trips/new",
     ]) {
       expect(isAccountOnlyPath(path)).toBe(true);
     }
