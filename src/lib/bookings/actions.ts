@@ -1,7 +1,7 @@
 "use server";
 
 import { createTranslator } from "next-intl";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { platform } from "@/config/platform";
 import { type DbErrorDetail, dbError } from "@/lib/db/errors";
 import { CAIRO_TIME_ZONE } from "@/lib/departures/time";
@@ -12,7 +12,6 @@ import {
   getPaymentProvider,
   savedCardsEnabled,
 } from "@/lib/payments";
-import { isDeployment } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { type CheckoutAccount, loadCheckoutAccount, saveMyDetails } from "@/lib/tourists/details";
 import { touristUserId } from "@/lib/tourists/queries";
@@ -23,6 +22,7 @@ import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { applyCheckoutAccount } from "./account-details";
 import { addressKey, clientHash, rawClientAddress } from "./client-address";
+import { checkoutCookie, endCheckout, setCheckoutCookie } from "./checkout-end";
 import { bookingPagePath, checkoutCancelUrl, checkoutPagePath, checkoutReturnUrl } from "./links";
 import { settleOpenPayment } from "./payment-flow";
 import { type CheckoutBooking, loadCheckoutBooking } from "./queries";
@@ -36,7 +36,7 @@ import {
   type StartCheckoutInput,
   startCheckoutSchema,
 } from "./schemas";
-import { checkoutCookieName, checkoutToken, paymentCancelToken } from "./tokens";
+import { paymentCancelToken } from "./tokens";
 import { verifyTurnstile } from "./turnstile";
 
 // Tourist checkout actions (spec 0004 AC-11 to AC-16, AC-21). Tourists have no database access: each
@@ -47,8 +47,6 @@ import { verifyTurnstile } from "./turnstile";
 export type CheckoutResult<T = undefined> =
   | { ok: true; data: T }
   | { ok: false; code: string; detail?: DbErrorDetail; fields?: Record<string, string> };
-
-const COOKIE_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 function refusal(
   error: { code?: string; message?: string; details?: string | null },
@@ -147,17 +145,7 @@ export async function startCheckout(
   const hold = data?.[0];
   if (!hold) throw new Error("startCheckout: the hold function returned no row.");
 
-  (await cookies()).set(
-    checkoutCookieName(hold.booking_reference),
-    checkoutToken({ id: hold.booking_id, tokenVersion: 1 }),
-    {
-      httpOnly: true,
-      secure: isDeployment(),
-      sameSite: "lax",
-      path: "/",
-      maxAge: COOKIE_MAX_AGE_SECONDS,
-    },
-  );
+  await setCheckoutCookie({ id: hold.booking_id, reference: hold.booking_reference });
   logger.info("checkout.hold_created", {
     reference: hold.booking_reference,
     departureId,
@@ -165,10 +153,6 @@ export async function startCheckout(
     children,
   });
   return { ok: true, data: { reference: hold.booking_reference, holdExpiresAt: hold.expires_at } };
-}
-
-async function cookieToken(reference: string): Promise<string | undefined> {
-  return (await cookies()).get(checkoutCookieName(reference))?.value;
 }
 
 /**
@@ -183,22 +167,14 @@ export async function cancelReservation(input: {
   const done = { ok: true as const, data: { redirectTo: null } };
   const reference = referenceSchema.safeParse(input?.reference);
   if (!reference.success) return done;
-  const booking = await loadCheckoutBooking(reference.data, await cookieToken(reference.data));
+  const booking = await loadCheckoutBooking(reference.data, await checkoutCookie(reference.data));
   if (!booking) return done;
 
-  if (hasOpenPayment(booking)) {
-    const settled = await settleOpenPayment(booking.id, "cancelled");
-    if (settled === "paid") {
-      return { ok: true, data: { redirectTo: bookingPagePath(booking.reference, booking.locale) } };
-    }
-    if (settled === "unavailable") return { ok: false, code: "payment_unavailable" };
+  const ended = await endCheckout(booking.id);
+  if (ended === "paid") {
+    return { ok: true, data: { redirectTo: bookingPagePath(booking.reference, booking.locale) } };
   }
-
-  const { error } = await createAdminClient()
-    .schema("api")
-    .rpc("checkout_cancel_hold", { p_booking_id: booking.id });
-  if (error) throw new Error(`cancelReservation failed (${error.code ?? "unknown"}).`);
-  return done;
+  return ended === "unavailable" ? { ok: false, code: "payment_unavailable" } : done;
 }
 
 /**
@@ -252,7 +228,10 @@ function hasOpenPayment(booking: CheckoutBooking): boolean {
   return booking.payments.some((p) => p.status === "CREATED" || p.status === "PENDING");
 }
 
-/** XPay line items from the booking snapshot: one per traveler type, no personal data (AC-21). */
+/**
+ * XPay line items from the booking snapshot, no personal data (AC-21): one per traveler type, or one for
+ * a group with one price (spec 0033 AC-14).
+ */
 function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
   const t = createTranslator({
     locale: booking.locale,
@@ -280,6 +259,20 @@ function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
         quantity: 1,
       },
     ];
+  }
+  if (booking.groupPricePiasters !== null) {
+    const people = booking.adults + booking.children;
+    return [
+      {
+        name: t("lineGroup", { trip: booking.trip.title, date, count: people }),
+        unitAmountPiasters: booking.groupPricePiasters,
+        quantity: 1,
+      },
+    ];
+  }
+  // The database keeps a price per person on every booking without a group price.
+  if (booking.adultPricePiasters === null || booking.childPricePiasters === null) {
+    throw new Error("lineItems: the booking has no price.");
   }
   const items: CheckoutLineItem[] = [
     {
@@ -310,7 +303,7 @@ export async function payBooking(
 ): Promise<CheckoutResult<{ redirectTo: string; external: boolean }>> {
   const reference = referenceSchema.safeParse(input?.reference);
   if (!reference.success) return { ok: false, code: "not_found" };
-  const token = await cookieToken(reference.data);
+  const token = await checkoutCookie(reference.data);
   let booking = await loadCheckoutBooking(reference.data, token);
   if (!booking) return { ok: false, code: "not_found" };
 
@@ -411,7 +404,8 @@ export async function payBooking(
       paymentId: payment.payment_id,
       lineItems: lineItems(paying),
       amount: { amountPiasters: payment.amount_piasters, currency: "EGP" },
-      customerEmail: details.email,
+      // As the database saved it: a custom trip is always booked with its account's email (spec 0033).
+      customerEmail: paying.lead.email ?? details.email,
       locale: booking.locale,
       returnUrl: checkoutReturnUrl(booking.reference, booking.locale),
       cancelUrl: checkoutCancelUrl(

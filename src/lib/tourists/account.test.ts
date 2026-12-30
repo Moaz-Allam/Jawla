@@ -199,6 +199,17 @@ describe("deleteMyAccount (AC-9)", () => {
     expect(raiseAlert).not.toHaveBeenCalled();
   });
 
+  it("keeps the account while its custom trip is being paid, without an alert (spec 0033)", async () => {
+    claims = TOURIST;
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "payment_open" } });
+    expect(await deleteMyAccount(null, form({ locale: "en" }))).toEqual({
+      ok: false,
+      code: "payment_open",
+    });
+    expect(signOut).not.toHaveBeenCalled();
+    expect(raiseAlert).not.toHaveBeenCalled();
+  });
+
   it("keeps the session and answers unavailable on any other failure", async () => {
     claims = TOURIST;
     rpc.mockResolvedValueOnce({ data: null, error: { code: "57014" } });

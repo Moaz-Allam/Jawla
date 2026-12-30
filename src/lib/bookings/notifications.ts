@@ -21,7 +21,7 @@ import type { ItineraryStep } from "@/lib/trips/schemas";
 import { storedPage } from "@/lib/trips/standard/page";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { adminDepartureUrl, bookingLinkUrl, myBookingsUrl } from "./links";
+import { adminBookingUrl, adminDepartureUrl, bookingLinkUrl, myBookingsUrl } from "./links";
 import { fees } from "./queries";
 import { whatsAppSupportUrl } from "./support";
 
@@ -154,7 +154,11 @@ export async function sendBookingEmails(
       locale,
     });
     const support = supportUrl(row.reference, locale);
-    const adminUrl = adminDepartureUrl(row.trip_id, row.departure_id);
+    // Spec 0033: a custom trip is on sale to nobody, so it is never "hidden", and it has no trip page.
+    const custom = row.trip.status === "private";
+    const adminUrl = custom
+      ? adminBookingUrl(row.reference)
+      : adminDepartureUrl(row.trip_id, row.departure_id);
     const refund = [...(row.refunds ?? [])].sort(
       (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
     )[0];
@@ -257,7 +261,8 @@ export async function sendBookingEmails(
                 ? { code: row.promo_code, discountPiasters: row.discount_piasters }
                 : null,
               // AC-34: hidden now (unpublished, or its agency disabled) while a hold was paid.
-              tripHidden: row.trip.status !== "published" || row.agency.disabled_at !== null,
+              tripHidden:
+                (row.trip.status !== "published" && !custom) || row.agency.disabled_at !== null,
               adminUrl,
             })
           : opsAlertEmail({

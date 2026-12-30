@@ -324,7 +324,17 @@ async function BookingsTable({ rows, locale }: { rows: PortalBooking[]; locale: 
                 </span>
               </td>
               <td data-label={t("columns.trip")} className={tbl.cell}>
-                <span dir="auto">{booking.tripTitle}</span>
+                {booking.customRequestId ? (
+                  <Link
+                    href={`/portal/custom-trips/${booking.customRequestId}`}
+                    dir="auto"
+                    className="inline-flex min-h-11 items-center rounded-control font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {booking.tripTitle}
+                  </Link>
+                ) : (
+                  <span dir="auto">{booking.tripTitle}</span>
+                )}
               </td>
               <td data-label={t("columns.departure")} className={tbl.cell}>
                 {formatDepartureDateTime(booking.departsAt, locale)}

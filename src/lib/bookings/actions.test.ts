@@ -100,6 +100,7 @@ function booking(): Record<string, unknown> {
     children: 1,
     adult_price_piasters: 150000,
     child_price_piasters: 90000,
+    group_price_piasters: null,
     total_piasters: 240000,
     departs_at: "2026-10-20T05:00:00+00:00",
     mandatory_fees: [],
@@ -111,7 +112,7 @@ function booking(): Record<string, unknown> {
     lead_email: null,
     lead_phone: null,
     lead_nationality: null,
-    trip: { title: "Trip", slug: "trip", child_max_age: 11 },
+    trip: { title: "Trip", slug: "trip", child_max_age: 11, status: "published" },
     agency: { name: "Agency" },
     travelers: [],
     payments: [],
@@ -557,6 +558,39 @@ describe("payBooking (AC-21)", () => {
     ]);
   });
 
+  it("charges a custom trip's one price for the group as one line, on the account's email (spec 0033)", async () => {
+    withCookie();
+    bookingRow = {
+      ...booking(),
+      adult_price_piasters: null,
+      child_price_piasters: null,
+      group_price_piasters: 1800000,
+      total_piasters: 1800000,
+      lead_email: "account@example.com",
+      trip: { title: "Our Sinai", slug: null, child_max_age: 11, status: "private" },
+    };
+    startAnswers();
+    rpcAnswers.checkout_start_payment = {
+      data: [
+        {
+          payment_id: PAYMENT_ID,
+          amount_piasters: 1800000,
+          currency: "EGP",
+          hold_expires_at: "2026-10-10T10:10:00Z",
+        },
+      ],
+    };
+    await payBooking(details);
+    const [checkout] = provider.createCheckout.mock.calls[0] as unknown as [
+      Record<string, unknown> & { lineItems: { name: string }[] },
+    ];
+    expect(checkout.amount).toEqual({ amountPiasters: 1800000, currency: "EGP" });
+    expect(checkout.lineItems).toMatchObject([{ unitAmountPiasters: 1800000, quantity: 1 }]);
+    expect(checkout.lineItems[0]!.name).toContain("Our Sinai");
+    // Whatever address the form sent, the booking keeps its account's.
+    expect(checkout.customerEmail).toBe("account@example.com");
+  });
+
   it("fails the payment as provider_error when XPay is unreachable; the tourist was not charged", async () => {
     withCookie();
     startAnswers();
@@ -641,7 +675,16 @@ describe("cancelReservation", () => {
       data: { redirectTo: null },
     });
     expect(rpc).toHaveBeenCalledWith("checkout_cancel_hold", { p_booking_id: BOOKING_ID });
-    expect(settleOpenPayment).not.toHaveBeenCalled();
+  });
+
+  it("ends nothing while XPay cannot be asked", async () => {
+    cookieJar.set(`leal_ck_${REFERENCE}`, checkoutToken({ id: BOOKING_ID, tokenVersion: 1 }));
+    settleOpenPayment.mockResolvedValueOnce("unavailable");
+    expect(await cancelReservation({ reference: REFERENCE })).toEqual({
+      ok: false,
+      code: "payment_unavailable",
+    });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("settles an open payment first, then ends the hold", async () => {

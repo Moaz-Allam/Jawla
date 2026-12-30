@@ -58,6 +58,11 @@ export function checkoutCancelUrl(
   return `${appOrigin()}${localePath(locale, `/checkout/${reference}`)}?payment=cancelled&ct=${cancelToken}`;
 }
 
+/** Spec 0033: a custom trip's date holds this one booking, so its admin page is the booking's. */
+export function adminBookingUrl(reference: string): string {
+  return `${appOrigin()}/admin/bookings/${reference}`;
+}
+
 export function adminDepartureUrl(tripId: string, departureId: string): string {
   return `${appOrigin()}/admin/trips/${tripId}/departures/${departureId}`;
 }

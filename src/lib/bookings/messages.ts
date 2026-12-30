@@ -23,6 +23,8 @@ const SIMPLE = new Set([
   "invalid_nationality",
   "payment_window_too_short",
   "payment_unavailable",
+  // spec 0033 (custom trips)
+  "offer_gone",
   // spec 0032 (promo codes)
   "promo_invalid",
   "promo_not_started",

@@ -152,6 +152,7 @@ export async function loadTripForm(supabase: Client, tripId: string): Promise<Tr
         approved_for, on_page)`,
     )
     .eq("id", tripId)
+    .neq("status", "private")
     .maybeSingle();
   if (error) failed("loadTripForm", error);
   if (!data) return null;

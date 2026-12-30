@@ -208,7 +208,8 @@ export async function paymentFacts(
 
 /**
  * Departures (not cancelled) between `from` and `to` (Cairo dates), with seats sold: confirmed and
- * completed bookings, the same seats the inventory rule counts as taken (holds left out).
+ * completed bookings, the same seats the inventory rule counts as taken (holds left out). A custom trip's
+ * date (spec 0033) counts once it is booked: until then it is one traveler's offer, not seats on sale.
  */
 export async function departureLoads(
   supabase: Client,
@@ -220,7 +221,7 @@ export async function departureLoads(
     supabase
       .from("departures")
       .select(
-        "id, departs_at, allocated_seats, trip_id, trip:trips(title, unlimited_seats, agency:agencies(name))",
+        "id, departs_at, allocated_seats, trip_id, trip:trips(title, status, unlimited_seats, agency:agencies(name))",
       )
       .eq("status", "scheduled")
       .gte("departs_at", start)
@@ -253,6 +254,7 @@ export async function departureLoads(
     }
   }
   return inside
+    .filter((d) => d.trip?.status !== "private" || sold.has(d.id))
     .map((d) => ({
       departureId: d.id,
       departsAt: d.departs_at,

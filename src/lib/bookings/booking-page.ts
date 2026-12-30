@@ -36,6 +36,8 @@ export type BookingPageData = {
   trip: {
     title: string;
     slug: string;
+    /** Spec 0033: a custom trip, which has no public page to go back to. */
+    custom: boolean;
     pickupArea: string | null;
     pickupInstructions: string | null;
     itinerary: ItineraryStep[];
@@ -67,7 +69,7 @@ export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[n
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
   total_piasters, promo_code, discount_piasters, departs_at, mandatory_fees, free_cancellation_hours,
-  cancelled_by, trip:trips(title, slug, pickup_area, pickup_instructions, itinerary, page, extra_costs),
+  cancelled_by, trip:trips(title, slug, status, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name),
   payments(status, created_at),
   refunds(amount_piasters, currency, created_at, reason),
@@ -158,6 +160,7 @@ function toBookingPageData(data: BookingRow): BookingPageData {
     trip: {
       title: data.trip.title,
       slug: data.trip.slug,
+      custom: data.trip.status === "private",
       pickupArea: data.trip.pickup_area,
       pickupInstructions: data.trip.pickup_instructions,
       itinerary: Array.isArray(data.trip.itinerary)

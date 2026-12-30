@@ -15,10 +15,14 @@ export function promoDiscount(
 export function bookingSubtotal(booking: {
   adults: number;
   children: number;
-  adultPricePiasters: number;
-  childPricePiasters: number;
+  adultPricePiasters: number | null;
+  childPricePiasters: number | null;
+  /** Spec 0033: a custom trip with one price for the whole group has no price per person. */
+  groupPricePiasters: number | null;
 }): number {
+  if (booking.groupPricePiasters !== null) return booking.groupPricePiasters;
   return (
-    booking.adults * booking.adultPricePiasters + booking.children * booking.childPricePiasters
+    booking.adults * (booking.adultPricePiasters ?? 0) +
+    booking.children * (booking.childPricePiasters ?? 0)
   );
 }

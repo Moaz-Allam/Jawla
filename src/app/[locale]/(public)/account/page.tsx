@@ -243,6 +243,7 @@ export default async function AccountPage({ params }: Props) {
             action={deleteMyAccount}
             fields={{ locale }}
             errorText={t("errors.unavailable")}
+            errorTexts={{ payment_open: t("errors.payment_open") }}
           >
             <ul className="flex list-disc flex-col gap-2 ps-5">
               <li>{t("deletePoints.gone")}</li>

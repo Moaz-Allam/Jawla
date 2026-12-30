@@ -153,6 +153,8 @@ export async function listTrips(supabase: Client, page: number, filters: TripFil
       "id, title, slug, status, hidden_by_admin, updated_at, agency:agencies!inner(id, name, disabled_at), destination:destinations!inner(name)",
       { count: "exact" },
     )
+    // Spec 0033: a custom trip is one customer's booking, shown on the booking's own page.
+    .neq("status", "private")
     .order("updated_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, to);
@@ -194,6 +196,7 @@ export async function getTripForEditor(
       `${TRIP_PAGE_COLUMNS}, first_published_at, is_featured, unlimited_seats, hidden_by_admin, agency_state:agencies!inner(disabled_at)`,
     )
     .eq("id", id)
+    .neq("status", "private")
     .maybeSingle();
   if (error) failed("getTripForEditor", error);
   if (!data) return null;

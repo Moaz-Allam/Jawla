@@ -145,6 +145,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           reference={booking.reference}
           tripId={booking.tripId}
           tripSlug={booking.trip.slug}
+          custom={booking.trip.custom}
           departureId={booking.departureId}
           adults={booking.adults}
           childCount={booking.children}
@@ -160,7 +161,12 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           total={formatEgp(booking.totalPiasters, locale)}
           slots={slots}
           saved={{
-            email: account?.email ?? booking.lead.email ?? "",
+            // Spec 0033: a custom trip is booked with its account's email, set when the offer was chosen.
+            email:
+              (booking.trip.custom ? booking.lead.email : null) ??
+              account?.email ??
+              booking.lead.email ??
+              "",
             phone: booking.lead.phone ?? savedDetails?.phone ?? "",
             nationality: lockNationality
               ? savedDetails!.nationality
@@ -169,7 +175,9 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           locked={
             account
               ? { email: true, name: savedDetails !== null, nationality: lockNationality }
-              : null
+              : booking.trip.custom
+                ? { email: true, name: false, nationality: false }
+                : null
           }
           cards={
             savedCards && {

@@ -24,7 +24,8 @@ export default async function TripPreviewPage({ params }: Props) {
   if (!id.success) notFound();
   const supabase = await createClient();
   const trip = await loadTripPage(supabase, { id: id.data });
-  if (!trip) notFound();
+  // A custom trip (spec 0033) has no public page to preview.
+  if (!trip || (trip.status as string) === "private") notFound();
   // What tourists would see once published: scheduled departures beyond the sales cutoff.
   const cutoff = salesCloseBefore(new Date(), platform.bookingCutoffHours).getTime();
   const departures = (await adminTripDepartures(supabase, trip.id))

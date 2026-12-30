@@ -37,6 +37,8 @@ type Props = {
   reference: string;
   tripId: string;
   tripSlug: string;
+  /** Spec 0033: booked from an offer; it has no public page, so every way back is the offers. */
+  custom: boolean;
   departureId: string;
   adults: number;
   childCount: number;
@@ -131,16 +133,23 @@ export function CheckoutHold(props: Props) {
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-10">
         <section className="flex flex-col gap-4 rounded-card bg-muted p-5">
           <h1 className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md">
-            {cancelled ? t("cancel.done") : t("expired.title")}
+            {!cancelled
+              ? t("expired.title")
+              : props.custom
+                ? t("custom.cancelled")
+                : t("cancel.done")}
           </h1>
           {!cancelled && (
             <p role="status" className="text-body text-ink">
-              {t("expired.body")}
+              {props.custom ? t("custom.expired") : t("expired.body")}
             </p>
           )}
           <div>
-            <Link href={`/trips/${props.tripSlug}#dates`} className={buttonClasses("primary")}>
-              {cancelled ? t("cancel.back") : t("expired.action")}
+            <Link
+              href={props.custom ? "/custom-trips" : `/trips/${props.tripSlug}#dates`}
+              className={buttonClasses("primary")}
+            >
+              {props.custom ? t("custom.back") : cancelled ? t("cancel.back") : t("expired.action")}
             </Link>
           </div>
           {props.support}
@@ -177,7 +186,7 @@ export function CheckoutHold(props: Props) {
             </span>
           </p>
           <p className="text-small text-ink-muted">
-            {t("timerHint", {
+            {t(props.custom ? "custom.timerHint" : "timerHint", {
               count: props.holdMinutes,
               minutes: formatNumber(props.holdMinutes, locale),
             })}
@@ -225,7 +234,11 @@ export function CheckoutHold(props: Props) {
           )}
           <div className="flex flex-col gap-6 rounded-card bg-muted p-5">
             {props.policy}
-            <CancelReservation reference={reference} onCancelled={onCancelled} />
+            <CancelReservation
+              reference={reference}
+              custom={props.custom}
+              onCancelled={onCancelled}
+            />
             {props.support}
           </div>
         </div>
@@ -540,9 +553,11 @@ function DetailsForm({
 
 function CancelReservation({
   reference,
+  custom,
   onCancelled,
 }: {
   reference: string;
+  custom: boolean;
   onCancelled: () => void;
 }) {
   const t = useTranslations("checkout");
@@ -583,7 +598,9 @@ function CancelReservation({
 
   return (
     <div className="flex flex-col gap-3 rounded-card border border-danger/30 bg-danger/5 p-4">
-      <p className="text-small font-semibold text-ink">{t("cancel.confirm")}</p>
+      <p className="text-small font-semibold text-ink">
+        {custom ? t("custom.cancelConfirm") : t("cancel.confirm")}
+      </p>
       {error && <Notice tone="error">{t("errors.cancel_failed")}</Notice>}
       <div className="flex flex-wrap gap-3">
         <Button
@@ -595,7 +612,7 @@ function CancelReservation({
           {t("cancel.yes")}
         </Button>
         <Button variant="secondary" disabled={pending} onClick={() => setConfirming(false)}>
-          {t("cancel.keep")}
+          {custom ? t("custom.keep") : t("cancel.keep")}
         </Button>
       </div>
     </div>

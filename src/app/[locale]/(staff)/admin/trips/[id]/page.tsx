@@ -7,9 +7,10 @@ import { platform } from "@/config/platform";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { buttonClasses } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { Link } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
 import { requireStaffPage } from "@/lib/auth/session";
+import { customTripBooking } from "@/lib/custom-trips/booked";
 import { adminTripDepartures } from "@/lib/departures/queries";
 import { cairoToday, salesCloseBefore } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
@@ -49,7 +50,12 @@ export default async function TripEditorPage({ params, searchParams }: Props) {
     adminTripDepartures(supabase, id.data),
     searchParams,
   ]);
-  if (!trip || !editor) notFound();
+  if (!trip || !editor) {
+    // Spec 0033: the lists and charts link every trip here; a custom trip is read on its booking.
+    const reference = await customTripBooking(supabase, id.data);
+    if (reference) redirect({ href: `/admin/bookings/${reference}`, locale: "en" });
+    notFound();
+  }
   const inForm = trip.standard || query.form === "1";
   const live = editor.form.live;
 

@@ -155,6 +155,12 @@ describe("a custom trip request", () => {
       "already_extended",
       "extend_not_possible",
       "unavailable",
+      // Booking an offer, and stopping a request while its offer is being paid (AC-14, AC-15).
+      "offer_changed",
+      "offer_gone",
+      "request_closed",
+      "departure_closed",
+      "payment_open",
     ].sort();
     expect(Object.keys(en.customTrips.errors).sort()).toEqual(codes);
     expect(Object.keys(ar.customTrips.errors).sort()).toEqual(codes);

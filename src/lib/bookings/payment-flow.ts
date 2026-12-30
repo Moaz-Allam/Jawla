@@ -11,6 +11,7 @@ import { logger } from "@/lib/observability/logger";
 import { captureServerEvent } from "@/lib/observability/server-analytics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { keepPaidCard } from "@/lib/tourists/saved-cards";
+import { finishCustomTrip } from "@/lib/custom-trips/finish";
 import {
   type EmailsDue,
   sendBookingEmails,
@@ -187,6 +188,8 @@ export async function afterPaymentResult(result: AppliedResult): Promise<void> {
 
     if (result.newlyConfirmed) await confirmationEvents(result.bookingId);
     await sendBookingEmails(result.bookingId, result.emails);
+    // Spec 0033 AC-17: a booked custom trip closes its request and takes the other offers away.
+    if (result.newlyConfirmed) await finishCustomTrip(result.bookingId);
     // Spec 0029, last on purpose: nothing about a saved card delays or loses a booking email.
     if (result.newlyConfirmed) await keepPaidCard(result.paymentId);
   } catch (error) {
