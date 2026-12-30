@@ -254,5 +254,7 @@ export const platform = {
     maxActivities: 20,
     budgetMax: 100_000_000,
     portalPageSize: 25,
+    /** An offer's photos: how many, and the least width in pixels (landscape only). */
+    offerPhotos: { min: 3, max: 8, minWidth: 1280 },
   },
 } as const;

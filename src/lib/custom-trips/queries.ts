@@ -4,7 +4,10 @@ import type { AppLocale } from "@/i18n/routing";
 import type { Database } from "@/lib/supabase/database.types";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
+import type { StandardPage } from "@/lib/trips/standard/compose";
+import { type Answers, offerAnswersSchema, readAnswers } from "@/lib/trips/standard/answers";
 import { GROUP_TYPES, type GroupType } from "./groups";
+import type { OfferRequest } from "./offer-rules";
 import { CUSTOM_TRIPS_MODES, type CustomTripsMode } from "./schemas";
 
 // Custom trips reads (spec 0033 slice A). Every read runs under the caller's own session: the `api`
@@ -78,7 +81,7 @@ export type CustomRequest = {
 };
 
 function requestOf(
-  row: Row<"my_custom_request"> | Row<"agency_custom_requests">,
+  row: Row<"my_custom_request"> | Row<"agency_custom_requests"> | Row<"agency_custom_request">,
   locale: AppLocale,
 ): CustomRequest {
   // The generated types say every column of a function's table is set; stay and budget may be null.
@@ -101,7 +104,114 @@ function requestOf(
   };
 }
 
-export type MyCustomRequest = CustomRequest & { canExtend: boolean; agencyCount: number };
+export type OfferPhoto = { id: string; path: string; width: number; height: number };
+
+/** A sent offer as its traveler reads it (AC-12, AC-13): never a draft (the function returns none). */
+export type CustomOffer = {
+  id: string;
+  /** Above 1: changed since it was first sent. */
+  version: number;
+  sentAt: string;
+  changedAt: string | null;
+  agency: {
+    id: string;
+    slug: string;
+    name: string;
+    lang: AppLocale;
+    logoPath: string | null;
+    verified: boolean;
+  };
+  date: string;
+  departsAt: string;
+  answers: Answers;
+  own: NonNullable<Answers["own"]>;
+  page: StandardPage;
+  mapUrl: string | null;
+  /** Costs nobody can skip, paid on the day, for the whole group. */
+  onTheDayPiasters: number;
+  groupPricePiasters: number | null;
+  adultPricePiasters: number | null;
+  childPricePiasters: number | null;
+  childMaxAge: number | null;
+  totalPiasters: number;
+  adults: number;
+  children: number;
+  photos: OfferPhoto[];
+};
+
+/** `private.custom_offers_sent`, one offer. */
+type JsonOffer = {
+  id: string;
+  version: number;
+  sent_at: string;
+  changed_at: string | null;
+  agency: {
+    id: string;
+    slug: string;
+    name: string;
+    name_ar: string | null;
+    logo_path: string | null;
+    verified: boolean;
+  };
+  date: string;
+  departs_at: string;
+  answers: unknown;
+  own: NonNullable<Answers["own"]>;
+  page: Record<AppLocale, StandardPage>;
+  extra_costs: { amount_piasters?: number; mandatory?: boolean }[] | null;
+  map_url: string | null;
+  group_price_piasters: number | null;
+  adult_price_piasters: number | null;
+  child_price_piasters: number | null;
+  child_max_age: number | null;
+  total_piasters: number;
+  adults: number;
+  children: number;
+  photos: OfferPhoto[];
+};
+
+function offerOf(row: JsonOffer, locale: AppLocale): CustomOffer {
+  const arabic = locale === "ar" ? row.agency.name_ar : null;
+  const perPerson = (row.extra_costs ?? [])
+    .filter((cost) => cost.mandatory)
+    .reduce((sum, cost) => sum + (cost.amount_piasters ?? 0), 0);
+  return {
+    id: row.id,
+    version: row.version,
+    sentAt: row.sent_at,
+    changedAt: row.changed_at,
+    agency: {
+      id: row.agency.id,
+      slug: row.agency.slug,
+      name: arabic ?? row.agency.name,
+      lang: arabic ? "ar" : "en",
+      logoPath: row.agency.logo_path,
+      verified: row.agency.verified,
+    },
+    date: row.date,
+    departsAt: row.departs_at,
+    answers: readAnswers(row.answers, offerAnswersSchema),
+    own: row.own,
+    page: row.page[locale],
+    mapUrl: row.map_url,
+    onTheDayPiasters: perPerson * (row.adults + row.children),
+    groupPricePiasters: row.group_price_piasters,
+    adultPricePiasters: row.adult_price_piasters,
+    childPricePiasters: row.child_price_piasters,
+    childMaxAge: row.child_max_age,
+    totalPiasters: row.total_piasters,
+    adults: row.adults,
+    children: row.children,
+    photos: row.photos,
+  };
+}
+
+export type MyCustomRequest = CustomRequest & {
+  canExtend: boolean;
+  agencyCount: number;
+  /** Newest first. */
+  offers: CustomOffer[];
+};
 
 /** The signed in tourist's open request, or null. */
 export const loadMyCustomRequest = cache(
@@ -115,6 +225,7 @@ export const loadMyCustomRequest = cache(
       ...requestOf(row, locale),
       canExtend: row.can_extend,
       agencyCount: row.agency_count,
+      offers: ((row.offers ?? []) as unknown as JsonOffer[]).map((offer) => offerOf(offer, locale)),
     };
   },
 );
@@ -128,20 +239,106 @@ export const agencyCustomTripsOn = cache(async (): Promise<boolean> => {
   return data === true;
 });
 
-/** AC-7: the open requests this agency received, soonest to close first. */
+export type AgencyRequest = CustomRequest & {
+  /** The agency's own offer; it never learns whether another agency answered. */
+  offer: { sent: boolean; totalPiasters: number | null; date: string | null } | null;
+};
+
+/** AC-7: the open requests this agency received, soonest to close first; `mine`: those it answered. */
 export async function loadAgencyRequests(
   page: number,
   locale: AppLocale,
-): Promise<{ rows: CustomRequest[]; total: number }> {
+  mine = false,
+): Promise<{ rows: AgencyRequest[]; total: number }> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .schema("api")
-    .rpc("agency_custom_requests", { p_page: page });
+    .rpc("agency_custom_requests", { p_page: page, p_mine: mine });
   if (error) throw new Error(`Reading custom requests failed (${error.code ?? "unknown"}).`);
   return {
-    rows: (data ?? []).map((row) => requestOf(row, locale)),
+    rows: (data ?? []).map((row) => {
+      const status = row.offer_status as string | null;
+      return {
+        ...requestOf(row, locale),
+        offer: status
+          ? {
+              sent: status === "SENT",
+              totalPiasters: row.offer_total_piasters as number | null,
+              date: row.offer_date as string | null,
+            }
+          : null,
+      };
+    }),
     total: Number(data?.[0]?.total_count ?? 0),
   };
+}
+
+export type AgencyOffer = {
+  id: string;
+  sent: boolean;
+  draft: Answers;
+  draftVersion: number;
+  /** What the traveler reads now; null until it is sent. */
+  live: Answers | null;
+  version: number;
+  photos: OfferPhoto[];
+};
+
+/** One open request with the agency's own offer, or null when it did not get it or it closed. */
+export const loadAgencyRequest = cache(
+  async (
+    requestId: string,
+    locale: AppLocale,
+  ): Promise<{ request: CustomRequest & OfferRequest; offer: AgencyOffer | null } | null> => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .schema("api")
+      .rpc("agency_custom_request", { p_request_id: requestId });
+    if (error) throw new Error(`Reading a custom request failed (${error.code ?? "unknown"}).`);
+    const row = data?.[0];
+    if (!row) return null;
+    const offerId = row.offer_id as string | null;
+    return {
+      request: {
+        ...requestOf(row, locale),
+        offerPlaces: row.offer_places,
+        namedPlaces: row.named_places,
+        offerDates: row.offer_dates,
+      },
+      offer: offerId
+        ? {
+            id: offerId,
+            sent: row.offer_status === "SENT",
+            draft: readAnswers(row.draft_answers, offerAnswersSchema),
+            draftVersion: row.draft_version,
+            live: row.sent_answers ? readAnswers(row.sent_answers, offerAnswersSchema) : null,
+            version: row.offer_version,
+            photos: row.photos as unknown as OfferPhoto[],
+          }
+        : null,
+    };
+  },
+);
+
+export const OFFER_OUTCOMES = ["chosen_other", "closed", "removed"] as const;
+export type OfferOutcome = {
+  id: string;
+  tripDate: string;
+  places: Named[];
+  outcome: (typeof OFFER_OUTCOMES)[number];
+};
+
+/** AC-21: how this agency's sent offers ended, for 10 days. */
+export async function loadOfferOutcomes(locale: AppLocale): Promise<OfferOutcome[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.schema("api").rpc("agency_custom_outcomes");
+  if (error) throw new Error(`Reading closed offers failed (${error.code ?? "unknown"}).`);
+  return (data ?? []).map((row) => ({
+    id: row.request_id,
+    tripDate: row.trip_date,
+    places: namesIn(row.places, locale),
+    outcome: OFFER_OUTCOMES.find((item) => item === row.outcome) ?? "closed",
+  }));
 }
 
 export type AgencyPlace = Named & { fromTrips: boolean; added: boolean };

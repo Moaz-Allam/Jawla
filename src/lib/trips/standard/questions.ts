@@ -37,7 +37,7 @@ export const CHAPTERS = [
 export type Chapter = (typeof CHAPTERS)[number];
 
 export type QuestionKind =
-  "pick" | "several" | "number" | "duration" | "time" | "stops" | "meals" | "gearPrices";
+  "pick" | "several" | "number" | "duration" | "time" | "stops" | "meals" | "gearPrices" | "own";
 export type Question = {
   id: AnswerId;
   chapter: Chapter;
@@ -53,7 +53,9 @@ const CHILD_AGE = 12;
 const GROWN_UP_AGE = 18;
 
 export const QUESTIONS: readonly Question[] = [
-  { id: "destination", chapter: "basics", kind: "pick" },
+  // An offer has no destination of its own: its stops say where it goes (spec 0033).
+  { id: "destination", chapter: "basics", kind: "pick", when: (_, o) => !o.offer },
+  { id: "date", chapter: "basics", kind: "pick", when: (_, o) => Boolean(o.offer) },
   { id: "city", chapter: "basics", kind: "pick" },
   { id: "length", chapter: "basics", kind: "pick" },
   { id: "nights", chapter: "basics", kind: "number", when: (a) => a.length === "overnight" },
@@ -71,6 +73,7 @@ export const QUESTIONS: readonly Question[] = [
   { id: "notSuitable", chapter: "fit", kind: "several", alone: "everyone" },
 
   { id: "stops", chapter: "plan", kind: "stops" },
+  { id: "own", chapter: "plan", kind: "own", when: (_, o) => (o.offer?.own.length ?? 0) > 0 },
   { id: "shopping", chapter: "plan", kind: "pick" },
 
   { id: "join", chapter: "travel", kind: "pick" },
@@ -93,23 +96,37 @@ export const QUESTIONS: readonly Question[] = [
   { id: "bring", chapter: "prepare", kind: "several" },
   { id: "notAllowed", chapter: "prepare", kind: "several", alone: "nothing" },
 
-  { id: "price", chapter: "price", kind: "number" },
+  { id: "priceBasis", chapter: "price", kind: "pick", when: (_, o) => Boolean(o.offer) },
+  {
+    id: "groupPrice",
+    chapter: "price",
+    kind: "number",
+    when: (a, o) => Boolean(o.offer) && a.priceBasis === "group",
+  },
+  {
+    id: "price",
+    chapter: "price",
+    kind: "number",
+    when: (a, o) => !o.offer || a.priceBasis === "person",
+  },
   { id: "children", chapter: "price", kind: "pick", when: takesChildren },
   {
     id: "childPrice",
     chapter: "price",
     kind: "number",
-    when: (a) => takesChildren(a) && a.children === "less",
+    when: (a, o) => takesChildren(a, o) && a.children === "less",
   },
   {
     id: "childMaxAge",
     chapter: "price",
     kind: "number",
-    when: (a) => takesChildren(a) && a.children === "less",
+    when: (a, o) => takesChildren(a, o) && a.children === "less",
   },
 ];
 
-function takesChildren(answers: Answers): boolean {
+function takesChildren(answers: Answers, { offer }: TripOptions): boolean {
+  // An offer asks only when a child comes and the price counts people.
+  if (offer) return offer.childAges.length > 0 && answers.priceBasis === "person";
   return answers.minAge !== undefined && answers.minAge < CHILD_AGE;
 }
 
@@ -132,13 +149,35 @@ export function gearPrice(answers: Answers, activity: string): number | undefine
   return answers.gearPrices?.find((item) => item.id === activity)?.egp;
 }
 
+/** What the offer answers to the traveler's own activities, with their words; none on a public trip. */
+export function ownActivities(answers: Answers, options: TripOptions) {
+  return (options.offer?.own ?? []).map((text, index) => {
+    const answer = answers.own?.find((item) => item.n === index + 1);
+    return { n: index + 1, text, cost: answer?.cost, egp: answer?.egp };
+  });
+}
+
+/**
+ * The destinations of a trip, the main one first: the answer itself, or on an offer where its stops
+ * are (spec 0033: a request can name several places).
+ */
+export function destinationsOf(answers: Answers, options: TripOptions): string[] {
+  if (!options.offer) return answers.destination ? [answers.destination] : [];
+  const stops = plannedStops(answers).map((item) => item.stop);
+  const slugs = [...stops.filter((stop) => stop.main), ...stops].flatMap(
+    (stop) => options.places.find((place) => place.code === stop.place)?.destination ?? [],
+  );
+  return [...new Set(slugs)];
+}
+
 /** Costs a traveler pays on the day: entry tickets, extras, and rented equipment. */
 export function paidLines(answers: Answers, options: TripOptions): number {
   const stops = answers.stops ?? [];
   const tickets = stops.filter((stop) => stop.ticket === "extra").length;
   const extras = stops.flatMap((stop) => stop.doing).filter((item) => item.cost === "extra").length;
   const gear = answers.gear === "extra" ? gearNeeded(answers, options).length : 0;
-  return tickets + extras + gear;
+  const own = ownActivities(answers, options).filter((item) => item.cost === "extra").length;
+  return tickets + extras + gear + own;
 }
 
 /** What the plan says travelers need. The form ticks it first; the agency corrects it. */
@@ -161,6 +200,24 @@ export function neededBring(answers: Answers, options: TripOptions): NonNullable
 
 export function askedQuestions(answers: Answers, options: TripOptions): Question[] {
   return QUESTIONS.filter((question) => !question.when || question.when(answers, options));
+}
+
+/** The questions the form shows: an offer leaves out what its request already answered. */
+export function shownQuestions(answers: Answers, options: TripOptions): Question[] {
+  return askedQuestions(answers, options).filter((question) => !isLocked(question, options));
+}
+
+function isLocked(question: Question, { offer }: TripOptions): boolean {
+  return offer?.locked.includes(question.id) ?? false;
+}
+
+/** The form's steps: a step whose every question is locked is not there. */
+export function chaptersOf(options: TripOptions): Chapter[] {
+  return CHAPTERS.filter(
+    (chapter) =>
+      chapter === "photos" ||
+      QUESTIONS.some((question) => question.chapter === chapter && !isLocked(question, options)),
+  );
 }
 
 /**
@@ -194,6 +251,13 @@ export function withoutUnasked(answers: Answers, options: TripOptions): Answers 
       const out = meal.cost !== "included";
       return without(meal, { style: out, at: out || overnight, times: out || !overnight });
     });
+  }
+  if (kept.own) {
+    const asked = ownActivities(answers, options).length;
+    kept.own = kept.own
+      .filter((item) => item.n <= asked)
+      .sort((x, y) => x.n - y.n)
+      .map((item) => without(item, { egp: item.cost !== "extra" }));
   }
   if (kept.gearPrices) {
     const needed = new Set(gearNeeded(answers, options).map((activity) => activity.code));
@@ -254,6 +318,10 @@ export function isAnswered(question: Question, answers: Answers, options: TripOp
         stops.every(({ stop, first }) => stopGaps(stop, answers, first).length === 0)
       );
     }
+    case "own":
+      return ownActivities(answers, options).every(
+        (item) => item.cost !== undefined && (item.cost !== "extra" || item.egp !== undefined),
+      );
     case "gearPrices":
       return gearNeeded(answers, options).every(
         (activity) => gearPrice(answers, activity.code) !== undefined,
@@ -314,7 +382,11 @@ export type Clash = {
     | "tooManyPaidLines"
     | "meetingPointElsewhere"
     | "unknownDestination"
-    | "standsAlone";
+    | "standsAlone"
+    // Offers for a custom trip request (spec 0033).
+    | "dateGone"
+    | "placeMissing"
+    | "childTooYoung";
   /** Where the form sends the agency to fix it. */
   question: AnswerId;
   values?: {
@@ -326,6 +398,8 @@ export type Clash = {
     /** Codes of the lists. */
     place?: string;
     activity?: string;
+    /** A slug. */
+    destination?: string;
     /** Clock times, HH:MM. */
     from?: string;
     until?: string;
@@ -338,8 +412,23 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   const found: Clash[] = [];
   const a = answers;
   const stops = a.stops ?? [];
+  const { offer } = options;
+  const allowed = offer ? offer.places : a.destination ? [a.destination] : [];
 
-  if (a.destination && !options.destinations.some((item) => item.slug === a.destination)) {
+  if (offer) {
+    if (a.date !== undefined && !offer.dates.includes(a.date)) {
+      found.push({ id: "dateGone", question: "date" });
+    }
+    const youngest = Math.min(...offer.childAges);
+    if (a.minAge !== undefined && a.minAge > youngest) {
+      found.push({ id: "childTooYoung", question: "minAge", values: { age: youngest } });
+    }
+    const reached = destinationsOf(a, options);
+    for (const destination of offer.named) {
+      if (reached.includes(destination)) continue;
+      found.push({ id: "placeMissing", question: "stops", values: { destination } });
+    }
+  } else if (a.destination && !options.destinations.some((item) => item.slug === a.destination)) {
     found.push({ id: "unknownDestination", question: "destination" });
   }
   if (a.join === "meeting" && a.meetingPoint) {
@@ -361,7 +450,7 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   let off = false;
   for (const stop of stops) {
     const place = options.places.find((item) => item.code === stop.place);
-    if (!place || place.destination !== a.destination) elsewhere = true;
+    if (!place || !allowed.includes(place.destination)) elsewhere = true;
     if (place?.off) off = true;
     const key = `${a.length === "overnight" ? (stop.day ?? 1) : 1}:${stop.place}`;
     if (seen.has(key)) found.push({ id: "placeTwice", question: "stops" });
@@ -378,7 +467,9 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   if (pricedFree) found.push({ id: "freeActivityPriced", question: "stops" });
   if (off) found.push({ id: "optionOff", question: "stops" });
 
-  const inPrice = stops.flatMap((stop) => stop.doing).filter((item) => item.cost === "included");
+  const inPrice = [...stops.flatMap((stop) => stop.doing), ...ownActivities(a, options)].filter(
+    (item) => item.cost === "included",
+  );
   if (stops.length > 0 && inPrice.length === 0) {
     found.push({ id: "nothingInPrice", question: "stops" });
   } else if (new Set(stops.map((stop) => stop.place)).size === 1 && inPrice.length < 2) {
@@ -448,10 +539,11 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   if (a.groupMin !== undefined && a.groupMax !== undefined && a.groupMin > a.groupMax) {
     found.push({ id: "groupMinAboveMax", question: "groupMin" });
   }
-  if (a.audience?.includes("families") && (a.minAge ?? 0) >= GROWN_UP_AGE) {
+  // On an offer the group is the traveler's, and `childTooYoung` compares the real ages.
+  if (!offer && a.audience?.includes("families") && (a.minAge ?? 0) >= GROWN_UP_AGE) {
     found.push({ id: "familiesAdultsOnly", question: "audience", values: { age: a.minAge } });
   }
-  if (takesChildren(a) && a.children === "less") {
+  if (takesChildren(a, options) && a.children === "less") {
     if (a.childMaxAge !== undefined && a.childMaxAge < (a.minAge ?? 0)) {
       found.push({ id: "childAgeBelowMinimum", question: "childMaxAge" });
     }
@@ -474,6 +566,7 @@ const UNFINISHED = new Set<Clash["id"]>([
   "nothingInPrice",
   "oneStopNeedsTwoActivities",
   "dayWithoutStop",
+  "placeMissing",
 ]);
 
 /** The clashes worth showing now. Publishing still counts every one of them (`isComplete`). */

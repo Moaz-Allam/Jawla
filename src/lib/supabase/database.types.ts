@@ -11,7 +11,10 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            "admin_approve_agency_without_checks":
+            "add_custom_offer_photo":
+{ Args: { "p_height": number,"p_offer_id": string,"p_path": string,"p_width": number }; Returns: Json
+                           },
+"admin_approve_agency_without_checks":
 { Args: { "p_agency_id": string }; Returns: undefined
                            },
 "admin_bookings_on_cancelled_departures":
@@ -74,9 +77,19 @@ export type Database = {
               "adults": number,"cancelled_at": string,"children": number,"confirmed_at": string,"departs_at": string,"departure_id": string,"lead_name": string,"lead_phone": string,"reference": string,"status": string,"total_count": number,"trip_id": string,"trip_title": string
             }[]
                            },
+"agency_custom_outcomes":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "nights": number,"outcome": string,"places": Json,"request_id": string,"trip_date": string
+            }[]
+                           },
+"agency_custom_request":
+{ Args: { "p_request_id": string }; Returns: {
+              "activities": Json,"adults": number,"budget_amount": number,"budget_currency": string,"child_ages": (number)[],"city": string,"closes_at": string,"draft_answers": Json,"draft_version": number,"flexible": boolean,"group_type": string,"named_places": (string)[],"nights": number,"offer_date": string,"offer_dates": (string)[],"offer_id": string,"offer_places": (string)[],"offer_status": string,"offer_total_piasters": number,"offer_version": number,"own_activities": (string)[],"photos": Json,"places": Json,"request_id": string,"sent_answers": Json,"stay": string,"trip_date": string
+            }[]
+                           },
 "agency_custom_requests":
-{ Args: { "p_page"?: number }; Returns: {
-              "activities": Json,"adults": number,"budget_amount": number,"budget_currency": string,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"total_count": number,"trip_date": string
+{ Args: { "p_mine"?: boolean,"p_page"?: number }; Returns: {
+              "activities": Json,"adults": number,"budget_amount": number,"budget_currency": string,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"offer_date": string,"offer_status": string,"offer_total_piasters": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"total_count": number,"trip_date": string
             }[]
                            },
 "agency_custom_trips_on":
@@ -106,6 +119,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "child_max_age": number,"child_price_per_person_piasters": number,"destination_name": string,"id": string,"next_departs_at": string,"price_per_person_piasters": number,"slug": string,"status": string,"title": string
             }[]
+                           },
+"apply_custom_offer":
+{ Args: { "p_answers": Json,"p_draft_version": number,"p_fields": Json,"p_offer_id": string,"p_page": Json,"p_user_id": string }; Returns: number
                            },
 "apply_fx_rates":
 { Args: { "p_rates": Json,"p_source_next_update_at": string,"p_source_updated_at": string }; Returns: string
@@ -246,7 +262,7 @@ export type Database = {
                            },
 "my_custom_request":
 { Args: Record<PropertyKey, never>; Returns: {
-              "activities": Json,"adults": number,"agency_count": number,"budget_amount": number,"budget_currency": string,"can_extend": boolean,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"trip_date": string
+              "activities": Json,"adults": number,"agency_count": number,"budget_amount": number,"budget_currency": string,"can_extend": boolean,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"offers": Json,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"trip_date": string
             }[]
                            },
 "my_details":
@@ -269,6 +285,9 @@ export type Database = {
                            },
 "note_staff_device":
 { Args: { "p_device": string }; Returns: boolean
+                           },
+"order_custom_offer_photos":
+{ Args: { "p_offer_id": string,"p_photo_ids": (string)[] }; Returns: Json
                            },
 "payment_saves_card":
 { Args: { "p_payment_id": string,"p_user_id": string }; Returns: undefined
@@ -307,6 +326,9 @@ export type Database = {
 "refund_requested":
 { Args: { "p_provider_refund_id": string,"p_refund_id": string }; Returns: undefined
                            },
+"release_custom_media":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "release_media_files":
 { Args: { "p_names": (string)[] }; Returns: string[]
                            },
@@ -315,6 +337,9 @@ export type Database = {
                            },
 "release_stale_media_uploads":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"remove_custom_offer_photo":
+{ Args: { "p_offer_id": string,"p_photo_id": string }; Returns: Json
                            },
 "request_cancellation_by_account":
 { Args: { "p_reason": string,"p_reference": string,"p_user_id": string }; Returns: {
@@ -344,6 +369,11 @@ export type Database = {
                            },
 "save_agency_payout_details":
 { Args: { "p_account": string,"p_account_name": string,"p_method": string,"p_provider": string,"p_user_id": string }; Returns: string
+                           },
+"save_custom_offer_draft":
+{ Args: { "p_answers": Json,"p_draft_version"?: number,"p_request_id": string }; Returns: {
+              "draft_version": number,"offer_id": string
+            }[]
                            },
 "save_my_agency_places":
 { Args: { "p_destination_ids": (string)[] }; Returns: number
@@ -407,6 +437,9 @@ export type Database = {
                            },
 "use_recovery_code":
 { Args: { "p_code": string }; Returns: string
+                           },
+"withdraw_custom_offer":
+{ Args: { "p_offer_id": string }; Returns: undefined
                            }
           }
           Enums: {
@@ -673,6 +706,50 @@ isOneToOne: false
       columns: ["booking_id"]
 isOneToOne: false
       referencedRelation: "bookings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"custom_offer_media": {
+                  Row: {
+                    "created_at": string,"height": number,"id": string,"offer_id": string,"position": number,"storage_path": string,"width": number
+                  }
+                  Insert: {
+                    "created_at"?: string,"height": number,"id"?: string,"offer_id": string,"position": number,"storage_path": string,"width": number
+                  }
+                  Update: {
+                    "created_at"?: string,"height"?: number,"id"?: string,"offer_id"?: string,"position"?: number,"storage_path"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "custom_offer_media_offer_id_fkey"
+      columns: ["offer_id"]
+isOneToOne: false
+      referencedRelation: "custom_offers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"custom_offers": {
+                  Row: {
+                    "adult_price_piasters": number | null,"agency_id": string,"answers": Json | null,"changed_at": string | null,"child_max_age": number | null,"child_price_piasters": number | null,"created_at": string,"draft_answers": NonNullable<Json>,"draft_version": number,"fields": Json | null,"group_price_piasters": number | null,"id": string,"offer_date": string | null,"own_answers": Json | null,"page": Json | null,"price_basis": string | null,"request_id": string,"sent_at": string | null,"status": string,"total_piasters": number | null,"version": number
+                  }
+                  Insert: {
+                    "adult_price_piasters"?: number | null,"agency_id": string,"answers"?: Json | null,"changed_at"?: string | null,"child_max_age"?: number | null,"child_price_piasters"?: number | null,"created_at"?: string,"draft_answers"?: NonNullable<Json>,"draft_version"?: number,"fields"?: Json | null,"group_price_piasters"?: number | null,"id"?: string,"offer_date"?: string | null,"own_answers"?: Json | null,"page"?: Json | null,"price_basis"?: string | null,"request_id": string,"sent_at"?: string | null,"status"?: string,"total_piasters"?: number | null,"version"?: number
+                  }
+                  Update: {
+                    "adult_price_piasters"?: number | null,"agency_id"?: string,"answers"?: Json | null,"changed_at"?: string | null,"child_max_age"?: number | null,"child_price_piasters"?: number | null,"created_at"?: string,"draft_answers"?: NonNullable<Json>,"draft_version"?: number,"fields"?: Json | null,"group_price_piasters"?: number | null,"id"?: string,"offer_date"?: string | null,"own_answers"?: Json | null,"page"?: Json | null,"price_basis"?: string | null,"request_id"?: string,"sent_at"?: string | null,"status"?: string,"total_piasters"?: number | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "custom_offers_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "custom_offers_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "custom_requests"
       referencedColumns: ["id"]
     }
                   ]

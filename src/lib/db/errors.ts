@@ -131,6 +131,8 @@ const GUARD_CODES = new Set([
   "invalid_input",
   "already_extended",
   "extend_not_possible",
+  "request_closed",
+  "photos_needed",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { platform } from "@/config/platform";
 import {
   AUDIENCES,
   BRING,
@@ -16,6 +17,8 @@ import {
   MEALS,
   NOT_ALLOWED,
   NOT_SUITABLE,
+  OWN_COSTS,
+  PRICE_BASES,
   STAYS,
   TICKETS,
   VEHICLES,
@@ -71,64 +74,90 @@ const mealSchema = z.strictObject({
   times: whole({ min: 1, max: LIMITS.nights.max + 1 }).optional(),
 });
 
-export const answersSchema = z
-  .strictObject({
-    destination: code,
-    city: z.enum(CITIES),
-    length: z.enum(LENGTHS),
-    nights: whole(LIMITS.nights),
-    stay: z.enum(STAYS),
-    start: time,
-    end: time,
-    groupMax: whole(LIMITS.groupMax),
-    groupMin: whole({ min: 1, max: LIMITS.groupMax.max }),
-    languages: several(LANGUAGES),
-    minAge: whole(LIMITS.minAge),
-    effort: z.enum(EFFORTS),
-    audience: several(AUDIENCES),
-    notSuitable: several(NOT_SUITABLE),
-    stops: z.array(stopSchema).max(LIMITS.stops),
-    shopping: z.enum(YES_NO),
-    join: z.enum(JOINS),
-    meetingPoint: code,
-    vehicle: z.enum(VEHICLES),
-    ac: z.enum(YES_NO),
-    driveMinutes: whole(LIMITS.driveMinutes),
-    meals: z
-      .array(mealSchema)
-      .max(MEALS.length)
-      .refine((list) => new Set(list.map((item) => item.id)).size === list.length),
-    drinks: z.enum(DRINKS),
-    gear: z.enum(GEAR),
-    /** The rental of each activity's equipment, for the full set. */
-    gearPrices: z
-      .array(z.strictObject({ id: code, egp: whole(LIMITS.egp) }))
-      .max(LIMITS.stops * LIMITS.doing)
-      .refine((list) => new Set(list.map((item) => item.id)).size === list.length),
-    photography: z.enum(YES_NO),
-    bring: several(BRING),
-    notAllowed: several(NOT_ALLOWED),
-    price: whole(LIMITS.egp),
-    children: z.enum(CHILDREN),
-    childPrice: whole(LIMITS.egp),
-    childMaxAge: whole(LIMITS.childMaxAge),
+const tripAnswers = z.strictObject({
+  destination: code,
+  city: z.enum(CITIES),
+  length: z.enum(LENGTHS),
+  nights: whole(LIMITS.nights),
+  stay: z.enum(STAYS),
+  start: time,
+  end: time,
+  groupMax: whole(LIMITS.groupMax),
+  groupMin: whole({ min: 1, max: LIMITS.groupMax.max }),
+  languages: several(LANGUAGES),
+  minAge: whole(LIMITS.minAge),
+  effort: z.enum(EFFORTS),
+  audience: several(AUDIENCES),
+  notSuitable: several(NOT_SUITABLE),
+  stops: z.array(stopSchema).max(LIMITS.stops),
+  shopping: z.enum(YES_NO),
+  join: z.enum(JOINS),
+  meetingPoint: code,
+  vehicle: z.enum(VEHICLES),
+  ac: z.enum(YES_NO),
+  driveMinutes: whole(LIMITS.driveMinutes),
+  meals: z
+    .array(mealSchema)
+    .max(MEALS.length)
+    .refine((list) => new Set(list.map((item) => item.id)).size === list.length),
+  drinks: z.enum(DRINKS),
+  gear: z.enum(GEAR),
+  /** The rental of each activity's equipment, for the full set. */
+  gearPrices: z
+    .array(z.strictObject({ id: code, egp: whole(LIMITS.egp) }))
+    .max(LIMITS.stops * LIMITS.doing)
+    .refine((list) => new Set(list.map((item) => item.id)).size === list.length),
+  photography: z.enum(YES_NO),
+  bring: several(BRING),
+  notAllowed: several(NOT_ALLOWED),
+  price: whole(LIMITS.egp),
+  children: z.enum(CHILDREN),
+  childPrice: whole(LIMITS.egp),
+  childMaxAge: whole(LIMITS.childMaxAge),
+});
+
+export const answersSchema = tripAnswers.partial();
+
+const ownAnswerSchema = z.strictObject({
+  /** Which of the request's own activities, from 1. */
+  n: whole({ min: 1, max: platform.customTrips.ownActivities.max }),
+  cost: z.enum(OWN_COSTS).optional(),
+  egp: whole(LIMITS.egp).optional(),
+});
+
+/** An offer for a custom trip request (spec 0033) also says the day and how its price counts. */
+export const offerAnswersSchema = tripAnswers
+  .extend({
+    // A trip for one is possible only here.
+    groupMax: whole({ min: 1, max: LIMITS.groupMax.max }),
+    date: z.iso.date(),
+    own: z
+      .array(ownAnswerSchema)
+      .max(platform.customTrips.ownActivities.max)
+      .refine((list) => new Set(list.map((item) => item.n)).size === list.length),
+    priceBasis: z.enum(PRICE_BASES),
+    groupPrice: whole(LIMITS.egp),
   })
   .partial();
 
-export type Answers = z.infer<typeof answersSchema>;
+export type Answers = z.infer<typeof offerAnswersSchema>;
 export type AnswerId = keyof Answers;
 export type Stop = z.infer<typeof stopSchema>;
 export type Doing = z.infer<typeof doingSchema>;
 export type Meal = z.infer<typeof mealSchema>;
+export type OwnAnswer = z.infer<typeof ownAnswerSchema>;
 
 /** Stored answers, read back. Anything a list no longer knows is dropped, never guessed. */
-export function readAnswers(value: unknown): Answers {
-  const whole = answersSchema.safeParse(value);
+export function readAnswers(
+  value: unknown,
+  schema: typeof answersSchema | typeof offerAnswersSchema = answersSchema,
+): Answers {
+  const whole = schema.safeParse(value);
   if (whole.success) return whole.data;
   if (typeof value !== "object" || value === null) return {};
   const kept: Record<string, unknown> = {};
   for (const [key, answer] of Object.entries(value)) {
-    if (answersSchema.safeParse({ [key]: answer }).success) kept[key] = answer;
+    if (schema.safeParse({ [key]: answer }).success) kept[key] = answer;
   }
-  return answersSchema.parse(kept);
+  return schema.parse(kept);
 }

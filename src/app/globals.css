@@ -219,7 +219,8 @@ html:has(dialog.lock-scroll:modal) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .booking-sheet:modal {
+  .booking-sheet:modal,
+  .offer-panel:modal {
     animation: sheet-up 240ms var(--ease-standard) both;
   }
 }

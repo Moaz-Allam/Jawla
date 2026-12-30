@@ -2,7 +2,7 @@ import { slugify } from "@/lib/admin/schemas";
 import type { Answers, Stop } from "./answers";
 import type { StandardPage, Words } from "./compose";
 import type { TripOptions } from "./lists";
-import { gearNeeded, gearPrice } from "./questions";
+import { destinationsOf, gearNeeded, gearPrice, ownActivities } from "./questions";
 import { hasVehicle, plannedStops, tripHours } from "./times";
 
 // The trip's older columns, filled from the form (spec 0031): cards, search, comparison, checkout,
@@ -75,7 +75,7 @@ export function deriveFields(
 
   return {
     slug: slugify(en.title).slice(0, 56).replace(/-+$/, ""),
-    destination_slug: a.destination ?? null,
+    destination_slug: destinationsOf(a, options)[0] ?? null,
     title: en.title,
     title_ar: ar.title,
     summary: en.summary,
@@ -145,6 +145,16 @@ export function deriveFields(
             ),
           ),
       ),
+      // The traveler's own words are the label in both languages (spec 0033).
+      ...ownActivities(a, options)
+        .filter((item) => item.cost === "extra")
+        .map((item) => ({
+          label: clip(item.text, 100),
+          label_ar: clip(item.text, 100),
+          ...(item.egp === undefined ? {} : { amount_piasters: piasters(item.egp) }),
+          mandatory: false,
+          per: "person" as const,
+        })),
     ],
     pickup_area: en.meeting,
     departure_location: en.from,

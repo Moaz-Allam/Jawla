@@ -115,6 +115,11 @@ export const BOXES_WITH_PEOPLE: readonly PhotoBox[] = ["cover", "activity", "gro
 
 // ---------------------------------------------------------------- limits
 
+/** An offer's price: for each person, or one for the whole group (spec 0033 AC-9). */
+export const PRICE_BASES = ["person", "group"] as const;
+/** One answer for each activity the traveler wrote (spec 0033 AC-8). */
+export const OWN_COSTS = ["included", "extra", "no"] as const;
+
 export const LIMITS = {
   groupMax: { min: 2, max: 60 },
   nights: { min: 1, max: 14 },
@@ -169,4 +174,22 @@ export type TripOptions = {
   places: PlaceOption[];
   activities: ActivityOption[];
   meetingPoints: MeetingPointOption[];
+  /** Set when the form writes an offer for one traveler's request instead of a public trip. */
+  offer?: OfferRules;
+};
+
+/** What a custom trip request asks of the form (spec 0033 AC-8). Built by `offerRules`. */
+export type OfferRules = {
+  /** Destinations (slugs) the stops may be in, and those the traveler named: each needs a stop. */
+  places: readonly string[];
+  named: readonly string[];
+  /** Days the trip may leave on (YYYY-MM-DD). */
+  dates: readonly string[];
+  adults: number;
+  childAges: readonly number[];
+  /** Leal's activities the traveler picked, and the ones they wrote themselves, as typed. */
+  wanted: readonly string[];
+  own: readonly string[];
+  /** Questions the request already answered: the form shows them as facts and never asks. */
+  locked: readonly string[];
 };

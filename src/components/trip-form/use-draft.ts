@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveTripDraft } from "@/lib/trips/standard/actions";
+import type { ActionResult } from "@/lib/actions/result";
 import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
 import { applyAnswer } from "@/lib/trips/standard/edit";
 import type { TripOptions } from "@/lib/trips/standard/lists";
@@ -19,18 +19,24 @@ export type SaveState =
   | { is: "unsaved"; code: string | null }
   | { is: "changed" };
 
-export function useDraft({
-  tripId,
+/** Stores one draft; `version` is what this window saw last (null: nothing stored yet). */
+export type SaveDraft<Version> = (
+  answers: Answers,
+  version: Version | null,
+) => Promise<ActionResult<{ version: Version }>>;
+
+export function useDraft<Version extends string | number>({
+  saveDraft,
   initial,
   stored,
   storedVersion,
   options,
 }: {
-  tripId: string;
+  saveDraft: SaveDraft<Version>;
   /** What the form opens with; may already hold a suggestion the server does not have. */
   initial: Answers;
   stored: Answers;
-  storedVersion: string | null;
+  storedVersion: Version | null;
   options: TripOptions;
 }) {
   const [answers, setAnswers] = useState(initial);
@@ -41,6 +47,10 @@ export function useDraft({
   const current = useRef(storedVersion);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
+  const store = useRef(saveDraft);
+  useEffect(() => {
+    store.current = saveDraft;
+  }, [saveDraft]);
 
   /** Saves until the server has the newest answers. False when it could not. */
   const save = useCallback(async (): Promise<boolean> => {
@@ -53,7 +63,7 @@ export function useDraft({
         setState({ is: "saving" });
         let result;
         try {
-          result = await saveTripDraft({ tripId, answers: sending, version: current.current });
+          result = await store.current(sending, current.current);
         } catch {
           result = { ok: false as const, code: "unexpected" };
         }
@@ -78,7 +88,7 @@ export function useDraft({
     } finally {
       running.current = null;
     }
-  }, [tripId]);
+  }, []);
 
   const soon = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);

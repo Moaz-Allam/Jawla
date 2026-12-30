@@ -285,6 +285,15 @@
       "wrong_box": "It does not show what this box asks for",
       "repeated": "It shows the same moment as another photo",
       "private": "It shows a plate, a document, or a person who did not agree"
+    },
+    "priceBases": {
+      "person": "For each person",
+      "group": "One price for the whole group"
+    },
+    "ownCosts": {
+      "included": "Yes, in the price",
+      "extra": "Yes, paid extra",
+      "no": "Not possible"
     }
   },
   "text": {
@@ -361,7 +370,8 @@
     "tips": "Tips for the guide and driver, up to you",
     "tipsGuide": "Tips for the guide, up to you",
     "estimates": "Times are estimates and can change with traffic",
-    "hotelPickup": "Your hotel in {city}"
+    "hotelPickup": "Your hotel in {city}",
+    "yourGroup": "For your group: {travelers}"
   },
   "photoAlt": {
     "cover": "Travelers at {main}",
@@ -513,6 +523,22 @@
     "childMaxAge": {
       "ask": "Up to which age?",
       "why": "A child of this age still pays the child price."
+    },
+    "date": {
+      "ask": "Which day do you leave?",
+      "why": "The days the traveler can come."
+    },
+    "own": {
+      "ask": "Can you do what they wrote themselves?",
+      "why": "These are the traveler's own words. Answer each one. A yes is written on the page exactly as they typed it."
+    },
+    "priceBasis": {
+      "ask": "How do you set the price?",
+      "why": "Pick what is easier for you. The traveler always sees the total for the group."
+    },
+    "groupPrice": {
+      "ask": "What does the whole group pay?",
+      "why": "In EGP, for everyone, for everything you said is in the price."
     }
   },
   "clashes": {
@@ -540,7 +566,10 @@
     "meetingPointElsewhere": "The meeting point is in another city. Pick one in the city you leave from.",
     "pointOff": "This meeting point is not used any more. Pick another one.",
     "unknownDestination": "This destination is not on {brand} any more. Pick another one.",
-    "standsAlone": "One answer means \"none\", so it cannot be ticked with others."
+    "standsAlone": "One answer means \"none\", so it cannot be ticked with others.",
+    "dateGone": "The traveler cannot come on this day any more. Pick another one.",
+    "placeMissing": "The traveler asked for {destination}. Add at least one stop there.",
+    "childTooYoung": "The youngest traveler is {age}. Take travelers of this age, or do not send this offer."
   },
   "boxes": {
     "cover": {
@@ -723,5 +752,39 @@
     "copy": "Copy",
     "copyTrip": "Copy: {trip}",
     "agency": "Agency"
+  },
+  "offer": {
+    "why": {
+      "start": "In Egypt time, on the day you picked.",
+      "children": "Asked because children come along.",
+      "minAge": "The children who come must be welcome."
+    },
+    "wanted": "Asked for and not on the plan yet: {items}.",
+    "ownCost": "{activity}: can you do it?",
+    "ownPrice": "{activity}: price per person",
+    "total": "Total for this group: {total}",
+    "totalDay": "They also pay on the day what you marked as extra.",
+    "checkTitle": "Check your offer",
+    "checkIntro": "This is what the traveler reads. {brand} writes the sentences from your answers, in English and Arabic. To change one, press Edit beside it.",
+    "send": "Send the offer",
+    "update": "Send the changes",
+    "sending": "One moment…",
+    "sendHint": "The traveler sees it at once, with your agency's name.",
+    "updateHint": "The traveler keeps seeing what you sent before until you press this.",
+    "sentTitle": "The offer is with the traveler",
+    "sentText": "You can change it here, or take it back, for as long as the request is open.",
+    "unsent": "You changed answers that the traveler does not see yet.",
+    "payout": "Add your payout details first, so {brand} knows how to pay you.",
+    "payoutLink": "Payout details",
+    "photosChecked": "The traveler sees these photos at once, without a check. They stay with this offer.",
+    "photosCount": "{count, plural, one {{n} photo} other {{n} photos}}. An offer needs {min} to {max}.",
+    "photosAdd": "Add photos",
+    "photosMissing": "An offer needs at least {min} photos.",
+    "photoFirst": "First: on the card",
+    "photoName": "Photo {n}",
+    "photoEarlier": "Move photo {n} earlier",
+    "photoLater": "Move photo {n} later",
+    "photoRemove": "Remove photo {n}",
+    "photoLive": "The offer is sent, so a changed photo shows at once."
   }
 }

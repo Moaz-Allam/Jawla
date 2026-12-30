@@ -32,7 +32,7 @@ import { tripWords } from "./words";
 
 const options = optionsFixture as TripOptions;
 const words = { en: await tripWords("en"), ar: await tripWords("ar") };
-const example = answersSchema.parse(exampleFile.answers);
+const example: Answers = answersSchema.parse(exampleFile.answers);
 const write = (answers: Answers) => ({
   en: compose(answers, options, "en", words.en),
   ar: compose(answers, options, "ar", words.ar),
