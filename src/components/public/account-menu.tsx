@@ -3,7 +3,14 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useId, useState } from "react";
 import { ReturnToInput } from "@/components/fx/return-to-input";
-import { GearIcon, PeopleIcon, PersonIcon, SignOutIcon, TicketIcon } from "@/components/ui/icons";
+import {
+  GearIcon,
+  PeopleIcon,
+  PersonIcon,
+  PinIcon,
+  SignOutIcon,
+  TicketIcon,
+} from "@/components/ui/icons";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { track } from "@/lib/observability/analytics";
@@ -59,6 +66,8 @@ export type MenuLabels = {
   open: string;
   menu: string;
   myBookings: string;
+  /** Spec 0033 AC-25: null while custom trips are not on for everyone. */
+  customTrips: string | null;
   match: string;
   matchHint: string;
   soon: string;
@@ -119,6 +128,14 @@ export function AccountMenu({
                 {labels.myBookings}
               </Link>
             </li>
+            {labels.customTrips && (
+              <li>
+                <Link href="/custom-trips" onClick={hide} className={ITEM}>
+                  <PinIcon className="size-5 shrink-0 text-ink-muted" />
+                  {labels.customTrips}
+                </Link>
+              </li>
+            )}
             <li>
               <span
                 aria-disabled="true"

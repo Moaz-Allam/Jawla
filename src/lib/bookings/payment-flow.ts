@@ -213,7 +213,9 @@ async function refundAmount(refundId: string) {
 async function confirmationEvents(bookingId: string) {
   const { data } = await createAdminClient()
     .from("bookings")
-    .select("reference, trip_id, departure_id, adults, children, total_piasters, analytics_id")
+    .select(
+      "reference, trip_id, departure_id, adults, children, total_piasters, analytics_id, trip:trips(status)",
+    )
     .eq("id", bookingId)
     .maybeSingle();
   if (!data) return;
@@ -228,6 +230,13 @@ async function confirmationEvents(bookingId: string) {
   };
   await captureServerEvent("payment_succeeded", who, properties);
   await captureServerEvent("booking_confirmed", who, properties);
+  // Spec 0033: that a custom trip was booked, and for how many; nothing that leads to it.
+  if (data.trip?.status === "private") {
+    await captureServerEvent("custom_offer_booked", who, {
+      adults: data.adults,
+      children: data.children,
+    });
+  }
 }
 
 // ------------------------------------------------------------------------------------- refunds

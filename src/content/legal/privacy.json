@@ -91,6 +91,14 @@
         ]
       },
       {
+        "type": "p",
+        "runs": [
+          {
+            "text": "Custom trips. If you ask for a custom trip, we collect the date and length you want, the places, your group, the ages of the children, the activities you pick or describe in your own words, and a place to sleep and a budget if you give them. Travel agencies that work in those places (or, if you choose no place, every agency that takes custom trips) receive this request, on their portal and by email, without your name, email address or phone number. Emails already sent to them stay in their mailboxes. The agency whose offer you book and pay for receives the details needed for that booking, as for any other trip. If you book none, we remove the ages of the children from our system when the request closes, and delete the request and its offers 10 days later. If you book one, we keep the request with the booking."
+          }
+        ]
+      },
+      {
         "type": "h2",
         "runs": [
           {
@@ -520,6 +528,14 @@
         "runs": [
           {
             "text": "وبالنسبة لمقدمي الخدمات، قد نجمع أسماء ممثليهم وبيانات الاتصال المهنية ومستندات الترخيص والتسجيل والضرائب ومواد العروض وبيانات دخول البوابة وبيانات التسوية المالية اللازمة."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "رحلات حسب الطلب. إذا طلبت رحلة حسب الطلب، نجمع التاريخ والمدة اللذين تريدهما، والأماكن، ونوع مجموعتك، وأعمار الأطفال، والأنشطة التي تختارها أو تصفها بكلماتك، ومكان المبيت والميزانية إن ذكرتهما. يصل هذا الطلب إلى وكالات السياحة العاملة في تلك الأماكن (أو إلى كل وكالة تستقبل طلبات الرحلات إن لم تختر مكانًا)، في بوابتها وبالبريد الإلكتروني، دون اسمك أو بريدك الإلكتروني أو رقم هاتفك. وتبقى الرسائل التي أُرسلت إليها في صناديق بريدها. أما الوكالة التي تحجز عرضها وتدفع ثمنه فتتلقى البيانات اللازمة لذلك الحجز، كما في أي رحلة أخرى. وإذا لم تحجز أي عرض، نحذف أعمار الأطفال من نظامنا عند إغلاق الطلب، ونحذف الطلب وعروضه بعد ذلك بعشرة أيام. وإذا حجزت أحدها، نحتفظ بالطلب مع الحجز."
           }
         ]
       },

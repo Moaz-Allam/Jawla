@@ -3,7 +3,7 @@ import { platform } from "@/config/platform";
 import { contactRuleText, containsContact } from "@/lib/agencies/contact";
 import { HIDDEN_TEXT } from "@/lib/bookings/schemas";
 import { plainDigits } from "@/lib/digits";
-import { GROUP_RULES, GROUP_TYPES, type GroupType } from "./groups";
+import { GROUP_RULES, GROUP_TYPES, type GroupType, REMOVE_REASON_MAX } from "./groups";
 import { CITIES, STAYS } from "@/lib/trips/standard/lists";
 
 // What a customer may ask for (spec 0033 AC-2, AC-3). `api.create_custom_request` refuses the same
@@ -137,6 +137,20 @@ export type CustomRequestInput = z.output<typeof customRequestSchema>;
 
 export const agencyPlacesSchema = z.object({
   destinationIds: z.array(z.uuid("invalid_input")).max(200, "invalid_input"),
+});
+
+export const REQUEST_STATUSES = ["OPEN", "BOOKED", "CANCELLED", "EXPIRED"] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+/** AC-24: an admin removes a request or an offer. */
+export const removalSchema = z.object({
+  id: z.uuid("not_found"),
+  reason: z
+    .string("invalid_reason")
+    .trim()
+    .min(1, "invalid_reason")
+    .max(REMOVE_REASON_MAX, "invalid_reason")
+    .refine((value) => !HIDDEN_TEXT.test(value), "invalid_reason"),
 });
 
 export const CUSTOM_TRIPS_MODES = ["off", "test", "on"] as const;

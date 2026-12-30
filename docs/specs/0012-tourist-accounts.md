@@ -151,13 +151,13 @@ to ship this with the launch (after G2, before 13), so it gets its own fresh sec
   victim's per email request limit and delay their sign in by up to 10 minutes.
 - **AC-9b** (owner, 2026-12-06, from security review M2): past the AC-9 limits, a global cap on code
   requests for everyone together, from `platform.touristSignIn.cap`: 20 per clock hour
-  (`tsign:global:hour`), then 50 per UTC day (`tsign:global:day`), checked in that order so requests the
+  (`tsign:global:hour`), then 30 per UTC day (`tsign:global:day`; 50 until spec 0033), checked in that order so requests the
   hour refuses never spend the day. Over either cap: `busy`, "Too many sign in requests right now.
   Please try again later. The link in your booking email still opens your booking." (the same answer
-  for every email, so it says nothing about any one; not padded) and a Sentry error. From the 25th
+  for every email, so it says nothing about any one; not padded) and a Sentry error. From the 15th
   request in a day (`warnAt`, read without counting again) a Sentry warning, which leaves the team
   about an hour before the daily cap. The numbers fit Resend's free plan (100 emails a day for all of
-  Leal's mail), so booking emails keep at least half of it; with a paid plan the owner raises them.
+  Leal's mail), so booking emails keep 30 of it beside the staff and custom trips caps; with a paid plan the owner raises them.
   Accepted: a bot that beats Turnstile can keep sign in `busy` for everyone until the window ends;
   booking emails and their links still work, and sign in is optional.
 - **AC-10**: Tourist sessions never reach staff areas, and staff sessions never use the tourist pages. A
@@ -326,7 +326,7 @@ by the purge if never confirmed within 24 hours of its last code.
 | `requestTouristCode` | email language | the `locale` input (route locale) |
 | `requestTouristCode` | Turnstile result | as spec 0004, action `tourist_sign_in` |
 | `requestTouristCode` | address hash, email hash | spec 0004 client hash; AC-9 email HMAC with `APP_HMAC_SECRET` |
-| `requestTouristCode` | limits, cap, answer time | `platform.touristSignIn` = { request: { ip: 5, email: 3, windowMinutes: 10 }, cap: { hour: 20, day: 50, warnAt: 25 }, answerMs: 1500 } |
+| `requestTouristCode` | limits, cap, answer time | `platform.touristSignIn` = { request: { ip: 5, email: 3, windowMinutes: 10 }, cap: { hour: 20, day: 30, warnAt: 15 }, answerMs: 1500 } |
 | sign in email | subject, body, sender | `messages/*.json` `touristSignInEmail.*`; `EMAIL_FROM` |
 | sign in email | link | `appOrigin()` + `/<locale>/bookings/sign-in?token=<hashed_token>` |
 | sign in email | validity text | Supabase `otp_expiry` 600 s (local config; owner sets it on the cloud) |
@@ -390,8 +390,8 @@ default. After merge (the app must send the current password first): "Require cu
 - pgTAP: a staff JWT with `amr` only `otp`, or none, gets no staff row and no admin rights; with
   `password` it works as before, verifies **AC-17**
 - Limits: sixth request from one address and fourth for one email get `rate_limited`, verifies **AC-9**
-- Global cap: past 20 requests in an hour or 50 in a day every email gets `busy` and nothing is sent; the
-  hour is checked first; a warning from the 25th in a day (unit tests), verifies **AC-9b**
+- Global cap: past 20 requests in an hour or 30 in a day every email gets `busy` and nothing is sent; the
+  hour is checked first; a warning from the 15th in a day (unit tests), verifies **AC-9b**
 - pgTAP: `my_bookings` matches only the confirmed tourist email and the AC-7 states; an unconfirmed user
   gets nothing; `anon` cannot execute any new function; purge deletes an unconfirmed tourist whose
   creation and last code are 25 hours old, keeps one with a code sent 1 hour ago, keeps a confirmed one,

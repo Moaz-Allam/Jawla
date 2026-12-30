@@ -36,6 +36,8 @@ export async function captureServerEvent(
     | "review_reply_posted"
     | "promo_applied"
     | "promo_refused"
+    | "custom_request_sent"
+    | "custom_offer_booked"
   >,
   who: { analyticsId: string | null; bookingId: string },
   properties: Properties = {},

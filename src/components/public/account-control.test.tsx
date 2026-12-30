@@ -71,6 +71,7 @@ describe("AccountControl (AC-1)", () => {
       open: "o",
       menu: "m",
       myBookings: "b",
+      customTrips: null,
       match: "x",
       matchHint: "h",
       soon: "s",
@@ -114,6 +115,7 @@ describe("AccountMenu (AC-2)", () => {
     open: "Account menu",
     menu: "Account",
     myBookings: "My bookings",
+    customTrips: null,
     match: "Match",
     matchHint: "People who match your vibe",
     soon: "Soon",
@@ -121,12 +123,12 @@ describe("AccountMenu (AC-2)", () => {
     signOut: "Sign out",
   };
 
-  function render() {
+  function render(customTrips: string | null = null) {
     return renderToStaticMarkup(
       <AccountMenu
         email="tourist.one@example.com"
         locale="en"
-        labels={labels}
+        labels={{ ...labels, customTrips }}
         buttonClassName="round"
       />,
     );
@@ -145,6 +147,13 @@ describe("AccountMenu (AC-2)", () => {
     const positions = order.map((text) => html.indexOf(text));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  });
+
+  it("leads to Custom trips only while they are on for everyone (spec 0033 AC-25)", () => {
+    expect(render()).not.toContain("/custom-trips");
+    const html = render("Custom trips");
+    expect(html).toContain('href="/custom-trips"');
+    expect(html.indexOf("Custom trips")).toBeGreaterThan(html.indexOf("My bookings"));
   });
 
   it("masks the email in replay and keeps Match out of reach", () => {
