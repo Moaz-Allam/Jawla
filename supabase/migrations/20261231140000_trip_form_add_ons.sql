@@ -472,7 +472,7 @@ end;
 $$;
 
 -- ============================================================================ the bookings guard
--- As in custom_trip_bookings, and: the add-on columns move only inside api.checkout_set_add_ons, priced by
+-- As in custom_trip_emails (spec 0033 slice D), and: the add-on columns move only inside api.checkout_set_add_ons, priced by
 -- the database; a trip with both ways to join needs the choice before payment starts.
 create or replace function private.guard_bookings()
 returns trigger
@@ -577,6 +577,7 @@ begin
     new.ops_email_sent_at := null;
     new.refund_email_sent_at := null;
     new.cancellation_email_sent_at := null;
+    new.agency_email_sent_at := null;
     new.details_erased_at := null;
     new.created_at := now();
     new.updated_at := now();
@@ -615,6 +616,7 @@ begin
     or (old.ops_email_sent_at is not null and new.ops_email_sent_at is distinct from old.ops_email_sent_at)
     or (old.refund_email_sent_at is not null and new.refund_email_sent_at is distinct from old.refund_email_sent_at)
     or (old.cancellation_email_sent_at is not null and new.cancellation_email_sent_at is distinct from old.cancellation_email_sent_at)
+    or (old.agency_email_sent_at is not null and new.agency_email_sent_at is distinct from old.agency_email_sent_at)
     or (old.details_erased_at is not null and new.details_erased_at is distinct from old.details_erased_at) then
     raise exception using message = 'immutable_column', detail = 'A booking''s snapshot and identity never change.';
   end if;

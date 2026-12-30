@@ -146,4 +146,6 @@ near-duplicate of a listed component is a bug.*
 | `BookOffer` | `src/components/custom-trips/book-offer.tsx` | Spec 0033: "Book this offer" at the foot of the window, with the total; a refusal is read there | idle, booking, refused | 0033 |
 | `OfferPanel` | `src/components/custom-trips/offer-panel.tsx` | Spec 0033: the window over the offers, opened by the address (`?offer=<id>`); from the bottom on phones, from the side on wide screens | | 0033 |
 | `PlacesForm` | `src/app/[locale]/(staff)/portal/profile/places-form.tsx` | Spec 0033: "Places we work in"; places with a live trip are ticked and locked | | 0033 |
+| `CustomTripsEntry` | `src/components/custom-trips/entry.tsx` | Spec 0033: "Can't find your trip? Ask for one" on home and at the end of the trips list; nothing unless custom trips are on for everyone | | 0033 |
+| `RemoveForm` | `src/app/[locale]/(staff)/admin/custom-trips/remove-form.tsx` | Spec 0033: an admin removes a request or one offer, with a reason | closed, open, refused | 0033 |
 | `CustomTripsSwitch` | `src/app/[locale]/(staff)/admin/home/custom-trips-switch.tsx` | Spec 0033: off, test with one agency, or on | | 0033 |

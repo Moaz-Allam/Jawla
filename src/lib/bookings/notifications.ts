@@ -4,6 +4,7 @@ import {
   cancellationEmail,
   cancellationRequestEmail,
   confirmationEmail,
+  customTripBookedEmail,
   type OpsAlertEmailData,
   opsAlertEmail,
   opsBookingEmail,
@@ -15,6 +16,7 @@ import {
 import { raiseAlert } from "@/lib/observability/alerts";
 import { logger } from "@/lib/observability/logger";
 import { platform } from "@/config/platform";
+import { appOrigin, localePath } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bookingLinkHours, bookingSignInUrl } from "@/lib/tourists/booking-link";
 import type { ItineraryStep } from "@/lib/trips/schemas";
@@ -38,14 +40,16 @@ export type EmailsDue = {
   refund: boolean;
   /** Spec 0009 AC-13: a cancel by an admin for the tourist, the agency, or Leal. */
   cancellation?: boolean;
+  /** Spec 0033 AC-22: a custom trip was booked and paid, to its agency. */
+  agency?: boolean;
 };
 
 const COLUMNS = `id, reference, status, locale, adults, children, total_piasters, promo_code,
   discount_piasters, departs_at, add_ons, joins_by, hotel_name,
   mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
   cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
-  refund_email_sent_at, cancellation_email_sent_at,
-  trip:trips(title, status, pickup_area, pickup_instructions, itinerary, page, extra_costs),
+  refund_email_sent_at, cancellation_email_sent_at, agency_email_sent_at, agency_id,
+  trip:trips(title, title_ar, custom_request_id, status, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name, disabled_at),
   refunds(amount_piasters, currency, created_at, reason)`;
 
@@ -60,6 +64,8 @@ function due(row: {
   ops_email_sent_at: string | null;
   refund_email_sent_at: string | null;
   cancellation_email_sent_at: string | null;
+  agency_email_sent_at: string | null;
+  trip: { status: string } | null;
 }): EmailsDue {
   const confirmed = row.status === "CONFIRMED";
   const refunded = row.status === "ADMIN_CANCELLED" && row.cancelled_by === "system";
@@ -71,6 +77,7 @@ function due(row: {
     ops: (confirmed || refunded) && !row.ops_email_sent_at,
     refund: refunded && !row.refund_email_sent_at && Boolean(row.lead_email),
     cancellation: cancelled && !row.cancellation_email_sent_at && Boolean(row.lead_email),
+    agency: confirmed && row.trip?.status === "private" && !row.agency_email_sent_at,
   };
 }
 
@@ -101,9 +108,18 @@ function supportUrl(reference: string, locale: "en" | "ar"): string | null {
   return whatsAppSupportUrl(process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP, t("message", { reference }));
 }
 
+/** The agency's private contact email, else its login's (spec 0033 value sourcing); null: neither. */
+async function agencyAddress(agencyId: string): Promise<string | null> {
+  const { data, error } = await createAdminClient()
+    .schema("api")
+    .rpc("custom_agency_email", { p_agency_id: agencyId });
+  if (error) throw new Error(`custom_agency_email failed (${error.code ?? "unknown"}).`);
+  return data;
+}
+
 async function deliver(
   bookingId: string,
-  kind: "confirmation" | "ops" | "refund" | "cancellation",
+  kind: "confirmation" | "ops" | "refund" | "cancellation" | "agency",
   reference: string,
   to: string,
   email: Parameters<typeof sendEmail>[0]["email"],
@@ -127,14 +143,21 @@ async function deliver(
 }
 
 /**
- * Sends the booking's emails that are still due (confirmation, refund notice, ops). `hint` lets a
+ * Sends the booking's emails that are still due (confirmation, refund notice, the agency of a
+ * custom trip, ops). `hint` lets a
  * caller that already knows nothing is due skip the read. Returns how many were sent; never throws.
  */
 export async function sendBookingEmails(
   bookingId: string,
-  hint: EmailsDue = { confirmation: true, ops: true, refund: true, cancellation: true },
+  hint: EmailsDue = {
+    confirmation: true,
+    ops: true,
+    refund: true,
+    cancellation: true,
+    agency: true,
+  },
 ): Promise<number> {
-  if (!hint.confirmation && !hint.ops && !hint.refund && !hint.cancellation) return 0;
+  if (!Object.values(hint).some(Boolean)) return 0;
   try {
     const { data: row, error } = await createAdminClient()
       .from("bookings")
@@ -145,7 +168,7 @@ export async function sendBookingEmails(
     if (!row || !row.trip || !row.agency) return 0;
 
     const now = due(row);
-    if (!now.confirmation && !now.ops && !now.refund && !now.cancellation) return 0;
+    if (!Object.values(now).some(Boolean)) return 0;
 
     const locale = row.locale === "ar" ? "ar" : "en";
     const bookingUrl = bookingLinkUrl({
@@ -250,6 +273,27 @@ export async function sendBookingEmails(
         supportUrl: support,
       });
       if (await deliver(row.id, "cancellation", row.reference, row.lead_email, email)) sent++;
+    }
+
+    const agencyEmail = now.agency ? await agencyAddress(row.agency_id) : null;
+    if (agencyEmail) {
+      const path = row.trip.custom_request_id
+        ? `/portal/custom-trips/${row.trip.custom_request_id}`
+        : "/portal/bookings";
+      const email = customTripBookedEmail({
+        reference: row.reference,
+        tripTitle: { en: row.trip.title, ar: row.trip.title_ar ?? row.trip.title },
+        departsAt: row.departs_at,
+        adults: row.adults,
+        children: row.children,
+        // Spec 0032: Leal pays a promo code's discount, so the agency's price is the whole one.
+        totalPiasters: row.total_piasters + row.discount_piasters,
+        url: {
+          en: `${appOrigin()}${localePath("en", path)}`,
+          ar: `${appOrigin()}${localePath("ar", path)}`,
+        },
+      });
+      if (await deliver(row.id, "agency", row.reference, agencyEmail, email)) sent++;
     }
 
     const ops = now.ops ? opsRecipient() : null;

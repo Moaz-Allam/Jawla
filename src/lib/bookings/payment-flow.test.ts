@@ -139,11 +139,34 @@ describe("handlePaymentEvent (AC-22)", () => {
       );
     }
     expect(JSON.stringify(captureServerEvent.mock.calls)).not.toMatch(/@|\+20/);
+    expect(captureServerEvent).toHaveBeenCalledTimes(2);
     expect(sendBookingEmails).toHaveBeenCalledWith(BOOKING_ID, {
       confirmation: true,
       ops: true,
       refund: false,
     });
+  });
+
+  it("also counts a booked custom trip, by its people only (spec 0033)", async () => {
+    db.answerRpc("apply_payment_result", applied());
+    db.queue("bookings", {
+      ...{ reference: "BK-7KQ2MX", trip_id: "t1", departure_id: "d1", adults: 2, children: 1 },
+      ...{ total_piasters: 600_000, analytics_id: "ph-anon-1", trip: { status: "private" } },
+    });
+    const after = await flow.handlePaymentEvent("fake", {
+      ...meta,
+      kind: "checkout_paid",
+      sessionId: SESSION,
+      paymentIdFromMetadata: PAYMENT_ID,
+      captured: { amountPiasters: 600_000, currency: "EGP" },
+      paymentIntentId: "pi_fake_1",
+    });
+    await after!();
+    expect(captureServerEvent).toHaveBeenCalledWith(
+      "custom_offer_booked",
+      { analyticsId: "ph-anon-1", bookingId: BOOKING_ID },
+      { adults: 2, children: 1 },
+    );
   });
 
   it("asks the provider when a paid event shows no amount, and never confirms without one", async () => {

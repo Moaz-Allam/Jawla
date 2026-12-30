@@ -39,11 +39,17 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/server", () => ({ after }));
 vi.mock("@/lib/media/server", () => ({ removeCustomOfferFiles }));
+const emailRequest = vi.fn(async (id: string) => (void id, 1));
+vi.mock("./emails", () => ({ emailRequest }));
+const captureServerEvent = vi.fn(async (...args: unknown[]) => void args);
+vi.mock("@/lib/observability/server-analytics", () => ({ captureServerEvent }));
+const revalidatePublicPages = vi.fn();
+vi.mock("@/lib/cache/public-pages", () => ({ revalidatePublicPages }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { info, error, warn: vi.fn() } }));
 
 const { cancelCustomRequest, extendCustomRequest, sendCustomRequest } = await import("./actions");
 const { saveMyPlaces } = await import("./agency-actions");
-const { setCustomTrips } = await import("./admin-actions");
+const { removeCustomOffer, removeCustomRequest, setCustomTrips } = await import("./admin-actions");
 
 const PLACE = "d0000000-0000-4000-8000-000000000001";
 
@@ -101,6 +107,18 @@ describe("sending a request", () => {
     expect(JSON.stringify(info.mock.calls)).not.toContain("Birthday");
   });
 
+  it("emails the agencies and counts the request, with nothing that was typed (AC-22)", async () => {
+    await expect(sendCustomRequest(null, form())).rejects.toThrow("redirect");
+    expect(emailRequest.mock.calls).toEqual([["r1"]]);
+    const [event, , properties] = captureServerEvent.mock.calls[0]!;
+    expect(event).toBe("custom_request_sent");
+    expect(properties).toEqual({
+      ...{ agencies: 2, adults: 2, children: 1, nights: 2, places: 1 },
+      ...{ activities: 1, own_activities: 1, locale: "ar" },
+    });
+    expect(JSON.stringify(captureServerEvent.mock.calls)).not.toMatch(/Birthday|a@b\.co|r1/);
+  });
+
   it("leaves the currency out without a budget", async () => {
     await expect(sendCustomRequest(null, form({ budget: "" }))).rejects.toThrow("redirect");
     expect(rpc.mock.calls[0]![1]).toMatchObject({ p_budget_amount: null, p_budget_currency: null });
@@ -131,6 +149,7 @@ describe("sending a request", () => {
   ])("answers the refusal %o", async (refused, expected) => {
     rpcResult = { data: null, error: refused };
     expect(await sendCustomRequest(null, form())).toEqual(expected);
+    expect(emailRequest).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
 });
@@ -255,6 +274,8 @@ describe("the switch", () => {
       custom_trips: "test",
       custom_trips_test_agency_id: PLACE,
     });
+    // The ways in from home and the trips list follow the switch at once.
+    expect(revalidatePublicPages).toHaveBeenCalledTimes(1);
   });
 
   it("writes nothing without the guard, or for a test without an agency", async () => {
@@ -265,5 +286,70 @@ describe("the switch", () => {
     guard = { ok: false, code: "forbidden" };
     expect(await setCustomTrips(null, form({ mode: "on", testAgencyId: "" }))).toEqual(guard);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("an admin removes something (AC-24)", () => {
+  const removal = () => {
+    const data = new FormData();
+    data.set("id", PLACE);
+    data.set("reason", "  Not a trip  ");
+    return data;
+  };
+  const open = {
+    data: null,
+    error: {
+      code: "P0001",
+      message: "payment_open",
+      details: '{"booking_id": "b1", "reference": "BK-7KQ2MX"}',
+    },
+  };
+
+  it.each([
+    [removeCustomRequest, "admin_remove_custom_request"],
+    [removeCustomOffer, "admin_remove_custom_offer"],
+  ])("with a reason, then clears the files", async (remove, name) => {
+    expect(await remove(null, removal())).toMatchObject({ ok: true });
+    expect(requireStaff).toHaveBeenCalledWith({ role: "admin" });
+    expect(rpc.mock.calls).toEqual([[name, { p_id: PLACE, p_reason: "Not a trip" }]]);
+    expect(removeCustomOfferFiles).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(info.mock.calls)).not.toContain("Not a trip");
+  });
+
+  it("asks for a reason, and does nothing without the guard", async () => {
+    const empty = removal();
+    empty.set("reason", "   ");
+    expect(await removeCustomRequest(null, empty)).toEqual({ ok: false, code: "invalid_reason" });
+    guard = { ok: false, code: "forbidden" };
+    expect(await removeCustomRequest(null, removal())).toEqual(guard);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("ends an open checkout first, and never removes what was just paid", async () => {
+    rpc.mockResolvedValueOnce(open);
+    expect(await removeCustomOffer(null, removal())).toMatchObject({ ok: true });
+    expect(endCheckout.mock.calls).toEqual([["b1"]]);
+    expect(rpc).toHaveBeenCalledTimes(2);
+
+    for (const [ended, code] of [
+      ["paid", "custom_trip_just_paid"],
+      ["unavailable", "payment_open"],
+    ] as const) {
+      rpc.mockClear();
+      removeCustomOfferFiles.mockClear();
+      rpc.mockResolvedValueOnce(open);
+      endCheckout.mockResolvedValueOnce(ended);
+      expect(await removeCustomRequest(null, removal())).toEqual({ ok: false, code });
+      expect(rpc).toHaveBeenCalledTimes(1);
+      expect(removeCustomOfferFiles).not.toHaveBeenCalled();
+    }
+  });
+
+  it("passes the database's refusals on", async () => {
+    rpcResult = { data: null, error: { code: "P0001", message: "request_closed" } };
+    expect(await removeCustomRequest(null, removal())).toEqual({
+      ok: false,
+      code: "request_closed",
+    });
   });
 });

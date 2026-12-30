@@ -1,7 +1,7 @@
 # 0033. Custom trips: ask for a trip, agencies send offers
 
 **Date**: 2026-12-30
-**Status**: In Progress (slices A to C built 2026-12-30; owner request and answers 2026-12-30)
+**Status**: In Progress (slices A to D built 2026-12-30; owner request and answers 2026-12-30)
 **Branch**: `feat/custom-trips`
 **Amends**: spec 0031 (owner decision 2, only for private offers), spec 0012 AC-9b (sign in email cap),
 spec 0004 (what a booking snapshots), spec 0022 (reviews of custom trips), the `main` freeze (lifted for this spec)
@@ -164,7 +164,7 @@ New tables, all with row level security, no anonymous access, and grants listed 
 | `agency_destinations` | `agency_id`, `destination_id` | Key is both. The agency edits its own in Profile; admins read |
 | `custom_requests` | `id`, `user_id` (null after account deletion), `status`, `trip_date`, `flexible`, `city`, `nights` (0 to 14), `group_type`, `adults`, `child_ages smallint[]`, `activities text[]`, `own_activities text[]`, `stay` null, `budget_amount` and `budget_currency` null together, `locale`, `closes_at`, `extended_at` null, `closed_at` null, `booking_id` null, `offers_emailed_at` null, `created_at` | Unique on `user_id` where `status = 'OPEN'`. `booking_id` is set exactly when `BOOKED` |
 | `custom_request_destinations` | `request_id`, `destination_id` | Zero or more |
-| `custom_request_agencies` | `request_id`, `agency_id`, `emailed_at` null, `outcome` null (`won`, `chosen_other`, `closed`, `removed`) | Who received it. `outcome` is set only for an agency whose offer was sent, in the transaction that deletes the offer. After `removed` that agency cannot offer again on this request |
+| `custom_request_agencies` | `request_id`, `agency_id`, `emailed_at` null, `email_refused_at` null, `outcome` null (`won`, `chosen_other`, `closed`, `removed`) | Who received it. `outcome` is set only for an agency whose offer was sent, in the transaction that deletes the offer. After `removed` that agency cannot offer again on this request |
 | `custom_offers` | `id`, `request_id`, `agency_id`, `status` (`DRAFT`, `SENT`), `offer_date`, `draft_answers` (being written), `answers`, `own_answers` (for each own activity: its number, `included`, `extra`, or `no`, and the EGP price of an extra), `page` (English and Arabic), `fields` (what `deriveFields` makes: titles, summary, length, inclusions, plan, extra costs, meeting point, ages, main destination), `price_basis` (`person`, `group`), `group_price_piasters` null, `version`, `draft_version`, `sent_at`, `changed_at` | Unique on request and agency. Size limits as `trips.answers` and `trips.page`. The customer sees only what was sent, never the draft |
 | `custom_offer_media` | `id`, `offer_id`, `storage_path`, `position`, `width`, `height` | 3 to 8 when sent. Path is `trips/<offer id>/<uuid>.jpg` |
 | `private.custom_media_trash` | `name`, `queued_at` | Files that left an offer, waiting to be deleted in R2. A file is deleted only when neither an offer nor a trip uses it |
@@ -334,7 +334,7 @@ trip page when it shows in the panel. Each shows "Group of N" and the total, nev
   out of that day's 14. An agency still waiting when the request closes is not emailed.
 - Past the 6, a customer's email waits for the next hourly run that has room. One is due when an offer is newer than
   `offers_emailed_at` and that is empty or at least 3 hours old.
-- Idempotency keys: `<request>:<agency>:request`, `digest:<agency>:<date>`, `<request>:offers:<newest change>`,
+- Idempotency keys: `<request>:<agency>:request`, `digest:<agency>:<date>`, `<request>:offers:<hash of the offers and versions named>`,
   `<booking>:agency`. A row is marked sent only after Resend accepts it.
 
 | Email | Says | Button |
@@ -439,12 +439,29 @@ As built, where the text above left it open:
 - "Back to your offers" on an ended checkout is a 404 if the switch was turned off during that checkout. Accepted: the
   booking stays, and Leal turns the switch.
 
-**Slice D: tell and open**
+**Slice D: tell and open** (built 2026-12-30)
 
-11. Emails, caps, summary, and the new sign in cap. Satisfies **AC-22**, **AC-23**
-12. Admin list and removal. Satisfies **AC-24**
-13. Entry points, privacy text, analytics events. Satisfies **AC-25**, **AC-26**
+11. ✅ Emails, caps, summary, and the new sign in cap. Satisfies **AC-22**, **AC-23**
+12. ✅ Admin list and removal. Satisfies **AC-24**
+13. ✅ Entry points, privacy text, analytics events. Satisfies **AC-25**, **AC-26**
 14. End to end test at 390 pixels in both languages, then fresh slice and security reviews. Covers all criteria
+
+As built, where the text above left it open:
+
+- `custom_offers.emailed_version` says which version the traveler was told about, so a change is told once.
+- "Once a morning" is the first hourly run after 08:00 Egypt time. A request sent the same day waits for the next morning.
+- An agency without any working address gets no email and is not counted; its portal still shows the request.
+- A provider that fails ends that run: an agency then hears of the request in the summary, a traveler within the hour.
+  "Too fast" is asked again, and a run keeps under 2 emails a second. An address the provider refuses for good is
+  skipped: an agency is tried again a day later, a traveler with the next new or changed offer. What was not sent gives
+  its place in the day's cap back.
+- Past half of the travelers' 6 a day, emails about changes alone wait, and new offers go first. So an agency that keeps
+  changing its offers cannot use up what announces the others'.
+- An admin removes offers that were sent. A draft stays its agency's, unread.
+- The admin's reason stays in the audit log. Neither the traveler nor the agency reads it.
+- Agencies' emails carry the children's ages, as the table above says. The Privacy page says that sent emails stay in
+  their mailboxes.
+- The end to end test runs in **test** mode with its own agency, so other journeys never see the feature.
 
 The owner then tests with one agency in **test**, and turns it **on**.
 
@@ -477,4 +494,4 @@ The owner then tests with one agency in **test**, and turns it **on**.
 - [ ] Email for agencies that lose, if they ask for it
 - [ ] Owner: decide whether promo codes need a largest discount on custom trips. A price is agreed in private and may be up
   to EGP 10 million, a code can take up to 90 percent off, and Leal pays the discount (security review of slice C)
-- [ ] Update `context/`, `AGENTS.md`, and the Privacy page with the build
+- [x] Update `context/`, `AGENTS.md`, and the Privacy page with the build

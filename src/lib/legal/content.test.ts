@@ -59,6 +59,16 @@ describe("legal documents", () => {
     ).toBe(true);
   });
 
+  it("says what a custom trip request collects, who gets it, and when it goes (spec 0033)", () => {
+    const paragraph = (locale: "en" | "ar", start: string) =>
+      legalDocument("privacy", locale)
+        .blocks.map((block) => text(block.runs))
+        .find((t) => t.startsWith(start));
+    expect(paragraph("en", "Custom trips.")).toContain("without your name, email address or phone");
+    expect(paragraph("en", "Custom trips.")).toContain("its offers 10 days later");
+    expect(paragraph("ar", "رحلات حسب الطلب.")).toContain("أعمار الأطفال");
+  });
+
   it("has no empty text and keeps the line breaks of the version lines", () => {
     for (const kind of ["terms", "privacy"] as const) {
       for (const locale of ["en", "ar"] as const) {

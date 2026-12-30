@@ -878,7 +878,8 @@
       "analytics": "Analytics",
       "photos": "Photo check",
       "tripLists": "Trip lists",
-      "promoCodes": "Promo codes"
+      "promoCodes": "Promo codes",
+      "customTrips": "Custom trips"
     },
     "pagination": {
       "label": "Pages",
@@ -1108,7 +1109,8 @@
         "review_reply": "Review replies",
         "agency_payout": "Payout details",
         "trip_option": "Trip lists",
-        "custom_request": "Custom trip requests"
+        "custom_request": "Custom trip requests",
+        "custom_offer": "Custom trip offers"
       },
       "entity": {
         "agency": "Agency",
@@ -1129,7 +1131,8 @@
         "tourist": "Tourist account",
         "agency_payout": "Payout details",
         "trip_option": "Trip list item",
-        "custom_request": "Custom trip request"
+        "custom_request": "Custom trip request",
+        "custom_offer": "Custom trip offer"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -1373,9 +1376,11 @@
       "offer_photos_full": "This offer already has 8 photos. Remove one first.",
       "offer_date_gone": "The traveler can't come on this day any more. Pick another day, then send the offer.",
       "offer_in_checkout": "A traveler is paying for this offer right now, so it can't change. Try again in a few minutes.",
+      "custom_trip_just_paid": "The traveler just paid for this trip, so it's booked now. Open its booking to cancel it.",
+      "payment_open": "The traveler is paying right now, and the payment provider can't be reached. Try again in a few minutes.",
+      "too_many_typed_requests": "{brand} is still checking 50 of your typed activities. Try again later.",
       "typed_activity_unchecked": "{brand} has not checked every activity you typed yet. The trip goes live once it has.",
       "typed_activity_declined": "{brand} did not accept the words of an activity you typed. Change it or remove it, then send the trip again.",
-      "too_many_typed_requests": "{brand} is still checking 50 of your typed activities. Try again later.",
       "typed_activity_decided": "This activity was already decided. Refresh to see the latest."
     },
     "retrySync": "Retry the sign in block",
@@ -2139,6 +2144,61 @@
           "admin": "by Leal",
           "system": "by the system"
         }
+      },
+      "customTrips": {
+        "metaTitle": "Custom trips",
+        "title": "Custom trips",
+        "intro": "Trips travelers asked for, and what agencies answered. No email reaches you about them until one is booked and paid.",
+        "filterLabel": "Which requests",
+        "all": "All",
+        "status": {
+          "OPEN": "Open",
+          "BOOKED": "Booked",
+          "CANCELLED": "Cancelled",
+          "EXPIRED": "Closed without a booking"
+        },
+        "empty": "No requests here.",
+        "columns": {
+          "sent": "Sent",
+          "places": "Places",
+          "trip": "Trip",
+          "customer": "Customer",
+          "offers": "Offers",
+          "status": "Status"
+        },
+        "anyPlace": "Open to suggestions",
+        "nightsPeople": "{nights, plural, =0 {Same day} one {# night} other {# nights}}, {people, plural, one {# person} other {# people}}",
+        "accountDeleted": "Account deleted",
+        "offersOf": "{sent} from {agencies, plural, one {# agency} other {# agencies}}",
+        "drafts": "{count, plural, one {# draft} other {# drafts}}",
+        "back": "All custom trips",
+        "requestTitle": "Custom trip request",
+        "sentAt": "Sent {when}",
+        "closesAt": "Closes {when}",
+        "closedAt": "Closed {when}",
+        "booking": "Booking {reference}",
+        "asked": "What was asked",
+        "agencies": "Agencies",
+        "emailedAt": "Emailed {when}",
+        "notEmailed": "Not emailed",
+        "noOffer": "No answer yet",
+        "draft": "Writing an offer. Only the agency can read a draft.",
+        "hidden": "Sent an offer. The traveler does not see it while this agency is disabled.",
+        "changedTimes": "{count, plural, one {changed once} other {changed # times}}",
+        "outcomes": {
+          "won": "Booked",
+          "chosen_other": "The traveler chose another offer",
+          "closed": "The request closed",
+          "removed": "Removed by an admin"
+        },
+        "closeOffer": "Close",
+        "removeRequest": "Remove request",
+        "removeRequestBody": "The request closes and its offers are deleted. This can't be undone. The traveler can send a new one.",
+        "removeOffer": "Remove offer",
+        "removeOfferBody": "The offer is deleted with its photos, and this agency can't answer this request again. This can't be undone.",
+        "reason": "Reason",
+        "reasonHint": "Kept in the audit log. The traveler and the agency don't see it. Leave out names and contact details.",
+        "keep": "Keep it"
       }
     },
     "reviews": {
@@ -3533,6 +3593,7 @@
       "open": "Account menu",
       "label": "Account",
       "myBookings": "My bookings",
+      "customTrips": "Custom trips",
       "match": "Match",
       "matchHint": "People who match your vibe",
       "soon": "Soon",
@@ -3776,6 +3837,11 @@
       "book": "Book the one you like and pay on {brand}. Free cancellation until {hours} hours before."
     },
     "start": "Ask for a trip",
+    "entry": {
+      "title": "Can't find your trip? Ask for one",
+      "body": "Tell agencies the date, who comes, and what you want to do. They answer with a full plan and a price, and you pay only if you book.",
+      "button": "Ask for a trip"
+    },
     "form": {
       "metaTitle": "Ask for a trip · {brand}",
       "title": "Ask for a trip",
@@ -3926,6 +3992,47 @@
       "agency": "Agency",
       "agencyPage": "See the agency's page",
       "photo": "{title}, photo {number}"
+    }
+  },
+  "customTripEmail": {
+    "agencyFooter": "You get this email because your agency receives trip requests on {brand}.",
+    "travelerFooter": "You get this email because you asked for a custom trip on {brand}.",
+    "flexible": "{days} days earlier or later is fine",
+    "own": "{count, plural, one {{number} idea of their own} other {{number} ideas of their own}}",
+    "closes": "Closes",
+    "identity": "Names and contact details appear only after a trip is booked and paid.",
+    "request": {
+      "subject": "New trip request",
+      "title": "A traveler is asking for a trip",
+      "intro": "It's in a place you work in. You can send one offer while the request is open.",
+      "button": "See the request"
+    },
+    "summary": {
+      "subject": "Trip requests waiting for you",
+      "title": "{count, plural, one {{number} open request is waiting} other {{number} open requests are waiting}}",
+      "intro": "They came in since our last email to you, the soonest to close first.",
+      "button": "See all requests"
+    },
+    "booked": {
+      "subject": "Booked and paid: {reference}",
+      "title": "Your custom trip is booked and paid",
+      "intro": "A traveler chose your offer and paid for it.",
+      "reference": "Booking",
+      "trip": "Trip",
+      "leaves": "Leaves",
+      "who": "Who",
+      "total": "Total",
+      "where": "The whole trip and its travelers are in your portal.",
+      "button": "Open the trip"
+    },
+    "offers": {
+      "subject": "{count, plural, one {You have a new offer for your trip} other {You have {number} offers to look at}}",
+      "subjectChanged": "{count, plural, one {An offer for your trip changed} other {{number} offers for your trip changed}}",
+      "intro": "Open each one on {brand} to read the full plan. Nothing is booked until you pay.",
+      "new": "New",
+      "changed": "Updated",
+      "total": "{amount} in total",
+      "button": "Compare your offers"
     }
   }
 }

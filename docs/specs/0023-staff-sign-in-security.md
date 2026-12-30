@@ -121,7 +121,7 @@ The owner asked for a stronger sign in for staff (admins and agency logins):
   day, so notices never use up the reset links; one login gets at most 3 notices a day, counted
   first, so no single login can use up everyone's. Admins' notices have their own budget (3 an hour,
   6 a day; follow up, 2026-12-13), so strangers and agency logins can never drop an admin's new
-  device warning. With the tourist sign in cap (50 a day) that is at most 70 of the free plan's 100
+  device warning. With the tourist sign in cap (30 a day) and custom trips (20, spec 0033) that is at most 70 of the free plan's 100
   emails a day, so at least 30 are always left for booking emails (unit tested: the sum stays at or
   under 70). A reset, a password change (not the forced change of
   a temporary password), two step login turned on or off, a recovery code used, and recovery codes

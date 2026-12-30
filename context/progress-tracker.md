@@ -1234,7 +1234,7 @@ in `project-overview.md` §6).*
   time told of other offers, requests of 12 nights or more and places without listed stops could not be answered, the
   form started over during the first upload, and the G3 wipe did not know the new tables. pgTAP 2489, unit 2025. Left
   as it is: a photo's size is what the uploader's browser reports, as for trips.
-- **2026-12-30:** Spec 0033 slice C (book and pay) built on `feat/custom-trips-booking`, not pushed: migration
+- **2026-12-30:** Spec 0033 slice C (book and pay) built on `feat/custom-trips-booking`, merged the same day (PR #93, CI green, migration live): migration
   `custom_trip_bookings` (private trips, one price for a group, Book, booked with the payment, finishing, the hourly job),
   the checkout and booking pages, My bookings, the portal's booked list and page, and the admin's booking page. Checked in
   the browser: an offer that changed while it was read, another offer during a checkout, paying, the full trip in
@@ -1243,12 +1243,24 @@ in `project-overview.md` §6).*
   offers were deleted; a cancel ignored a payment whose hold had ended; `showcase:erase` failed on a booked custom
   trip (tried locally after the fix); the audit log did not name who booked; promo codes on custom trips were hardly
   tested. pgTAP 2636. The switch stays off. Open for the owner: whether promo codes need a largest discount on custom
-  trips. Next: slice D (emails, admin list, entry points, privacy text, the end to end test).
+  trips.
+- **2026-12-30:** Spec 0033 slice D (tell and open) built on `feat/custom-trips-tell`, not pushed: migration
+  `custom_trip_emails` (who is emailed next, daily caps, the morning summary, the admin's list and removal), emails to
+  agencies in both languages and to travelers in theirs, sign in codes 30 a day instead of 50, Admin → Custom trips,
+  the ways in from home, the trips list, and the account menu (only while the switch is on), a privacy paragraph in both
+  languages, three counting events, and the first end to end test of custom trips. Checked in the browser at 390px:
+  the whole journey in Arabic up to the paid booking, the agency's page, the admin's list and a removal. Fresh slice and
+  security reviews the same day, fixed on the branch: one address the provider refuses stopped every email to agencies
+  and used up the day's cap; a run sent faster than Resend allows; an agency that keeps changing offers could use up the
+  travelers' emails; an admin could remove a draft; an offer's id reached PostHog in the page address; the privacy text
+  said too little about sent emails and booked requests; a locator of the end to end test matched twice. pgTAP 2727,
+  unit 2108; the end to end test has not run yet (GitHub Actions only). The switch stays off.
+  Next: push, CI with the end to end run, merge; then the owner tries it with one agency in **test** and turns it **on**.
 - **2026-12-30:** Spec 0034 (trip form changes and add-ons, owner voice call): travel time off the public form (kept for
   offers), typed activities an admin approves, two prices per activity (Egyptians and everyone else), add-ons paid online
   at checkout with each traveler priced by their own nationality, both ways to join with a hotel pickup, date prices in
   the Pricing step on drafts, Terms v1.5 section 10.2. Built on `claude/trip-form-activity-prices`, migration
-  `20261231140000_trip_form_add_ons`, not merged; slice D also replaces `guard_bookings` (port on the second merge).
+  `20261231140000_trip_form_add_ons` (PR #95), merged after slice D with its `guard_bookings` change ported.
 
 ## Blockers
 

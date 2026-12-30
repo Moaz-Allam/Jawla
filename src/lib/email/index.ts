@@ -37,6 +37,13 @@ export {
   type StaffNewDeviceEmailData,
   type StaffResetEmailData,
 } from "./staff-templates";
+export {
+  customOffersEmail,
+  type CustomRequestBrief,
+  customRequestEmail,
+  customRequestsSummaryEmail,
+  customTripBookedEmail,
+} from "./custom-trip-templates";
 export { EmailSendError } from "./transport";
 
 export type SendResult = { status: "sent" } | { status: "skipped"; reason: string };

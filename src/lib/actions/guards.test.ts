@@ -195,6 +195,8 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "prepareOfferPhoto",
       "prepareVerificationDocument",
       "recordTwoStepSetup",
+      "removeCustomOffer",
+      "removeCustomRequest",
       "removeOfferPhoto",
       "removeVerificationDocument",
       "renameDestination",

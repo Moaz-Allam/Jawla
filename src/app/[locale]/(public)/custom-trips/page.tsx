@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { OfferCards } from "@/components/custom-trips/offer-cards";
+import { OfferOpened } from "@/components/custom-trips/offer-opened";
 import { OfferPanel } from "@/components/custom-trips/offer-panel";
 import { OfferView } from "@/components/custom-trips/offer-view";
 import { RequestFacts } from "@/components/custom-trips/request-facts";
@@ -83,6 +84,7 @@ export default async function CustomTripsPage({ params, searchParams }: Props) {
             closeLabel={t("offers.close")}
             closeHref={offersPath({ sort: view.sort })}
           >
+            <OfferOpened offers={offers.length} changed={open.version > 1} locale={locale} />
             <OfferView
               offer={open}
               request={request}

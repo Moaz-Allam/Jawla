@@ -75,6 +75,8 @@ export const SENSITIVE_PARAMS = [
   "q",
   // Spec 0007 AC-16: a booking reference typed in the agency portal's filter.
   "ref",
+  // Spec 0033 AC-25: the offer a traveler opened; events carry counts only, never an id.
+  "offer",
   // Spec 0016 AC-3: sign in's return address, which can carry another page's query (search text).
   "next",
   // Spec 0027 security review: a signed R2 address (an upload URL in the browser, a lookup or
