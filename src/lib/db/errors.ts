@@ -131,6 +131,8 @@ const GUARD_CODES = new Set([
   "invalid_input",
   "already_extended",
   "extend_not_possible",
+  "request_closed",
+  "photos_needed",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {
@@ -146,6 +148,7 @@ const UNIQUE_CONSTRAINTS: Record<string, string> = {
   trip_media_storage_path_key: "already_added",
   trip_media_poster_path_key: "already_added",
   agency_media_storage_path_key: "already_added",
+  custom_offer_media_storage_path_key: "already_added",
   agency_media_poster_path_key: "already_added",
   departures_trip_scheduled_key: "departure_exists",
   agency_verification_items_document_path_key: "already_added",

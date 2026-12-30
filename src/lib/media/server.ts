@@ -196,6 +196,23 @@ export async function removeStaleUploads(supabase: Client): Promise<void> {
 }
 
 /**
+ * Deletes the files that left custom trip offers (spec 0033 AC-10): removed photos, and those of offers
+ * that were withdrawn or whose request closed. The database hands out only files that nothing uses.
+ * Best effort: what stays is taken by the next call.
+ */
+export async function removeCustomOfferFiles(): Promise<void> {
+  try {
+    const { data, error } = await createAdminClient().schema("api").rpc("release_custom_media");
+    if (error) throw new Error(error.code ?? "unknown");
+    await deleteObjects(data ?? [], {});
+  } catch (error) {
+    logger.error("custom_offer.files_kept", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+}
+
+/**
  * Removes every file of a trip that was just deleted (its media rows went with it). Service role:
  * the caller's own delete proved the trip was theirs, and the database releases the folder only once
  * the trip is gone.

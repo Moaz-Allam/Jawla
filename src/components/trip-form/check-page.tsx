@@ -1,13 +1,12 @@
 "use client";
 
-import Image from "next/image";
+import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/notice";
-import { mediaUrl } from "@/lib/trips/media-url";
-import { PHOTO_RULES } from "@/lib/trips/standard/lists";
-import { type FormMedia, photoState } from "@/lib/trips/standard/photos";
+import type { Answers } from "@/lib/trips/standard/answers";
+import type { Words } from "@/lib/trips/standard/compose";
 import {
-  CHAPTERS,
   type Chapter,
+  chaptersOf,
   type Clash,
   shownClashes,
   openQuestions,
@@ -24,8 +23,9 @@ export function useClashText() {
   const minutesText = useMinutesText();
   const label = useLabel();
   return (clash: Clash) => {
-    const { minutes, total, day, max, meal, place, activity, from, until, age } =
+    const { minutes, total, day, max, meal, place, activity, destination, from, until, age } =
       clash.values ?? {};
+    const to = options.destinations.find((item) => item.slug === destination);
     return w(`clashes.${clash.id}`, {
       used: minutes === undefined ? "" : minutesText(minutes),
       total: total === undefined ? "" : minutesText(total),
@@ -34,6 +34,7 @@ export function useClashText() {
       meal: meal ? w(`lists.meals.${meal}.label`) : "",
       place: label(options.places.find((item) => item.code === place)),
       activity: label(options.activities.find((item) => item.code === activity)),
+      destination: to ? ((locale === "ar" ? to.nameAr : null) ?? to.name) : "",
       from: from ?? "",
       until: until ?? "",
       age: age === undefined ? "" : formatNumber(age, locale),
@@ -43,37 +44,30 @@ export function useClashText() {
 
 /** The whole page as travelers will read it, part by part, with what is still open in each. */
 export function CheckPage({
-  media,
+  photoGaps,
+  photoStrip,
   onEdit,
 }: {
-  media: FormMedia[];
+  photoGaps: (asked: Answers, w: Words) => string[];
+  photoStrip: ReactNode;
   onEdit: (chapter: Chapter) => void;
 }) {
-  const { answers, options, w, locale } = useTripForm();
+  const { answers, options, w } = useTripForm();
   const asked = withoutUnasked(answers, options);
   const open = openQuestions(answers, options);
   const wrong = shownClashes(asked, options);
   const clashText = useClashText();
-  const photos = photoState(asked, media);
 
   const gaps = (chapter: Chapter): string[] => {
-    if (chapter !== "photos") {
-      const here = open.filter((question) => question.chapter === chapter);
-      return here.map((question) => w(`questions.${question.id}.ask`));
-    }
-    if (photos.missing.length > 0) {
-      const boxes = photos.missing.map((box) => w(`boxes.${box}.label`));
-      return [w("form.photosMissing", { boxes: boxes.join(" · ") })];
-    }
-    return photos.complete
-      ? []
-      : [w("form.photosFew", { min: formatNumber(PHOTO_RULES.min, locale) })];
+    if (chapter === "photos") return photoGaps(asked, w);
+    const here = open.filter((question) => question.chapter === chapter);
+    return here.map((question) => w(`questions.${question.id}.ask`));
   };
   const chapterOf = new Map(QUESTIONS.map((question) => [question.id, question.chapter]));
 
   return (
     <div className="flex flex-col gap-5">
-      {CHAPTERS.map((chapter) => {
+      {chaptersOf(options).map((chapter) => {
         const missing = gaps(chapter);
         const here = wrong.filter((clash) => chapterOf.get(clash.question) === chapter);
         const name = w(`chapters.${chapter}`);
@@ -109,38 +103,10 @@ export function CheckPage({
                 </ul>
               </Notice>
             )}
-            {chapter === "photos" ? (
-              <PhotoStrip media={media} />
-            ) : (
-              <PagePreview chapter={chapter} />
-            )}
+            {chapter === "photos" ? photoStrip : <PagePreview chapter={chapter} />}
           </section>
         );
       })}
     </div>
-  );
-}
-
-function PhotoStrip({ media }: { media: FormMedia[] }) {
-  const { w } = useTripForm();
-  const photos = media.filter((item) => item.kind === "photo" && item.slot !== null);
-  if (photos.length === 0) return null;
-  return (
-    <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-      {photos.map((photo) => (
-        <li
-          key={photo.id}
-          className={`relative aspect-[4/3] overflow-hidden rounded-control border-2 bg-bg ${photo.review === "rejected" ? "border-danger" : "border-transparent"}`}
-        >
-          <Image
-            src={mediaUrl(photo.path)}
-            alt={w(`boxes.${photo.slot ?? "more"}.label`)}
-            fill
-            sizes="(min-width: 640px) 10rem, 30vw"
-            className="object-cover"
-          />
-        </li>
-      ))}
-    </ul>
   );
 }

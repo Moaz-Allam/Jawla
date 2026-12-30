@@ -808,7 +808,34 @@
       "count": "{count, plural, one {{number} open request} other {{number} open requests}}",
       "none": "No open requests for your places right now.",
       "placesLink": "Places we work in",
-      "closes": "Closes"
+      "closes": "Closes",
+      "viewsLabel": "Requests or your offers",
+      "open": "Open requests",
+      "mine": "Your offers",
+      "mineCount": "{count, plural, one {{number} offer} other {{number} offers}}",
+      "mineNone": "You have no offers on open requests yet.",
+      "make": "Make an offer",
+      "finish": "Finish your offer",
+      "change": "See or change your offer",
+      "stateDraft": "Not sent yet",
+      "stateSent": "Sent: {total}",
+      "outcomesTitle": "Recently closed",
+      "outcomes": {
+        "chosen_other": "the traveler chose another offer",
+        "closed": "the request closed",
+        "removed": "{brand} removed this offer"
+      },
+      "back": "Custom trips",
+      "offerTitle": "Your offer",
+      "fixed": "The traveler chose these, so the form does not ask them again. The place to sleep and the activities are wishes: you can suggest something else, and your offer says where it differs.",
+      "withdraw": "Take the offer back",
+      "withdrawTitle": "Take this offer back?",
+      "withdrawBody": "The traveler stops seeing it, and its answers and photos are deleted. You can write a new one while the request is open.",
+      "discard": "Delete this draft",
+      "discardTitle": "Delete this draft?",
+      "discardBody": "Its answers and photos are deleted. You can start again while the request is open.",
+      "keep": "Go back",
+      "withdrawFailed": "That didn't go through. Reload the page and try again."
     }
   },
   "admin": {
@@ -1327,7 +1354,13 @@
       "invalid_promo_dates": "The last day must be on or after the first day.",
       "invalid_promo_cap": "Enter the largest discount as whole pounds, from 1 to 1,000,000, or leave it empty.",
       "invalid_promo_scope": "Choose where the code works.",
-      "invalid_promo_status": "Choose a status."
+      "invalid_promo_status": "Choose a status.",
+      "feature_off": "Custom trips are paused right now. Your answers are kept.",
+      "request_closed": "This request is closed and takes no more offers.",
+      "photos_needed": "An offer needs 3 to 8 photos. Add more, then send it.",
+      "offer_incomplete": "Some questions are still open. Answer them, then send the offer.",
+      "offer_photos_full": "This offer already has 8 photos. Remove one first.",
+      "offer_date_gone": "The traveler can't come on this day any more. Pick another day, then send the offer."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -3765,6 +3798,38 @@
       "already_extended": "You already kept this request open longer.",
       "extend_not_possible": "The trip is too close to keep the request open longer.",
       "unavailable": "That didn't go through. Please try again in a moment."
+    },
+    "offers": {
+      "count": "{count, plural, one {{number} offer} other {{number} offers}}",
+      "sort": "Sort offers",
+      "newest": "Newest first",
+      "price": "Lowest total first",
+      "by": "by <agency>{name}</agency>",
+      "updated": "Updated",
+      "total": "Total for your group",
+      "perPerson": "{price} per person",
+      "perAdult": "{price} per adult",
+      "perChild": "{price} per child up to {age}",
+      "group": "One price for the whole group",
+      "onTheDay": "Plus {amount} paid on the day",
+      "matched": "{have} of {of} activities you asked for",
+      "open": "See the full offer",
+      "openNamed": "See the full offer: {title}, {agency}",
+      "close": "Close",
+      "panel": "Offer: {title}",
+      "gone": "This offer is no longer available. The agency took it back or the request closed.",
+      "differs": "Where it differs from your request",
+      "same": "It has every activity you asked for, on your date.",
+      "otherDate": "It leaves on {date}. You asked for {asked}.",
+      "otherStay": "You sleep in: {stay}. You asked for: {asked}.",
+      "missing": "Not on the plan: {items}.",
+      "notPossible": "Not possible: {items}.",
+      "priceTitle": "Price",
+      "dayNote": "For the whole group, paid to the agency on the day, never online. It is not part of the total.",
+      "extras": "What else you can pay for on the day",
+      "agency": "Agency",
+      "agencyPage": "See the agency's page",
+      "photo": "{title}, photo {number}"
     }
   }
 }

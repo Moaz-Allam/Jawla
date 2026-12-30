@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Facts, Meeting, PaidLines, Plan, Sentences } from "@/components/trips/standard-parts";
+import { offerTotal } from "@/lib/custom-trips/offer-rules";
 import { formatEgp } from "@/lib/trips/format";
 import { compose } from "@/lib/trips/standard/compose";
 import { type Chapter, withoutUnasked } from "@/lib/trips/standard/questions";
@@ -15,6 +16,7 @@ export function PagePreview({ chapter }: { chapter: Exclude<Chapter, "photos"> }
   const tPrice = useTranslations("trip.price");
   const asked = withoutUnasked(answers, options);
   const page = compose(asked, options, locale, w);
+  const total = options.offer ? offerTotal(options.offer, asked) : null;
 
   const parts: Record<typeof chapter, ReactNode[]> = {
     basics: [
@@ -106,6 +108,11 @@ export function PagePreview({ chapter }: { chapter: Exclude<Chapter, "photos"> }
             price: formatEgp(asked.childPrice * 100, locale),
             age: String(asked.childMaxAge),
           })}
+        </p>
+      ),
+      total !== null && (
+        <p key="total" className="text-body font-semibold text-ink">
+          {w("offer.total", { total: formatEgp(total * 100, locale) })}
         </p>
       ),
     ],

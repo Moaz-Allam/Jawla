@@ -140,5 +140,9 @@ near-duplicate of a listed component is a bug.*
 | `Stepper` | `src/components/ui/stepper.tsx` | A count with round minus and plus buttons, taken out of `DeparturePicker` so both use one | hint | 0033 |
 | `RequestForm` | `src/components/custom-trips/request-form.tsx` | Spec 0033: the custom trip request: date, length, city, place and activity chips, who comes with an age per child, own ideas, optional stay and budget; every refused answer marked, first one focused | with or without children | 0033 |
 | `RequestFacts`, `Names` | `src/components/custom-trips/request-facts.tsx` | Spec 0033: what a request asks, the same for its customer and the agencies (`budgetInEgp` adds the EGP estimate); own words masked | customer, agency | 0033 |
+| `FormFrame`, `OwnField`, `PhotoStrip` | `src/components/trip-form/` | Spec 0033: the frame both trip forms share (steps, saving, check page), the answers to a customer's own ideas, and the row of photos on the check page | | 0031, 0033 |
+| `OfferForm`, `OfferPhotos` | `src/components/custom-trips/` | Spec 0033: the standard form for one request, and its 3 to 8 photos (add, order, remove) | draft, sent, changed and not sent yet | 0033 |
+| `OfferCards`, `OfferView`, `OfferPrice` | `src/components/custom-trips/` | Spec 0033: the offers side by side, one in full with where it differs, and the price read the same way in both | one or several offers, updated | 0033 |
+| `OfferPanel` | `src/components/custom-trips/offer-panel.tsx` | Spec 0033: the window over the offers, opened by the address (`?offer=<id>`); from the bottom on phones, from the side on wide screens | | 0033 |
 | `PlacesForm` | `src/app/[locale]/(staff)/portal/profile/places-form.tsx` | Spec 0033: "Places we work in"; places with a live trip are ticked and locked | | 0033 |
 | `CustomTripsSwitch` | `src/app/[locale]/(staff)/admin/home/custom-trips-switch.tsx` | Spec 0033: off, test with one agency, or on | | 0033 |

@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { formatTripDate } from "@/lib/departures/time";
 import { localeTag } from "@/lib/trips/format";
 import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
 import { toggled } from "@/lib/trips/standard/edit";
@@ -20,6 +21,7 @@ import {
   LIMITS,
   NOT_ALLOWED,
   NOT_SUITABLE,
+  PRICE_BASES,
   STAYS,
   VEHICLES,
   YES_NO,
@@ -37,6 +39,7 @@ import {
 } from "./controls";
 import { MealsField } from "./meals-field";
 import { MissingItem } from "./missing-item";
+import { OwnField } from "./own-field";
 import { StopsField } from "./stops-field";
 
 // One question of the trip form (spec 0031), drawn from its kind. The ask and the why come from
@@ -61,6 +64,7 @@ const LISTS: Partial<Record<AnswerId, { ids: readonly string[]; words: (id: stri
     photography: { ids: YES_NO, words: (id) => `lists.photography.${id}` },
     bring: { ids: BRING, words: (id) => `lists.bring.${id}.label` },
     notAllowed: { ids: NOT_ALLOWED, words: (id) => `lists.notAllowed.${id}` },
+    priceBasis: { ids: PRICE_BASES, words: (id) => `lists.priceBases.${id}` },
     children: { ids: CHILDREN, words: (id) => `lists.children.${id}` },
   };
 
@@ -74,7 +78,11 @@ const NUMBERS: Partial<
   childMaxAge: { range: LIMITS.childMaxAge, unit: "form.unitAge", step: 1 },
   price: { range: LIMITS.egp, unit: "form.unitEgp" },
   childPrice: { range: LIMITS.egp, unit: "form.unitEgp" },
+  groupPrice: { range: LIMITS.egp, unit: "form.unitEgp" },
 };
+
+/** Questions whose reason is another one when the form writes an offer (`offer.why`). */
+const OFFER_WHY: readonly AnswerId[] = ["start", "minAge", "children"];
 
 export function QuestionCard({ question }: { question: Question }) {
   const { answers, set, options, w, locale } = useTripForm();
@@ -86,6 +94,7 @@ export function QuestionCard({ question }: { question: Question }) {
   if (question.kind === "stops") return <StopsField />;
   if (question.kind === "meals") return <MealsField />;
   if (question.kind === "gearPrices") return <GearPricesField />;
+  if (question.kind === "own") return <OwnField />;
 
   const ask = w(`questions.${id}.ask`);
   const why =
@@ -97,7 +106,7 @@ export function QuestionCard({ question }: { question: Question }) {
             ),
           ),
         })
-      : w(`questions.${id}.why`);
+      : w(options.offer && OFFER_WHY.includes(id) ? `offer.why.${id}` : `questions.${id}.why`);
   const value = answers[id];
 
   if (question.kind === "time") {
@@ -129,6 +138,20 @@ export function QuestionCard({ question }: { question: Question }) {
     );
   }
 
+  if (id === "date") {
+    return (
+      <PickOne
+        label={ask}
+        hint={why}
+        choices={(options.offer?.dates ?? []).map((date) => ({
+          value: date,
+          label: formatTripDate(date, locale),
+        }))}
+        value={answers.date}
+        onChange={save}
+      />
+    );
+  }
   if (id === "destination") {
     return (
       <PickOne

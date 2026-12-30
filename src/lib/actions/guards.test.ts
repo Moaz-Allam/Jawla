@@ -65,6 +65,7 @@ const verificationActions = await import("@/lib/verification/actions");
 const operationsActions = await import("@/lib/admin/operations-actions");
 const customTripsAdmin = await import("@/lib/custom-trips/admin-actions");
 const customTripsAgency = await import("@/lib/custom-trips/agency-actions");
+const customTripsOffers = await import("@/lib/custom-trips/offer-actions");
 const twoStepActions = await import("@/lib/auth/two-step-actions");
 const securityActions = await import("@/lib/auth/security-actions");
 
@@ -130,6 +131,7 @@ const security = exported(securityActions).filter(([name]) => name !== "spendRec
 const agencyOnly = [
   ...exported(portalActions),
   ...exported(customTripsAgency),
+  ...exported(customTripsOffers),
   ...security.filter(([name]) => name === "turnOffTwoStep"),
 ];
 // Spec 0023 AC-7: recording a two step setup serves every staff role.
@@ -164,6 +166,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
     expect(staffActions.map(([name]) => name).sort()).toEqual([
       "addAgencyMedia",
       "addBookingNote",
+      "addOfferPhoto",
       "addTripMedia",
       "answerOptionRequest",
       "approveAgencyWithoutChecks",
@@ -182,23 +185,28 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "deleteTripMedia",
       "issueTemporaryPassword",
       "moveAgencyMedia",
+      "moveOfferPhoto",
       "moveTripMedia",
       "openVerificationDocument",
       "prepareAgencyLogoUpload",
       "prepareAgencyMediaUpload",
       "prepareContentImageUpload",
       "prepareMediaUpload",
+      "prepareOfferPhoto",
       "prepareVerificationDocument",
       "recordTwoStepSetup",
+      "removeOfferPhoto",
       "removeVerificationDocument",
       "renameDestination",
       "requestTripOption",
       "reviewTripMedia",
       "saveAgencyVerification",
       "saveMyPlaces",
+      "saveOfferDraft",
       "saveTripDraft",
       "saveTripOption",
       "saveVerificationItem",
+      "sendOffer",
       "setAgencyDisabled",
       "setAgencyLogo",
       "setAgencyTagline",
@@ -223,6 +231,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "updateOwnProfile",
       "updateSettlements",
       "updateTrip",
+      "withdrawOffer",
     ]);
   });
 

@@ -219,8 +219,19 @@ html:has(dialog.lock-scroll:modal) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .booking-sheet:modal {
+  .booking-sheet:modal,
+  .offer-panel:modal {
     animation: sheet-up 240ms var(--ease-standard) both;
+  }
+}
+
+/* Spec 0033 AC-13: on wide screens the offer comes from the side it stands on. */
+@media (prefers-reduced-motion: no-preference) and (width >= 64rem) {
+  .offer-panel:modal {
+    animation-name: panel-side;
+  }
+  .offer-panel:modal:dir(rtl) {
+    animation-name: panel-side-rtl;
   }
 }
 
@@ -234,6 +245,18 @@ html:has(dialog.lock-scroll:modal) {
 @keyframes header-in {
   from {
     transform: translateY(-100%);
+  }
+}
+
+@keyframes panel-side {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes panel-side-rtl {
+  from {
+    transform: translateX(-100%);
   }
 }
 

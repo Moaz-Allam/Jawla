@@ -19,6 +19,8 @@ const supabase = { schema: () => ({ rpc }), from: () => ({ update }) };
 const redirect = vi.fn((path: string) => {
   throw new Error(`redirect ${path}`);
 });
+const removeCustomOfferFiles = vi.fn();
+const after = vi.fn((work: () => void) => work());
 const error = vi.fn();
 const info = vi.fn();
 const requireStaff = vi.fn(
@@ -33,6 +35,8 @@ vi.mock("@/lib/auth/session", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/server", () => ({ after }));
+vi.mock("@/lib/media/server", () => ({ removeCustomOfferFiles }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { info, error, warn: vi.fn() } }));
 
 const { cancelCustomRequest, extendCustomRequest, sendCustomRequest } = await import("./actions");

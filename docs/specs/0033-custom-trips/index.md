@@ -1,7 +1,7 @@
 # 0033. Custom trips: ask for a trip, agencies send offers
 
 **Date**: 2026-12-30
-**Status**: In Progress (slice A built 2026-12-30; owner request and answers 2026-12-30)
+**Status**: In Progress (slices A and B built 2026-12-30; owner request and answers 2026-12-30)
 **Branch**: `feat/custom-trips`
 **Amends**: spec 0031 (owner decision 2, only for private offers), spec 0012 AC-9b (sign in email cap),
 spec 0004 (what a booking snapshots), spec 0022 (reviews of custom trips), the `main` freeze (lifted for this spec)
@@ -100,7 +100,7 @@ private, so an offer can never appear in search, on Google, or on a public page.
 
 - **AC-12 (cards)**: `/custom-trips` shows the open request and one card per offer: photo, agency (with
   Verified mark and rating where they exist), total, per person price, date, length, and how many of the
-  requested activities it has. Newest first, sortable by price. Nothing is called best.
+  requested activities it has. Newest first (by when it was first sent), sortable by price. Nothing is called best.
 - **AC-13 (the panel)**: a card opens the full trip page in a panel over the list, not a new page: from the
   bottom on phones, from the side on wide screens. The address changes to `?offer=<id>`, so Back closes
   it and an email can link to it.
@@ -299,7 +299,7 @@ file waits to be deleted.
 | Offer | Leaving time | `answers.start` on `offer_date`, turned into an instant by `private.cairo_instant` |
 | Offer | Children who pay the child price | Ages up to the offer's `childMaxAge`; older ones count as adults. With "same price", or when the form does not ask because the youngest age is 12 or more, all ages 0 to 17 count as children at the adult price |
 | Booking | Adults and children with a group price | The request's own counts: `adults`, and every age 0 to 17 as a child |
-| Offer | Earliest date allowed | The later of `trip_date` (minus 3 days when flexible) and `closes_at` + 2 days. Extending never moves `closes_at` past 2 days before the earliest sent offer |
+| Offer | Earliest date allowed | The later of `trip_date` (minus 3 days when flexible) and `closes_at` + 2 days. Extending never moves `closes_at` past 2 days before the earliest day the request allows. It never depends on the offers: agencies read `closes_at` |
 | Offer | Trip content at Book | `custom_offers.answers`, `page`, `fields`, and `custom_offer_media`, copied as they are |
 | Offer | "Updated" mark | `version` above 1, with `changed_at` as its time |
 | Checkout | XPay lines with a group price | One line, "<trip>, group of N", quantity 1, the group price |
@@ -415,12 +415,12 @@ bullets: a thin path through every layer first). Order inside a slice: migration
 2. ✅ Request form and `/custom-trips` with the open request, cancel, and extend. Satisfies **AC-1** to **AC-5**, **AC-26**
 3. ✅ Portal section with requests, and "Places we work in" in the agency profile. Satisfies **AC-6**, **AC-7**
 
-**Slice B: offer and compare**
+**Slice B: offer and compare** (built 2026-12-30)
 
-4. Migration: offers, photos, file trash, folder and file in use checks. Satisfies **AC-10**, **AC-11**
-5. Standard form for offers: locked answers, several places, own activities, group price, writer and derived fields. Satisfies **AC-8**, **AC-9**
-6. Offer photos, send, edit, withdraw. Satisfies **AC-10**, **AC-11**
-7. Cards and the panel, reusing the trip page's sections. Satisfies **AC-12**, **AC-13**
+4. ✅ Migration: offers, photos, file trash, folder and file in use checks. Satisfies **AC-10**, **AC-11**
+5. ✅ Standard form for offers: locked answers, several places, own activities, group price, writer and derived fields. Satisfies **AC-8**, **AC-9**
+6. ✅ Offer photos, send, edit, withdraw. Satisfies **AC-10**, **AC-11**
+7. ✅ Cards and the panel, reusing the trip page's sections. Satisfies **AC-12**, **AC-13**
 
 **Slice C: book and pay** (first read [promo-codes.md](promo-codes.md): promo codes apply to custom trips, and this slice
 builds on their functions)

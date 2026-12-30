@@ -17,6 +17,7 @@ select is(
     order by 1
   ),
   array[
+    'add_custom_offer_photo(p_offer_id uuid, p_path text, p_width integer, p_height integer): authenticated',
     'admin_approve_agency_without_checks(p_agency_id uuid): authenticated',
     'admin_bookings_on_cancelled_departures(): authenticated',
     'admin_cancel_booking(p_booking_id uuid, p_initiator text, p_reason text, p_full_refund boolean, p_expected_percent integer): authenticated',
@@ -32,13 +33,16 @@ select is(
     'admin_reviews(p_filter text, p_booking_id uuid, p_limit integer, p_offset integer): authenticated',
     'admin_trip_departures(p_trip_id uuid): authenticated',
     'agency_bookings(p_view text, p_trip_id uuid, p_departure_id uuid, p_reference text, p_limit integer, p_offset integer): authenticated',
-    'agency_custom_requests(p_page integer): authenticated',
+    'agency_custom_outcomes(): authenticated',
+    'agency_custom_request(p_request_id uuid): authenticated',
+    'agency_custom_requests(p_page integer, p_mine boolean): authenticated',
     'agency_custom_trips_on(): authenticated',
     'agency_departures(p_trip_id uuid, p_past boolean, p_departure_id uuid, p_limit integer, p_offset integer): authenticated',
     'agency_places(p_agency_id uuid): authenticated',
     'agency_profile(): authenticated',
     'agency_set_departure_seats(p_departure_id uuid, p_seats integer): authenticated',
     'agency_trips(): authenticated',
+    'apply_custom_offer(p_user_id uuid, p_offer_id uuid, p_answers jsonb, p_page jsonb, p_fields jsonb, p_draft_version integer): service_role',
     'apply_fx_rates(p_rates jsonb, p_source_updated_at timestamp with time zone, p_source_next_update_at timestamp with time zone): service_role',
     'apply_payment_result(p_provider text, p_session_id text, p_payment_id uuid, p_paid boolean, p_failed_reason text, p_amount_piasters integer, p_currency text, p_payment_intent_id text, p_event_id text, p_event_type text, p_livemode boolean): service_role',
     'apply_refund_result(p_provider text, p_provider_refund_id text, p_payment_intent_id text, p_succeeded boolean, p_event_id text, p_event_type text, p_livemode boolean): service_role',
@@ -84,6 +88,7 @@ select is(
     'my_saved_cards(): authenticated',
     'my_tourist_email(): authenticated',
     'note_staff_device(p_device text): authenticated',
+    'order_custom_offer_photos(p_offer_id uuid, p_photo_ids uuid[]): authenticated',
     'payment_saves_card(p_payment_id uuid, p_user_id uuid): service_role',
     'payout_details(p_agency_id uuid, p_history boolean): authenticated',
     'rate_limit_retry_after(p_key text, p_max integer, p_window_seconds integer): service_role',
@@ -95,9 +100,11 @@ select is(
     'recovery_codes_left(): authenticated',
     'refund_request_failed(p_refund_id uuid): service_role',
     'refund_requested(p_refund_id uuid, p_provider_refund_id text): service_role',
+    'release_custom_media(): service_role',
     'release_media_files(p_names text[]): authenticated',
     'release_media_folder(p_trip_id uuid): service_role',
     'release_stale_media_uploads(): authenticated',
+    'remove_custom_offer_photo(p_offer_id uuid, p_photo_id uuid): authenticated',
     'request_cancellation_by_account(p_user_id uuid, p_reference text, p_reason text): service_role',
     'request_cancellation_by_token(p_booking_id uuid, p_via text, p_reason text): service_role',
     'reserve_media_upload(p_name text, p_content_type text, p_byte_size bigint): authenticated',
@@ -105,6 +112,7 @@ select is(
     'review_for_booking(p_booking_id uuid): service_role',
     'reviews_of_agency(p_agency_id uuid, p_limit integer, p_offset integer): anon,authenticated,service_role',
     'save_agency_payout_details(p_user_id uuid, p_method text, p_provider text, p_account_name text, p_account text): service_role',
+    'save_custom_offer_draft(p_request_id uuid, p_answers jsonb, p_draft_version integer): authenticated',
     'save_my_agency_places(p_destination_ids uuid[]): authenticated',
     'save_my_details(p_full_name text, p_phone text, p_nationality text): authenticated',
     'save_review_by_account(p_user_id uuid, p_reference text, p_rating integer, p_comment text): service_role',
@@ -119,7 +127,8 @@ select is(
     'trips_next_departures(p_trip_ids uuid[], p_cutoff_hours integer): anon',
     'turn_off_two_step(): authenticated',
     'use_booking_sign_in_link(p_booking_id uuid, p_expires_at timestamp with time zone): service_role',
-    'use_recovery_code(p_code text): authenticated'
+    'use_recovery_code(p_code text): authenticated',
+    'withdraw_custom_offer(p_offer_id uuid): authenticated'
   ],
   'every api function and who may execute it is on the reviewed list'
 );

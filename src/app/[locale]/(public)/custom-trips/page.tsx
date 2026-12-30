@@ -3,25 +3,37 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { OfferCards } from "@/components/custom-trips/offer-cards";
+import { OfferPanel } from "@/components/custom-trips/offer-panel";
+import { OfferView } from "@/components/custom-trips/offer-view";
 import { RequestFacts } from "@/components/custom-trips/request-facts";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { buttonClasses } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Notice } from "@/components/ui/notice";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link } from "@/i18n/navigation";
 import { type AppLocale, routing } from "@/i18n/routing";
 import { cancelCustomRequest, extendCustomRequest } from "@/lib/custom-trips/actions";
 import { requireCustomTripsPage } from "@/lib/custom-trips/page";
+import { offersPath, parseOffersView } from "@/lib/custom-trips/paths";
 import { loadMyCustomRequest, type MyCustomRequest } from "@/lib/custom-trips/queries";
 import { formatDepartureDateTime } from "@/lib/departures/time";
+import { logger } from "@/lib/observability/logger";
+import { agencyRatings, type Rating, reviewsEnabled } from "@/lib/reviews/queries";
 import { formatNumber } from "@/lib/trips/format";
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 // Custom trips (spec 0033): the customer's open request with what it asks, how many agencies got it, and
-// until when it takes offers; or how it works and the way to ask. Their own session only, never indexed.
+// until when it takes offers, and the offers side by side (AC-12), one of them open in a panel over the page
+// when the address names it (AC-13); or how it works and the way to ask. Their own session only, never
+// indexed.
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -34,30 +46,68 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function CustomTripsPage({ params }: Props) {
+export default async function CustomTripsPage({ params, searchParams }: Props) {
   await connection();
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  await requireCustomTripsPage(locale, "/custom-trips");
+  const view = parseOffersView(await searchParams);
+  await requireCustomTripsPage(locale, offersPath(view));
   const t = await getTranslations({ locale, namespace: "customTrips" });
   const request = await loadMyCustomRequest(locale);
+  const offers = request?.offers ?? [];
+  const ratings = await ratingsOf(offers.map((offer) => offer.agency.id));
+  const open = view.offer ? offers.find((offer) => offer.id === view.offer) : undefined;
 
   return (
     <>
       <PublicHeader locale={locale} />
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-8 pb-16 lg:px-8">
+      <main
+        className={`mx-auto flex w-full flex-col gap-8 px-4 pt-8 pb-16 lg:px-8 ${offers.length > 0 ? "max-w-6xl" : "max-w-3xl"}`}
+      >
         <div className="flex flex-col gap-3">
           <h1 className="font-display text-section font-semibold tracking-display text-ink md:text-section-md">
             {t("title")}
           </h1>
           {!request && <p className="text-lead text-ink-muted">{t("intro")}</p>}
         </div>
+        {view.offer && !open && <Notice tone="info">{t("offers.gone")}</Notice>}
+        {request && offers.length > 0 && (
+          <OfferCards request={request} ratings={ratings} sort={view.sort} locale={locale} />
+        )}
         {request ? <OpenRequest request={request} locale={locale} /> : <Start locale={locale} />}
+        {request && open && (
+          <OfferPanel
+            key={open.id}
+            title={t("offers.panel", { title: open.page.title })}
+            closeLabel={t("offers.close")}
+            closeHref={offersPath({ sort: view.sort })}
+          >
+            <OfferView
+              offer={open}
+              request={request}
+              rating={ratings.get(open.agency.id) ?? null}
+              locale={locale}
+            />
+          </OfferPanel>
+        )}
       </main>
       <PublicFooter locale={locale} />
     </>
   );
+}
+
+/** The agencies' ratings while reviews are on; a failed read leaves them out rather than failing the page. */
+async function ratingsOf(agencyIds: string[]): Promise<Map<string, Rating>> {
+  try {
+    if (agencyIds.length === 0 || !(await reviewsEnabled())) return new Map();
+    return await agencyRatings(agencyIds);
+  } catch (error) {
+    logger.warn("custom_trips.ratings_read_failed", {
+      error: error instanceof Error ? error.message : "unknown",
+    });
+    return new Map();
+  }
 }
 
 async function Start({ locale }: { locale: AppLocale }) {
@@ -166,12 +216,14 @@ async function OpenRequest({ request, locale }: { request: MyCustomRequest; loca
           </ConfirmDialog>
         </div>
       </section>
-      <section aria-labelledby="custom-trips-offers" className="flex flex-col gap-2">
-        <h2 id="custom-trips-offers" className="text-h3 font-semibold text-ink">
-          {t("request.offers")}
-        </h2>
-        <p className="text-body text-ink-muted">{t("request.noOffers")}</p>
-      </section>
+      {request.offers.length === 0 && (
+        <section aria-labelledby="custom-trips-offers" className="flex flex-col gap-2">
+          <h2 id="custom-trips-offers" className="text-h3 font-semibold text-ink">
+            {t("request.offers")}
+          </h2>
+          <p className="text-body text-ink-muted">{t("request.noOffers")}</p>
+        </section>
+      )}
     </>
   );
 }

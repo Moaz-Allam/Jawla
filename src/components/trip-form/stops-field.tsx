@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "@/components/ui/icons";
-import { formatNumber } from "@/lib/trips/format";
+import { Notice } from "@/components/ui/notice";
+import { formatNumber, localeTag } from "@/lib/trips/format";
 import type { Doing, Stop } from "@/lib/trips/standard/answers";
 import { withMain } from "@/lib/trips/standard/edit";
 import { COSTS, LIMITS, TICKETS } from "@/lib/trips/standard/lists";
@@ -13,16 +14,49 @@ import { MissingItem } from "./missing-item";
 
 /** The plan: tap a place to add it, then its follow ups open under it. */
 export function StopsField() {
-  const { answers, set, options, w } = useTripForm();
+  const { answers, set, options, w, locale } = useTripForm();
   const label = useLabel();
   const minutesText = useMinutesText();
   const stops = answers.stops ?? [];
   const overnight = answers.length === "overnight";
   const chosen = new Set(stops.map((stop) => stop.place));
-  const places = options.places.filter(
-    (place) => place.destination === answers.destination && !place.off,
+  // A trip has one destination; an offer may stop in every place its request allows (spec 0033).
+  const { offer } = options;
+  const groups = options.destinations
+    .filter(({ slug }) => (offer ? offer.places.includes(slug) : slug === answers.destination))
+    .map((destination) => ({
+      slug: destination.slug,
+      name: (locale === "ar" ? destination.nameAr : null) ?? destination.name,
+      left: options.places.filter(
+        (place) =>
+          place.destination === destination.slug &&
+          !place.off &&
+          (overnight || !chosen.has(place.code)),
+      ),
+    }))
+    .filter((group) => group.left.length > 0);
+  // Leal switched off the last stop of a place the traveler named: nobody can finish the offer.
+  const unlisted = new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
+    options.destinations
+      .filter(({ slug }) => offer?.named.includes(slug))
+      .filter(({ slug }) => !options.places.some((item) => item.destination === slug && !item.off))
+      .map((item) => (locale === "ar" ? item.nameAr : null) ?? item.name),
   );
-  const left = places.filter((place) => overnight || !chosen.has(place.code));
+  const planning = new Set(stops.flatMap((stop) => stop.doing.map((item) => item.id)));
+  const wanted = (offer?.wanted ?? []).filter((code) => !planning.has(code));
+  const wantedNames = new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
+    wanted.map((code) => label(options.activities.find((item) => item.code === code)) || code),
+  );
+  /** The new stop starts with what the traveler asked for and this place offers. */
+  const add = (code: string) => {
+    const place = options.places.find((item) => item.code === code);
+    const doing = wanted
+      .filter((id) => place?.do.includes(id))
+      .flatMap((id) => options.activities.find((item) => item.code === id && !item.off) ?? [])
+      .slice(0, LIMITS.doing)
+      .map((item): Doing => (item.free ? { id: item.code, cost: "included" } : { id: item.code }));
+    set("stops", [...stops, { place: code, doing }]);
+  };
   const planned = plannedStops(answers);
   const before = (index: number) => {
     const at = planned.findIndex((item) => item.index === index);
@@ -50,7 +84,7 @@ export function StopsField() {
         </h3>
         <p className="text-small text-ink-muted">{w("questions.stops.why")}</p>
       </div>
-      {!answers.destination ? (
+      {!answers.destination && !offer ? (
         <p className="text-body text-ink">{w("form.pickDestinationFirst")}</p>
       ) : (
         <>
@@ -87,25 +121,34 @@ export function StopsField() {
               })}
             </p>
           )}
-          {stops.length < LIMITS.stops && left.length > 0 && (
+          {stops.length < LIMITS.stops && groups.length > 0 && (
             <div className="flex flex-col gap-3">
               <p className="text-small font-semibold text-ink">{w("form.stopsLeft")}</p>
-              <ul className="flex flex-wrap gap-2.5">
-                {left.map((place) => (
-                  <li key={place.code}>
-                    <button
-                      type="button"
-                      onClick={() => set("stops", [...stops, { place: place.code, doing: [] }])}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-control border border-dashed border-primary/60 bg-surface px-3.5 text-body font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <PlusIcon className="size-4" />
-                      {label(place)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {groups.map((group) => (
+                <div key={group.slug} className="flex flex-col gap-2">
+                  {groups.length > 1 && <p className="text-small text-ink-muted">{group.name}</p>}
+                  <ul className="flex flex-wrap gap-2.5">
+                    {group.left.map((place) => (
+                      <li key={place.code}>
+                        <button
+                          type="button"
+                          onClick={() => add(place.code)}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-control border border-dashed border-primary/60 bg-surface px-3.5 text-body font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          <PlusIcon className="size-4" />
+                          {label(place)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           )}
+          {wanted.length > 0 && (
+            <Notice tone="info">{w("offer.wanted", { items: wantedNames })}</Notice>
+          )}
+          {unlisted && <Notice tone="error">{w("offer.unlisted", { places: unlisted })}</Notice>}
           <MissingItem kind="place" />
         </>
       )}

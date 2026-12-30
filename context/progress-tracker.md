@@ -1225,7 +1225,15 @@ in `project-overview.md` §6).*
   Fresh slice and security reviews the same day: no critical or high finding, fixed on the branch (pgTAP 2279, unit
   1920). Renumbered from 0032 to 0033 with migration `20261231100000`, because promo codes (PR 88) keep 0032 and
   merge first. Owner 2026-12-30: promo codes apply to custom trips; slice C follows `promo-codes.md` beside the spec.
-  Slice A is PR #89, brought up to date with promo codes after PR #88 merged (2026-12-30). Next: slice B (offers).
+  Slice A is PR #89, brought up to date with promo codes after PR #88 merged (2026-12-30).
+- **2026-12-30:** Spec 0033 slice B (offer and compare) built on `feat/custom-trips-offers`, not pushed: migration
+  `custom_trip_offers`, the standard form for offers on `/portal/custom-trips/<request>`, photos, sending, changing, and
+  taking back; cards and the full view on `/custom-trips`. The switch stays off; there is no booking until slice C.
+  Checked in the browser at 390px in English and Arabic and on a wide screen. Fresh slice and security reviews the same
+  day, their fixes on the branch: an agency could take another one's photo folder by choosing a trip's id, a closing
+  time told of other offers, requests of 12 nights or more and places without listed stops could not be answered, the
+  form started over during the first upload, and the G3 wipe did not know the new tables. pgTAP 2489, unit 2025. Left
+  as it is: a photo's size is what the uploader's browser reports, as for trips. Next: slice C (book and pay).
 
 ## Blockers
 

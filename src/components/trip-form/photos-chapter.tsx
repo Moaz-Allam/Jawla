@@ -310,7 +310,7 @@ export function PhotosChapter({
   );
 }
 
-const PROBLEMS: Record<MediaProblem, string> = {
+export const PROBLEMS: Record<MediaProblem, string> = {
   unsupported_photo: "unsupportedPhoto",
   photo_too_big: "photoTooBig",
   photo_unreadable: "photoUnreadable",
@@ -320,11 +320,15 @@ const PROBLEMS: Record<MediaProblem, string> = {
   video_unreadable: "videoUnreadable",
 };
 
-/** What to send and what never to send, with a drawing of each. */
-function PhotoRules() {
+/** What to send and what never to send, with a drawing of each. `checked`: Leal looks at each photo first. */
+export function PhotoRules({ checked = true }: { checked?: boolean }) {
   const { w } = useTripForm();
   const lists = [
-    ["always", 4, <CheckIcon key="yes" className="mt-0.5 size-5 shrink-0 text-success" />],
+    [
+      "always",
+      checked ? 4 : 3,
+      <CheckIcon key="yes" className="mt-0.5 size-5 shrink-0 text-success" />,
+    ],
     ["never", 6, <CrossCircleIcon key="no" className="mt-0.5 size-5 shrink-0 text-danger" />],
   ] as const;
   const examples = [
@@ -372,7 +376,9 @@ function PhotoRules() {
           </div>
         ))}
       </div>
-      <p className="text-small font-semibold text-ink">{w("photoRules.checked")}</p>
+      <p className="text-small font-semibold text-ink">
+        {w(checked ? "photoRules.checked" : "offer.photosChecked")}
+      </p>
     </section>
   );
 }
@@ -410,7 +416,7 @@ function ReviewLine({
   );
 }
 
-function RemoveButton({
+export function RemoveButton({
   label,
   disabled,
   onClick,
@@ -433,7 +439,7 @@ function RemoveButton({
   );
 }
 
-function FileButton({
+export function FileButton({
   accept,
   label,
   multiple = false,

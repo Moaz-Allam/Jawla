@@ -2,7 +2,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { formatEgp, formatNumber, localeTag } from "../format";
 import type { Answers, Doing, Stop } from "./answers";
 import { ON_THE_ROAD, PHOTO_BOXES, type PhotoBox, type TripOptions } from "./lists";
-import { gearNeeded, gearPrice } from "./questions";
+import { destinationsOf, gearNeeded, gearPrice, ownActivities } from "./questions";
 import { endsNextDay, hasVehicle, timedStops, toClock, tripHours } from "./times";
 
 // The writer of the standard trip page (spec 0031): answers in, every sentence of the page out, in one
@@ -101,14 +101,16 @@ export function compose(
   const overnight = a.length === "overnight";
   const nights = overnight ? (a.nights ?? null) : null;
   const city = a.city ? t(`lists.cities.${a.city}`) : null;
-  const destinationRow = options.destinations.find((item) => item.slug === a.destination);
-  const destination = destinationRow
-    ? ar
-      ? (destinationRow.nameAr ?? destinationRow.name)
-      : destinationRow.name
-    : null;
+  const nameOf = (slug: string) => {
+    const row = options.destinations.find((item) => item.slug === slug);
+    return row ? [ar ? (row.nameAr ?? row.name) : row.name] : [];
+  };
+  const isHome = (slug: string) => a.city?.replaceAll("_", "-") === slug;
+  const slugs = destinationsOf(a, options);
+  const names = slugs.flatMap(nameOf);
+  const destination = names.length > 0 ? join(names) : null;
   // "From Dahab: ..." on a Dahab trip never says "to Dahab" again.
-  const local = a.city !== undefined && a.city.replaceAll("_", "-") === a.destination;
+  const local = slugs.length === 1 && isHome(slugs[0]!);
   const pointRow = options.meetingPoints.find((item) => item.code === a.meetingPoint);
   const point = a.join === "meeting" && pointRow ? (ar ? pointRow.labelAr : pointRow.label) : null;
   const drives = hasVehicle(a);
@@ -121,6 +123,12 @@ export function compose(
     const place = placeOf(item.stop.place);
     return place ? [{ ...item, place }] : [];
   });
+  // The drive goes to the first stop: on an offer with several places, that one is named.
+  const firstSlug = options.offer
+    ? options.places.find((item) => item.code === stops[0]?.stop.place)?.destination
+    : a.destination;
+  const driveTo = firstSlug ? (nameOf(firstSlug)[0] ?? null) : null;
+  const own = ownActivities(a, options);
   const dayOf = new Map(stops.map((item) => [item.stop, item.day]));
   const doing = stops.flatMap(({ stop, place }) =>
     stop.doing.flatMap((item) => {
@@ -204,9 +212,13 @@ export function compose(
   // ---------------------------------------------------------------- facts
   const travelers = a.groupMax === undefined ? null : counted("travelers", a.groupMax);
   const small = (a.groupMax ?? 0) <= SMALL_GROUP[overnight ? "overnight" : "day"];
-  const people = travelers ? t(`text.${small ? "smallGroup" : "group"}`, { travelers }) : null;
+  // An offer is for the people who asked, so nobody joins and there is no smallest group.
+  const { offer } = options;
+  const people = travelers
+    ? t(`text.${offer ? "yourGroup" : small ? "smallGroup" : "group"}`, { travelers })
+    : null;
   const running =
-    a.groupMin === undefined
+    offer || a.groupMin === undefined
       ? null
       : a.groupMin <= 1
         ? t("text.runsAlways")
@@ -243,7 +255,8 @@ export function compose(
       }),
     );
   }
-  if (travelers) add(t("text.joinGroup", { travelers }));
+  for (const item of own) if (item.cost === "included") add(item.text);
+  if (travelers && !offer) add(t("text.joinGroup", { travelers }));
 
   // ---------------------------------------------------------------- the plan
   const plan: PlanStep[] = [];
@@ -259,7 +272,7 @@ export function compose(
   if (city && a.start && leaves) {
     const minutes = drives ? (a.driveMinutes ?? null) : null;
     const key = `${a.join === "hotel" ? "pickup" : "meet"}${minutes === null ? "" : "Drive"}${
-      minutes !== null && (local || !destination) ? "Local" : ""
+      minutes !== null && (!driveTo || (firstSlug && isHome(firstSlug))) ? "Local" : ""
     }`;
     plan.push(
       step({
@@ -268,7 +281,7 @@ export function compose(
         title: t("text.leave", { city }),
         text: t(`text.${key}`, {
           point: point ?? "",
-          destination: destination ?? "",
+          destination: driveTo ?? "",
           duration: minutes === null ? "" : length(minutes),
         }),
       }),
@@ -401,6 +414,8 @@ export function compose(
     // The same thing at the same place on another day is said once.
     if (!included.includes(line)) included.push(line);
   }
+  // The traveler's own words, as typed, on both pages.
+  for (const item of own) if (item.cost === "included") included.push(item.text);
   if (a.photography === "yes") included.push(t("text.photographer"));
 
   const otherMeals = (a.meals ?? []).filter((meal) => meal.cost !== "included");
@@ -423,6 +438,7 @@ export function compose(
       entry.item.egp,
     );
   }
+  for (const item of own) if (item.cost === "extra") out(item.text, item.egp);
   if (a.photography === "no") out(t("text.photographerOut"));
   if (a.vehicle) out(t(`text.${drives ? "tips" : "tipsGuide"}`));
 

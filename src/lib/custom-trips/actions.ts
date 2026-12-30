@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { fieldErrors } from "@/lib/bookings/schemas";
 import { type DbError, dbError } from "@/lib/db/errors";
+import { removeCustomOfferFiles } from "@/lib/media/server";
 import { logger } from "@/lib/observability/logger";
 import { localePath } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -128,6 +130,8 @@ async function onOwnRequest(
   if (!id.success) return { ok: false, code: "not_found" };
   const { error } = await supabase.schema("api").rpc(name, { p_request_id: id.data });
   if (error) return refusal(error, operation);
+  // Cancelling takes the offers with it; their photos leave storage once the page has answered.
+  if (operation === "cancel") after(removeCustomOfferFiles);
   revalidatePath("/[locale]/custom-trips", "page");
   return { ok: true };
 }
