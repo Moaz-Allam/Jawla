@@ -225,6 +225,16 @@ html:has(dialog.lock-scroll:modal) {
   }
 }
 
+/* Spec 0033 AC-13: on wide screens the offer comes from the side it stands on. */
+@media (prefers-reduced-motion: no-preference) and (width >= 64rem) {
+  .offer-panel:modal {
+    animation-name: panel-side;
+  }
+  .offer-panel:modal:dir(rtl) {
+    animation-name: panel-side-rtl;
+  }
+}
+
 /* The public header sliding in once it sticks below a photo hero (owner, 2026-12-05). */
 @media (prefers-reduced-motion: no-preference) {
   .header-in {
@@ -235,6 +245,18 @@ html:has(dialog.lock-scroll:modal) {
 @keyframes header-in {
   from {
     transform: translateY(-100%);
+  }
+}
+
+@keyframes panel-side {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes panel-side-rtl {
+  from {
+    transform: translateX(-100%);
   }
 }
 

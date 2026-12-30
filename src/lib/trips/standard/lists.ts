@@ -130,7 +130,8 @@ export const LIMITS = {
   /** From the stop before. 0: it is right there. */
   travelMinutes: { min: 0, max: 600 },
   egp: { min: 1, max: 1_000_000 },
-  stops: 12,
+  /** The longest trip has 15 days, and every day has a stop. */
+  stops: 20,
   doing: 8,
   /** The page's extra costs list holds 15 lines. */
   paidLines: 15,

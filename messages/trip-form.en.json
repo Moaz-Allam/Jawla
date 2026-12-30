@@ -760,10 +760,9 @@
       "minAge": "The children who come must be welcome."
     },
     "wanted": "Asked for and not on the plan yet: {items}.",
-    "ownCost": "{activity}: can you do it?",
+    "unlisted": "{brand} has no stops listed in {places} right now, so this offer cannot be finished. Ask {brand} to add one.",
     "ownPrice": "{activity}: price per person",
     "total": "Total for this group: {total}",
-    "totalDay": "They also pay on the day what you marked as extra.",
     "checkTitle": "Check your offer",
     "checkIntro": "This is what the traveler reads. {brand} writes the sentences from your answers, in English and Arabic. To change one, press Edit beside it.",
     "send": "Send the offer",

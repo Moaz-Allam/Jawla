@@ -245,8 +245,20 @@ select is(api.order_custom_offer_photos(pg_temp.offer(), array[(pg_temp.photos()
 select is((select offer_version from api.agency_custom_request(pg_temp.request())), 4, 'which the traveler sees as a change');
 select lives_ok($$ select api.order_custom_offer_photos(pg_temp.offer(), pg_temp.photos()) $$, 'the same order');
 select is((select offer_version from api.agency_custom_request(pg_temp.request())), 4, 'is no change');
+select lives_ok($$ select api.order_custom_offer_photos(pg_temp.offer(), array[(pg_temp.photos())[1:2], (pg_temp.photos())[3:4]]) $$, 'nor the same order in another shape');
+select is((select offer_version from api.agency_custom_request(pg_temp.request())), 4, 'is one');
+select throws_ok($$ select api.add_custom_offer_photo(pg_temp.offer(), pg_temp.file(4), 1600, 900) $$, '23505', null, 'the same photo twice is refused');
 select lives_ok($$ select api.remove_custom_offer_photo(pg_temp.offer(), (pg_temp.photos())[1]) $$, 'one can go again');
 select is(pg_temp.trash(), 1, 'and its file waits to be deleted');
+
+-- ---------------------------------------------------------------- nobody takes an offer's folder (security review)
+select pg_temp.sign_in('b2');
+set local role authenticated;
+select lives_ok($$ insert into public.trips (id, agency_id, destination_id, slug, title)
+  values (pg_temp.offer(), 'a0000000-0000-4000-8000-000000002002', (select id from public.destinations where slug = 'luxor'), 'offer-grab', 'Grab') $$, 'an agency names an id for its new trip');
+select is((select id = pg_temp.offer() from public.trips where slug = 'offer-grab'), false, 'and gets another one');
+select throws_ok($$ select api.reserve_media_upload('trips/' || pg_temp.offer() || '/00000000-0000-4000-8000-000000000077.jpg', 'image/jpeg', 1000) $$, null, 'forbidden', 'so the offer''s folder stays closed to it');
+delete from public.trips where slug = 'offer-grab';
 reset role;
 select results_eq($$ select right(f, 6) from api.release_custom_media() f $$, $$ values ('04.jpg') $$, 'the server releases it');
 select is(pg_temp.trash(), 0, 'once');
@@ -291,15 +303,25 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 update public.agencies set disabled_at = null, disabled_reason = null where id = 'a0000000-0000-4000-8000-000000002002';
 
--- ---------------------------------------------------------------- extending (never past 2 days before an offer)
+-- ---------------------------------------------------------------- extending (never past 2 days before the first day)
 update public.custom_requests set trip_date = pg_temp.today() + 14, closes_at = now() + interval '7 days' where id = pg_temp.request();
 set local session_replication_role = replica;
 update public.custom_offers set offer_date = pg_temp.today() + 11 where id = pg_temp.offer('b2');
 set local session_replication_role = origin;
 select pg_temp.sign_in('f1');
 set local role authenticated;
-select is(api.extend_my_custom_request(pg_temp.request()), ((pg_temp.today() + 9)::timestamp at time zone 'Africa/Cairo'), 'open until 2 days before the earliest offer');
+select is(api.extend_my_custom_request(pg_temp.request()), ((pg_temp.today() + 9)::timestamp at time zone 'Africa/Cairo'), 'open until 2 days before the earliest day the request allows');
 select is((select can_extend from api.my_custom_request()), false, 'and that was the one time');
+-- Security review: agencies read the closing time, so it must not tell what another one offered.
+reset role;
+select set_config('request.jwt.claims', '', true);
+create temp table last_close on commit drop as
+  select private.custom_request_last_close(r) as at from public.custom_requests r where r.id = pg_temp.request();
+set local session_replication_role = replica;
+update public.custom_offers set offer_date = pg_temp.today() + 17 where id = pg_temp.offer('b2');
+set local session_replication_role = origin;
+select is((select private.custom_request_last_close(r) from public.custom_requests r where r.id = pg_temp.request()),
+  (select at from last_close), 'whatever day is offered, the request closes at the same time');
 select pg_temp.sign_in('b1');
 select is((select offer_dates from api.agency_custom_request(pg_temp.request())), array(select pg_temp.today() + g from generate_series(11, 17) g), 'days that are now too early are not offered');
 
@@ -311,6 +333,33 @@ select is(pg_temp.trash(), 3, 'with its photos');
 select is((select count(*)::int from pg_temp.audit('withdrawn')), 1, 'audited');
 select is_empty($$ select 1 from api.agency_custom_outcomes() $$, 'and leaves no line');
 select lives_ok($$ select * from api.save_custom_offer_draft(pg_temp.request(), '{}') $$, 'it may start again');
+
+-- ---------------------------------------------------------------- switched off: words can still be taken back
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.site_settings set custom_trips = 'off';
+select pg_temp.sign_in('b2');
+set local role authenticated;
+select throws_ok($$ select * from api.save_custom_offer_draft(pg_temp.request(), '{"stay": "hotel4"}', 1) $$, 'P0001', 'feature_off', 'off: no draft is saved');
+select lives_ok($$ select api.withdraw_custom_offer(pg_temp.offer('b2')) $$, 'but an offer is taken back');
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.site_settings set custom_trips = 'on';
+select pg_temp.sign_in('b2');
+set local role authenticated;
+select lives_ok($$ select * from api.save_custom_offer_draft(pg_temp.request(), '{}') $$, 'and started again when it is on');
+
+-- ---------------------------------------------------------------- a place without stops (review)
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.trip_options set is_active = false where kind = 'place' and destination_id = (select id from public.destinations where slug = 'aswan');
+select is((select count(*)::int from private.custom_trip_places() p join public.destinations d on d.id = p.destination_id where d.slug = 'aswan'), 0, 'a place counts only while Leal lists stops there');
+select pg_temp.sign_in('b3');
+select is((select count(*)::int from api.agency_places() where name = 'Aswan'), 0, 'and is not offered to an agency');
+select pg_temp.sign_in('b1');
+select is((select added from api.agency_places() where name = 'Aswan'), true, 'but stays with one that has it');
+select set_config('request.jwt.claims', '', true);
+update public.trip_options set is_active = true where kind = 'place' and destination_id = (select id from public.destinations where slug = 'aswan');
 
 -- ---------------------------------------------------------------- in test mode only the picked agency
 reset role;

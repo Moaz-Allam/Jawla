@@ -35,6 +35,13 @@ export function StopsField() {
       ),
     }))
     .filter((group) => group.left.length > 0);
+  // Leal switched off the last stop of a place the traveler named: nobody can finish the offer.
+  const unlisted = new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
+    options.destinations
+      .filter(({ slug }) => offer?.named.includes(slug))
+      .filter(({ slug }) => !options.places.some((item) => item.destination === slug && !item.off))
+      .map((item) => (locale === "ar" ? item.nameAr : null) ?? item.name),
+  );
   const planning = new Set(stops.flatMap((stop) => stop.doing.map((item) => item.id)));
   const wanted = (offer?.wanted ?? []).filter((code) => !planning.has(code));
   const wantedNames = new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
@@ -141,6 +148,7 @@ export function StopsField() {
           {wanted.length > 0 && (
             <Notice tone="info">{w("offer.wanted", { items: wantedNames })}</Notice>
           )}
+          {unlisted && <Notice tone="error">{w("offer.unlisted", { places: unlisted })}</Notice>}
           <MissingItem kind="place" />
         </>
       )}

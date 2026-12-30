@@ -652,7 +652,7 @@ commission rate at time of booking.
 - **Explore destinations** (`ExploreDestinations`, `ExploreDestinationsLink`): My bookings and
   Settings, when no row is labelled `confirmed` (confirmed and ahead).
 
-## Custom trips (spec 0033, slice A)
+## Custom trips (spec 0033, slices A and B)
 
 - **Switch:** `site_settings.custom_trips` is `off` (start), `test`, or `on`, set on `/admin/home`. Off: every page
   is a 404 and every function refuses. Test: only the chosen agency receives requests. The portal shows its menu
@@ -670,7 +670,30 @@ commission rate at time of booking.
   also when it is removed outside the app. Cancel and extend name the request the page showed.
 - **Contact rule:** checked when a request is sent (each own idea, and all of them read together), never in the table's
   CHECK: a CHECK runs again on every update, so a stricter rule would stop old requests from closing.
-- **Later slices:** offers (B), booking (C, with promo codes: `docs/specs/0033-custom-trips/promo-codes.md`), emails, entry
+- **Offers (slice B, migration `custom_trip_offers`):** `custom_offers` holds one offer per agency and request.
+  What the agency is still writing (`draft_answers`) stays apart from what was sent, so a customer never reads a
+  draft. `custom_offer_media` holds 3 to 8 landscape photos in the offer's own folder (`trips/<offer id>/`), so a
+  file can never become the photo of a public trip. Trips and offers share that folder space, so the trigger
+  `trips_assign_id` gives every trip an agency creates a new id: with an offer's id it would own that folder too.
+- **Sending** (`sendOffer`, then the server only `api.apply_custom_offer`): the server checks the answers, writes the
+  page in both languages, and the database checks again what matters: the request is open and was received by this
+  agency, the date, the places, the group size, the costs, the photos, the payout details. The total for the group is
+  computed there and never sent by anyone. A send that changes nothing keeps its version, so "Updated" is always true.
+- **The form** is the standard trip form (spec 0031) with `TripOptions.offer`: what the customer decided is answered and
+  locked (`src/lib/custom-trips/offer-rules.ts`), stops may lie in several destinations, the price is per person or for
+  the group. Both forms share `FormFrame`.
+- **An agency never learns about other offers:** no offer, price, or count, and the closing time never depends on them
+  (an extension stops 2 days before the earliest day the request allows). When a request ends it reads one word for
+  10 days (`api.agency_custom_outcomes`).
+- **Files:** a photo that leaves an offer, however it leaves, waits in `private.custom_media_trash`.
+  `removeCustomOfferFiles` deletes what waits after a withdraw or a cancel; a file uploaded in the last 30 minutes stays
+  for a later call (the media release hold). The hourly job of slice C catches the rest.
+- **Places:** a place counts for custom trips only while Leal lists stops there (`private.place_has_stops`), because an
+  offer needs a stop in every place the request names.
+- **Compare:** `/custom-trips` shows cards by newest or by total (`compare.ts`), and `?offer=<id>` opens one in a window
+  over them, so Back closes it. What must be paid on the day stands beside the total, and the window lists where the
+  offer differs from the request.
+- **Later slices:** booking (C, with promo codes: `docs/specs/0033-custom-trips/promo-codes.md`), emails, entry
   points, and privacy text (D). Keep the switch off for real customers until D brings the privacy text.
 
 ## Support links and analytics (position 12, spec 0010)

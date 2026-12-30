@@ -6,6 +6,7 @@ import { z } from "zod";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { requireStaff } from "@/lib/auth/session";
 import { platform } from "@/config/platform";
+import { redirect } from "@/i18n/navigation";
 import { type DbError, type DbErrorDetail, dbError } from "@/lib/db/errors";
 import {
   confirmUploads,
@@ -149,7 +150,11 @@ export async function withdrawOffer(
   logger.info("custom_offer.withdrawn", { offerId: id.data });
   after(removeCustomOfferFiles);
   revalidatePortal();
-  return ok(undefined);
+  // To the list, not back to the form: its answers belong to an offer that is gone.
+  return redirect({
+    href: "/portal/custom-trips",
+    locale: formData.get("locale") === "ar" ? "ar" : "en",
+  });
 }
 
 // ------------------------------------------------------------------------------ photos

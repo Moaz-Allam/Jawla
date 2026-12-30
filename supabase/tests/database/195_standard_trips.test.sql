@@ -103,6 +103,8 @@ select ok(not has_function_privilege('authenticated', 'api.apply_trip_form(uuid,
   'only the server puts answers on a trip');
 
 -- ---------------------------------------------------------------- an agency writes no page text
+-- These tests name their trips by fixed ids, which an agency cannot choose (tested with the offers' folders, file 200).
+alter table public.trips disable trigger trips_assign_id;
 select pg_temp.sign_in('b1');
 set local role authenticated;
 select lives_ok(

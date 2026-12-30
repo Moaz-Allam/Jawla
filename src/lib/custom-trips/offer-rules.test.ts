@@ -79,6 +79,18 @@ describe("what an offer must hold", () => {
     expect(missing({}, open)).toEqual([]);
   });
 
+  it("can be finished for the longest request, with a stop on each of its 15 days", () => {
+    const nights = platform.customTrips.maxNights;
+    const long = { ...request, nights };
+    const stops = Array.from({ length: nights + 1 }, (_, index) => ({
+      ...whole.stops![index % 2]!,
+      day: index + 1,
+      main: index === 0,
+    }));
+    expect(missing({ nights, stops }, long)).toEqual([]);
+    expect(offerAnswersSchema.safeParse({ ...whole, nights, stops }).success).toBe(true);
+  });
+
   it("answers each activity the traveler wrote", () => {
     expect(missing({ own: undefined })).toEqual(["own"]);
     expect(missing({ own: [{ n: 1, cost: "no" }] })).toEqual(["own"]);

@@ -37,6 +37,8 @@ vi.mock("@/lib/auth/session", () => ({
     supabase: { schema: () => ({ rpc }) },
   }),
 }));
+const redirect = vi.fn((to: unknown) => ({ to }));
+vi.mock("@/i18n/navigation", () => ({ redirect }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: (work: () => void) => work() }));
 vi.mock("@/lib/observability/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
@@ -196,7 +198,10 @@ it("takes an offer back with its files", async () => {
   const data = new FormData();
   expect(await withdrawOffer(null, data)).toEqual({ ok: false, code: "not_found" });
   data.set("offerId", OFFER);
-  expect(await withdrawOffer(null, data)).toMatchObject({ ok: true });
+  data.set("locale", "ar");
+  await withdrawOffer(null, data);
+  // The form belongs to an offer that is gone.
+  expect(redirect).toHaveBeenCalledWith({ href: "/portal/custom-trips", locale: "ar" });
   expect(rpc).toHaveBeenCalledWith("withdraw_custom_offer", { p_offer_id: OFFER });
   expect(removeCustomOfferFiles).toHaveBeenCalledOnce();
 });

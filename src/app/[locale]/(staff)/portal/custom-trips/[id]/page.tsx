@@ -87,8 +87,6 @@ export default async function PortalOfferPage({ params }: Props) {
       </section>
 
       <OfferForm
-        // Taking an offer back empties the form.
-        key={offer?.id ?? "new"}
         requestId={request.id}
         messages={messages}
         options={{ ...offered(options, offer?.live ?? null), offer: offerRules(request) }}
@@ -108,7 +106,7 @@ export default async function PortalOfferPage({ params }: Props) {
             confirmLabel={t(offer.sent ? "withdraw" : "discard")}
             cancelLabel={t("keep")}
             action={withdrawOffer}
-            fields={{ offerId: offer.id }}
+            fields={{ offerId: offer.id, locale }}
             errorText={t("withdrawFailed")}
           >
             <p>{t(offer.sent ? "withdrawBody" : "discardBody")}</p>

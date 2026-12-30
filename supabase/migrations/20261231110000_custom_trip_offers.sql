@@ -126,6 +126,26 @@ create trigger custom_offer_media_trash
   for each row execute function private.queue_custom_offer_file();
 
 -- ============================================================================ media: folders and use
+-- Trips and offers share the folders `trips/<id>/`, and a folder belongs to whoever has the row with its id.
+-- So an agency never picks a trip's id: with the id of another agency's offer it would own that folder too.
+create function private.assign_trip_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if private.caller_kind() = 'user' then
+    new.id := gen_random_uuid();
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trips_assign_id
+  before insert on public.trips
+  for each row execute function private.assign_trip_id();
+
 -- An offer's folder belongs to its agency like a trip's, and its photos are in use. Every release, count,
 -- and reservation of spec 0027 asks these two.
 create or replace function private.owns_trip_folder(p_name text)
@@ -166,9 +186,11 @@ security definer
 set search_path = ''
 as $$
   -- The agency's own trips' and offers' folders, and the folders of deleted ones this login reserved in
-  -- (a release keeps those rows for the hold, so they count until the sweep takes them).
-  select count(*)::integer
+  -- (a release keeps those rows for the hold, so they count until the sweep takes them). The photos of one
+  -- whole offer may wait in the trash beside them: an agency that took an offer back can start again.
+  select (count(*) filter (where q.name is null) + greatest(count(q.name) - 8, 0))::integer
   from private.media_objects o
+  left join private.custom_media_trash q on q.name = o.name
   left join public.trips t on t.id::text = split_part(o.name, '/', 2)
   left join public.custom_offers c on c.id::text = split_part(o.name, '/', 2)
   where o.name like 'trips/%'
@@ -302,6 +324,64 @@ as $$
     from generate_series(case when p_request.flexible then -3 else 0 end, case when p_request.flexible then 3 else 0 end) g
   ) d
   where private.custom_request_limit(d.day) >= p_request.closes_at
+$$;
+
+-- Slice A's function again: a place counts only while Leal lists stops there. An offer needs one in every
+-- place the request names, so a request for a place without any could never be answered.
+create function private.place_has_stops(p_destination_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.trip_options o
+    where o.kind = 'place' and o.destination_id = p_destination_id and o.is_active
+  )
+$$;
+
+create or replace function private.custom_trip_places()
+returns table (agency_id uuid, destination_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.agency_id, p.destination_id
+  from (
+    select t.agency_id, t.destination_id from public.trips t where t.status = 'published'
+    union
+    select d.agency_id, d.destination_id from public.agency_destinations d
+  ) p
+  join public.agencies a on a.id = p.agency_id and a.disabled_at is null
+  cross join public.site_settings s
+  where s.id
+    and (s.custom_trips = 'on' or (s.custom_trips = 'test' and p.agency_id = s.custom_trips_test_agency_id))
+    and private.place_has_stops(p.destination_id)
+$$;
+
+-- And "Places we work in" offers only those, beside what an agency already has.
+create or replace function api.agency_places(p_agency_id uuid default null)
+returns table (destination_id uuid, name text, name_ar text, from_trips boolean, added boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.id, l.name, l.name_ar, l.from_trips, l.added
+  from (
+    select d.id, d.name, d.name_ar,
+      exists (select 1 from public.trips t where t.agency_id = c.agency and t.destination_id = d.id and t.status = 'published') as from_trips,
+      exists (select 1 from public.agency_destinations p where p.agency_id = c.agency and p.destination_id = d.id) as added
+    from (
+      select case when private.is_admin() then p_agency_id else private.my_agency_id() end as agency
+    ) c
+    cross join public.destinations d
+    where c.agency is not null
+  ) l
+  where l.from_trips or l.added or private.place_has_stops(l.id)
+  order by l.name
 $$;
 
 -- The places its stops may be in, as slugs: those the request names, else all that this agency serves.
@@ -441,6 +521,13 @@ begin
   select r.* into v_request from public.custom_requests r where r.id = p_request_id for update;
   if v_request.id is null or v_request.status <> 'OPEN' or v_request.closes_at <= now() then
     raise exception using message = 'request_closed', detail = 'This request does not take offers any more.';
+  end if;
+  -- Asked again behind the lock: a removal may have finished while this waited.
+  if not exists (
+    select 1 from public.custom_request_agencies a
+    where a.request_id = p_request_id and a.agency_id = p_agency_id and a.outcome is null
+  ) then
+    raise exception using message = 'not_found', detail = 'This agency did not receive such a request.';
   end if;
   return v_request;
 end;
@@ -756,7 +843,7 @@ begin
   if array(select unnest(p_photo_ids) order by 1) is distinct from array(select unnest(v_old) order by 1) then
     raise exception using message = 'not_found', detail = 'The photos changed in another window.';
   end if;
-  if p_photo_ids is distinct from v_old then
+  if array(select unnest(p_photo_ids)) is distinct from v_old then
     update public.custom_offer_media m set position = x.n - 1
     from unnest(p_photo_ids) with ordinality x(id, n) where m.id = x.id;
     perform private.touch_custom_offer(v_offer);
@@ -856,7 +943,7 @@ as $$
 $$;
 
 -- ============================================================================ tourist: read
--- The sent offers of a request, newest first, each with its page, prices, and photos. An offer of an agency
+-- The sent offers of a request, newest first (a change never moves an offer up), each with its page, prices, and photos. An offer of an agency
 -- that Leal switched off is not shown.
 create function private.custom_offers_sent(p_request public.custom_requests)
 returns jsonb
@@ -878,14 +965,15 @@ as $$
       'child_max_age', o.child_max_age, 'total_piasters', o.total_piasters,
       'adults', p.adults, 'children', p.children,
       'photos', private.custom_offer_photos(o.id)
-    ) order by coalesce(o.changed_at, o.sent_at) desc, o.id), '[]'::jsonb)
+    ) order by o.sent_at desc, o.id), '[]'::jsonb)
   from public.custom_offers o
   join public.agencies g on g.id = o.agency_id and g.disabled_at is null
   cross join lateral private.custom_offer_people(p_request.adults, p_request.child_ages, o.child_max_age) p
   where o.request_id = p_request.id and o.status = 'SENT'
 $$;
 
--- The latest a request may close: 2 days before its trip, and before the earliest offer that was sent.
+-- The latest a request may be extended to: 2 days before the earliest day it allows. It never looks at the
+-- offers: every agency reads the closing time, and would learn from it that another one offered an early day.
 create function private.custom_request_last_close(p_request public.custom_requests)
 returns timestamptz
 language sql
@@ -893,10 +981,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select least(private.custom_request_limit(p_request.trip_date), (
-    select min(private.custom_request_limit(o.offer_date)) from public.custom_offers o
-    where o.request_id = p_request.id and o.status = 'SENT'
-  ))
+  select private.custom_request_limit(p_request.trip_date - case when p_request.flexible then 3 else 0 end)
 $$;
 
 drop function api.my_custom_request();
@@ -925,7 +1010,7 @@ as $$
     and r.status = 'OPEN' and r.closes_at > now()
 $$;
 
--- As before, and never past 2 days before the earliest offer already sent.
+-- As before, and never past 2 days before the earliest day the request allows, so no sent offer runs out.
 create or replace function api.extend_my_custom_request(p_request_id uuid)
 returns timestamptz
 language plpgsql
@@ -985,7 +1070,7 @@ $$;
 
 -- ============================================================================ grants
 revoke all on function
-  private.queue_custom_offer_file(), private.custom_offer_people(integer, smallint[], smallint),
+  private.assign_trip_id(), private.place_has_stops(uuid), private.queue_custom_offer_file(), private.custom_offer_people(integer, smallint[], smallint),
   private.custom_offer_dates(public.custom_requests), private.custom_offer_places(uuid, uuid),
   private.custom_offer_audience(text), private.custom_offer_missing(jsonb, public.custom_requests, uuid),
   private.audit_custom_offer(uuid, uuid, text, text, jsonb, jsonb),
