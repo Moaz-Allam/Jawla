@@ -48,6 +48,8 @@ export type ConfirmationEmailData = {
   adults: number;
   children: number;
   totalPiasters: number;
+  /** Spec 0032: the promo code and the EGP it took off, when the booking used one. */
+  promo?: { code: string; discountPiasters: number } | null;
   pickupArea: string | null;
   pickupInstructions: string | null;
   itinerary: readonly ItineraryStep[];
@@ -93,6 +95,8 @@ export type OpsBookingEmailData = {
   adults: number;
   children: number;
   totalPiasters: number;
+  /** Spec 0032: Leal pays this discount to the agency on top of the total. */
+  promo?: { code: string; discountPiasters: number } | null;
   tripHidden: boolean;
   adminUrl: string;
 };
@@ -171,6 +175,12 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
   const when = t("dateTime", { date, time: formatDepartureTime(data.departsAt, data.locale) });
   const travelers = travelersLine(t, data.locale, data.adults, data.children);
   const total = formatEgp(data.totalPiasters, data.locale);
+  const promoLine = data.promo
+    ? t("confirmation.promoValue", {
+        code: data.promo.code,
+        amount: formatEgp(data.promo.discountPiasters, data.locale),
+      })
+    : null;
   const subject = t("confirmation.subject", {
     trip: data.tripTitle,
     date,
@@ -238,6 +248,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
       row(t("agency"), content(data.agencyName)),
       row(t("date"), escapeHtml(when)),
       row(t("travelers"), escapeHtml(travelers)),
+      ...(promoLine ? [row(t("confirmation.promo"), escapeHtml(promoLine))] : []),
       row(t("confirmation.totalPaid"), `<strong>${escapeHtml(total)}</strong>`),
     ]),
     button(t("viewBooking"), data.bookingUrl),
@@ -285,6 +296,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     `${t("agency")}: ${data.agencyName}`,
     `${t("date")}: ${when}`,
     `${t("travelers")}: ${travelers}`,
+    ...(promoLine ? [`${t("confirmation.promo")}: ${promoLine}`] : []),
     `${t("confirmation.totalPaid")}: ${total}`,
     "",
     `${t("viewBooking")}: ${data.bookingUrl}`,
@@ -442,6 +454,12 @@ export function opsBookingEmail(data: OpsBookingEmailData): RenderedEmail {
     opsT("bookingSubject", { reference: data.reference, trip: data.tripTitle, date });
   const travelers = opsT("travelersValue", { adults: data.adults, children: data.children });
   const total = formatEgp(data.totalPiasters, "en");
+  const opsPromo = data.promo
+    ? opsT("promoValue", {
+        code: data.promo.code,
+        amount: formatEgp(data.promo.discountPiasters, "en"),
+      })
+    : null;
   const warning = data.tripHidden ? opsT("hiddenWarning", { reference: data.reference }) : null;
   const footer = opsT("footer", { brand: brand.name.en });
 
@@ -456,6 +474,7 @@ export function opsBookingEmail(data: OpsBookingEmailData): RenderedEmail {
       row(opsT("departure"), escapeHtml(departure)),
       row(opsT("travelers"), escapeHtml(travelers)),
       row(opsT("total"), escapeHtml(total)),
+      ...(opsPromo ? [row(opsT("promo"), escapeHtml(opsPromo))] : []),
     ]),
     button(opsT("openAdmin"), data.adminUrl),
   ].join("");
@@ -468,6 +487,7 @@ export function opsBookingEmail(data: OpsBookingEmailData): RenderedEmail {
     `${opsT("departure")}: ${departure}`,
     `${opsT("travelers")}: ${travelers}`,
     `${opsT("total")}: ${total}`,
+    ...(opsPromo ? [`${opsT("promo")}: ${opsPromo}`] : []),
     "",
     `${opsT("openAdmin")}: ${data.adminUrl}`,
     "",

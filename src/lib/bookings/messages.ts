@@ -23,6 +23,14 @@ const SIMPLE = new Set([
   "invalid_nationality",
   "payment_window_too_short",
   "payment_unavailable",
+  // spec 0032 (promo codes)
+  "promo_invalid",
+  "promo_not_started",
+  "promo_ended",
+  "promo_not_for_trip",
+  "promo_already_used",
+  "promo_first_booking_only",
+  "promo_too_small",
 ]);
 
 export function reserveErrorMessage(t: CheckoutT, error: ReserveError, locale: AppLocale): string {

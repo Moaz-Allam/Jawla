@@ -129,6 +129,8 @@ export type BookingDetail = {
   adultPricePiasters: number;
   childPricePiasters: number;
   totalPiasters: number;
+  /** Spec 0032: the promo code on the booking; Leal pays its discount to the agency. */
+  promo: { id: string; code: string; percent: number; discountPiasters: number } | null;
   commissionBps: number;
   freeCancellationHours: number;
   mandatoryFees: { label: string; per: string; amountPiasters: number }[];
@@ -155,7 +157,8 @@ export async function bookingDetail(
     .select(
       `id, reference, status, hold_expires_at, created_at, confirmed_at, cancelled_at, cancelled_by,
        cancellation_reason, departure_id, departs_at, adults, children, adult_price_piasters,
-       child_price_piasters, total_piasters, commission_bps, free_cancellation_hours, mandatory_fees,
+       child_price_piasters, total_piasters, promo_code_id, promo_code, promo_percent, discount_piasters,
+       commission_bps, free_cancellation_hours, mandatory_fees,
        lead_email, lead_phone, lead_nationality, details_erased_at,
        trip:trips(id, title), agency:agencies(id, name),
        travelers:booking_travelers(position, full_name, type),
@@ -222,6 +225,15 @@ export async function bookingDetail(
     adultPricePiasters: row.adult_price_piasters,
     childPricePiasters: row.child_price_piasters,
     totalPiasters: row.total_piasters,
+    promo:
+      row.promo_code_id && row.promo_code && row.promo_percent !== null
+        ? {
+            id: row.promo_code_id,
+            code: row.promo_code,
+            percent: row.promo_percent,
+            discountPiasters: row.discount_piasters,
+          }
+        : null,
     commissionBps: row.commission_bps,
     freeCancellationHours: row.free_cancellation_hours,
     mandatoryFees: fees

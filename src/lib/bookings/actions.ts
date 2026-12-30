@@ -265,6 +265,22 @@ function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
     month: "short",
     year: "numeric",
   }).format(new Date(booking.departsAt));
+  // Spec 0032: with a promo code, one line for the discounted total, so the lines still add up to
+  // exactly what is charged and no line is negative.
+  if (booking.promo) {
+    return [
+      {
+        name: t("linePromo", {
+          trip: booking.trip.title,
+          date,
+          travelers: booking.adults + booking.children,
+          code: booking.promo.code,
+        }),
+        unitAmountPiasters: booking.totalPiasters,
+        quantity: 1,
+      },
+    ];
+  }
   const items: CheckoutLineItem[] = [
     {
       name: t("lineAdult", { trip: booking.trip.title, date }),

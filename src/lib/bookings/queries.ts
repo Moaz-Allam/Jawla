@@ -37,10 +37,21 @@ export type CheckoutBooking = {
   adultPricePiasters: number;
   childPricePiasters: number;
   totalPiasters: number;
+  /**
+   * Spec 0032: the promo code on this booking, from its snapshot (code, percent, the EGP taken off).
+   * `endsAt` is the code's current end, shown at checkout (Law 181 Art. 37: how long the offer lasts).
+   */
+  promo: {
+    code: string;
+    percent: number;
+    discountPiasters: number;
+    endsAt: string | null;
+  } | null;
   departsAt: string;
   mandatoryFees: MandatoryFee[];
   freeCancellationHours: number;
   locale: "en" | "ar";
+  analyticsId: string | null;
   tripId: string;
   departureId: string;
   trip: { title: string; slug: string; childMaxAge: number | null };
@@ -52,8 +63,9 @@ export type CheckoutBooking = {
 };
 
 const COLUMNS = `id, reference, status, hold_expires_at, adults, children, adult_price_piasters,
-  child_price_piasters, total_piasters, departs_at, mandatory_fees, free_cancellation_hours, locale,
-  token_version, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
+  child_price_piasters, total_piasters, promo_code, promo_percent, discount_piasters,
+  promo:promo_codes(ends_at), departs_at, mandatory_fees, free_cancellation_hours, locale,
+  token_version, analytics_id, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
   trip:trips(title, slug, child_max_age, extra_costs), agency:agencies(name),
   travelers:booking_travelers(position, full_name, type),
   payments(id, status, provider_session_id, checkout_url, failure_reason, created_at)`;
@@ -131,10 +143,20 @@ export async function loadCheckoutBooking(
     adultPricePiasters: data.adult_price_piasters,
     childPricePiasters: data.child_price_piasters,
     totalPiasters: data.total_piasters,
+    promo:
+      data.promo_code && data.promo_percent
+        ? {
+            code: data.promo_code,
+            percent: data.promo_percent,
+            discountPiasters: data.discount_piasters,
+            endsAt: data.promo?.ends_at ?? null,
+          }
+        : null,
     departsAt: data.departs_at,
     mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,
     locale: data.locale === "ar" ? "ar" : "en",
+    analyticsId: data.analytics_id,
     tripId: data.trip_id,
     departureId: data.departure_id,
     trip: { title: data.trip.title, slug: data.trip.slug, childMaxAge: data.trip.child_max_age },

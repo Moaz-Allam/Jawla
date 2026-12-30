@@ -27,6 +27,8 @@ export type BookingPageData = {
   adults: number;
   children: number;
   totalPiasters: number;
+  /** Spec 0032: the promo code on the booking and the EGP it took off. */
+  promo: { code: string; discountPiasters: number } | null;
   departsAt: string;
   mandatoryFees: MandatoryFee[];
   freeCancellationHours: number;
@@ -64,8 +66,8 @@ export const CANCELLATION_REQUEST_STATUSES = ["PENDING", "APPROVED", "DECLINED",
 export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[number];
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
-  total_piasters, departs_at, mandatory_fees, free_cancellation_hours, cancelled_by,
-  trip:trips(title, slug, pickup_area, pickup_instructions, itinerary, page, extra_costs),
+  total_piasters, promo_code, discount_piasters, departs_at, mandatory_fees, free_cancellation_hours,
+  cancelled_by, trip:trips(title, slug, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name),
   payments(status, created_at),
   refunds(amount_piasters, currency, created_at, reason),
@@ -146,6 +148,9 @@ function toBookingPageData(data: BookingRow): BookingPageData {
     adults: data.adults,
     children: data.children,
     totalPiasters: data.total_piasters,
+    promo: data.promo_code
+      ? { code: data.promo_code, discountPiasters: data.discount_piasters }
+      : null,
     departsAt: data.departs_at,
     mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,

@@ -42,6 +42,16 @@ const GUARD_CODES = new Set([
   "invalid_phone",
   "invalid_nationality",
   "invalid_name",
+  // spec 0032 (promo codes): unknown and paused codes share promo_invalid
+  "promo_invalid",
+  "promo_not_started",
+  "promo_ended",
+  "promo_not_for_trip",
+  "promo_already_used",
+  "promo_first_booking_only",
+  "promo_too_small",
+  "promo_code_taken",
+  "promo_code_locked",
   // spec 0004 slice 05 (payment)
   "payment_window_too_short",
   "payment_attempts_exhausted",

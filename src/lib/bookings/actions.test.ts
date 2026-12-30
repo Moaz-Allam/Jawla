@@ -522,6 +522,41 @@ describe("payBooking (AC-21)", () => {
     });
   });
 
+  it("sends one line for exactly the discounted total when a promo code is applied (spec 0032)", async () => {
+    withCookie();
+    bookingRow = {
+      ...booking(),
+      total_piasters: 204000,
+      promo_code: "LAUNCH15",
+      promo_percent: 15,
+      discount_piasters: 36000,
+      promo: { ends_at: "2027-01-31T22:00:00Z" },
+    };
+    startAnswers();
+    rpcAnswers.checkout_start_payment = {
+      data: [
+        {
+          payment_id: PAYMENT_ID,
+          amount_piasters: 204000,
+          currency: "EGP",
+          hold_expires_at: "2026-10-10T10:10:00Z",
+        },
+      ],
+    };
+    await payBooking(details);
+    const [checkout] = provider.createCheckout.mock.calls[0] as unknown as [
+      Record<string, unknown>,
+    ];
+    expect(checkout.amount).toEqual({ amountPiasters: 204000, currency: "EGP" });
+    expect(checkout.lineItems).toEqual([
+      {
+        name: "Trip, Oct 20, 2026 (2 travelers, promo LAUNCH15)",
+        unitAmountPiasters: 204000,
+        quantity: 1,
+      },
+    ]);
+  });
+
   it("fails the payment as provider_error when XPay is unreachable; the tourist was not charged", async () => {
     withCookie();
     startAnswers();

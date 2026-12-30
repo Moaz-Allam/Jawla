@@ -316,8 +316,22 @@ export default async function AdminBookingPage({ params }: Props) {
                 <dd>{formatEgp(booking.children * booking.childPricePiasters, "en")}</dd>
               </div>
             )}
+            {booking.promo && (
+              <div className={row}>
+                <dt className="text-ink-muted">
+                  {t("promo", { percent: booking.promo.percent })}{" "}
+                  <Link
+                    href={`/admin/promo-codes/${booking.promo.id}`}
+                    className="font-semibold text-primary underline underline-offset-4"
+                  >
+                    {booking.promo.code}
+                  </Link>
+                </dt>
+                <dd>−{formatEgp(booking.promo.discountPiasters, "en")}</dd>
+              </div>
+            )}
             <div className={row}>
-              <dt className="font-semibold">{t("total")}</dt>
+              <dt className="font-semibold">{t(booking.promo ? "totalPaid" : "total")}</dt>
               <dd className="font-semibold">{formatEgp(booking.totalPiasters, "en")}</dd>
             </div>
             <div className={row}>
@@ -326,7 +340,11 @@ export default async function AdminBookingPage({ params }: Props) {
                 {t("commissionValue", {
                   percent: booking.commissionBps / 100,
                   amount: formatEgp(
-                    Math.floor((booking.totalPiasters * booking.commissionBps) / 10000),
+                    Math.floor(
+                      ((booking.totalPiasters + (booking.promo?.discountPiasters ?? 0)) *
+                        booking.commissionBps) /
+                        10000,
+                    ),
                     "en",
                   ),
                 })}
