@@ -17,6 +17,7 @@ type Key =
   | "trips"
   | "photos"
   | "tripLists"
+  | "promoCodes"
   | "agencies"
   | "destinations"
   | "reviews"
@@ -38,6 +39,7 @@ const GROUPS: { key: string; links: { href: string; key: Key }[] }[] = [
       { href: "/admin/bookings", key: "bookings" },
       { href: "/admin/payments", key: "payments" },
       { href: "/admin/settlements", key: "settlements" },
+      { href: "/admin/promo-codes", key: "promoCodes" },
     ],
   },
   {

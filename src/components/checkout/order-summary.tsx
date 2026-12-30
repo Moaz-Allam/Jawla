@@ -4,15 +4,24 @@ import type { AppLocale } from "@/i18n/routing";
 import type { CheckoutBooking } from "@/lib/bookings/queries";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { costName } from "@/lib/trips/display";
-import { formatEgp, formatNumber } from "@/lib/trips/format";
+import { promoDayLabel } from "@/lib/promo/cairo-dates";
+import { bookingSubtotal } from "@/lib/promo/discount";
+import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
+import { PromoCodeField } from "./promo-code-field";
 
 // The checkout order summary (spec 0004 AC-14): trip, agency, date and time in Egypt time, travelers
 // with their unit prices, the total in EGP, and the mandatory fees paid on site. Every number is the
 // booking's snapshot from the hold (rule 2), never the trip's current values.
 
-type Props = { booking: CheckoutBooking; locale: AppLocale };
+// `promoOpen`: the hold is live and has no open payment, so a code can still be applied (spec 0032).
+type Props = { booking: CheckoutBooking; locale: AppLocale; promoOpen?: boolean };
 
-async function SummaryBody({ booking, locale }: Props) {
+async function SummaryBody({
+  booking,
+  locale,
+  promoOpen = false,
+  idSuffix,
+}: Props & { idSuffix: string }) {
   const t = await getTranslations({ locale, namespace: "checkout.summary" });
   const tc = await getTranslations({ locale, namespace: "trip.extraCosts" });
   const line = (count: number, unit: number) =>
@@ -65,6 +74,46 @@ async function SummaryBody({ booking, locale }: Props) {
         </div>
       </dl>
 
+      {booking.promo && (
+        <dl className="flex flex-col gap-2 border-t border-ink-muted/20 pt-4 text-small">
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-ink-muted">{t("subtotal")}</dt>
+            <dd className="text-ink" dir="ltr">
+              {formatEgp(bookingSubtotal(booking), locale)}
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-ink">
+              {t("promo", {
+                code: booking.promo.code,
+                percent: formatNumber(booking.promo.percent, locale),
+              })}
+              {booking.promo.endsAt && (
+                <span className="block text-ink-muted">
+                  {t("promoEnds", {
+                    date: promoDayLabel(booking.promo.endsAt, {
+                      last: true,
+                      localeTag: localeTag(locale),
+                    }),
+                  })}
+                </span>
+              )}
+            </dt>
+            <dd className="font-semibold text-success" dir="ltr">
+              −{formatEgp(booking.promo.discountPiasters, locale)}
+            </dd>
+          </div>
+        </dl>
+      )}
+
+      {promoOpen && booking.status === "CHECKOUT_HOLD" && (
+        <PromoCodeField
+          reference={booking.reference}
+          applied={booking.promo ? { code: booking.promo.code } : null}
+          idSuffix={idSuffix}
+        />
+      )}
+
       <div className="flex flex-col gap-1 border-t border-ink-muted/20 pt-4">
         <p className="flex items-baseline justify-between gap-4">
           <span className="text-body font-semibold text-ink">{t("total")}</span>
@@ -101,7 +150,7 @@ async function SummaryBody({ booking, locale }: Props) {
  * Phones: a collapsible summary showing the total when closed. Open by default (spec 0013 AC-18): the
  * tourist sees what they pay now and what is paid on the day before typing anything.
  */
-export async function OrderSummaryCollapsible({ booking, locale }: Props) {
+export async function OrderSummaryCollapsible({ booking, locale, promoOpen }: Props) {
   const t = await getTranslations({ locale, namespace: "checkout.summary" });
   return (
     <details open className="group rounded-card bg-muted lg:hidden">
@@ -115,14 +164,14 @@ export async function OrderSummaryCollapsible({ booking, locale }: Props) {
         </span>
       </summary>
       <div className="border-t border-ink-muted/20 p-4">
-        <SummaryBody booking={booking} locale={locale} />
+        <SummaryBody booking={booking} locale={locale} promoOpen={promoOpen} idSuffix="phone" />
       </div>
     </details>
   );
 }
 
 /** Desktop: the summary card beside the form. */
-export async function OrderSummaryCard({ booking, locale }: Props) {
+export async function OrderSummaryCard({ booking, locale, promoOpen }: Props) {
   const t = await getTranslations({ locale, namespace: "checkout.summary" });
   return (
     <section
@@ -132,7 +181,7 @@ export async function OrderSummaryCard({ booking, locale }: Props) {
       <h2 id="summary-title" className="text-body font-bold text-ink">
         {t("title")}
       </h2>
-      <SummaryBody booking={booking} locale={locale} />
+      <SummaryBody booking={booking} locale={locale} promoOpen={promoOpen} idSuffix="desktop" />
     </section>
   );
 }

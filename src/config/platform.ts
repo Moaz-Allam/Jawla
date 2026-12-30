@@ -45,6 +45,14 @@ export const platform = {
    * card testing across many bookings from one place (2 holds × 3 attempts fit).
    */
   paymentRateLimit: { attempts: 6, windowMinutes: 10 },
+  /**
+   * Spec 0032 (promo codes): code checks per network address, and wrong codes per booking, in a
+   * window. Together they stop anyone guessing codes.
+   */
+  promoRateLimit: {
+    address: { attempts: 10, windowMinutes: 10 },
+    wrongPerBooking: { attempts: 5, windowMinutes: 10 },
+  },
   /** Failed booking link checks per network address (AC-28). */
   bookingLinkFailureLimit: { attempts: 30, windowMinutes: 10 },
   /**
