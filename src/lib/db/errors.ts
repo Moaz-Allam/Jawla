@@ -52,6 +52,16 @@ const GUARD_CODES = new Set([
   "promo_too_small",
   "promo_code_taken",
   "promo_code_locked",
+  // spec 0034 (trip form changes): add-ons, the way of joining, typed activities
+  "add_on_unknown",
+  "too_many_add_ons",
+  "nationality_required",
+  "typed_activity_decided",
+  "add_ons_changed",
+  "pickup_choice_required",
+  "invalid_hotel_name",
+  "typed_activity_unchecked",
+  "too_many_typed_requests",
   // spec 0004 slice 05 (payment)
   "payment_window_too_short",
   "payment_attempts_exhausted",

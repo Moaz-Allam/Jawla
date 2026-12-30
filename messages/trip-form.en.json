@@ -96,7 +96,8 @@
     },
     "joins": {
       "meeting": "They come to a meeting point",
-      "hotel": "We pick them up from their hotel"
+      "hotel": "We pick them up from their hotel",
+      "both": "Both: travelers choose when they book"
     },
     "vehicles": {
       "minibus": {
@@ -371,7 +372,17 @@
     "tipsGuide": "Tips for the guide, up to you",
     "estimates": "Times are estimates and can change with traffic",
     "hotelPickup": "Your hotel in {city}",
-    "yourGroup": "For your group: {travelers}"
+    "yourGroup": "For your group: {travelers}",
+    "meetOrPickup": "Meet your guide at {point}, or we pick you up from your hotel.",
+    "meetOrPickupDrive": "Meet your guide at {point}, or we pick you up from your hotel. Then drive about {duration} to {destination}.",
+    "meetOrPickupDriveLocal": "Meet your guide at {point}, or we pick you up from your hotel. Then drive about {duration}.",
+    "backBoth": "We drop you at your hotel, or where the trip started.",
+    "backBothNextDay": "We drop you at your hotel, or where the trip started, the next day.",
+    "transportBoth": "Return transport from {city} by {vehicle}, from the meeting point or your hotel",
+    "meetingOrHotel": "{point}, or your hotel in {city}",
+    "addOnPrice": "{price} per person, add it when you book",
+    "priceEgyptians": "Egyptians: {price} per person",
+    "priceOthers": "Non-Egyptians: {price} per person"
   },
   "photoAlt": {
     "cover": "Travelers at {main}",
@@ -462,7 +473,7 @@
     },
     "join": {
       "ask": "How do travelers join?",
-      "why": "The trip ends the same way it starts."
+      "why": "Tick one or both. With both, travelers choose when they book. The trip ends the same way it starts."
     },
     "meetingPoint": {
       "ask": "Where do you meet?",
@@ -539,6 +550,10 @@
     "groupPrice": {
       "ask": "What does the whole group pay?",
       "why": "In EGP, for everyone, for everything you said is in the price."
+    },
+    "dates": {
+      "ask": "Which dates do you run this trip?",
+      "why": "Optional. Each date can have its own price; leave it empty to use the trip price. The dates go on sale when the trip is live, and you can change them after."
     }
   },
   "clashes": {
@@ -569,7 +584,9 @@
     "standsAlone": "One answer means \"none\", so it cannot be ticked with others.",
     "dateGone": "The traveler cannot come on this day any more. Pick another one.",
     "placeMissing": "The traveler asked for {destination}. Add at least one stop there.",
-    "childTooYoung": "The youngest traveler is {age}. Take travelers of this age, or do not send this offer."
+    "childTooYoung": "The youngest traveler is {age}. Take travelers of this age, or do not send this offer.",
+    "dateChildPriceUnasked": "{date}: children pay the adult price on this trip, so this date cannot have a child price.",
+    "dateChildAboveAdult": "{date}: the child price is above the adult price."
   },
   "boxes": {
     "cover": {
@@ -739,7 +756,33 @@
     "videoHint": "Up to 3 short videos from your trips, MP4, at most 60 seconds and 25 MB. The same rules: no text, no logos.",
     "videoAdd": "Add a video",
     "videoRemove": "Remove the video",
-    "video": "Video {n}"
+    "video": "Video {n}",
+    "activityPriceEgyptian": "{activity}: price per person for Egyptians",
+    "activityPriceForeign": "{activity}: price per person for non-Egyptians",
+    "activityPriceForeignHint": "Leave it empty if everyone pays the same.",
+    "activityAddOnHint": "Travelers can add it when they book and pay for it online.",
+    "typedTitle": "An activity that is not in the list",
+    "typedLabel": "Its name",
+    "typedHint": "A short name, up to 60 characters, with no phone number, email or link. {brand} checks it before the trip page shows it.",
+    "typedAdd": "Add this activity",
+    "typedRemove": "Remove {activity}",
+    "typedPending": "{brand} checks it before it shows",
+    "typedApproved": "Checked by {brand}",
+    "typedDeclined": "{brand} did not accept this wording. Change it or remove it.",
+    "typedInvalid": "Write 2 to 60 characters, with no phone number, email or link.",
+    "typedDuplicate": "This activity is already on this stop.",
+    "typedFull": "{max} typed activities is the most for one stop.",
+    "joinPickOne": "Tick at least one.",
+    "datesAdd": "Add a date",
+    "datesDay": "Date",
+    "datesPrice": "Price per adult (EGP)",
+    "datesChildPrice": "Price per child (EGP)",
+    "datesEmptyHint": "Empty: the trip price.",
+    "datesRemove": "Remove {date}",
+    "datesTripPrice": "Trip price",
+    "datesNone": "No dates yet. You can also add them after the trip is live.",
+    "datesLive": "Your dates, and each date's price",
+    "datesFull": "{max} dates is the most you can plan here. Add more after the trip is live."
   },
   "start": {
     "title": "New trip",

@@ -40,7 +40,8 @@ export const NOT_SUITABLE = [
   "everyone",
 ] as const;
 export const YES_NO = ["yes", "no"] as const;
-export const JOINS = ["meeting", "hotel"] as const;
+/** How travelers join: `both` lets each booking pick (owner 2026-12-30: checkboxes). */
+export const JOINS = ["meeting", "hotel", "both"] as const;
 export const VEHICLES = ["minibus", "bus", "car", "four_by_four", "none"] as const;
 export const MEALS = ["breakfast", "lunch", "dinner", "snack"] as const;
 export const MEAL_STYLES = ["village", "bedouin", "bbq", "restaurant", "box"] as const;
@@ -127,7 +128,7 @@ export const LIMITS = {
   childMaxAge: { min: 1, max: 17 },
   driveMinutes: { min: 5, max: 900 },
   stopMinutes: { min: 10, max: 900 },
-  /** From the stop before. 0: it is right there. */
+  /** From the stop before. 0: it is right there. No longer asked (spec 0034); old answers keep it. */
   travelMinutes: { min: 0, max: 600 },
   egp: { min: 1, max: 1_000_000 },
   /** The longest trip has 15 days, and every day has a stop. */
@@ -136,6 +137,11 @@ export const LIMITS = {
   /** The page's extra costs list holds 15 lines. */
   paidLines: 15,
   bring: 4,
+  /** Spec 0034: activities an agency types itself, per stop, and their length. */
+  typed: 3,
+  typedText: { min: 2, max: 60 },
+  /** Spec 0034: dates planned in the Pricing step before the trip is live. */
+  plannedDates: 30,
 } as const;
 
 // ---------------------------------------------------------------- the database lists

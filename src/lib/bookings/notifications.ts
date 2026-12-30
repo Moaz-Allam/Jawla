@@ -23,6 +23,7 @@ import type { ItineraryStep } from "@/lib/trips/schemas";
 import { storedPage } from "@/lib/trips/standard/page";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
+import { boughtAddOns } from "./add-ons";
 import { adminBookingUrl, adminDepartureUrl, bookingLinkUrl, myBookingsUrl } from "./links";
 import { fees } from "./queries";
 import { whatsAppSupportUrl } from "./support";
@@ -44,7 +45,7 @@ export type EmailsDue = {
 };
 
 const COLUMNS = `id, reference, status, locale, adults, children, total_piasters, promo_code,
-  discount_piasters, departs_at,
+  discount_piasters, departs_at, add_ons, joins_by, hotel_name,
   mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
   cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
   refund_email_sent_at, cancellation_email_sent_at, agency_email_sent_at, agency_id,
@@ -205,6 +206,11 @@ export async function sendBookingEmails(
         promo: row.promo_code
           ? { code: row.promo_code, discountPiasters: row.discount_piasters }
           : null,
+        // Spec 0034: the add-ons bought and a hotel pickup, as the booking chose them.
+        addOns: boughtAddOns(row.add_ons).map((addOn) =>
+          locale === "ar" ? addOn.labelAr : addOn.label,
+        ),
+        hotelPickup: row.joins_by === "hotel" ? row.hotel_name : null,
         pickupArea: page?.meeting ?? row.trip.pickup_area,
         pickupInstructions: row.trip.pickup_instructions,
         itinerary: page

@@ -35,27 +35,20 @@ const clock = (answers: Answers) =>
 const ids = (answers: Answers) => clashes(answers, options).map((item) => item.id);
 
 describe("a day trip's clock", () => {
-  it("counts the drive, each stay, and the way between the stops", () => {
-    expect(clock(day)).toEqual(["09:30", "11:00", "12:45"]);
-    expect(dayLoads(day)).toEqual([
-      { day: 1, used: 90 * 2 + 60 + 30 + 90 + 15 + 120, available: 600 },
-    ]);
+  // Spec 0034: the way between stops is no longer asked, so no stop has a clock time of its own.
+  it("counts the drive and each stay, never an old answer's way between the stops", () => {
+    expect(clock(day)).toEqual([null, null, null]);
+    expect(dayLoads(day)).toEqual([{ day: 1, used: 90 * 2 + 60 + 90 + 120, available: 600 }]);
   });
 
-  it("shows no time that an open question could still move", () => {
-    const open = structuredClone(day);
-    delete open.stops![1]!.travel;
-    expect(clock(open)).toEqual(["09:30", null, null]);
-    expect(clock({ ...day, driveMinutes: undefined })).toEqual([null, null, null]);
-    expect(clock({ ...day, vehicle: undefined })).toEqual([null, null, null]);
-    expect(clock({ ...day, vehicle: "none", driveMinutes: undefined })[0]).toBe("08:00");
-  });
-
-  it("refuses a plan that is longer than the trip, the way between stops included", () => {
+  it("refuses a plan that is longer than the trip", () => {
     expect(ids(day)).not.toContain("timeTooLong");
+    const long = structuredClone(day);
+    long.stops![1]!.minutes = 400;
+    expect(ids(long)).toContain("timeTooLong");
     const far = structuredClone(day);
-    far.stops![1]!.travel = 200;
-    expect(ids(far)).toContain("timeTooLong");
+    far.stops![1]!.travel = 600;
+    expect(ids(far)).not.toContain("timeTooLong");
   });
 
   it("may end after midnight, but not at the minute it starts", () => {
@@ -94,7 +87,7 @@ describe("an overnight trip's days", () => {
       ["magic_lake", 2, true],
       ["wadi_el_rayan", 2, false],
     ]);
-    expect(clock(trip)).toEqual(["11:00", null, null]);
+    expect(clock(trip)).toEqual([null, null, null]);
   });
 
   it("each have their own room: the first after leaving, the last before coming back", () => {
@@ -118,39 +111,17 @@ describe("an overnight trip's days", () => {
 });
 
 describe("the hour of an activity", () => {
-  const at = (id: string, start: string, end = "23:00"): string[] =>
-    ids({
-      ...day,
-      start,
-      end,
-      stops: [stop("magic_lake", { minutes: 60, doing: [{ id, cost: "included" }] })],
-    });
-
-  it("is checked for the sunset, the sunrise, and the stars", () => {
-    expect(at("sunset", "08:00")).toContain("wrongTimeOfDay");
-    expect(at("sunset", "16:00")).not.toContain("wrongTimeOfDay");
-    expect(at("stargazing", "10:00")).toContain("wrongTimeOfDay");
-    expect(at("stargazing", "18:00")).not.toContain("wrongTimeOfDay");
-    expect(at("sandboard", "08:00")).not.toContain("wrongTimeOfDay");
+  // Spec 0034: without a clock per stop the form no longer judges the hour; the helper stays for offers' text.
+  it("is no longer refused at a stop, whatever the trip's times", () => {
+    const at = (id: string, start: string) =>
+      ids({
+        ...day,
+        start,
+        end: "23:00",
+        stops: [stop("magic_lake", { minutes: 60, doing: [{ id, cost: "included" }] })],
+      });
+    expect(at("sunset", "08:00")).not.toContain("wrongTimeOfDay");
     expect(happensThen("sunrise", 1440 + 300, 1440 + 360)).toBe(true);
     expect(happensThen("sunrise", 600, 660)).toBe(false);
-  });
-
-  it("is not guessed while a time is open, and a night there counts", () => {
-    const open = { ...day, stops: [stop("magic_lake", { doing: [{ id: "sunset" }] })] };
-    expect(ids(open)).not.toContain("wrongTimeOfDay");
-    const camp: Answers = {
-      ...day,
-      length: "overnight",
-      nights: 1,
-      stops: [
-        stop("magic_lake", {
-          day: 1,
-          minutes: 120,
-          doing: [{ id: "stargazing", cost: "included" }],
-        }),
-      ],
-    };
-    expect(ids(camp)).not.toContain("wrongTimeOfDay");
   });
 });

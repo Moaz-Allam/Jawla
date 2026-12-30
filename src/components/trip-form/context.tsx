@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import type { AppLocale } from "@/i18n/routing";
 import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
 import { minutesText, type Words } from "@/lib/trips/standard/compose";
@@ -18,6 +18,13 @@ export type TripFormValue = {
   w: Words;
   /** Only agencies ask for a missing item; an admin adds it to the lists. */
   canAsk: boolean;
+  /**
+   * Spec 0034: the live trip's dates box, drawn in the Pricing step. Missing on a trip that is not live
+   * yet (the step plans its dates instead) and on an offer.
+   */
+  datesPanel?: ReactNode;
+  /** Spec 0034: what Leal said of each typed activity, by its key (`typedKey`). */
+  typedReviews?: Record<string, "pending" | "approved" | "declined">;
 };
 
 const TripFormContext = createContext<TripFormValue | null>(null);

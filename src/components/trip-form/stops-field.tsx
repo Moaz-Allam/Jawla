@@ -1,9 +1,17 @@
 "use client";
 
+import { useId, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { formatNumber, localeTag } from "@/lib/trips/format";
-import type { Doing, Stop } from "@/lib/trips/standard/answers";
+import {
+  type Doing,
+  type Stop,
+  type Typed,
+  answersSchema,
+  typedKey,
+  typedText,
+} from "@/lib/trips/standard/answers";
 import { withMain } from "@/lib/trips/standard/edit";
 import { COSTS, LIMITS, TICKETS } from "@/lib/trips/standard/lists";
 import { stopGaps } from "@/lib/trips/standard/questions";
@@ -57,12 +65,14 @@ export function StopsField() {
       .map((item): Doing => (item.free ? { id: item.code, cost: "included" } : { id: item.code }));
     set("stops", [...stops, { place: code, doing }]);
   };
+
+  // Spec 0034: only an offer for a custom trip still asks the way from the stop before.
   const planned = plannedStops(answers);
   const before = (index: number) => {
     const at = planned.findIndex((item) => item.index === index);
     return planned[at]?.first ? null : (planned[at - 1]?.stop.place ?? null);
   };
-  const day = overnight ? undefined : dayLoads(answers)[0];
+  const day = overnight ? undefined : dayLoads(answers, Boolean(offer))[0];
 
   const update = (index: number, stop: Stop) =>
     set(
@@ -95,7 +105,7 @@ export function StopsField() {
                   key={`${stop.place}-${index}`}
                   stop={stop}
                   index={index}
-                  from={before(index)}
+                  from={offer ? before(index) : null}
                   last={index === stops.length - 1}
                   onChange={(next) => update(index, next)}
                   onMain={() => set("stops", withMain(stops, index))}
@@ -168,7 +178,7 @@ function StopCard({
 }: {
   stop: Stop;
   index: number;
-  /** The place before it on the same day; null for the first stop of a day. */
+  /** Offers only: the place before it on the same day; null for the first stop of a day. */
   from: string | null;
   last: boolean;
   onChange: (stop: Stop) => void;
@@ -189,7 +199,7 @@ function StopCard({
   const activityLabel = (code: string) =>
     label(options.activities.find((item) => item.code === code)) || code;
   const full = stop.doing.length >= LIMITS.doing;
-  const open = stopGaps(stop, answers, from === null).length;
+  const open = stopGaps(stop, answers, options.offer ? { first: from === null } : undefined).length;
   const iconButton =
     "inline-flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40";
 
@@ -258,7 +268,7 @@ function StopCard({
           onChange={(day) => onChange({ ...stop, day: Number(day) })}
         />
       )}
-      {from !== null && (
+      {options.offer && from !== null && (
         <DurationInput
           small
           label={w("form.stopTravel", {
@@ -315,24 +325,16 @@ function StopCard({
               }
             />
             {item.cost === "extra" && (
-              <NumberInput
-                small
-                label={w("form.activityPrice", { activity: label(activity) })}
-                unit={w("form.unitEgp")}
-                value={item.egp}
-                range={LIMITS.egp}
-                onChange={(egp) =>
-                  price(item.id, {
-                    id: item.id,
-                    cost: "extra",
-                    ...(egp === undefined ? {} : { egp }),
-                  })
-                }
+              <PriceInputs
+                name={label(activity)}
+                item={item}
+                onChange={(next) => price(item.id, { ...next, id: item.id, cost: "extra" })}
               />
             )}
           </div>
         );
       })}
+      {!options.offer && <TypedActivities stop={stop} onChange={onChange} />}
       <MissingItem kind="activity" />
       <PickOne
         small
@@ -367,6 +369,187 @@ function StopCard({
         </span>
       </label>
     </li>
+  );
+}
+
+/**
+ * Spec 0034: the price of an activity that is not in the trip price, for Egyptians and, when it
+ * differs, for everyone else. Travelers add it when they book.
+ */
+function PriceInputs<T extends { egp?: number; foreignEgp?: number }>({
+  name,
+  item,
+  onChange,
+}: {
+  name: string;
+  item: T;
+  onChange: (next: T) => void;
+}) {
+  const { w, options } = useTripForm();
+  const set = (key: "egp" | "foreignEgp", value: number | undefined) => {
+    const next = { ...item };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    onChange(next);
+  };
+  return (
+    <>
+      <NumberInput
+        small
+        label={w(options.offer ? "form.activityPrice" : "form.activityPriceEgyptian", {
+          activity: name,
+        })}
+        hint={options.offer ? undefined : w("form.activityAddOnHint")}
+        unit={w("form.unitEgp")}
+        value={item.egp}
+        range={LIMITS.egp}
+        onChange={(egp) => set("egp", egp)}
+      />
+      {/* Owner 2026-12-30: an offer keeps one agreed price, with no price by nationality. */}
+      {!options.offer && (
+        <NumberInput
+          small
+          label={w("form.activityPriceForeign", { activity: name })}
+          hint={w("form.activityPriceForeignHint")}
+          unit={w("form.unitEgp")}
+          value={item.foreignEgp}
+          range={LIMITS.egp}
+          onChange={(foreignEgp) => set("foreignEgp", foreignEgp)}
+        />
+      )}
+    </>
+  );
+}
+
+const typedOk = (text: string) =>
+  answersSchema.safeParse({ stops: [{ place: "x", doing: [], typed: [{ text }] }] }).success;
+
+/**
+ * Spec 0034: activities the agency names itself, in its own words. Leal checks each one before the
+ * page shows it; the stop keeps it meanwhile.
+ */
+function TypedActivities({ stop, onChange }: { stop: Stop; onChange: (stop: Stop) => void }) {
+  const { w, locale, typedReviews } = useTripForm();
+  const id = useId();
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const typed = stop.typed ?? [];
+  const full = typed.length >= LIMITS.typed;
+  const write = (next: Typed[]) =>
+    onChange(clean({ ...stop, typed: next.length > 0 ? next : undefined }));
+  const add = () => {
+    const text = typedText(draft);
+    if (!typedOk(text)) return setError(w("form.typedInvalid"));
+    if (typed.some((item) => typedKey(item.text) === typedKey(text))) {
+      return setError(w("form.typedDuplicate"));
+    }
+    setError(null);
+    setDraft("");
+    write([...typed, { text }]);
+  };
+  const change = (index: number, next: Typed) =>
+    write(typed.map((item, at) => (at === index ? next : item)));
+  return (
+    <div className="flex flex-col gap-4">
+      {typed.map((item, index) => {
+        const review = typedReviews?.[typedKey(item.text)] ?? "pending";
+        return (
+          <div key={item.text} className="flex flex-col gap-4 border-s-2 border-primary/30 ps-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-body font-semibold text-ink" dir="auto">
+                {item.text}
+                <span
+                  className={`ms-2 text-small font-normal ${review === "declined" ? "text-danger" : "text-ink-muted"}`}
+                >
+                  {w(
+                    review === "approved"
+                      ? "form.typedApproved"
+                      : review === "declined"
+                        ? "form.typedDeclined"
+                        : "form.typedPending",
+                  )}
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => write(typed.filter((_, at) => at !== index))}
+                className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-danger hover:bg-danger/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+              >
+                {w("form.typedRemove", { activity: item.text })}
+              </button>
+            </div>
+            <PickOne
+              small
+              label={w("form.activityCost", { activity: item.text })}
+              choices={COSTS.map((cost) => ({ value: cost, label: w(`lists.costs.${cost}`) }))}
+              value={item.cost}
+              onChange={(cost) =>
+                change(
+                  index,
+                  cost === "extra"
+                    ? { ...item, cost: "extra" }
+                    : { text: item.text, cost: "included" },
+                )
+              }
+            />
+            {item.cost === "extra" && (
+              <PriceInputs
+                name={item.text}
+                item={item}
+                onChange={(next) => change(index, { ...next, text: item.text, cost: "extra" })}
+              />
+            )}
+          </div>
+        );
+      })}
+      {full ? (
+        <p className="text-small text-ink-muted" role="status">
+          {w("form.typedFull", { max: formatNumber(LIMITS.typed, locale) })}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id} className="text-small font-semibold text-ink">
+            {w("form.typedTitle")}
+          </label>
+          <p id={`${id}-hint`} className="text-small text-ink-muted">
+            {w("form.typedHint")}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id={id}
+              type="text"
+              dir="auto"
+              value={draft}
+              maxLength={LIMITS.typedText.max}
+              aria-describedby={`${id}-hint`}
+              aria-invalid={error !== null}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  add();
+                }
+              }}
+              className="min-h-11 min-w-0 flex-1 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            />
+            <button
+              type="button"
+              onClick={add}
+              disabled={typedText(draft) === ""}
+              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-dashed border-primary/60 bg-surface px-3.5 text-body font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+            >
+              <PlusIcon className="size-4" />
+              {w("form.typedAdd")}
+            </button>
+          </div>
+          {error && (
+            <p className="text-small font-semibold text-danger" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

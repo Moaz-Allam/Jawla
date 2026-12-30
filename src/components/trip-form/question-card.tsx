@@ -15,7 +15,6 @@ import {
   DRINKS,
   EFFORTS,
   GEAR,
-  JOINS,
   LANGUAGES,
   LENGTHS,
   LIMITS,
@@ -37,6 +36,7 @@ import {
   questionClass,
   TimeInput,
 } from "./controls";
+import { DatesField } from "./dates-field";
 import { MealsField } from "./meals-field";
 import { MissingItem } from "./missing-item";
 import { OwnField } from "./own-field";
@@ -56,7 +56,6 @@ const LISTS: Partial<Record<AnswerId, { ids: readonly string[]; words: (id: stri
     audience: { ids: AUDIENCES, words: (id) => `lists.audiences.${id}` },
     notSuitable: { ids: NOT_SUITABLE, words: (id) => `lists.notSuitable.${id}` },
     shopping: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
-    join: { ids: JOINS, words: (id) => `lists.joins.${id}` },
     vehicle: { ids: VEHICLES, words: (id) => `lists.vehicles.${id}.label` },
     ac: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
     drinks: { ids: DRINKS, words: (id) => `lists.drinks.${id}.label` },
@@ -95,6 +94,7 @@ export function QuestionCard({ question }: { question: Question }) {
   if (question.kind === "meals") return <MealsField />;
   if (question.kind === "gearPrices") return <GearPricesField />;
   if (question.kind === "own") return <OwnField />;
+  if (question.kind === "dates") return <DatesField />;
 
   const ask = w(`questions.${id}.ask`);
   const why =
@@ -164,6 +164,33 @@ export function QuestionCard({ question }: { question: Question }) {
         value={answers.destination}
         onChange={save}
       />
+    );
+  }
+  if (id === "join") {
+    // Spec 0034: one box for each way; ticking both lets travelers choose when they book.
+    const ways = (["meeting", "hotel"] as const).filter(
+      (way) => answers.join === way || answers.join === "both",
+    );
+    const toggle = (way: string) => {
+      const next = ways.includes(way as (typeof ways)[number])
+        ? ways.filter((item) => item !== way)
+        : [...ways, way];
+      save(next.length === 2 ? "both" : next.length === 1 ? next[0] : undefined);
+    };
+    return (
+      <>
+        <PickSeveral
+          label={ask}
+          hint={why}
+          choices={(["meeting", "hotel"] as const).map((way) => ({
+            value: way,
+            label: w(`lists.joins.${way}`),
+          }))}
+          values={ways}
+          onToggle={toggle}
+        />
+        {ways.length === 0 && <p className="text-small text-ink-muted">{w("form.joinPickOne")}</p>}
+      </>
     );
   }
   if (id === "meetingPoint") {

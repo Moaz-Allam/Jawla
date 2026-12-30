@@ -50,6 +50,10 @@ export type ConfirmationEmailData = {
   totalPiasters: number;
   /** Spec 0032: the promo code and the EGP it took off, when the booking used one. */
   promo?: { code: string; discountPiasters: number } | null;
+  /** Spec 0034: the add-ons bought, in the email's language, paid with the booking. */
+  addOns?: readonly string[];
+  /** Spec 0034: on a trip with both ways to join, a pickup from this hotel replaces the meeting point. */
+  hotelPickup?: string | null;
   pickupArea: string | null;
   pickupInstructions: string | null;
   itinerary: readonly ItineraryStep[];
@@ -199,6 +203,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
   const itinerary = groupItinerary(data.itinerary);
   const stepText = (step: ItineraryStep) => [step.time, step.title].filter(Boolean).join(" · ");
   const bring = data.bring ?? [];
+  const addOns = data.addOns ?? [];
   const itineraryText: string[] = [];
   const itineraryHtml: string[] = [];
   if (itinerary.undated.length > 0) {
@@ -248,6 +253,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
       row(t("agency"), content(data.agencyName)),
       row(t("date"), escapeHtml(when)),
       row(t("travelers"), escapeHtml(travelers)),
+      ...(addOns.length > 0 ? [row(t("confirmation.addOns"), content(addOns.join(", ")))] : []),
       ...(promoLine ? [row(t("confirmation.promo"), escapeHtml(promoLine))] : []),
       row(t("confirmation.totalPaid"), `<strong>${escapeHtml(total)}</strong>`),
     ]),
@@ -263,7 +269,11 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     ),
     heading(t("confirmation.pickupTitle")),
     table([
-      ...(data.pickupArea ? [row(t("confirmation.pickupArea"), content(data.pickupArea))] : []),
+      ...(data.hotelPickup
+        ? [row(t("confirmation.hotelPickup"), content(data.hotelPickup))]
+        : data.pickupArea
+          ? [row(t("confirmation.pickupArea"), content(data.pickupArea))]
+          : []),
       ...(data.pickupInstructions
         ? [row(t("confirmation.pickupInstructions"), content(data.pickupInstructions))]
         : []),
@@ -296,6 +306,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     `${t("agency")}: ${data.agencyName}`,
     `${t("date")}: ${when}`,
     `${t("travelers")}: ${travelers}`,
+    ...(addOns.length > 0 ? [`${t("confirmation.addOns")}: ${addOns.join(", ")}`] : []),
     ...(promoLine ? [`${t("confirmation.promo")}: ${promoLine}`] : []),
     `${t("confirmation.totalPaid")}: ${total}`,
     "",
@@ -307,7 +318,11 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     t("confirmation.myBookings", { url: data.myBookingsUrl }),
     "",
     t("confirmation.pickupTitle"),
-    ...(data.pickupArea ? [`${t("confirmation.pickupArea")}: ${data.pickupArea}`] : []),
+    ...(data.hotelPickup
+      ? [`${t("confirmation.hotelPickup")}: ${data.hotelPickup}`]
+      : data.pickupArea
+        ? [`${t("confirmation.pickupArea")}: ${data.pickupArea}`]
+        : []),
     ...(data.pickupInstructions
       ? [`${t("confirmation.pickupInstructions")}: ${data.pickupInstructions}`]
       : []),

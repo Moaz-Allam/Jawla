@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { platform } from "@/config/platform";
+import { containsContact } from "@/lib/agencies/contact";
 import {
   AUDIENCES,
   BRING,
@@ -46,7 +47,23 @@ const doingSchema = z.strictObject({
   id: code,
   /** Asked beside each activity; missing until the agency says it. */
   cost: z.enum(COSTS).optional(),
+  /** The price for Egyptians, or for everyone when `foreignEgp` is empty (spec 0034). */
   egp: whole(LIMITS.egp).optional(),
+  /** Spec 0034: the price for everyone who is not Egyptian; empty means `egp` for everyone. */
+  foreignEgp: whole(LIMITS.egp).optional(),
+});
+/** Spec 0034: an activity the agency typed itself. It shows only once a Leal admin approved it. */
+const typedSchema = z.strictObject({
+  text: z
+    .string()
+    .min(LIMITS.typedText.min)
+    .max(LIMITS.typedText.max)
+    .refine((value) => value === typedText(value))
+    // Rule 3: no phone numbers, emails, or links on a trip page.
+    .refine((value) => !containsContact(value)),
+  cost: z.enum(COSTS).optional(),
+  egp: whole(LIMITS.egp).optional(),
+  foreignEgp: whole(LIMITS.egp).optional(),
 });
 const stopSchema = z.strictObject({
   place: code,
@@ -63,6 +80,11 @@ const stopSchema = z.strictObject({
     .array(doingSchema)
     .max(LIMITS.doing)
     .refine((list) => new Set(list.map((item) => item.id)).size === list.length),
+  typed: z
+    .array(typedSchema)
+    .max(LIMITS.typed)
+    .refine((list) => new Set(list.map((item) => typedKey(item.text))).size === list.length)
+    .optional(),
 });
 const mealSchema = z.strictObject({
   id: z.enum(MEALS),
@@ -72,6 +94,12 @@ const mealSchema = z.strictObject({
   at: code.optional(),
   /** Overnight trips: on how many days. */
   times: whole({ min: 1, max: LIMITS.nights.max + 1 }).optional(),
+});
+
+const plannedDateSchema = z.strictObject({
+  day: z.iso.date(),
+  price: whole(LIMITS.egp).optional(),
+  childPrice: whole(LIMITS.egp).optional(),
 });
 
 const tripAnswers = z.strictObject({
@@ -114,6 +142,14 @@ const tripAnswers = z.strictObject({
   children: z.enum(CHILDREN),
   childPrice: whole(LIMITS.egp),
   childMaxAge: whole(LIMITS.childMaxAge),
+  /**
+   * Spec 0034: dates planned in the Pricing step before the trip is live, each with its own price
+   * or the trip's. Publishing turns them into departures; a live trip keeps its dates in the dates box.
+   */
+  dates: z
+    .array(plannedDateSchema)
+    .max(LIMITS.plannedDates)
+    .refine((list) => new Set(list.map((item) => item.day)).size === list.length),
 });
 
 export const answersSchema = tripAnswers.partial();
@@ -141,6 +177,20 @@ export const offerAnswersSchema = tripAnswers
   .partial();
 
 export type Answers = z.infer<typeof offerAnswersSchema>;
+export type Typed = z.infer<typeof typedSchema>;
+export type PlannedDate = z.infer<typeof plannedDateSchema>;
+
+/** A typed activity as it is kept: one line, single spaces. */
+export function typedText(value: string): string {
+  return value
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+/** Two typed activities are the same when they read the same, whatever the case. */
+export function typedKey(value: string): string {
+  return typedText(value).toLowerCase();
+}
 export type AnswerId = keyof Answers;
 export type Stop = z.infer<typeof stopSchema>;
 export type Doing = z.infer<typeof doingSchema>;

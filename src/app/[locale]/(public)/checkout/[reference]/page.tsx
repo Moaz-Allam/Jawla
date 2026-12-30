@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { bookingSubtotal } from "@/lib/promo/discount";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
@@ -117,6 +118,8 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
     type,
     savedName:
       booking.travelers.find((traveler) => traveler.position === index + 1)?.fullName ?? "",
+    savedNationality:
+      booking.travelers.find((traveler) => traveler.position === index + 1)?.nationality ?? "",
   }));
 
   const countries = countryOptions(locale);
@@ -189,6 +192,20 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           countries={countries}
           commonCountries={commonCountryOptions(countries, platform.commonNationalities)}
           payment={paymentState(booking, now)}
+          addOns={booking.trip.addOns}
+          chosenAddOns={booking.addOns.map((addOn) => addOn.key)}
+          join={booking.trip.join}
+          joinsBy={booking.joinsBy}
+          hotelName={booking.hotelName ?? ""}
+          seatsPiasters={bookingSubtotal(booking) - booking.addOnsPiasters}
+          promo={
+            booking.promo
+              ? {
+                  percent: booking.promo.percent,
+                  maxDiscountPiasters: booking.promo.maxDiscountPiasters,
+                }
+              : null
+          }
           summaryPhone={
             <OrderSummaryCollapsible booking={booking} locale={locale} promoOpen={promoOpen} />
           }

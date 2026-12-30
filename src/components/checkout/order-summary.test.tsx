@@ -28,7 +28,15 @@ const booking = {
   ...{ id: "b1", reference: "BK-7KQ2MX", adults: 2, children: 1, promo: null },
   ...{ adultPricePiasters: null, childPricePiasters: null, groupPricePiasters: 1_800_000 },
   ...{ totalPiasters: 1_800_000, departsAt: "2027-02-01T05:00:00Z", mandatoryFees: [] },
-  trip: { title: "Our Sinai", slug: null, childMaxAge: 11, custom: true },
+  trip: { title: "Our Sinai", slug: null, childMaxAge: 11, custom: true, join: null, addOns: [] },
+  ...{
+    addOns: [],
+    addOnsPiasters: 0,
+    addOnsEgyptians: 0,
+    addOnsOthers: 0,
+    joinsBy: null,
+    hotelName: null,
+  },
   agencyName: "Nile Tours",
   freeCancellationHours: 24,
 } as unknown as CheckoutBooking;

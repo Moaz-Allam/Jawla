@@ -49,11 +49,17 @@ export function PaidLines({ lines }: { lines: PaidLine[] }) {
           <Line key={line.text} icon={cross}>
             {line.text}
             {line.price && <strong className="block text-small font-semibold">{line.price}</strong>}
+            {/* Spec 0034: the non-Egyptians' price, as clearly as the Egyptians'. */}
+            {line.foreign && (
+              <strong className="block text-small font-semibold">{line.foreign}</strong>
+            )}
           </Line>
         ))}
       </ul>
       {lines.some((line) => line.price) && (
-        <p className="text-small text-ink-muted">{t("paidOnDay")}</p>
+        <p className="text-small text-ink-muted">
+          {t(lines.some((line) => line.addOn) ? "addOnNote" : "paidOnDay")}
+        </p>
       )}
     </div>
   );
@@ -66,6 +72,7 @@ export function PaidLines({ lines }: { lines: PaidLine[] }) {
 export function Plan({ steps, prices = true }: { steps: PlanStep[]; prices?: boolean }) {
   const t = useTranslations("trip.standard");
   const hasExtras = steps.some((step) => step.extras.length > 0);
+  const online = steps.some((step) => step.extras.some((extra) => extra.addOn));
   return (
     <div className="flex flex-col gap-5">
       <ol className="relative flex flex-col gap-6 border-s-2 border-primary/20 ps-5">
@@ -104,7 +111,18 @@ export function Plan({ steps, prices = true }: { steps: PlanStep[]; prices?: boo
                   {step.extras.map((extra) => (
                     <li key={extra.text}>
                       {extra.text}
-                      {prices && extra.price && <> · {extra.price}</>}
+                      {prices && extra.price && (
+                        <>
+                          {" · "}
+                          <strong className="font-semibold text-ink">{extra.price}</strong>
+                        </>
+                      )}
+                      {prices && extra.foreign && (
+                        <>
+                          {" · "}
+                          <strong className="font-semibold text-ink">{extra.foreign}</strong>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -113,7 +131,9 @@ export function Plan({ steps, prices = true }: { steps: PlanStep[]; prices?: boo
           </li>
         ))}
       </ol>
-      {hasExtras && <p className="text-small text-ink-muted">{t("extrasNote")}</p>}
+      {hasExtras && (
+        <p className="text-small text-ink-muted">{t(online ? "extrasNoteOnline" : "extrasNote")}</p>
+      )}
     </div>
   );
 }

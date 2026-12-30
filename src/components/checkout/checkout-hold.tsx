@@ -10,10 +10,11 @@ import { useFormAction } from "@/components/ui/use-form-action";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { type CheckoutResult, cancelReservation, payBooking } from "@/lib/bookings/actions";
+import { checkoutTotal, hasTwoPrices, type OfferedAddOn } from "@/lib/bookings/add-ons";
 import { errorKeyForField } from "@/lib/bookings/form-fields";
 import { reserveErrorMessage } from "@/lib/bookings/messages";
 import { track } from "@/lib/observability/analytics";
-import { formatNumber } from "@/lib/trips/format";
+import { formatEgp, formatNumber } from "@/lib/trips/format";
 
 // The live part of the checkout page (spec 0004 AC-14 to AC-16, AC-20, AC-21, AC-25, AC-33): the
 // countdown to the end of the hold (corrected for the browser's clock with the server's time), the
@@ -23,7 +24,7 @@ import { formatNumber } from "@/lib/trips/format";
 // this only shows them. Inputs are masked from session replay (maskAllInputs) and the form is
 // excluded from autocapture.
 
-type Slot = { type: "adult" | "child"; savedName: string };
+type Slot = { type: "adult" | "child"; savedName: string; savedNationality?: string };
 
 /** What the database says about payments, decided on the server for this page load. */
 export type PaymentState =
@@ -61,6 +62,18 @@ type Props = {
   /** The "Most chosen" nationalities shown first (spec 0013 AC-18). */
   commonCountries: { code: string; name: string }[];
   payment: PaymentState;
+  /**
+   * Spec 0034: what the trip sells beside its price, and what this hold has chosen so far; the seats'
+   * price and the promo code, so the form shows the total that Pay will charge (the database prices it).
+   */
+  addOns: OfferedAddOn[];
+  chosenAddOns: string[];
+  /** Spec 0034: `both` asks each booking how it joins. */
+  join: "meeting" | "hotel" | "both" | null;
+  joinsBy: "meeting" | "hotel" | null;
+  hotelName: string;
+  seatsPiasters: number;
+  promo: { percent: number; maxDiscountPiasters: number | null } | null;
   summaryPhone: ReactNode;
   summaryDesktop: ReactNode;
   policy: ReactNode;
@@ -313,8 +326,39 @@ function DetailsForm({
   total,
   analytics,
   onExpired,
+  addOns,
+  chosenAddOns,
+  join,
+  joinsBy,
+  hotelName,
+  seatsPiasters,
+  promo,
 }: Props & { analytics: Record<string, string | number>; onExpired: () => void }) {
   const t = useTranslations("checkout");
+  // Spec 0034: the add-ons, the way of joining, and the live total they make. Each traveler pays the
+  // price for their own nationality (owner 2026-12-30), so a trip whose add-ons have two prices asks
+  // the other travelers' nationalities too, and shows no total until each is chosen.
+  const [nationality, setNationality] = useState(saved.nationality);
+  const [othersNationality, setOthersNationality] = useState<readonly string[]>(() =>
+    slots.map((slot) => slot.savedNationality ?? ""),
+  );
+  const asksEach = slots.length > 1 && addOns.some(hasTwoPrices);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(
+    () => new Set(chosenAddOns.filter((key) => addOns.some((addOn) => addOn.key === key))),
+  );
+  const [way, setWay] = useState<"meeting" | "hotel" | null>(joinsBy);
+  const nationalities = slots.map((_, index) =>
+    index === 0 ? nationality : asksEach ? othersNationality[index] : nationality,
+  );
+  const live = checkoutTotal({
+    seatsPiasters,
+    nationalities,
+    offered: addOns,
+    chosen: [...chosen],
+    promo,
+  });
+  const sells = addOns.length > 0;
+  const payLabel = !sells ? total : live ? formatEgp(live.totalPiasters, locale) : null;
   const fromAccount = t.rich("form.lockedSaved", {
     link: (chunks) => (
       <Link
@@ -340,8 +384,16 @@ function DetailsForm({
         travelers: slots.map((slot, index) => ({
           fullName: String(formData.get(`traveler-${index}`) ?? ""),
           type: slot.type,
+          ...(index > 0 && asksEach
+            ? { nationality: String(formData.get(`traveler-nationality-${index}`) ?? "") }
+            : {}),
         })),
         saveCard: formData.get("saveCard") === "yes",
+        addOns: [...chosen],
+        ...(join === "both" && way ? { joinsBy: way } : {}),
+        ...(join === "both" && way === "hotel"
+          ? { hotelName: String(formData.get("hotelName") ?? "") }
+          : {}),
       }).catch(() => ({ ok: false as const, code: "payment_unavailable" }));
       if (!result.ok) return result;
       // Sent with sendBeacon so the navigation to the payment page does not drop it (AC-33).
@@ -366,7 +418,13 @@ function DetailsForm({
   const cleared = changed.result === state ? changed.keys : new Set<string>();
   const onFieldChange = (event: FormEvent<HTMLFormElement>) => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    const key = errorKeyForField(target.name);
+    if (target.name === "nationality") setNationality(target.value);
+    const other = /^traveler-nationality-(\d+)$/.exec(target.name);
+    if (other) {
+      const index = Number(other[1]);
+      setOthersNationality((now) => now.map((value, at) => (at === index ? target.value : value)));
+    }
+    const key = target.name === "hotelName" ? "hotelName" : errorKeyForField(target.name);
     if (!key || cleared.has(key)) return;
     setChanged({ result: state, keys: new Set([...cleared, key]) });
   };
@@ -487,21 +545,50 @@ function DetailsForm({
           <p className="text-small text-ink-muted">{t("form.othersIntro")}</p>
           {slots.slice(1).map((slot, offset) => {
             const index = offset + 1;
+            const label = t("form.traveler", {
+              number: formatNumber(index + 1, locale),
+              type: typeLabel(slot.type),
+            });
             return (
-              <Field
-                key={index}
-                name={`traveler-${index}`}
-                label={t("form.traveler", {
-                  number: formatNumber(index + 1, locale),
-                  type: typeLabel(slot.type),
-                })}
-                autoComplete="off"
-                maxLength={120}
-                required
-                defaultValue={slot.savedName}
-                error={fieldError(`travelers.${index}.fullName`)}
-                dir="auto"
-              />
+              <div key={index} className="flex flex-col gap-4">
+                <Field
+                  name={`traveler-${index}`}
+                  label={label}
+                  autoComplete="off"
+                  maxLength={120}
+                  required
+                  defaultValue={slot.savedName}
+                  error={fieldError(`travelers.${index}.fullName`)}
+                  dir="auto"
+                />
+                {asksEach && (
+                  <SelectField
+                    name={`traveler-nationality-${index}`}
+                    label={t("form.travelerNationality", { traveler: label })}
+                    hint={t("addOns.nationalityHint")}
+                    defaultValue={slot.savedNationality ?? ""}
+                    error={fieldError(`travelers.${index}.nationality`)}
+                  >
+                    <option value="">{t("form.nationalityPlaceholder")}</option>
+                    {commonCountries.length > 0 && (
+                      <optgroup label={t("form.nationalityCommon")}>
+                        {commonCountries.map((country) => (
+                          <option key={country.code} value={country.code}>
+                            {country.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label={t("form.nationalityAll")}>
+                      {countries.map((country) => (
+                        <option key={country.code} value={country.code}>
+                          {country.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </SelectField>
+                )}
+              </div>
             );
           })}
         </fieldset>
@@ -533,6 +620,134 @@ function DetailsForm({
         </div>
       )}
 
+      {sells && (
+        <fieldset className="flex flex-col gap-4 border-t border-ink-muted/20 pt-6">
+          <legend className="text-body font-bold text-ink">{t("addOns.title")}</legend>
+          <p className="text-small text-ink-muted">{t("addOns.intro", { count: slots.length })}</p>
+          <ul className="flex flex-col gap-3">
+            {addOns.map((addOn) => {
+              const two = addOn.egpPiasters !== addOn.foreignPiasters;
+              return (
+                <li key={addOn.key}>
+                  <label className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink">
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(addOn.key)}
+                      onChange={() =>
+                        setChosen((now) => {
+                          const next = new Set(now);
+                          if (next.has(addOn.key)) next.delete(addOn.key);
+                          else next.add(addOn.key);
+                          return next;
+                        })
+                      }
+                      className="mt-1 size-5 shrink-0 accent-primary"
+                    />
+                    <span className="min-w-0">
+                      <span dir="auto">{locale === "ar" ? addOn.textAr : addOn.text}</span>
+                      {two ? (
+                        <>
+                          <strong className="block text-small font-semibold">
+                            {t("addOns.egyptians", {
+                              price: formatEgp(addOn.egpPiasters, locale),
+                            })}
+                          </strong>
+                          <strong className="block text-small font-semibold">
+                            {t("addOns.others", {
+                              price: formatEgp(addOn.foreignPiasters, locale),
+                            })}
+                          </strong>
+                        </>
+                      ) : (
+                        <strong className="block text-small font-semibold">
+                          {t("addOns.yourPrice", { price: formatEgp(addOn.egpPiasters, locale) })}
+                        </strong>
+                      )}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          {addOns.some((addOn) => addOn.egpPiasters !== addOn.foreignPiasters) && (
+            <p className="text-small text-ink-muted">{t("addOns.rateNote")}</p>
+          )}
+        </fieldset>
+      )}
+
+      {join === "both" && (
+        <fieldset className="flex flex-col gap-4 border-t border-ink-muted/20 pt-6">
+          <legend className="text-body font-bold text-ink">{t("join.title")}</legend>
+          <p className="text-small text-ink-muted">{t("join.intro")}</p>
+          {(["meeting", "hotel"] as const).map((option) => (
+            <label
+              key={option}
+              className="flex min-h-11 cursor-pointer items-center gap-3 text-body text-ink"
+            >
+              <input
+                type="radio"
+                name="joinsBy"
+                value={option}
+                checked={way === option}
+                onChange={() => setWay(option)}
+                className="size-5 shrink-0 accent-primary"
+              />
+              {t(`join.${option}`)}
+            </label>
+          ))}
+          {way === "hotel" && (
+            <Field
+              name="hotelName"
+              label={t("join.hotelName")}
+              hint={t("join.hotelHint")}
+              autoComplete="off"
+              maxLength={80}
+              required
+              defaultValue={hotelName}
+              error={fieldError("hotelName")}
+              dir="auto"
+            />
+          )}
+        </fieldset>
+      )}
+
+      {sells && (
+        <dl className="flex flex-col gap-2 border-t border-ink-muted/20 pt-6 text-small">
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-ink-muted">{t("addOns.seats")}</dt>
+            <dd className="text-ink" dir="ltr">
+              {formatEgp(seatsPiasters, locale)}
+            </dd>
+          </div>
+          {live && live.addOnsPiasters > 0 && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-ink-muted">{t("addOns.lineTotal", { count: slots.length })}</dt>
+              <dd className="text-ink" dir="ltr">
+                {formatEgp(live.addOnsPiasters, locale)}
+              </dd>
+            </div>
+          )}
+          {live && live.discountPiasters > 0 && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-ink-muted">{t("addOns.discount")}</dt>
+              <dd className="font-semibold text-success" dir="ltr">
+                −{formatEgp(live.discountPiasters, locale)}
+              </dd>
+            </div>
+          )}
+          {live ? (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-body font-semibold text-ink">{t("addOns.toPay")}</dt>
+              <dd className="text-body font-semibold text-ink" dir="ltr">
+                {formatEgp(live.totalPiasters, locale)}
+              </dd>
+            </div>
+          ) : (
+            <p className="text-small text-ink-muted">{t("addOns.askNationalities")}</p>
+          )}
+        </dl>
+      )}
+
       {formError && <Notice tone="error">{formError}</Notice>}
 
       <div className="flex flex-col gap-2">
@@ -543,7 +758,9 @@ function DetailsForm({
           pending={pending || redirecting}
           pendingLabel={t("payment.paying")}
         >
-          <span dir="auto">{t("payment.pay", { amount: total })}</span>
+          <span dir="auto">
+            {payLabel ? t("payment.pay", { amount: payLabel }) : t("payment.payPlain")}
+          </span>
         </Button>
         <p className="text-small text-ink-muted">{t("payment.methods")}</p>
       </div>

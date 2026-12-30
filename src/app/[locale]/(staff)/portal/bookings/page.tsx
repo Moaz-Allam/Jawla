@@ -313,6 +313,9 @@ async function BookingsTable({ rows, locale }: { rows: PortalBooking[]; locale: 
             <th scope="col" className={tbl.th}>
               {t("columns.leadPhone")}
             </th>
+            <th scope="col" className={tbl.th}>
+              {t("columns.extras")}
+            </th>
           </tr>
         </thead>
         <tbody className={tbl.body}>
@@ -374,10 +377,38 @@ async function BookingsTable({ rows, locale }: { rows: PortalBooking[]; locale: 
                   notShown
                 )}
               </td>
+              <td data-label={t("columns.extras")} className={tbl.cell}>
+                <BookingExtras booking={booking} locale={locale} />
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Spec 0034: what the agency runs for a booking: its add-ons and how it joins (a pickup's hotel too). */
+async function BookingExtras({ booking, locale }: { booking: PortalBooking; locale: AppLocale }) {
+  const t = await getTranslations({ locale, namespace: "portal.bookings.extras" });
+  const lines = booking.addOns.map((addOn) => (locale === "ar" ? addOn.labelAr : addOn.label));
+  return (
+    <span className="flex flex-col gap-0.5">
+      {lines.length > 0 ? (
+        lines.map((line, index) => (
+          <span key={index} dir="auto">
+            {line}
+          </span>
+        ))
+      ) : (
+        <span className="text-ink-muted">{t("none")}</span>
+      )}
+      {booking.joinsBy === "hotel" && (
+        <span dir="auto" data-ph-mask className="ph-no-capture">
+          {booking.hotelName ? t("pickupFrom", { hotel: booking.hotelName }) : t("pickup")}
+        </span>
+      )}
+      {booking.joinsBy === "meeting" && <span>{t("meeting")}</span>}
+    </span>
   );
 }

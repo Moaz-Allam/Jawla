@@ -28,7 +28,10 @@ describe("legal documents", () => {
     expect(terms).toContain("16.5 How to request cancellation.");
     // Spec 0032: promo codes, at the end of section 10, before section 11.
     const promo = terms.indexOf("10.1 Promo codes");
-    expect(terms[promo + 3]).toBe("11. PRICING ERRORS");
+    expect(terms[promo + 3]).toBe("10.2 Optional add-ons and prices by nationality");
+    // Spec 0034: add-ons priced by each traveler's nationality, checked on the day, before section 11.
+    expect(terms[promo + 5]).toContain("charge that traveler the difference on the day");
+    expect(terms[promo + 6]).toBe("11. PRICING ERRORS");
     expect(terms[promo + 2]).toContain("Leal pays the discount");
     expect(legalDocument("terms", "ar").blocks.map((b) => text(b.runs))).toContain(
       "10.1 أكواد الخصم",

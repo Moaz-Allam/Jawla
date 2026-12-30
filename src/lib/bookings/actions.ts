@@ -260,14 +260,27 @@ function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
       },
     ];
   }
+  // Spec 0034: the add-ons, for every traveler, as one line beside the seats, so the lines add up to the
+  // database's total (the seats plus the add-ons).
+  const people = booking.adults + booking.children;
+  const addOnsLine: CheckoutLineItem[] =
+    booking.addOnsPiasters > 0
+      ? [
+          {
+            name: t("lineAddOns", { trip: booking.trip.title, date, count: people }),
+            unitAmountPiasters: booking.addOnsPiasters,
+            quantity: 1,
+          },
+        ]
+      : [];
   if (booking.groupPricePiasters !== null) {
-    const people = booking.adults + booking.children;
     return [
       {
         name: t("lineGroup", { trip: booking.trip.title, date, count: people }),
         unitAmountPiasters: booking.groupPricePiasters,
         quantity: 1,
       },
+      ...addOnsLine,
     ];
   }
   // The database keeps a price per person on every booking without a group price.
@@ -288,7 +301,7 @@ function lineItems(booking: CheckoutBooking): CheckoutLineItem[] {
       quantity: booking.children,
     });
   }
-  return items;
+  return [...items, ...addOnsLine];
 }
 
 /**
@@ -346,9 +359,11 @@ export async function payBooking(
     p_email: details.email,
     p_phone: details.phone,
     p_nationality: details.nationality,
-    p_travelers: details.travelers.map((traveler) => ({
+    // Spec 0034: each traveler's own nationality prices their add-ons; the lead's is the booking's.
+    p_travelers: details.travelers.map((traveler, index) => ({
       full_name: traveler.fullName,
       type: traveler.type,
+      ...(index > 0 && traveler.nationality ? { nationality: traveler.nationality } : {}),
     })),
   });
   if (saved.error) {
@@ -356,6 +371,41 @@ export async function payBooking(
       return toCheckoutPage(booking);
     }
     return refusal(saved.error, "payBooking (details)");
+  }
+  // Spec 0034: the add-ons and the way of joining, priced by the database for each traveler's
+  // nationality just saved. It keeps the promo discount in step with the new subtotal. A trip that
+  // sells none and has one way to join pays exactly as before.
+  const asks =
+    booking.trip.addOns.length > 0 ||
+    booking.trip.join === "both" ||
+    booking.addOns.length > 0 ||
+    booking.joinsBy !== null;
+  const chosen = !asks
+    ? { error: null }
+    : await supabase.schema("api").rpc("checkout_set_add_ons", {
+        p_booking_id: booking.id,
+        p_keys: parsed.data.addOns ?? [],
+        ...(parsed.data.joinsBy ? { p_joins_by: parsed.data.joinsBy } : {}),
+        ...(parsed.data.joinsBy === "hotel" && parsed.data.hotelName
+          ? { p_hotel_name: parsed.data.hotelName }
+          : {}),
+      });
+  if (chosen.error) {
+    if (await paymentOpenedMeanwhile(chosen.error, reference.data, token)) {
+      return toCheckoutPage(booking);
+    }
+    const code = dbError(chosen.error)?.code;
+    if (code === "invalid_hotel_name") {
+      return { ok: false, code, fields: { hotelName: code } };
+    }
+    if (code === "nationality_required") {
+      const missing = details.travelers.findIndex(
+        (traveler, index) => index > 0 && !traveler.nationality,
+      );
+      if (missing > 0)
+        return { ok: false, code, fields: { [`travelers.${missing}.nationality`]: code } };
+    }
+    return refusal(chosen.error, "payBooking (add-ons)");
   }
   if (account) await rememberDetails(details);
 

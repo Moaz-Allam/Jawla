@@ -12,6 +12,7 @@ import { deriveFields } from "./derive";
 import { type LoadedOptions, loadTripForm, loadTripOptions, type TripForm } from "./load";
 import { photoState } from "./photos";
 import { isComplete, offered, withoutUnasked } from "./questions";
+import { loadTypedReviews, typedApproved, typedTexts } from "./typed";
 import { tripWords } from "./words";
 
 // Turns finished answers into a live page (spec 0031): the server writes the sentences in both
@@ -34,6 +35,8 @@ export async function publishForm(
   const answers = withoutUnasked(form.answers, options);
   if (!isComplete(answers, options)) return { ok: false, code: "trip_form_incomplete" };
   if (!photoState(answers, form.media).approved) return { ok: false, code: "trip_photos_needed" };
+  // Spec 0034: Leal approved every activity the agency typed (the database checks it again).
+  if (!(await typedReady(answers, form.id))) return { ok: false, code: "typed_activity_unchecked" };
 
   const [en, ar] = await Promise.all([tripWords("en"), tripWords("ar")]);
   const page = {
@@ -62,6 +65,17 @@ export async function publishForm(
     throw new Error(`apply_trip_form failed (${error.code ?? "unknown"}).`);
   }
 
+  // Spec 0034: the dates planned in the Pricing step go on sale now. One that can no longer be sold
+  // (passed, or there already) is left out; the agency sees the dates box from here on.
+  try {
+    await planDates(supabase, form.id, form.answers);
+  } catch (cause) {
+    logger.error("trip_form.planned_dates_failed", {
+      trip_id: form.id,
+      error: cause instanceof Error ? cause.message : "unknown",
+    });
+  }
+
   // The page is live already: an old photo that stays behind is not on it, so it never fails this.
   try {
     await dropOldPhotos(supabase, form.id);
@@ -73,6 +87,64 @@ export async function publishForm(
   }
   await pingTripPagesById(supabase, { tripId: form.id });
   return ok({ slug: (data as { slug: string }).slug });
+}
+
+/** Spec 0034: Leal approved every typed activity; read with the secret key, only when there is one. */
+async function typedReady(answers: TripForm["answers"], tripId: string): Promise<boolean> {
+  if (typedTexts(answers).length === 0) return true;
+  return typedApproved(answers, await loadTypedReviews(createAdminClient(), tripId));
+}
+
+/**
+ * Spec 0034: turns the dates planned in the Pricing step into departures, with the caller's session
+ * (RLS, the departures guard and the audit apply), at the form's time and group size, each with its
+ * own price or the trip's. Then the draft forgets them, so publishing again never brings one back.
+ */
+async function planDates(supabase: Client, tripId: string, answers: TripForm["answers"]) {
+  const dates = answers.dates ?? [];
+  if (dates.length === 0 || !answers.start || !answers.groupMax) return;
+  const groups = new Map<string, { adult: number | null; child: number | null; days: string[] }>();
+  for (const date of dates) {
+    const adult = date.price === undefined ? null : date.price * 100;
+    const child = date.childPrice === undefined ? null : date.childPrice * 100;
+    const key = `${adult}:${child}`;
+    const group = groups.get(key) ?? { adult, child, days: [] };
+    group.days.push(date.day);
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) {
+    // One call per date, so one that cannot be sold any more leaves the others on sale.
+    for (const day of group.days) {
+      const { error } = await supabase.rpc("create_departures", {
+        p_trip_id: tripId,
+        p_dates: [day],
+        p_local_time: answers.start,
+        p_seats: answers.groupMax,
+        ...(group.adult === null ? {} : { p_adult_price: group.adult }),
+        ...(group.child === null ? {} : { p_child_price: group.child }),
+      });
+      if (error) {
+        // A date that cannot be sold any more (it passed while the photos waited, say) is left out; the
+        // agency adds dates from the dates panel once the trip is live.
+        logger.warn("trip_form.planned_date_skipped", { trip_id: tripId, code: error.message });
+      }
+    }
+  }
+  const { data: draft, error } = await supabase
+    .from("trip_drafts")
+    .select("answers, updated_at")
+    .eq("trip_id", tripId)
+    .maybeSingle();
+  if (error) throw new Error(`Reading the draft failed (${error.code ?? "unknown"}).`);
+  if (!draft || typeof draft.answers !== "object" || draft.answers === null) return;
+  const { dates: planned, ...rest } = draft.answers as Record<string, unknown>;
+  if (planned === undefined) return;
+  const { error: failed } = await supabase
+    .from("trip_drafts")
+    .update({ answers: rest as { [key: string]: Json } })
+    .eq("trip_id", tripId)
+    .eq("updated_at", draft.updated_at);
+  if (failed) throw new Error(`Clearing planned dates failed (${failed.code ?? "unknown"}).`);
 }
 
 /**
@@ -122,7 +194,10 @@ export async function publishIfReady(
   const form = await loadTripForm(supabase, tripId);
   if (!form?.submittedAt || !form.submittedBy) return null;
   const loaded = await loadTripOptions(supabase);
-  if (!photoState(withoutUnasked(form.answers, loaded.options), form.media).approved) return null;
+  const asked = withoutUnasked(form.answers, loaded.options);
+  if (!photoState(asked, form.media).approved) return null;
+  // Spec 0034: it also waits for Leal's word on every typed activity.
+  if (!(await typedReady(asked, tripId))) return null;
   let result: PublishResult;
   try {
     result = await publishForm(supabase, form, loaded, form.submittedBy);

@@ -85,6 +85,36 @@ async function SummaryBody({
             )}
           </dd>
         </div>
+        {/* Spec 0034: the add-ons this booking bought, and how it joins. */}
+        {booking.addOns.length > 0 && (
+          <div className="flex items-start justify-between gap-4">
+            <dt className="text-ink-muted">{t("addOns")}</dt>
+            <dd className="flex flex-col items-end gap-0.5 text-end text-ink">
+              {booking.addOns.map((addOn) => (
+                <span key={addOn.key} dir="auto">
+                  {t("addOnLine", {
+                    label: locale === "ar" ? addOn.labelAr : addOn.label,
+                    price: formatEgp(
+                      booking.addOnsEgyptians * addOn.egpPiasters +
+                        booking.addOnsOthers * addOn.foreignPiasters,
+                      locale,
+                    ),
+                  })}
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
+        {booking.joinsBy && (
+          <div className="flex items-start justify-between gap-4">
+            <dt className="text-ink-muted">{t("joins")}</dt>
+            <dd className="text-end text-ink" dir="auto">
+              {booking.joinsBy === "hotel" && booking.hotelName
+                ? t("pickup", { hotel: booking.hotelName })
+                : t("meeting")}
+            </dd>
+          </div>
+        )}
       </dl>
 
       {booking.promo && (
@@ -135,6 +165,9 @@ async function SummaryBody({
           </span>
         </p>
         <p className="text-small text-ink-muted">{t("totalNote")}</p>
+        {booking.status === "CHECKOUT_HOLD" && booking.trip.addOns.length > 0 && (
+          <p className="text-small text-ink-muted">{t("addOnsNote")}</p>
+        )}
       </div>
 
       {booking.mandatoryFees.length > 0 && (

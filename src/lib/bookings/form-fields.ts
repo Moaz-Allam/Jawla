@@ -6,5 +6,8 @@
 export function errorKeyForField(name: string): string | null {
   if (name === "email" || name === "phone" || name === "nationality") return name;
   const traveler = /^traveler-(\d+)$/.exec(name);
-  return traveler ? `travelers.${traveler[1]}.fullName` : null;
+  if (traveler) return `travelers.${traveler[1]}.fullName`;
+  // Spec 0034: another traveler's own nationality, asked when the add-ons have two prices.
+  const nationality = /^traveler-nationality-(\d+)$/.exec(name);
+  return nationality ? `travelers.${nationality[1]}.nationality` : null;
 }

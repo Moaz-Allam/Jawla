@@ -544,7 +544,8 @@
       "leadName": "Lead traveler",
       "leadPhone": "Phone",
       "bookings": "Bookings",
-      "seats": "Total seats"
+      "seats": "Total seats",
+      "extras": "Add-ons and pickup"
     },
     "travelers": "{adults, plural, one {{adultsText} adult} other {{adultsText} adults}}{children, plural, =0 {} one {, {childrenText} child} other {, {childrenText} children}}",
     "trips": {
@@ -630,6 +631,12 @@
         "cancelledByAgency": "Cancelled by agency",
         "cancelledByLeal": "Cancelled by {brand}",
         "other": "Other"
+      },
+      "extras": {
+        "none": "No add-ons",
+        "pickup": "Hotel pickup",
+        "pickupFrom": "Hotel pickup: {hotel}",
+        "meeting": "Meeting point"
       }
     },
     "profile": {
@@ -1370,7 +1377,11 @@
       "offer_date_gone": "The traveler can't come on this day any more. Pick another day, then send the offer.",
       "offer_in_checkout": "A traveler is paying for this offer right now, so it can't change. Try again in a few minutes.",
       "custom_trip_just_paid": "The traveler just paid for this trip, so it's booked now. Open its booking to cancel it.",
-      "payment_open": "The traveler is paying right now, and the payment provider can't be reached. Try again in a few minutes."
+      "payment_open": "The traveler is paying right now, and the payment provider can't be reached. Try again in a few minutes.",
+      "too_many_typed_requests": "{brand} is still checking 50 of your typed activities. Try again later.",
+      "typed_activity_unchecked": "{brand} has not checked every activity you typed yet. The trip goes live once it has.",
+      "typed_activity_declined": "{brand} did not accept the words of an activity you typed. Change it or remove it, then send the trip again.",
+      "typed_activity_decided": "This activity was already decided. Refresh to see the latest."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -2518,7 +2529,16 @@
       "videoHint": "Press the picture to play it. No text, prices, or logos.",
       "shouldShow": "On this trip's plan: {items}",
       "watchFirst": "Play the video first, then approve it.",
-      "notPublished": "Approved, but the trip could not go live: {reason}"
+      "notPublished": "Approved, but the trip could not go live: {reason}",
+      "typed": {
+        "title": "Activities agencies typed",
+        "intro": "Each one shows on its trip page exactly as written once you approve it. Decline anything with contact details, prices, or words that are not an activity.",
+        "approve": "Approve",
+        "decline": "Decline",
+        "approved": "Approved. The trip goes live once nothing else is missing.",
+        "declined": "Declined. The agency sees it in the form.",
+        "published": "Approved, and the trip is live."
+      }
     },
     "tripLists": {
       "metaTitle": "Trip lists · Admin",
@@ -2930,7 +2950,9 @@
       "effort": "Fitness",
       "expect": "What it is like",
       "prepare": "Before you come",
-      "photoMore": "{alt}, photo {number}"
+      "photoMore": "{alt}, photo {number}",
+      "addOnNote": "Activities marked \"add it when you book\" are added at checkout and paid online with your booking. Anything else with a price is paid on the day.",
+      "extrasNoteOnline": "Extras are your choice. Add them when you book: they are paid online with your booking."
     }
   },
   "checkout": {
@@ -2963,7 +2985,13 @@
       "feesIntro": "Paid to the agency on the day, never online.",
       "subtotal": "Price",
       "promo": "Promo {code} ({percent}% off)",
-      "promoEnds": "Last day: {date}, Egypt time"
+      "promoEnds": "Last day: {date}, Egypt time",
+      "addOns": "Add-ons",
+      "addOnLine": "{label}: {price}",
+      "addOnsNote": "Add-ons you choose below are added to this total.",
+      "pickup": "Pickup from {hotel}",
+      "meeting": "At the meeting point",
+      "joins": "How you join"
     },
     "cancellation": {
       "title": "Cancellation policy",
@@ -2988,7 +3016,8 @@
       "adult": "adult",
       "child": "child",
       "save": "Save details",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "travelerNationality": "Nationality of {traveler}"
     },
     "cancel": {
       "button": "Cancel reservation",
@@ -3045,7 +3074,13 @@
       "promo_not_for_trip": "This code doesn't work on this trip. You can still book at the normal price.",
       "promo_too_small": "This booking is too small for this code. You can still book at the normal price.",
       "promo_not_eligible": "This code can't be used with this email. Remove it to pay the normal price.",
-      "promo_changed": "This code changed since you applied it. Apply it again to see the new price."
+      "promo_changed": "This code changed since you applied it. Apply it again to see the new price.",
+      "add_on_unknown": "One of the add-ons is no longer offered. Refresh the page and choose again.",
+      "too_many_add_ons": "Choose fewer add-ons.",
+      "add_ons_changed": "The agency changed the price of an add-on. Refresh the page to see the new price.",
+      "pickup_choice_required": "Choose the meeting point or a pickup from your hotel.",
+      "invalid_hotel_name": "Write your hotel's name, 2 to 80 characters.",
+      "nationality_required": "Choose every traveler's nationality: it sets their price for the add-ons."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {
@@ -3061,7 +3096,9 @@
       "openBody": "Finish paying on the payment page, or cancel the reservation.",
       "continue": "Continue to payment",
       "holdEnded": "Your seats are no longer held. If you finish paying while seats are still free, your booking is confirmed. If they are gone, you get a full refund automatically.",
-      "linePromo": "{trip}, {date} ({count, plural, one {# traveler} other {# travelers}}, promo {code})"
+      "linePromo": "{trip}, {date} ({count, plural, one {# traveler} other {# travelers}}, promo {code})",
+      "payPlain": "Pay",
+      "lineAddOns": "{trip}, {date} (add-ons for {count, plural, one {# traveler} other {# travelers}})"
     },
     "return": {
       "metaTitle": "Confirming your payment",
@@ -3083,6 +3120,29 @@
       "remove": "Remove",
       "applied": "Code {code} applied",
       "terms": "One code per booking and one use per person. Codes have no cash value. A refund returns what you paid."
+    },
+    "addOns": {
+      "title": "Add to your trip",
+      "intro": "Optional. Each price is per traveler, for all {count, plural, one {# traveler} other {# travelers}}, and is paid now with your booking.",
+      "egyptians": "Egyptians: {price}",
+      "others": "Non-Egyptians: {price}",
+      "yourPrice": "Your price: {price} per traveler",
+      "chooseNationality": "Choose the lead traveler's nationality to see the price.",
+      "rateNote": "Each traveler pays the price for their own nationality. The agency may check ID on the day and charge the difference.",
+      "lineTotal": "Add-ons for {count, plural, one {# traveler} other {# travelers}}",
+      "seats": "Seats",
+      "discount": "Promo code",
+      "toPay": "Total to pay",
+      "askNationalities": "Choose every traveler's nationality to see the total.",
+      "nationalityHint": "Sets this traveler's price for the add-ons."
+    },
+    "join": {
+      "title": "How you join",
+      "intro": "This trip meets at one place or picks you up from your hotel. Choose one.",
+      "meeting": "I come to the meeting point",
+      "hotel": "Pick me up from my hotel",
+      "hotelName": "Your hotel's name",
+      "hotelHint": "The agency picks you up there and may contact you to agree the time."
     }
   },
   "email": {
@@ -3123,7 +3183,9 @@
       "signInNote": "One press signs you in to {brand} with this email and saves your name, phone, and nationality for your next booking. It works once, within {hours, plural, one {# hour} other {# hours}} of this email; after that, sign in with your email any time. Only you should use it.",
       "bringTitle": "What to bring",
       "promo": "Promo code",
-      "promoValue": "{code}, {amount} off"
+      "promoValue": "{code}, {amount} off",
+      "addOns": "Add-ons",
+      "hotelPickup": "Hotel pickup"
     },
     "refund": {
       "subject": "We couldn't confirm your booking {reference}: full refund on its way",
@@ -3283,7 +3345,10 @@
         "unavailable": "We couldn't save your review just now. Please try again."
       }
     },
-    "promo": "Promo code {code}"
+    "promo": "Promo code {code}",
+    "addOns": "Add-ons",
+    "hotelPickup": "Hotel pickup",
+    "joins": "How you join"
   },
   "compare": {
     "metaTitle": "Compare trips",

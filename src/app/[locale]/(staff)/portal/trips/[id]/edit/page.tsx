@@ -47,11 +47,27 @@ export default async function PortalTripEditor({ params }: Props) {
   ]);
   if (!trip || !editor || trip.agency.id !== staff.agency?.id) notFound();
 
+  const live = editor.form.live;
   const now = new Date();
   const closeBefore = salesCloseBefore(now, platform.bookingCutoffHours).toISOString();
+  const datesPanel = (
+    <DeparturesPanel
+      tripId={trip.id}
+      departures={departures}
+      today={cairoToday(now)}
+      salesCloseBefore={closeBefore}
+      cutoffHours={platform.bookingCutoffHours}
+      unlimited={trip.unlimited_seats}
+      tripPrices={{
+        adultPiasters: trip.price_per_person_piasters,
+        childPiasters: trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
+      }}
+      departureBase={null}
+      standard={standardDates(live)}
+    />
+  );
   const t = await getTranslations({ locale, namespace: "portal" });
   const tTrips = await getTranslations({ locale, namespace: "admin.trips" });
-  const live = editor.form.live;
   const basePath = `/portal/trips/${trip.id}`;
 
   return (
@@ -95,25 +111,14 @@ export default async function PortalTripEditor({ params }: Props) {
         {trip.agency_disabled_at && <Notice tone="error">{tTrips("editor.agencyDisabled")}</Notice>}
       </header>
 
-      <TripForm {...editor.props} dateTimes={comingTimes(departures)} />
+      <TripForm
+        {...editor.props}
+        dateTimes={comingTimes(departures)}
+        datesPanel={trip.standard && live ? datesPanel : undefined}
+      />
 
-      {(!trip.standard || live) && (
-        <DeparturesPanel
-          tripId={trip.id}
-          departures={departures}
-          today={cairoToday(now)}
-          salesCloseBefore={closeBefore}
-          cutoffHours={platform.bookingCutoffHours}
-          unlimited={trip.unlimited_seats}
-          tripPrices={{
-            adultPiasters: trip.price_per_person_piasters,
-            childPiasters:
-              trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
-          }}
-          departureBase={null}
-          standard={standardDates(live)}
-        />
-      )}
+      {/* Spec 0034: a standard trip's dates box sits in the form's Pricing step. */}
+      {!trip.standard && datesPanel}
       {trip.status === "published" && (
         <StatusPanel
           tripId={trip.id}

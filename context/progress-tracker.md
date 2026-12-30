@@ -1256,6 +1256,11 @@ in `project-overview.md` §6).*
   said too little about sent emails and booked requests; a locator of the end to end test matched twice. pgTAP 2727,
   unit 2108; the end to end test has not run yet (GitHub Actions only). The switch stays off.
   Next: push, CI with the end to end run, merge; then the owner tries it with one agency in **test** and turns it **on**.
+- **2026-12-30:** Spec 0034 (trip form changes and add-ons, owner voice call): travel time off the public form (kept for
+  offers), typed activities an admin approves, two prices per activity (Egyptians and everyone else), add-ons paid online
+  at checkout with each traveler priced by their own nationality, both ways to join with a hotel pickup, date prices in
+  the Pricing step on drafts, Terms v1.5 section 10.2. Built on `claude/trip-form-activity-prices`, migration
+  `20261231140000_trip_form_add_ons` (PR #95), merged after slice D with its `guard_bookings` change ported.
 
 ## Blockers
 
