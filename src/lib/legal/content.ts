@@ -5,7 +5,7 @@ import privacy from "@/content/legal/privacy.json";
 import terms from "@/content/legal/terms.json";
 
 // The owner's legal documents (Privacy Policy v1.0, Customer Terms and Conditions v1.2, effective
-// 6 November 2026; Terms v1.3 changed section 7 on 22 December 2026), converted from the owner's Word files word for word: an English and an Arabic
+// 6 November 2026; Terms v1.3 changed section 7 on 22 December 2026, v1.4 added section 10.1 on promo codes on 30 December 2026), converted from the owner's Word files word for word: an English and an Arabic
 // version each. Draft and review notes removed at the owner's request (2026-12-21). Rendered as escaped text only (rule 11); links and emails stay plain text.
 
 const run = z.object({ text: z.string().min(1), bold: z.literal(true).optional() });
@@ -77,8 +77,8 @@ const DOCUMENTS: Record<LegalKind, z.infer<typeof document>> = {
 /** The day both documents took effect; the sitemap's last modified date. */
 export const LEGAL_EFFECTIVE_DATE = "2026-11-06";
 
-/** Terms v1.3 (owner 2026-12-22: section 7, the Verified Provider label); the terms page's last modified date. */
-export const TERMS_UPDATED_DATE = "2026-12-22";
+/** Terms v1.4 (owner 2026-12-30: section 10.1, promo codes; v1.3 2026-12-22: section 7); the terms page's last modified date. */
+export const TERMS_UPDATED_DATE = "2026-12-30";
 
 /** Paths of the legal pages, unprefixed (English) form. */
 export const LEGAL_PATHS: Record<LegalKind, string> = {
