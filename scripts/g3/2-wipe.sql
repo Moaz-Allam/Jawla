@@ -57,6 +57,10 @@ union all select 'trip_option_requests', (select count(*) from public.trip_optio
 union all select 'departures', (select count(*) from public.departures)
 union all select 'bookings', (select count(*) from public.bookings)
 union all select 'cancellation_requests', (select count(*) from public.cancellation_requests)
+union all select 'custom_requests', (select count(*) from public.custom_requests)
+union all select 'custom_request_destinations', (select count(*) from public.custom_request_destinations)
+union all select 'custom_request_agencies', (select count(*) from public.custom_request_agencies)
+union all select 'agency_destinations', (select count(*) from public.agency_destinations)
 union all select 'reviews', (select count(*) from public.reviews)
 union all select 'review_replies', (select count(*) from public.review_replies)
 union all select 'review_requests', (select count(*) from public.review_requests)
@@ -93,6 +97,10 @@ truncate table
   public.booking_link_uses,
   public.booking_notes,
   public.booking_travelers,
+  public.custom_request_agencies,
+  public.custom_request_destinations,
+  public.custom_requests,
+  public.agency_destinations,
   public.payments,
   public.bookings,
   public.departures,

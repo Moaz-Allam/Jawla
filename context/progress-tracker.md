@@ -1218,6 +1218,11 @@ in `project-overview.md` §6).*
 - **2026-12-30:** Spec 0032 (custom trips: a signed in customer asks, agencies send offers, one is booked) written
   and accepted by the owner, `docs/specs/0032-custom-trips/`, on `feat/custom-trips`. Cross checked by a second
   model (21 gaps, all fixed in the spec). No code yet. Next: slice A (ask and receive) with `/develop`.
+- **2026-12-30:** Spec 0032 slice A (ask and receive) built on `feat/custom-trips`, not merged: migration
+  `custom_trip_requests`, `/custom-trips` and `/custom-trips/new`, portal Custom trips and "Places we work in", the
+  switch on `/admin/home` (starts off). Local: pgTAP 2252, unit 1909, typecheck, lint, format, and build pass;
+  checked in the browser at 390px in English and Arabic. The end to end test comes with slice D (task 14).
+  Next: fresh slice and security reviews, the PR, then slice B (offers).
 
 ## Blockers
 

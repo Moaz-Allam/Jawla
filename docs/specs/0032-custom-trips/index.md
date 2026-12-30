@@ -1,7 +1,7 @@
 # 0032. Custom trips: ask for a trip, agencies send offers
 
 **Date**: 2026-12-30
-**Status**: Proposed (owner request and answers 2026-12-30)
+**Status**: In Progress (slice A built 2026-12-30; owner request and answers 2026-12-30)
 **Branch**: `feat/custom-trips`
 **Amends**: spec 0031 (owner decision 2, only for private offers), spec 0012 AC-9b (sign in email cap),
 spec 0004 (what a booking snapshots), spec 0022 (reviews of custom trips), the `main` freeze (lifted for this spec)
@@ -405,11 +405,11 @@ Tests first for everything marked *.
 Four slices, each a working thread from database to screen, each its own PR behind the switch (tracer
 bullets: a thin path through every layer first). Order inside a slice: migration, database tests, data layer, actions, screens.
 
-**Slice A: ask and receive**
+**Slice A: ask and receive** (built 2026-12-30)
 
-1. Migration: the switch, `agency_destinations`, request tables, their functions and guards, AC-6 matching, audit. Satisfies **AC-2** to **AC-6**, **AC-25**
-2. Request form and `/custom-trips` with the open request, cancel, and extend. Satisfies **AC-1** to **AC-5**, **AC-26**
-3. Portal section with requests, and "Places we work in" in the agency profile. Satisfies **AC-6**, **AC-7**
+1. ✅ Migration: the switch, `agency_destinations`, request tables, their functions and guards, AC-6 matching, audit. Satisfies **AC-2** to **AC-6**, **AC-25**
+2. ✅ Request form and `/custom-trips` with the open request, cancel, and extend. Satisfies **AC-1** to **AC-5**, **AC-26**
+3. ✅ Portal section with requests, and "Places we work in" in the agency profile. Satisfies **AC-6**, **AC-7**
 
 **Slice B: offer and compare**
 

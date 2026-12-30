@@ -10,6 +10,7 @@ import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { requireStaffPage } from "@/lib/auth/session";
+import { customTripsShown } from "@/lib/portal/session";
 
 // Spec 0007 AC-1, AC-2: every portal page sits in this frame. Only an active agency login gets here
 // (signed out → login, admin → /admin, temporary password → password page, disabled → access
@@ -29,6 +30,7 @@ export default async function PortalLayout({
   const staff = await requireStaffPage("portal", locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   const tStaff = await getTranslations({ locale, namespace: "staff" });
+  const customTrips = await customTripsShown();
   const brandName = brand.name[locale];
   // Value sourcing: name_ar on Arabic pages when set, otherwise the name.
   const agencyName = (locale === "ar" ? staff.agency?.nameAr : null) ?? staff.agency?.name ?? "";
@@ -57,7 +59,7 @@ export default async function PortalLayout({
             <SignOutButton locale={locale} label={tStaff("signOut")} />
           </div>
         </div>
-        <PortalNav />
+        <PortalNav customTrips={customTrips} />
       </header>
 
       <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 px-4 py-8 md:py-10">{children}</main>

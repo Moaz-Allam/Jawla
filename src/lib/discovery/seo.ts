@@ -118,6 +118,7 @@ export const DISALLOWED_PATHS = [
   "/access-disabled",
   "/checkout",
   "/bookings",
+  "/custom-trips",
   "/api",
 ] as const;
 

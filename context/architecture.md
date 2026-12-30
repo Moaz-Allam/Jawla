@@ -643,6 +643,22 @@ commission rate at time of booking.
 - **Explore destinations** (`ExploreDestinations`, `ExploreDestinationsLink`): My bookings and
   Settings, when no row is labelled `confirmed` (confirmed and ahead).
 
+## Custom trips (spec 0032, slice A)
+
+- **Switch:** `site_settings.custom_trips` is `off` (start), `test`, or `on`, set on `/admin/home`. Off: every page
+  is a 404 and every function refuses. Test: only the chosen agency receives requests. The portal shows its menu
+  item, list, and "Places we work in" only when `api.agency_custom_trips_on()` says so.
+- **Tables:** `custom_requests`, its places and receiving agencies, and `agency_destinations`. No direct reads: everything goes
+  through `api.*` functions for signed in callers. An agency's function has no column that says who asked (rule 3).
+- **Who receives:** agencies with a live trip in one of the places, or that added the place themselves, fixed
+  when the request is sent. One open request per tourist, 3 new ones in 24 hours, open 7 days and at most
+  until 2 days before the trip, extended once. Closing clears the children's ages.
+- **App:** `src/lib/custom-trips/` (schemas, groups, queries, `actions.ts` for tourists, `agency-actions.ts`,
+  `admin-actions.ts`, `page.ts` for who may open a page). Limits are in `platform.customTrips`, and
+  `schemas.test.ts` fails when they differ from the migration.
+- **Later slices:** offers (B), booking and the hourly job (C), emails, entry points, and privacy text (D).
+  Until C nothing marks an expired request closed; reads leave it out by its closing time.
+
 ## Support links and analytics (position 12, spec 0010)
 
 - **Support (brief §22)**: one helper, `whatsAppSupportUrl` (`src/lib/bookings/support.ts`), our

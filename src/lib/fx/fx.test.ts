@@ -9,6 +9,7 @@ import {
   parseChosenCurrency,
   piasterBounds,
   ratesFresh,
+  unitsToEgp,
 } from "./convert";
 import { FEED_URL, fetchFeed, parseFeed } from "./feed";
 import { priceFilter } from "./filter";
@@ -30,6 +31,12 @@ describe("conversion (AC-21)", () => {
     expect(convertPiasters(150_000, RATE_0_019)).toBe(29);
     expect(convertPiasters(149_900, RATE_0_019)).toBe(28); // 28.481
     expect(convertPiasters(100, RATE_0_019)).toBe(0); // under 1 unit
+  });
+
+  it("turns a budget in units back into whole EGP, rounded half up (spec 0032)", () => {
+    expect(unitsToEgp(300, RATE_0_019)).toBe(15_789); // 15,789.47
+    expect(unitsToEgp(19, RATE_0_019)).toBe(1000);
+    expect(() => unitsToEgp(1.5, RATE_0_019)).toThrow(RangeError);
   });
 
   it("formats with the currency code and Western digits in both languages", () => {

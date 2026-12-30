@@ -1,0 +1,123 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { fieldErrors } from "@/lib/bookings/schemas";
+import { type DbError, dbError } from "@/lib/db/errors";
+import { logger } from "@/lib/observability/logger";
+import { localePath } from "@/lib/site";
+import { createClient } from "@/lib/supabase/server";
+import { getTouristSession } from "@/lib/tourists/queries";
+import { customRequestSchema } from "./schemas";
+
+// The customer's side of a custom trip request (spec 0032 AC-1 to AC-5). Always the tourist's OWN
+// session: the `api` functions find the request by the caller, so no id is ever taken from the form,
+// and audit in the same transaction (rule 7). What the customer wrote is never logged.
+
+export type CustomRequestState =
+  { ok: true } | { ok: false; code: string; fields?: Record<string, string> } | null;
+
+function text(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function texts(formData: FormData, name: string): string[] {
+  return formData.getAll(name).filter((value) => typeof value === "string");
+}
+
+/** The tourist's own database client, or null for anyone else. */
+async function touristClient() {
+  const session = await getTouristSession();
+  return session.status === "tourist" && session.email ? createClient() : null;
+}
+
+/** An expected refusal's code; anything else is logged and answered as `unavailable`. */
+function refusal(error: DbError, operation: string): { ok: false; code: string } {
+  const known = dbError(error);
+  if (known) return { ok: false, code: known.code };
+  logger.error("custom_request.failed", { operation, code: error.code ?? "unknown" });
+  return { ok: false, code: "unavailable" };
+}
+
+export async function sendCustomRequest(
+  _previous: CustomRequestState,
+  formData: FormData,
+): Promise<CustomRequestState> {
+  const supabase = await touristClient();
+  if (!supabase) return { ok: false, code: "not_allowed" };
+
+  const parsed = customRequestSchema.safeParse({
+    tripDate: text(formData, "tripDate"),
+    flexible: formData.get("flexible") === "on",
+    city: text(formData, "city"),
+    nights: text(formData, "nights"),
+    destinationIds: texts(formData, "place"),
+    groupType: text(formData, "groupType"),
+    adults: text(formData, "adults"),
+    childAges: texts(formData, "childAge"),
+    activities: texts(formData, "activity"),
+    ownActivities: texts(formData, "ownActivity"),
+    stay: text(formData, "stay"),
+    budget: text(formData, "budget"),
+    budgetCurrency: text(formData, "budgetCurrency"),
+    locale: text(formData, "locale"),
+  });
+  if (!parsed.success) {
+    const fields = fieldErrors(parsed.error);
+    return { ok: false, code: "check_fields", fields };
+  }
+  const request = parsed.data;
+
+  const { data, error } = await supabase.schema("api").rpc("create_custom_request", {
+    p_trip_date: request.tripDate,
+    p_flexible: request.flexible,
+    p_city: request.city,
+    p_nights: request.nights,
+    p_group_type: request.groupType,
+    p_adults: request.adults,
+    p_child_ages: request.childAges,
+    p_activities: request.activities,
+    p_own_activities: request.ownActivities,
+    // The generated types leave out that these may be null.
+    p_stay: request.stay as string,
+    p_budget_amount: request.budget as number,
+    p_budget_currency: (request.budget === null ? null : request.budgetCurrency) as string,
+    p_destination_ids: request.destinationIds,
+    p_locale: request.locale,
+  });
+  if (error) {
+    const refused = refusal(error, "send");
+    if (refused.code === "date_out_of_range") {
+      return { ok: false, code: "check_fields", fields: { tripDate: refused.code } };
+    }
+    return refused;
+  }
+  logger.info("custom_request.sent", {
+    requestId: data?.[0]?.request_id,
+    agencies: data?.[0]?.agency_count,
+  });
+  redirect(localePath(request.locale, "/custom-trips"));
+}
+
+/** AC-5: at any time; the page then offers a new request. */
+export async function cancelCustomRequest(): Promise<CustomRequestState> {
+  return onOwnRequest("cancel", "cancel_my_custom_request");
+}
+
+/** Owner 2026-12-30: once, by 7 days. */
+export async function extendCustomRequest(): Promise<CustomRequestState> {
+  return onOwnRequest("extend", "extend_my_custom_request");
+}
+
+async function onOwnRequest(
+  operation: string,
+  name: "cancel_my_custom_request" | "extend_my_custom_request",
+): Promise<CustomRequestState> {
+  const supabase = await touristClient();
+  if (!supabase) return { ok: false, code: "not_allowed" };
+  const { error } = await supabase.schema("api").rpc(name);
+  if (error) return refusal(error, operation);
+  revalidatePath("/[locale]/custom-trips", "page");
+  return { ok: true };
+}

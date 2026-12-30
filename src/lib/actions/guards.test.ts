@@ -63,6 +63,8 @@ const agencyActions = await import("@/lib/agencies/actions");
 const portalActions = await import("@/lib/portal/actions");
 const verificationActions = await import("@/lib/verification/actions");
 const operationsActions = await import("@/lib/admin/operations-actions");
+const customTripsAdmin = await import("@/lib/custom-trips/admin-actions");
+const customTripsAgency = await import("@/lib/custom-trips/agency-actions");
 const twoStepActions = await import("@/lib/auth/two-step-actions");
 const securityActions = await import("@/lib/auth/security-actions");
 
@@ -82,6 +84,7 @@ const admin = [
   ...exported(agencyActions),
   ...exported(verificationActions),
   ...exported(operationsActions),
+  ...exported(customTripsAdmin),
 ];
 // Spec 0014: the logo and media actions serve admins and agency logins (own agency only).
 const SELF_MEDIA_BY_AGENCY = [
@@ -126,6 +129,7 @@ const security = exported(securityActions).filter(([name]) => name !== "spendRec
 // 0023 AC-7: so is turning two step sign in off (admins keep it on).
 const agencyOnly = [
   ...exported(portalActions),
+  ...exported(customTripsAgency),
   ...security.filter(([name]) => name === "turnOffTwoStep"),
 ];
 // Spec 0023 AC-7: recording a two step setup serves every staff role.
@@ -191,12 +195,14 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "requestTripOption",
       "reviewTripMedia",
       "saveAgencyVerification",
+      "saveMyPlaces",
       "saveTripDraft",
       "saveTripOption",
       "saveVerificationItem",
       "setAgencyDisabled",
       "setAgencyLogo",
       "setAgencyTagline",
+      "setCustomTrips",
       "setDepartureSeats",
       "setDestinationImage",
       "setDestinationImageCredit",
