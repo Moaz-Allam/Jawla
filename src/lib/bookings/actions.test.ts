@@ -457,6 +457,35 @@ describe("payBooking (AC-21)", () => {
     expect(provider.createCheckout).not.toHaveBeenCalled();
   });
 
+  it("sends each other traveler's nationality and points at the one missing (spec 0034)", async () => {
+    withCookie();
+    bookingRow = {
+      ...booking(),
+      trip: {
+        ...(booking().trip as Record<string, unknown>),
+        standard: true,
+        add_ons_en: [{ key: "1:snorkel", text: "Snorkeling", egp: 350, foreignEgp: 700 }],
+        add_ons_ar: [{ key: "1:snorkel", text: "الغطس" }],
+      },
+    };
+    rpcAnswers.checkout_save_details = { data: null };
+    rpcAnswers.checkout_set_add_ons = {
+      error: { code: "P0001", message: "nationality_required" },
+    };
+    expect(
+      await payBooking({
+        ...details,
+        travelers: [details.travelers[0]!, { ...details.travelers[1]!, nationality: "" }],
+        addOns: ["1:snorkel"],
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: "nationality_required",
+      fields: { "travelers.1.nationality": "nationality_required" },
+    });
+    expect(provider.createCheckout).not.toHaveBeenCalled();
+  });
+
   it("returns field errors before anything else", async () => {
     withCookie();
     expect(await payBooking({ ...details, email: "nope" })).toMatchObject({

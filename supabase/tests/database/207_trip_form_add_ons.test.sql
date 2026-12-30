@@ -3,7 +3,7 @@
 -- that show only once an admin approved them. Rules 2 (the database prices), 5 and 7 (audit).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(52);
 
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
@@ -342,6 +342,11 @@ select throws_ok(
 select throws_ok(
   $$ select decided_by from public.trip_typed_activities $$,
   '42501', null, 'nobody reads who decided through the API'
+);
+insert into public.trip_typed_activities (trip_id, text) values ('c0000000-0000-4000-8000-000000002071', 'Stargazing');
+select is(
+  (select status from public.trip_typed_activities where text_key = 'stargazing'), 'approved',
+  'an admin''s own typed words are approved as they are asked about'
 );
 reset role;
 

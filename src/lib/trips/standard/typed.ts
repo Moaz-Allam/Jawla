@@ -52,6 +52,8 @@ export async function requestTypedReviews(
     // 23505: another window asked first; the request is there either way.
     if (!error || error.code === "23505") continue;
     if (error.code === "P0001" && error.message) return { ok: false, code: error.message };
+    // Not this login's trip (RLS): refused, never a crash.
+    if (error.code === "42501") return { ok: false, code: "forbidden" };
     throw new Error(`requestTypedReviews failed (${error.code ?? "unknown"}).`);
   }
   return { ok: true };

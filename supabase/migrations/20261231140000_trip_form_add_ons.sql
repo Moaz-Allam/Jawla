@@ -82,7 +82,7 @@ create policy trip_typed_activities_select on public.trip_typed_activities
   using ((select private.is_admin()) or agency_id = (select private.my_agency_id()));
 create policy trip_typed_activities_insert_own on public.trip_typed_activities
   for insert to authenticated
-  with check (private.owns_trip(trip_id));
+  with check (private.owns_trip(trip_id) or (select private.is_admin()));
 create policy trip_typed_activities_update_admin on public.trip_typed_activities
   for update to authenticated
   using ((select private.is_admin()))
@@ -111,14 +111,21 @@ begin
     if new.agency_id is null then
       raise exception using message = 'not_found', detail = 'No such trip.';
     end if;
+    new.created_at := now();
+    new.created_by := auth.uid();
+    -- An admin who types an activity on a trip is the one who approves it.
+    if (select private.is_admin()) then
+      new.status := 'approved';
+      new.decided_at := now();
+      new.decided_by := auth.uid();
+      return new;
+    end if;
     -- One count at a time per agency, so requests sent together cannot pass the limit.
     perform pg_advisory_xact_lock(hashtextextended('trip.typed_activities:' || new.agency_id::text, 0));
     if (select count(*) from public.trip_typed_activities x where x.agency_id = new.agency_id and x.status = 'pending') >= 50 then
       raise exception using message = 'too_many_typed_requests', detail = 'Leal is still checking 50 typed activities.';
     end if;
     new.status := 'pending';
-    new.created_at := now();
-    new.created_by := auth.uid();
     new.decided_at := null;
     new.decided_by := null;
     return new;
@@ -866,7 +873,8 @@ begin
     coalesce((select jsonb_agg(jsonb_build_object('label', i.item ->> 'label', 'label_ar', i.item ->> 'label_ar')
                 order by i.item ->> 'key')
               from jsonb_array_elements(b.add_ons) i (item)), '[]'::jsonb),
-    coalesce(b.joins_by, case when t.standard and t.answers ->> 'join' in ('meeting', 'hotel') then t.answers ->> 'join' end),
+    -- Only what the booking chose: a trip's way of joining may change after older bookings.
+    b.joins_by,
     case when p_view <> 'recent' and b.status in ('CONFIRMED', 'COMPLETED')
            and dp.departs_at > now() - interval '168 hours'
       then b.hotel_name

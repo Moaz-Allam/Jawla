@@ -144,6 +144,11 @@ export function picksUp(answers: Answers): boolean {
   return answers.join === "hotel" || answers.join === "both";
 }
 
+/** Spec 0034: whether a public trip's planned dates take a child price (the same rule as the clash). */
+export function datesTakeChildPrices(answers: Answers): boolean {
+  return answers.minAge !== undefined && answers.minAge < CHILD_AGE && answers.children === "less";
+}
+
 function takesChildren(answers: Answers, { offer }: TripOptions): boolean {
   // An offer asks only when a child comes and the price counts people.
   if (offer) return offer.childAges.length > 0 && answers.priceBasis === "person";
@@ -598,7 +603,7 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   if (!offer) {
     for (const date of a.dates ?? []) {
       const adult = date.price ?? a.price;
-      const childrenPay = takesChildren(a, options) && a.children === "less";
+      const childrenPay = options.offer ? false : datesTakeChildPrices(a);
       if (date.childPrice !== undefined && !childrenPay) {
         found.push({ id: "dateChildPriceUnasked", question: "dates", values: { date: date.day } });
       } else if (

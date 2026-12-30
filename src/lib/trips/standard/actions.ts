@@ -186,13 +186,17 @@ export async function submitTripForm(
   if (!photos.complete) return fail("trip_photos_needed");
 
   // Spec 0034: every activity the agency typed goes to Leal; the trip waits for those answers too.
-  const reviews =
+  let reviews =
     typedTexts(answers).length > 0 ? await loadTypedReviews(guard.supabase, form.id) : {};
   if (typedTexts(answers).some((text) => reviews[typedKey(text)] === "declined")) {
     return fail("typed_activity_declined");
   }
   const asked = await requestTypedReviews(guard.supabase, form.id, answers, reviews);
   if (!asked.ok) return fail(asked.code);
+  // An admin's own typed words are approved as they are asked about (the database decides that).
+  if (guard.staff.role === "admin" && !typedApproved(answers, reviews)) {
+    reviews = await loadTypedReviews(guard.supabase, form.id);
+  }
 
   if (photos.approved && typedApproved(answers, reviews)) {
     const result = await publishForm(guard.supabase, form, loaded, guard.staff.userId);

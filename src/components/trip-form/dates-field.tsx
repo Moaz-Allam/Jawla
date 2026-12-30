@@ -6,6 +6,7 @@ import { cairoToday, formatTripDate } from "@/lib/departures/time";
 import { formatNumber } from "@/lib/trips/format";
 import type { PlannedDate } from "@/lib/trips/standard/answers";
 import { LIMITS } from "@/lib/trips/standard/lists";
+import { datesTakeChildPrices } from "@/lib/trips/standard/questions";
 import { useTripForm } from "./context";
 import { NumberInput, questionClass } from "./controls";
 
@@ -19,7 +20,7 @@ export function DatesField() {
   const id = useId();
   const [day, setDay] = useState("");
   const dates = answers.dates ?? [];
-  const childPrices = answers.children === "less" && answers.minAge !== undefined;
+  const childPrices = datesTakeChildPrices(answers);
   const today = cairoToday();
   const full = dates.length >= LIMITS.plannedDates;
 
@@ -92,7 +93,8 @@ export function DatesField() {
                 range={LIMITS.egp}
                 onChange={(value) => price(item, "price", value)}
               />
-              {childPrices && (
+              {/* Kept in view while a child price is set, so a clash about it can always be fixed. */}
+              {(childPrices || item.childPrice !== undefined) && (
                 <NumberInput
                   small
                   label={w("form.datesChildPrice")}

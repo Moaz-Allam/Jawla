@@ -121,6 +121,40 @@ describe("the page", () => {
     expect(page.bring[0]).toBe("Your ID card or passport (the original)");
   });
 
+  it("keys every add-on as the database does, so checkout finds each one (spec 0034)", () => {
+    // The same rule as private.trip_add_ons: the stop's place in answers.stops from 1, then the
+    // activity's code or typed_<n>; only priced extras.
+    const dbKeys = (answers: Answers) =>
+      (answers.stops ?? []).flatMap((stop, index) => [
+        ...stop.doing
+          .filter((item) => item.cost === "extra" && item.egp !== undefined)
+          .map((item) => `${index + 1}:${item.id}`),
+        ...(stop.typed ?? []).flatMap((item, n) =>
+          item.cost === "extra" && item.egp !== undefined ? [`${index + 1}:typed_${n + 1}`] : [],
+        ),
+      ]);
+    const typed: Answers = structuredClone(example);
+    typed.stops![1]!.typed = [
+      { text: "Felucca ride", cost: "included" },
+      { text: "Fishing trip", cost: "extra", egp: 200, foreignEgp: 400 },
+    ];
+    const checked = [
+      ...written.map(({ form, pages }) => ({ form, pages })),
+      { form: typed, pages: write(typed) },
+    ];
+    let priced = 0;
+    for (const { form, pages } of checked) {
+      const keys = (pages.en.addOns ?? []).map((addOn) => addOn.key).sort();
+      expect(keys).toEqual(dbKeys(form).sort());
+      expect((pages.ar.addOns ?? []).map((addOn) => addOn.key).sort()).toEqual(keys);
+      priced += keys.length;
+    }
+    expect(priced).toBeGreaterThan(0);
+    expect(write(typed).en.addOns).toContainEqual(
+      expect.objectContaining({ key: "2:typed_2", egp: 200, foreignEgp: 400 }),
+    );
+  });
+
   it("reads as sentences in Arabic, with Western digits", () => {
     const page = write(example).ar;
     expect(page.title).toBe("من القاهرة: البحيرة المسحورة وقرية تونس والتزلج على الرمال");

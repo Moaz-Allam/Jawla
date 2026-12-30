@@ -129,10 +129,12 @@ export function deriveFields(
           )
         : []),
       // Spec 0034: a public trip's priced activities are bought online with the booking, so they are
-      // not costs paid on site; an offer's still are.
+      // not costs paid on site; an offer's, and an extra with no price, still are.
       ...stops.flatMap((stop) =>
         stop.doing
-          .filter((item) => item.cost === "extra" && Boolean(options.offer))
+          .filter(
+            (item) => item.cost === "extra" && (Boolean(options.offer) || item.egp === undefined),
+          )
           .map((item) =>
             cost(
               "text.doing",
