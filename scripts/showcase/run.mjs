@@ -383,6 +383,11 @@ const ERASE_TABLES = [
   ["trip_media", "trip_id in (select id from sc_trips)"],
   // Spec 0031: list items a sample agency asked for (its trips' drafts go with the trips).
   ["trip_option_requests", "agency_id in (select id from sc_agencies)"],
+  // Spec 0032: a promo code limited to a sample agency or trip loses that target (the code stays).
+  [
+    "promo_code_targets",
+    "agency_id in (select id from sc_agencies) or trip_id in (select id from sc_trips)",
+  ],
   ["trips", "id in (select id from sc_trips)"],
   ["agency_media", "agency_id in (select id from sc_agencies)"],
   ["agency_contacts", "agency_id in (select id from sc_agencies)"],

@@ -28,6 +28,9 @@ export type AnalyticsEvent =
   | "review_deleted"
   | "review_hidden"
   | "review_reply_posted"
+  // Spec 0032: a promo code applied (its percent) or refused (the reason); never the code or email.
+  | "promo_applied"
+  | "promo_refused"
   // Spec 0012 AC-15: tourist accounts, with no email, user id, or booking reference.
   | "tourist_code_requested"
   | "tourist_signed_in"

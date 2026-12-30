@@ -328,6 +328,14 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
               <dt className="text-ink-muted">{t("travelers")}</dt>
               <dd className="text-end text-ink">{travelers}</dd>
             </div>
+            {booking.promo && (
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-ink-muted">{t("promo", { code: booking.promo.code })}</dt>
+                <dd className="text-end font-semibold text-success" dir="ltr">
+                  −{formatEgp(booking.promo.discountPiasters, locale)}
+                </dd>
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-4 border-t border-ink-muted/20 pt-3">
               <dt className="text-body font-semibold text-ink">{t("totalPaid")}</dt>
               <dd

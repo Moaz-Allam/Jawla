@@ -39,7 +39,8 @@ export type EmailsDue = {
   cancellation?: boolean;
 };
 
-const COLUMNS = `id, reference, status, locale, adults, children, total_piasters, departs_at,
+const COLUMNS = `id, reference, status, locale, adults, children, total_piasters, promo_code,
+  discount_piasters, departs_at,
   mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
   cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
   refund_email_sent_at, cancellation_email_sent_at,
@@ -174,6 +175,9 @@ export async function sendBookingEmails(
         adults: row.adults,
         children: row.children,
         totalPiasters: row.total_piasters,
+        promo: row.promo_code
+          ? { code: row.promo_code, discountPiasters: row.discount_piasters }
+          : null,
         pickupArea: page?.meeting ?? row.trip.pickup_area,
         pickupInstructions: row.trip.pickup_instructions,
         itinerary: page
@@ -249,6 +253,9 @@ export async function sendBookingEmails(
               adults: row.adults,
               children: row.children,
               totalPiasters: row.total_piasters,
+              promo: row.promo_code
+                ? { code: row.promo_code, discountPiasters: row.discount_piasters }
+                : null,
               // AC-34: hidden now (unpublished, or its agency disabled) while a hold was paid.
               tripHidden: row.trip.status !== "published" || row.agency.disabled_at !== null,
               adminUrl,

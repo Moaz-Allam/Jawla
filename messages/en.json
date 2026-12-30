@@ -839,7 +839,8 @@
       },
       "analytics": "Analytics",
       "photos": "Photo check",
-      "tripLists": "Trip lists"
+      "tripLists": "Trip lists",
+      "promoCodes": "Promo codes"
     },
     "pagination": {
       "label": "Pages",
@@ -1315,7 +1316,18 @@
       "option_exists": "The list already has this item. Look for it under the same name.",
       "draft_changed": "This trip was changed in another window. Load the newer answers first.",
       "invalid_option_text": "Fill every field in both languages. Check the lengths and the map link.",
-      "custom_trips_agency_needed": "Choose the agency that tests custom trips."
+      "custom_trips_agency_needed": "Choose the agency that tests custom trips.",
+      "promo_code_taken": "That code is already used by another promo code, now or before. Choose another code.",
+      "promo_code_locked": "A booking already paid with this code, so its code and percent can no longer change. Make a new code instead.",
+      "promo_targets_required": "Pick at least one agency or trip, or let the code work on all trips.",
+      "invalid_promo_label": "Enter a label of up to 80 characters.",
+      "invalid_promo_code": "Enter a code of 4 to 20 letters or numbers. Hyphens can only go in the middle.",
+      "invalid_promo_percent": "Enter a whole percent from 1 to 90.",
+      "invalid_promo_date": "Pick a valid date.",
+      "invalid_promo_dates": "The last day must be on or after the first day.",
+      "invalid_promo_cap": "Enter the largest discount as whole pounds, from 1 to 1,000,000, or leave it empty.",
+      "invalid_promo_scope": "Choose where the code works.",
+      "invalid_promo_status": "Choose a status."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1720,7 +1732,9 @@
       "recheckBody": "The 10 minute payment recheck changed {count} records: {details}.",
       "payoutChangedOpen": "Open the agency in admin",
       "payoutChangedSubject": "{agency} changed its payout details",
-      "payoutChangedBody": "{agency} replaced the payout details {brand} pays its settlements to. Call the agency on a number you already know before the next payout. Admin shows the new details and the earlier ones."
+      "payoutChangedBody": "{agency} replaced the payout details {brand} pays its settlements to. Call the agency on a number you already know before the next payout. Admin shows the new details and the earlier ones.",
+      "promo": "Promo code",
+      "promoValue": "{code}: {amount} off, paid by Leal to the agency"
     },
     "verification": {
       "title": "Verification",
@@ -1870,7 +1884,9 @@
         "payments": "Payments",
         "refunds": "Refunds",
         "auditLink": "Audit history",
-        "review": "Review"
+        "review": "Review",
+        "promo": "Promo code ({percent}% off, paid by Leal):",
+        "totalPaid": "Tourist paid"
       },
       "settlement": {
         "title": "Settlement",
@@ -2513,6 +2529,82 @@
           "hint": "Open the place in Google Maps, press Share, and paste the link."
         }
       }
+    },
+    "promoCodes": {
+      "metaTitle": "Promo codes",
+      "title": "Promo codes",
+      "intro": "Codes tourists type at checkout for a percent off. Leal pays every discount: the agency is still owed the full price. One code per booking, one use per customer (their email). Dates are Egypt time.",
+      "listsLabel": "Code lists",
+      "currentList": "Current",
+      "archivedList": "Archived",
+      "empty": "No promo codes here yet.",
+      "columns": {
+        "code": "Code",
+        "percent": "Off",
+        "status": "Status",
+        "dates": "Works",
+        "used": "Used so far",
+        "discount": "Discount given",
+        "booking": "Booking",
+        "paidOn": "Paid",
+        "bookingStatus": "Status",
+        "paid": "Tourist paid"
+      },
+      "percentValue": "{percent}%",
+      "status": {
+        "active": "Active",
+        "paused": "Paused",
+        "archived": "Archived"
+      },
+      "live": {
+        "live": "Working now",
+        "scheduled": "Not started",
+        "ended": "Ended"
+      },
+      "datesRange": "{from} to {to}",
+      "datesFrom": "From {from}, no end",
+      "held": "{count, plural, one {# at checkout now} other {# at checkout now}}",
+      "newTitle": "New promo code",
+      "newIntro": "A code starts working on its first day at midnight Egypt time and stops at the end of its last day.",
+      "editTitle": "Settings",
+      "back": "All promo codes",
+      "summary": "{used, plural, =0 {No one has used it yet.} one {Used by # person so far, {discount} off in all.} other {Used by # people so far, {discount} off in all.}}",
+      "statusTitle": "Status: {status}",
+      "statusIntro": "A paused or archived code stops working at checkout at once. Bookings already paid keep their price.",
+      "pause": "Pause",
+      "activate": "Make active",
+      "archive": "Archive",
+      "bookingsTitle": "Bookings that used it",
+      "noBookings": "No paid booking has used this code yet.",
+      "generate": "Generate a random code",
+      "create": "Create code",
+      "save": "Save changes",
+      "created": "Code created.",
+      "saved": "Changes saved.",
+      "scope": {
+        "all": "All trips",
+        "agencies": "Only chosen agencies",
+        "trips": "Only chosen trips"
+      },
+      "fields": {
+        "label": "Label",
+        "labelHint": "For the team only, such as \"Instagram January\". Tourists never see it.",
+        "code": "Code",
+        "codeHint": "4 to 20 letters or numbers; hyphens in the middle are fine. Case does not matter.",
+        "lockedHint": "Locked: a booking already uses this code. Make a new code to change it.",
+        "percent": "Percent off",
+        "percentHint": "A whole number from 1 to 90.",
+        "cap": "Largest discount per booking (EGP, optional)",
+        "capHint": "Leave empty for no cap.",
+        "startsOn": "First day",
+        "datesHint": "Egypt time.",
+        "endsOn": "Last day (optional)",
+        "endsHint": "Leave empty to keep it working until you pause it.",
+        "firstBookingOnly": "Only for a customer's first booking with Leal",
+        "scope": "Works on",
+        "agencyIds": "Agencies",
+        "tripIds": "Trips"
+      }
     }
   },
   "trip": {
@@ -2766,7 +2858,10 @@
       "total": "Pay now",
       "totalNote": "Paid online in EGP. Nothing is added at payment.",
       "feesTitle": "Paid on site",
-      "feesIntro": "Paid to the agency on the day, never online."
+      "feesIntro": "Paid to the agency on the day, never online.",
+      "subtotal": "Price",
+      "promo": "Promo {code} ({percent}% off)",
+      "promoEnds": "Last day: {date}, Egypt time"
     },
     "cancellation": {
       "title": "Cancellation policy",
@@ -2832,7 +2927,14 @@
       "payment_attempts_exhausted": "The payment didn't go through after {max} tries. Please contact support for help with this booking.",
       "payment_unavailable": "We couldn't open the payment page just now. Please try again in a moment.",
       "cancel_failed": "We couldn't cancel your reservation just now. Please try again.",
-      "children_not_allowed": "This trip takes no children. Remove the children and try again."
+      "children_not_allowed": "This trip takes no children. Remove the children and try again.",
+      "promo_invalid": "This code can't be used. Check the spelling and try again.",
+      "promo_not_started": "This code hasn't started yet. Try it again once it starts.",
+      "promo_ended": "This code has ended. You can still book at the normal price.",
+      "promo_not_for_trip": "This code doesn't work on this trip. You can still book at the normal price.",
+      "promo_too_small": "This booking is too small for this code. You can still book at the normal price.",
+      "promo_not_eligible": "This code can't be used with this email. Remove it to pay the normal price.",
+      "promo_changed": "This code changed since you applied it. Apply it again to see the new price."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {
@@ -2846,7 +2948,8 @@
       "openTitle": "Your payment is still open",
       "openBody": "Finish paying on the payment page, or cancel the reservation.",
       "continue": "Continue to payment",
-      "holdEnded": "Your seats are no longer held. If you finish paying while seats are still free, your booking is confirmed. If they are gone, you get a full refund automatically."
+      "holdEnded": "Your seats are no longer held. If you finish paying while seats are still free, your booking is confirmed. If they are gone, you get a full refund automatically.",
+      "linePromo": "{trip}, {date} ({count, plural, one {# traveler} other {# travelers}}, promo {code})"
     },
     "return": {
       "metaTitle": "Confirming your payment",
@@ -2860,6 +2963,14 @@
       "save": "Save this card for next time",
       "hint": "Optional. XPay, our payment partner, keeps the card. We only see its type, last 4 digits, and expiry date. You can remove it in Settings.",
       "have": "Your saved {brand} ending in {last4} is offered on the payment page."
+    },
+    "promo": {
+      "open": "Have a promo code?",
+      "label": "Promo code",
+      "apply": "Apply",
+      "remove": "Remove",
+      "applied": "Code {code} applied",
+      "terms": "One code per booking and one use per person. Codes have no cash value. A refund returns what you paid."
     }
   },
   "email": {
@@ -2898,7 +3009,9 @@
       "myBookings": "See all your bookings any time: sign in with this email at {url}",
       "signInButton": "Sign in and save my details",
       "signInNote": "One press signs you in to {brand} with this email and saves your name, phone, and nationality for your next booking. It works once, within {hours, plural, one {# hour} other {# hours}} of this email; after that, sign in with your email any time. Only you should use it.",
-      "bringTitle": "What to bring"
+      "bringTitle": "What to bring",
+      "promo": "Promo code",
+      "promoValue": "{code}, {amount} off"
     },
     "refund": {
       "subject": "We couldn't confirm your booking {reference}: full refund on its way",
@@ -3053,7 +3166,8 @@
         "not_found": "We couldn't open this booking. Open it again from your booking email.",
         "unavailable": "We couldn't save your review just now. Please try again."
       }
-    }
+    },
+    "promo": "Promo code {code}"
   },
   "compare": {
     "metaTitle": "Compare trips",

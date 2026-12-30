@@ -103,6 +103,7 @@ truncate table
   public.agency_destinations,
   public.payments,
   public.bookings,
+  public.promo_code_targets,
   public.departures,
   public.trip_media,
   public.trip_drafts,

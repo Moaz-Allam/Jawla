@@ -1225,7 +1225,7 @@ in `project-overview.md` §6).*
   Fresh slice and security reviews the same day: no critical or high finding, fixed on the branch (pgTAP 2279, unit
   1920). Renumbered from 0032 to 0033 with migration `20261231100000`, because promo codes (PR 88) keep 0032 and
   merge first. Owner 2026-12-30: promo codes apply to custom trips; slice C follows `promo-codes.md` beside the spec.
-  Next: the PR, then slice B (offers).
+  Slice A is PR #89, brought up to date with promo codes after PR #88 merged (2026-12-30). Next: slice B (offers).
 
 ## Blockers
 
