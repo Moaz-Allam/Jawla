@@ -135,16 +135,22 @@ it.each([{ status: "anonymous" }, { status: "other" }, { status: "tourist", emai
     session = who;
     const refused = { ok: false, code: "not_allowed" };
     expect(await sendCustomRequest(null, form())).toEqual(refused);
-    expect(await cancelCustomRequest()).toEqual(refused);
-    expect(await extendCustomRequest()).toEqual(refused);
+    expect(await cancelCustomRequest(null, form({ requestId: PLACE }))).toEqual(refused);
+    expect(await extendCustomRequest(null, form({ requestId: PLACE }))).toEqual(refused);
     expect(rpc).not.toHaveBeenCalled();
   },
 );
 
-it("cancels and extends the caller's own request, naming none", async () => {
-  expect(await cancelCustomRequest()).toEqual({ ok: true });
-  expect(await extendCustomRequest()).toEqual({ ok: true });
-  expect(rpc.mock.calls).toEqual([["cancel_my_custom_request"], ["extend_my_custom_request"]]);
+it("cancels and extends the caller's own request, only as the page showed it", async () => {
+  expect(await cancelCustomRequest(null, form({ requestId: PLACE }))).toEqual({ ok: true });
+  expect(await extendCustomRequest(null, form({ requestId: PLACE }))).toEqual({ ok: true });
+  expect(rpc.mock.calls).toEqual([
+    ["cancel_my_custom_request", { p_request_id: PLACE }],
+    ["extend_my_custom_request", { p_request_id: PLACE }],
+  ]);
+  rpc.mockClear();
+  expect(await cancelCustomRequest(null, form())).toEqual({ ok: false, code: "not_found" });
+  expect(rpc).not.toHaveBeenCalled();
 });
 
 describe("the agency's places", () => {

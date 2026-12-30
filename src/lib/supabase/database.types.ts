@@ -71,7 +71,7 @@ export type Database = {
                            },
 "agency_custom_requests":
 { Args: { "p_page"?: number }; Returns: {
-              "activities": Json,"adults": number,"budget_amount": number,"budget_currency": string,"child_ages": (number)[],"city": string,"closes_at": string,"created_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"total_count": number,"trip_date": string
+              "activities": Json,"adults": number,"budget_amount": number,"budget_currency": string,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"total_count": number,"trip_date": string
             }[]
                            },
 "agency_custom_trips_on":
@@ -119,7 +119,7 @@ export type Database = {
 { Args: { "p_answers": Json,"p_draft_version"?: string,"p_fields": Json,"p_page": Json,"p_publish": boolean,"p_trip_id": string,"p_user_id": string }; Returns: Json
                            },
 "cancel_my_custom_request":
-{ Args: Record<PropertyKey, never>; Returns: undefined
+{ Args: { "p_request_id": string }; Returns: undefined
                            },
 "checkout_cancel_hold":
 { Args: { "p_booking_id": string }; Returns: boolean
@@ -171,6 +171,9 @@ export type Database = {
               "activities": Json,"places": Json
             }[]
                            },
+"custom_trips_test_agency":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -195,7 +198,7 @@ export type Database = {
 { Args: { "p_user_id": string }; Returns: number
                            },
 "extend_my_custom_request":
-{ Args: Record<PropertyKey, never>; Returns: string
+{ Args: { "p_request_id": string }; Returns: string
                            },
 "forget_saved_card":
 { Args: { "p_card_id": string,"p_user_id": string }; Returns: boolean
@@ -230,7 +233,7 @@ export type Database = {
                            },
 "my_custom_request":
 { Args: Record<PropertyKey, never>; Returns: {
-              "activities": Json,"adults": number,"agency_count": number,"budget_amount": number,"budget_currency": string,"can_extend": boolean,"child_ages": (number)[],"city": string,"closes_at": string,"created_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"trip_date": string
+              "activities": Json,"adults": number,"agency_count": number,"budget_amount": number,"budget_currency": string,"can_extend": boolean,"child_ages": (number)[],"city": string,"closes_at": string,"flexible": boolean,"group_type": string,"nights": number,"own_activities": (string)[],"places": Json,"request_id": string,"stay": string,"trip_date": string
             }[]
                            },
 "my_details":

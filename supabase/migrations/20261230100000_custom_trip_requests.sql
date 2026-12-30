@@ -5,13 +5,14 @@
 --   2. `public.agency_destinations`: places an agency adds to its profile, beside those of its live trips.
 --   3. `public.custom_requests` and its two lists (places, receiving agencies). One OPEN request per
 --      tourist, 3 new ones in 24 hours, open 7 days or until 2 days before the trip, extended once.
---   4. Deleting an account closes its open request first.
+--   4. Deleting an account, in the app or by an admin of the project, takes its unbooked requests with it.
+--   5. An hourly job closes requests past their time and deletes unbooked ones 10 days after closing.
 -- No table grants: reads and writes go through `api` functions only. The function an agency reads has no
 -- column for who asked (rule 3). Every write is audited in the same transaction, with status and dates
 -- only, never the tourist's own words (rule 7).
 -- Codes: feature_off, not_allowed, request_open, too_many_requests, date_out_of_range, contact_in_text,
 -- no_agency, invalid_input, not_found, already_extended, extend_not_possible.
--- Offers, private trips, emails, and the hourly job come with slices B to D.
+-- Offers, private trips, and emails come with slices B to D, which also add to the hourly job.
 
 -- ============================================================================ the switch (AC-25)
 alter table public.site_settings
@@ -22,9 +23,8 @@ alter table public.site_settings
 create index site_settings_custom_trips_test_agency_idx on public.site_settings (custom_trips_test_agency_id);
 
 -- Anyone may know whether the feature is on (pages and links depend on it); which agency tests it is
--- for signed in readers only. RLS (`site_settings_update_admin`) and the guard keep writes to admins.
+-- read by admins only, through `api.custom_trips_test_agency()`. RLS (`site_settings_update_admin`) and the guard keep writes to admins.
 grant select (custom_trips) on public.site_settings to anon, authenticated;
-grant select (custom_trips_test_agency_id) on public.site_settings to authenticated;
 grant update (custom_trips, custom_trips_test_agency_id) on public.site_settings to authenticated;
 
 drop trigger site_settings_audit on public.site_settings;
@@ -79,6 +79,8 @@ as $$
   select p_ages is not null and array_position(p_ages, null) is null and 0 <= all (p_ages) and 17 >= all (p_ages)
 $$;
 
+-- Only rules that never change: this is a CHECK, run again on every update, so a stricter contact rule
+-- here would one day stop old requests from closing. The contact rule runs once, when a request is sent.
 create function private.custom_own_activities_valid(p_texts text[])
 returns boolean
 language sql
@@ -88,7 +90,7 @@ as $$
   select p_texts is not null and cardinality(p_texts) <= 5 and not exists (
     select 1 from unnest(p_texts) v
     where v is null or char_length(v) not between 2 and 60 or v <> btrim(v)
-      or v ~ '[[:cntrl:]]' or private.has_hidden_characters(v) or private.contact_in_text(v)
+      or v ~ '[[:cntrl:]]'
   )
 $$;
 
@@ -186,6 +188,30 @@ alter table public.custom_request_agencies enable row level security;
 revoke all on public.agency_destinations, public.custom_requests, public.custom_request_destinations,
   public.custom_request_agencies from public, anon, authenticated, service_role;
 
+-- The login is gone but the row was not booked: nobody could ever take it back, so it goes too, with the
+-- children's ages and the customer's own words. Covers a login removed outside the app.
+create function private.custom_request_owner_gone()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status = 'OPEN' then
+    insert into public.audit_log (actor_user_id, actor_role, action, entity_type, entity_id, old_value, new_value)
+    values (null, 'system', 'custom_request.cancelled', 'custom_request', new.id::text,
+      jsonb_build_object('status', 'OPEN'), jsonb_build_object('status', 'CANCELLED'));
+  end if;
+  delete from public.custom_requests r where r.id = new.id;
+  return null;
+end;
+$$;
+
+create trigger custom_requests_owner_gone
+  after update of user_id on public.custom_requests
+  for each row when (old.user_id is not null and new.user_id is null and new.status <> 'BOOKED')
+  execute function private.custom_request_owner_gone();
+
 -- ============================================================================ helpers
 -- AC-4, AC-6: which active agency serves which place: a live trip there, or added in its profile. In
 -- test mode only the picked agency counts, so nobody else ever receives a request.
@@ -264,8 +290,9 @@ begin
 end;
 $$;
 
--- The caller's open request, locked; past its closing time it no longer counts.
-create function private.my_open_custom_request()
+-- The caller's open request, locked; past its closing time it no longer counts. The id is the one the
+-- page showed: an old tab never acts on a newer request.
+create function private.my_open_custom_request(p_request_id uuid)
 returns public.custom_requests
 language plpgsql
 security definer
@@ -283,7 +310,7 @@ begin
     perform private.lock_custom_request(v_request.id);
     select r.* into v_request from public.custom_requests r where r.id = v_request.id for update;
   end if;
-  if v_request.id is null or v_request.status <> 'OPEN' or v_request.closes_at <= now() then
+  if v_request.id is null or v_request.id is distinct from p_request_id or v_request.status <> 'OPEN' or v_request.closes_at <= now() then
     raise exception using message = 'not_found', detail = 'No open request.';
   end if;
   return v_request;
@@ -354,6 +381,13 @@ begin
     raise exception using message = 'not_allowed', detail = 'Only a signed in tourist asks for a trip.';
   end if;
 
+  -- Sizes first: the text rules below never run over more than a form can send.
+  if coalesce(cardinality(p_own_activities), 0) > 5 or coalesce(cardinality(p_activities), 0) > 20
+    or coalesce(cardinality(p_child_ages), 0) > 10 or coalesce(cardinality(p_destination_ids), 0) > 50
+    or exists (select 1 from unnest(p_own_activities) v where char_length(v) > 200) then
+    raise exception using message = 'invalid_input', detail = 'A list or a text is too long.';
+  end if;
+
   if p_trip_date is null or p_trip_date < v_today + 4 or p_trip_date > v_today + 365 then
     raise exception using message = 'date_out_of_range', detail = 'The trip starts 4 to 365 days from today.';
   end if;
@@ -368,7 +402,21 @@ begin
     where btrim(coalesce(v, '')) <> ''
     group by 1
   ) x;
-  if exists (select 1 from unnest(v_own) v where private.contact_in_text(v)) then
+  -- Direction marks, and wishes made only of characters nobody can see.
+  if exists (
+    select 1 from unnest(v_own) v
+    where private.has_hidden_characters(v)
+      or regexp_replace(v, '[[:space:]\u00AD\u115F\u1160\u200B-\u200F\u2060-\u206F\u3164\uFEFF\uFFA0]', '', 'g') = ''
+  ) then
+    raise exception using message = 'invalid_input', detail = 'A text has hidden characters.';
+  end if;
+  -- One by one and read together, so a number split over two wishes is found; digits of other scripts
+  -- (Indic, Thai, Lao, Khmer, Myanmar) are nothing a customer here types but a way around the rule.
+  if exists (
+    select 1 from unnest(v_own || array_to_string(v_own, ' ')) v
+    where private.contact_in_text(v)
+      or v ~ '[\u0966-\u096F\u09E6-\u09EF\u0A66-\u0A6F\u0AE6-\u0AEF\u0E50-\u0E59\u0ED0-\u0ED9\u17E0-\u17E9\u1040-\u1049]'
+  ) then
     raise exception using message = 'contact_in_text', detail = 'Links, emails, and phone numbers are left out.';
   end if;
   if exists (
@@ -392,7 +440,9 @@ begin
     end if;
   end if;
   if (select count(*) from public.custom_requests r
-      where r.user_id = v_uid and r.created_at > now() - interval '24 hours') >= 3 then
+      where r.user_id = v_uid and r.created_at > now() - interval '24 hours') >= 3
+    -- Also by email, a day at a time, so a new account on the same address does not start again.
+    or api.consume_rate_limit('custom_request:' || encode(sha256(convert_to(lower(private.tourist_email()), 'UTF8')), 'hex'), 3, 86400) > 0 then
     raise exception using message = 'too_many_requests', detail = 'At most 3 new requests in 24 hours.';
   end if;
 
@@ -459,7 +509,7 @@ returns table (
   request_id uuid, trip_date date, flexible boolean, city text, nights smallint, group_type text,
   adults smallint, child_ages smallint[], places jsonb, activities jsonb, own_activities text[], stay text,
   budget_amount integer, budget_currency text, closes_at timestamptz, can_extend boolean,
-  agency_count integer, created_at timestamptz
+  agency_count integer
 )
 language sql
 stable
@@ -470,8 +520,7 @@ as $$
     private.custom_request_place_names(r.id), private.custom_activity_names(r.activities), r.own_activities,
     r.stay, r.budget_amount, r.budget_currency, r.closes_at,
     r.extended_at is null and private.custom_request_limit(r.trip_date) > r.closes_at,
-    (select count(*)::integer from public.custom_request_agencies a where a.request_id = r.id),
-    r.created_at
+    (select count(*)::integer from public.custom_request_agencies a where a.request_id = r.id)
   from public.custom_requests r
   where r.user_id = (select auth.uid())
     and (select private.tourist_email()) is not null
@@ -480,7 +529,7 @@ as $$
 $$;
 
 -- Once, by 7 days, never past 2 days before the trip.
-create function api.extend_my_custom_request()
+create function api.extend_my_custom_request(p_request_id uuid)
 returns timestamptz
 language plpgsql
 security definer
@@ -491,7 +540,7 @@ declare
   v_closes timestamptz;
 begin
   perform private.require_custom_trips();
-  v_request := private.my_open_custom_request();
+  v_request := private.my_open_custom_request(p_request_id);
   if v_request.extended_at is not null then
     raise exception using message = 'already_extended', detail = 'A request is extended once.';
   end if;
@@ -507,14 +556,14 @@ end;
 $$;
 
 -- Works with the feature off too: a tourist can always take a request back.
-create function api.cancel_my_custom_request()
+create function api.cancel_my_custom_request(p_request_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_request public.custom_requests := private.my_open_custom_request();
+  v_request public.custom_requests := private.my_open_custom_request(p_request_id);
 begin
   perform private.close_custom_request(v_request.id, 'CANCELLED', auth.uid());
 end;
@@ -535,13 +584,24 @@ as $$
   ), false)
 $$;
 
+-- Which agency a test reaches, for the admin's switch only.
+create function api.custom_trips_test_agency()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select s.custom_trips_test_agency_id from public.site_settings s where s.id and (select private.is_admin())
+$$;
+
 -- AC-7: the open requests this agency received, soonest to close first, 25 a page. No column says who
--- asked.
+-- asked, nor when to the second.
 create function api.agency_custom_requests(p_page integer default 1)
 returns table (
   request_id uuid, trip_date date, flexible boolean, city text, nights smallint, group_type text,
   adults smallint, child_ages smallint[], places jsonb, activities jsonb, own_activities text[], stay text,
-  budget_amount integer, budget_currency text, closes_at timestamptz, created_at timestamptz,
+  budget_amount integer, budget_currency text, closes_at timestamptz,
   total_count bigint
 )
 language sql
@@ -551,7 +611,7 @@ set search_path = ''
 as $$
   select r.id, r.trip_date, r.flexible, r.city, r.nights, r.group_type, r.adults, r.child_ages,
     private.custom_request_place_names(r.id), private.custom_activity_names(r.activities), r.own_activities,
-    r.stay, r.budget_amount, r.budget_currency, r.closes_at, r.created_at, count(*) over ()
+    r.stay, r.budget_amount, r.budget_currency, r.closes_at, count(*) over ()
   from public.custom_request_agencies a
   join public.custom_requests r on r.id = a.request_id
   where a.agency_id = (select private.my_agency_id())
@@ -630,7 +690,8 @@ end;
 $$;
 
 -- ============================================================================ account deletion
--- Spec 0016's function, plus one step: the open request closes before the login goes.
+-- Spec 0016's function, plus one step: the open request closes before the login goes. The trigger above
+-- then deletes every request of the account that was not booked.
 create or replace function api.delete_my_account()
 returns boolean
 language plpgsql
@@ -670,23 +731,55 @@ begin
 end;
 $$;
 
+-- ============================================================================ the hourly job
+-- Closes requests past their time, which empties the children's ages, and deletes unbooked requests 10
+-- days after closing (AC-21). Slice C adds bookings and files.
+create function private.custom_trips_tick()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_closed integer := 0;
+begin
+  for v_id in select r.id from public.custom_requests r where r.status = 'OPEN' and r.closes_at <= now() loop
+    perform private.lock_custom_request(v_id);
+    -- It may have been extended or closed while this waited.
+    if exists (select 1 from public.custom_requests r where r.id = v_id and r.status = 'OPEN' and r.closes_at <= now())
+      and private.close_custom_request(v_id, 'EXPIRED', null) then
+      v_closed := v_closed + 1;
+    end if;
+  end loop;
+  delete from public.custom_requests r
+  where r.status in ('CANCELLED', 'EXPIRED') and r.closed_at < now() - interval '10 days';
+  return v_closed;
+end;
+$$;
+
+select cron.schedule('custom-trips-tick', '50 * * * *', 'select private.custom_trips_tick()');
+
 -- ============================================================================ grants
 revoke all on function
   private.custom_trips_mode(), private.require_custom_trips(), private.custom_ages_valid(smallint[]),
   private.custom_own_activities_valid(text[]), private.custom_trip_places(), private.custom_request_limit(date),
   private.lock_custom_request(uuid), private.audit_custom_request(uuid, uuid, text, jsonb, jsonb),
-  private.close_custom_request(uuid, text, uuid), private.my_open_custom_request(),
+  private.close_custom_request(uuid, text, uuid), private.my_open_custom_request(uuid),
   private.custom_request_place_names(uuid), private.custom_activity_names(text[]),
+  private.custom_request_owner_gone(), private.custom_trips_tick(),
   api.custom_request_options(),
   api.create_custom_request(date, boolean, text, integer, text, integer, integer[], text[], text[], text, integer, text, uuid[], text),
-  api.my_custom_request(), api.extend_my_custom_request(), api.cancel_my_custom_request(),
+  api.my_custom_request(), api.extend_my_custom_request(uuid), api.cancel_my_custom_request(uuid),
+  api.custom_trips_test_agency(),
   api.agency_custom_trips_on(), api.agency_custom_requests(integer), api.agency_places(uuid),
   api.save_my_agency_places(uuid[])
   from public, anon, authenticated, service_role;
 grant execute on function
   api.custom_request_options(),
   api.create_custom_request(date, boolean, text, integer, text, integer, integer[], text[], text[], text, integer, text, uuid[], text),
-  api.my_custom_request(), api.extend_my_custom_request(), api.cancel_my_custom_request(),
+  api.my_custom_request(), api.extend_my_custom_request(uuid), api.cancel_my_custom_request(uuid),
+  api.custom_trips_test_agency(),
   api.agency_custom_trips_on(), api.agency_custom_requests(integer), api.agency_places(uuid),
   api.save_my_agency_places(uuid[])
   to authenticated;

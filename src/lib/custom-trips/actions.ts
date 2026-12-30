@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { fieldErrors } from "@/lib/bookings/schemas";
 import { type DbError, dbError } from "@/lib/db/errors";
 import { logger } from "@/lib/observability/logger";
@@ -11,7 +12,7 @@ import { getTouristSession } from "@/lib/tourists/queries";
 import { customRequestSchema } from "./schemas";
 
 // The customer's side of a custom trip request (spec 0032 AC-1 to AC-5). Always the tourist's OWN
-// session: the `api` functions find the request by the caller, so no id is ever taken from the form,
+// session: the `api` functions find the request by the caller (the id a page sends only has to match it),
 // and audit in the same transaction (rule 7). What the customer wrote is never logged.
 
 export type CustomRequestState =
@@ -101,22 +102,31 @@ export async function sendCustomRequest(
 }
 
 /** AC-5: at any time; the page then offers a new request. */
-export async function cancelCustomRequest(): Promise<CustomRequestState> {
-  return onOwnRequest("cancel", "cancel_my_custom_request");
+export async function cancelCustomRequest(
+  _previous: CustomRequestState,
+  formData: FormData,
+): Promise<CustomRequestState> {
+  return onOwnRequest("cancel", "cancel_my_custom_request", formData);
 }
 
 /** Owner 2026-12-30: once, by 7 days. */
-export async function extendCustomRequest(): Promise<CustomRequestState> {
-  return onOwnRequest("extend", "extend_my_custom_request");
+export async function extendCustomRequest(
+  _previous: CustomRequestState,
+  formData: FormData,
+): Promise<CustomRequestState> {
+  return onOwnRequest("extend", "extend_my_custom_request", formData);
 }
 
 async function onOwnRequest(
   operation: string,
   name: "cancel_my_custom_request" | "extend_my_custom_request",
+  formData: FormData,
 ): Promise<CustomRequestState> {
   const supabase = await touristClient();
   if (!supabase) return { ok: false, code: "not_allowed" };
-  const { error } = await supabase.schema("api").rpc(name);
+  const id = z.uuid().safeParse(text(formData, "requestId"));
+  if (!id.success) return { ok: false, code: "not_found" };
+  const { error } = await supabase.schema("api").rpc(name, { p_request_id: id.data });
   if (error) return refusal(error, operation);
   revalidatePath("/[locale]/custom-trips", "page");
   return { ok: true };

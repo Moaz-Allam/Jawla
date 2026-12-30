@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { platform } from "@/config/platform";
-import { containsContact } from "@/lib/agencies/contact";
+import { contactRuleText, containsContact } from "@/lib/agencies/contact";
+import { HIDDEN_TEXT } from "@/lib/bookings/schemas";
 import { plainDigits } from "@/lib/digits";
 import { GROUP_RULES, GROUP_TYPES, type GroupType } from "./groups";
 import { CITIES, STAYS } from "@/lib/trips/standard/lists";
@@ -13,8 +14,14 @@ const limits = platform.customTrips;
 
 export const BUDGET_CURRENCIES = [platform.currency, ...platform.displayCurrencies] as const;
 
-/** A whole number as typed, Arabic digits and separators included; "" when left empty. */
-const typedNumber = z.string().transform((value) => plainDigits(value).replace(/[\s,\u066c]/g, ""));
+/**
+ * A whole number as typed, Arabic digits included; "" when left empty. A comma or space goes only between
+ * thousands, so "99,50" stays wrong and is asked again, never read as 9950.
+ */
+const typedNumber = z.string().transform((value) => {
+  const typed = plainDigits(value).trim();
+  return /^\d{1,3}(?:[\s,\u066c]\d{3})+$/.test(typed) ? typed.replace(/\D/g, "") : typed;
+});
 
 function whole(min: number, max: number, code: string) {
   return typedNumber.pipe(z.string().regex(/^\d{1,9}$/, code)).transform((value, context) => {
@@ -25,18 +32,33 @@ function whole(min: number, max: number, code: string) {
   });
 }
 
+/** Digits of scripts nobody here types (Indic, Thai) only serve to get a phone number past the rule. */
+const OTHER_DIGITS = /[^\P{Nd}0-9\u0660-\u0669\u06F0-\u06F9]/u;
+
+function hasContact(value: string): boolean {
+  return containsContact(value) || OTHER_DIGITS.test(contactRuleText(value));
+}
+
+/** Counted as the database counts: an emoji is one character. */
+function ownLengthFits(value: string): boolean {
+  const { minLength, maxLength } = limits.ownActivities;
+  const length = [...value].length;
+  return length === 0 || (length >= minLength && length <= maxLength);
+}
+
+// Direction marks come along with pasted Arabic; the database refuses them, so they are dropped here.
 const ownActivity = z
   .string()
-  .transform((value) => value.replace(/\s+/g, " ").trim())
+  .transform((value) => value.replace(/\s+/g, " ").split(HIDDEN_TEXT).join("").trim())
   .pipe(
     z
       .string()
-      .max(limits.ownActivities.maxLength, "own_activity_length")
+      .refine(ownLengthFits, "own_activity_length")
       .refine(
-        (value) => value === "" || value.length >= limits.ownActivities.minLength,
+        (value) => value === "" || contactRuleText(value).trim() !== "",
         "own_activity_length",
       )
-      .refine((value) => !containsContact(value), "contact_in_text"),
+      .refine((value) => !hasContact(value), "contact_in_text"),
   );
 
 const optional = (value: string) => (value === "" ? null : value);
@@ -65,11 +87,16 @@ export const customRequestSchema = z
     adults: whole(1, limits.maxPeople, "invalid_people"),
     childAges: z.array(whole(0, limits.maxChildAge, "child_age_needed")).max(limits.maxPeople),
     activities: z.array(z.string().min(1).max(60)).max(limits.maxActivities, "too_many_activities"),
-    ownActivities: z.array(ownActivity).max(limits.ownActivities.max, "invalid_input"),
+    ownActivities: z
+      .array(ownActivity)
+      .max(limits.ownActivities.max, "invalid_input")
+      // Read together too: a number split over two ideas is still a number. One bad idea is marked itself.
+      .refine(
+        (values) => values.some(hasContact) || !hasContact(values.filter(Boolean).join(" ")),
+        "contact_in_text",
+      ),
     stay: z.string().transform(optional).pipe(z.enum(STAYS, "invalid_input").nullable()),
-    budget: z
-      .string()
-      .transform((value) => plainDigits(value).replace(/[\s,\u066c]/g, ""))
+    budget: typedNumber
       .pipe(z.string().regex(/^\d{0,9}$/, "invalid_budget"))
       .transform((value) => (value === "" ? null : Number(value)))
       .pipe(z.number().min(1, "invalid_budget").max(limits.budgetMax, "invalid_budget").nullable()),

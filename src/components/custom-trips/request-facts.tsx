@@ -10,7 +10,8 @@ import { formatNumber, localeTag } from "@/lib/trips/format";
 import { tripWords } from "@/lib/trips/standard/words";
 
 // Spec 0032 AC-7: everything a request asks for, read the same way by its customer and by the agencies
-// that received it. The customer's own words are shown escaped (rule 11) and masked in replays.
+// that received it. The customer's own words are shown escaped (rule 11) and, like the rest of the
+// request (the ages of children, the budget), masked in replays.
 
 export async function RequestFacts({
   request,
@@ -32,7 +33,7 @@ export async function RequestFacts({
   const children = ages.length;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div data-ph-mask className="ph-no-capture flex flex-col gap-5">
       <dl className="grid grid-cols-1 gap-4 text-body sm:grid-cols-2">
         <Fact label={t("facts.date")}>
           <time dateTime={request.tripDate} className="font-semibold">
@@ -89,7 +90,7 @@ export async function RequestFacts({
         <Chips label={t("facts.own")}>
           {request.ownActivities.map((activity) => (
             <Chip key={activity}>
-              <span dir="auto" data-ph-mask className="ph-no-capture break-words">
+              <span dir="auto" className="break-words">
                 {activity}
               </span>
             </Chip>

@@ -27,6 +27,7 @@ insert into race_sql values
     delete from public.custom_requests where user_id = '00000000-0000-4000-8000-000000ace198';
     delete from public.agency_destinations where agency_id = 'a0000000-0000-4000-8000-000000ace198';
     delete from auth.users where id = '00000000-0000-4000-8000-000000ace198';
+    delete from public.rate_limits where key = 'custom_request:' || encode(sha256('ask.race@test.local'), 'hex');
     delete from public.agencies where id = 'a0000000-0000-4000-8000-000000ace198';
     update public.site_settings set custom_trips = 'off', custom_trips_test_agency_id = null;
     commit;

@@ -100,6 +100,13 @@ async function Start({ locale }: { locale: AppLocale }) {
 
 async function OpenRequest({ request, locale }: { request: MyCustomRequest; locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "customTrips" });
+  const errorTexts = {
+    not_found: t("errors.not_found"),
+    not_allowed: t("errors.not_allowed"),
+    feature_off: t("errors.feature_off"),
+    already_extended: t("errors.already_extended"),
+    extend_not_possible: t("errors.extend_not_possible"),
+  };
   return (
     <>
       <section
@@ -133,8 +140,9 @@ async function OpenRequest({ request, locale }: { request: MyCustomRequest; loca
               confirmLabel={t("request.extendConfirm")}
               cancelLabel={t("request.keep")}
               action={extendCustomRequest}
-              fields={{}}
+              fields={{ requestId: request.id }}
               errorText={t("errors.unavailable")}
+              errorTexts={errorTexts}
             >
               <p>
                 {t("request.extendBody", {
@@ -150,8 +158,9 @@ async function OpenRequest({ request, locale }: { request: MyCustomRequest; loca
             confirmLabel={t("request.cancelConfirm")}
             cancelLabel={t("request.keep")}
             action={cancelCustomRequest}
-            fields={{}}
+            fields={{ requestId: request.id }}
             errorText={t("errors.unavailable")}
+            errorTexts={errorTexts}
           >
             <p>{t("request.cancelBody")}</p>
           </ConfirmDialog>

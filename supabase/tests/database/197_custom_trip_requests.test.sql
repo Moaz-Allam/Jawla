@@ -80,7 +80,13 @@ create function pg_temp.ask(p jsonb default '{}') returns integer language sql a
     coalesce(p ->> 'locale', 'en'))
 $$;
 create function pg_temp.reset_requests() returns void language sql security definer as $$
-  delete from public.custom_requests
+  delete from public.custom_requests;
+  delete from public.rate_limits where key like 'custom_request:%'
+$$;
+-- The open request of one of the tourists here, or of the caller.
+create function pg_temp.open_request(p_user text default null) returns uuid language sql security definer as $$
+  select id from public.custom_requests
+  where status = 'OPEN' and user_id = coalesce(('00000000-0000-4000-8000-0000000197' || p_user)::uuid, auth.uid())
 $$;
 grant usage on schema extensions to authenticated;
 
@@ -89,8 +95,8 @@ select table_privs_are('public', t, r, array[]::text[], r || ' has no grant on '
 from unnest(array['agency_destinations', 'custom_requests', 'custom_request_destinations', 'custom_request_agencies']) t
 cross join unnest(array['anon', 'authenticated', 'service_role']) r;
 select ok(has_column_privilege('anon', 'public.site_settings', 'custom_trips', 'select'), 'anyone may read the switch');
-select ok(not has_column_privilege('anon', 'public.site_settings', 'custom_trips_test_agency_id', 'select'),
-  'anon cannot read which agency tests it');
+select ok(not has_column_privilege(r, 'public.site_settings', 'custom_trips_test_agency_id', 'select'),
+  r || ' cannot read which agency tests it') from unnest(array['anon', 'authenticated']) r;
 
 -- ---------------------------------------------------------------- off (AC-25)
 select is((select custom_trips from public.site_settings), 'off', 'the switch starts off');
@@ -186,6 +192,9 @@ from (values
   ('{"own": ["a"]}', 'invalid_input', 'an own activity of 1 character'),
   ('{"own": ["1a","2a","3a","4a","5a","6a"]}', 'invalid_input', '6 own activities'),
   ('{"own": ["call me 010 1234 5678"]}', 'contact_in_text', 'a phone number'),
+  ('{"own": ["call 010 1234", "567 8901 please"]}', 'contact_in_text', 'a phone number split over two'),
+  ('{"own": ["०१०१२३४५६७८"]}', 'contact_in_text', 'digits of another script'),
+  ('{"own": ["\u200b\u200b\u200b"]}', 'invalid_input', 'nothing anyone can see'),
   ('{"own": ["me@example.com"]}', 'contact_in_text', 'an email'),
   ('{"own": ["see www.example.com"]}', 'contact_in_text', 'a link'),
   ('{"nights": 0, "stay": "hotel3"}', 'invalid_input', 'a hotel for a day trip'),
@@ -198,6 +207,8 @@ from (values
 ) v(input, code, label);
 select throws_ok(format($$ select pg_temp.ask(jsonb_build_object('own', jsonb_build_array(%L))) $$, repeat('x', 61)),
   'P0001', 'invalid_input', 'an own activity of 61 characters');
+select throws_ok($$ select pg_temp.ask(jsonb_build_object('own', jsonb_build_array(repeat('x', 100000)))) $$,
+  'P0001', 'invalid_input', 'a huge text is refused before the text rules');
 select is_empty($$ select 1 from api.my_custom_request() $$, 'nothing was saved by a refusal');
 
 -- ---------------------------------------------------------------- a good request
@@ -214,8 +225,8 @@ select is((select closes_at from api.my_custom_request()), now() + interval '7 d
 
 select pg_temp.sign_in('f2');
 select is_empty($$ select 1 from api.my_custom_request() $$, 'another tourist does not see it');
-select throws_ok($$ select api.cancel_my_custom_request() $$, 'P0001', 'not_found', 'nor cancels it');
-select throws_ok($$ select api.extend_my_custom_request() $$, 'P0001', 'not_found', 'nor extends it');
+select throws_ok($$ select api.cancel_my_custom_request(pg_temp.open_request('f1')) $$, 'P0001', 'not_found', 'nor cancels it');
+select throws_ok($$ select api.extend_my_custom_request(pg_temp.open_request('f1')) $$, 'P0001', 'not_found', 'nor extends it');
 
 -- ---------------------------------------------------------------- what agencies read (AC-7)
 select pg_temp.sign_in('b1');
@@ -237,7 +248,7 @@ select throws_ok($$ select * from api.my_custom_request() $$, '42501', null, 'no
 reset role;
 select is_empty(
   $$ select 1 from unnest((select proargnames from pg_proc where proname = 'agency_custom_requests')) n
-     where n ~ '(user|email|phone|name|locale)' $$,
+     where n ~ '(user|email|phone|name|locale|created)' $$,
   'the agency list has no column about who asked'
 );
 
@@ -253,12 +264,12 @@ delete from public.agency_destinations where agency_id = 'a0000000-0000-4000-800
 -- ---------------------------------------------------------------- extend once
 select pg_temp.sign_in('f1');
 set local role authenticated;
-select is(api.extend_my_custom_request(), now() + interval '14 days', 'extending adds 7 days');
-select throws_ok($$ select api.extend_my_custom_request() $$, 'P0001', 'already_extended', 'only once');
+select is(api.extend_my_custom_request(pg_temp.open_request()), now() + interval '14 days', 'extending adds 7 days');
+select throws_ok($$ select api.extend_my_custom_request(pg_temp.open_request()) $$, 'P0001', 'already_extended', 'only once');
 select is((select can_extend from api.my_custom_request()), false, 'and the page knows');
 
 -- ---------------------------------------------------------------- cancel
-select lives_ok($$ select api.cancel_my_custom_request() $$, 'the tourist cancels');
+select lives_ok($$ select api.cancel_my_custom_request(pg_temp.open_request()) $$, 'the tourist cancels');
 select is_empty($$ select 1 from api.my_custom_request() $$, 'the page is empty again');
 select pg_temp.sign_in('b1');
 select is_empty($$ select 1 from api.agency_custom_requests() $$, 'and it left the portal');
@@ -284,7 +295,7 @@ select is(pg_temp.ask('{"days": 4, "nights": 0}'), 2, 'no place named: every age
 select is((select closes_at from api.my_custom_request()), (pg_temp.today() + 2)::timestamp at time zone 'Africa/Cairo',
   'close to the trip it ends 2 days before, at midnight in Egypt');
 select is((select can_extend from api.my_custom_request()), false, 'with nothing left to extend');
-select throws_ok($$ select api.extend_my_custom_request() $$, 'P0001', 'extend_not_possible', 'extending says so');
+select throws_ok($$ select api.extend_my_custom_request(pg_temp.open_request()) $$, 'P0001', 'extend_not_possible', 'extending says so');
 reset role;
 update public.custom_requests set closes_at = now() - interval '1 minute' where status = 'OPEN';
 select pg_temp.sign_in('b1');
@@ -293,7 +304,7 @@ select is_empty($$ select 1 from api.agency_custom_requests() $$, 'past its clos
 select pg_temp.sign_in('f1');
 select is_empty($$ select 1 from api.my_custom_request() $$, 'nor does the tourist');
 select is(pg_temp.ask(), 2, 'and a new one can be sent');
-select lives_ok($$ select api.cancel_my_custom_request() $$, 'which is cancelled');
+select lives_ok($$ select api.cancel_my_custom_request(pg_temp.open_request()) $$, 'which is cancelled');
 select throws_ok($$ select pg_temp.ask() $$, 'P0001', 'too_many_requests', 'the 4th in 24 hours is refused');
 reset role;
 select is((select count(*)::int from public.custom_requests where status = 'EXPIRED'), 1, 'the old one is expired');
@@ -313,6 +324,7 @@ select pg_temp.sign_in('b1');
 select is(api.agency_custom_trips_on(), false, 'other agencies see nothing');
 select pg_temp.sign_in('b2');
 select is(api.agency_custom_trips_on(), true, 'the picked one does');
+select is(api.custom_trips_test_agency(), null, 'but no agency can ask which one is picked');
 select is((select count(*)::int from api.agency_custom_requests()), 1, 'with the request');
 reset role;
 
@@ -322,31 +334,98 @@ select pg_temp.sign_in('b2');
 set local role authenticated;
 select is_empty($$ select 1 from api.agency_custom_requests() $$, 'switched off, the portal is empty');
 select pg_temp.sign_in('f1');
-select throws_ok($$ select api.extend_my_custom_request() $$, 'P0001', 'feature_off', 'no extension');
-select lives_ok($$ select api.cancel_my_custom_request() $$, 'but a request can still be cancelled');
+select throws_ok($$ select api.extend_my_custom_request(pg_temp.open_request()) $$, 'P0001', 'feature_off', 'no extension');
+select lives_ok($$ select api.cancel_my_custom_request(pg_temp.open_request()) $$, 'but a request can still be cancelled');
+reset role;
+
+-- ---------------------------------------------------------------- the table's own rules
+select throws_ok(
+  $$ update public.custom_requests set status = 'BOOKED' where status = 'CANCELLED' $$, '23514', null,
+  'booked needs its booking'
+);
+select throws_ok(
+  $$ update public.custom_requests set closed_at = null where status = 'CANCELLED' $$, '23514', null,
+  'a closed request keeps its closing time'
+);
+select ok(pg_get_functiondef('private.custom_own_activities_valid(text[])'::regprocedure) !~ 'contact|hidden',
+  'the table''s own check holds no rule that may change later');
+
+-- ---------------------------------------------------------------- who receives (AC-6)
+select pg_temp.reset_requests();
+select pg_temp.mode('on');
+select pg_temp.sign_in('f1');
+set local role authenticated;
+select is(pg_temp.ask('{"places": ["luxor"], "ages": [4, 7]}'), 1, 'one place goes only to the agency there');
+select pg_temp.sign_in('b2');
+select is((select count(*)::int from api.agency_custom_requests()), 1, 'which reads it');
+select pg_temp.sign_in('b1');
+select is_empty($$ select 1 from api.agency_custom_requests() $$, 'an agency working elsewhere does not');
+select pg_temp.sign_in('f1');
+select throws_ok($$ select api.cancel_my_custom_request(gen_random_uuid()) $$, 'P0001', 'not_found',
+  'an old tab cannot cancel another request');
+select throws_ok($$ select api.extend_my_custom_request(gen_random_uuid()) $$, 'P0001', 'not_found', 'nor extend it');
+reset role;
+
+-- ---------------------------------------------------------------- the hourly job
+select results_eq(
+  $$ select schedule, command from cron.job where jobname = 'custom-trips-tick' $$,
+  $$ values ('50 * * * *', 'select private.custom_trips_tick()') $$, 'it runs every hour'
+);
+select is(private.custom_trips_tick(), 0, 'an open request in time is left alone');
+update public.custom_requests set closes_at = now() - interval '1 minute' where status = 'OPEN';
+select is(private.custom_trips_tick(), 1, 'one past its time is closed');
+select results_eq(
+  $$ select status, cardinality(child_ages), closed_at is not null from public.custom_requests $$,
+  $$ values ('EXPIRED', 0, true) $$, 'and the children''s ages are gone'
+);
+update public.custom_requests set closed_at = now() - interval '9 days';
+select private.custom_trips_tick();
+select is((select count(*)::int from public.custom_requests), 1, 'after 9 days it is still there');
+update public.custom_requests set closed_at = now() - interval '11 days';
+select private.custom_trips_tick();
+select is((select count(*)::int from public.custom_requests), 0, 'after 10 it is deleted');
+
+-- ---------------------------------------------------------------- a test hides what others received
+select pg_temp.sign_in('f1');
+set local role authenticated;
+select is(pg_temp.ask('{"ages": [4]}'), 2, 'sent to both while on');
+reset role;
+select pg_temp.mode('test', 'a0000000-0000-4000-8000-000000001972');
+select pg_temp.sign_in('b1');
+set local role authenticated;
+select is_empty($$ select 1 from api.agency_custom_requests() $$, 'then in test the other agency reads nothing');
+select pg_temp.sign_in('a1');
+select is(api.custom_trips_test_agency(), 'a0000000-0000-4000-8000-000000001972'::uuid, 'the admin sees which agency tests');
+select pg_temp.sign_in('f1');
+select is(api.custom_trips_test_agency(), null, 'a tourist does not');
 reset role;
 
 -- ---------------------------------------------------------------- account deletion
+-- A login removed outside the app (the project's dashboard).
+select set_config('request.jwt.claims', '', true);
+select lives_ok($$ delete from auth.users where id = '00000000-0000-4000-8000-0000000197f1' $$, 'a login is removed by hand');
+select is((select count(*)::int from public.custom_requests), 0, 'its open request goes with it');
+select is((select count(*)::int from public.audit_log where action = 'custom_request.cancelled' and actor_role = 'system'
+    and occurred_at >= now()), 1, 'and that is audited');
+
 select pg_temp.mode('on');
 select pg_temp.sign_in('f2');
 set local role authenticated;
 select is(pg_temp.ask('{"ages": [7]}'), 2, 'a second tourist asks');
 select lives_ok($$ select api.delete_my_account() $$, 'and deletes the account');
 reset role;
-select results_eq(
-  $$ select status, cardinality(child_ages) from public.custom_requests where user_id is null $$,
-  $$ values ('CANCELLED', 0) $$, 'the request closed first and names nobody'
-);
-
--- ---------------------------------------------------------------- the table's own rules
-select throws_ok(
-  $$ update public.custom_requests set status = 'BOOKED' where user_id is null $$, '23514', null,
-  'booked needs its booking'
-);
-select throws_ok(
-  $$ update public.custom_requests set closed_at = null where user_id is null $$, '23514', null,
-  'a closed request keeps its closing time'
-);
+select is((select count(*)::int from public.custom_requests), 0, 'nothing they wrote is kept');
+select is((select actor_role from public.audit_log where action = 'custom_request.cancelled' order by id desc limit 1),
+  'tourist', 'closed by them first');
+insert into auth.users (id, email, aud, role, raw_app_meta_data, email_confirmed_at) values
+  ('00000000-0000-4000-8000-0000000197f3', 'ask.again@test.local', 'authenticated', 'authenticated',
+   '{"account":"tourist","tourist_email":"ask.again@test.local"}', now());
+insert into public.rate_limits (key, window_start, count)
+values ('custom_request:' || encode(sha256('ask.again@test.local'), 'hex'), to_timestamp(floor(extract(epoch from now()) / 86400) * 86400), 3);
+select pg_temp.sign_in('f3');
+set local role authenticated;
+select throws_ok($$ select pg_temp.ask() $$, 'P0001', 'too_many_requests', 'a new account on the same email keeps the day''s limit');
+reset role;
 
 select * from finish();
 rollback;

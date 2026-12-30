@@ -5,7 +5,7 @@ import { Names, RequestFacts } from "@/components/custom-trips/request-facts";
 import { PortalPagination } from "@/components/portal/portal-pagination";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
-import { Link } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { pageCount, parsePage } from "@/lib/admin/paging";
 import { agencyCustomTripsOn, loadAgencyRequests } from "@/lib/custom-trips/queries";
@@ -35,6 +35,8 @@ export default async function PortalCustomTrips({ params, searchParams }: Props)
   const tPortal = await getTranslations({ locale, namespace: "portal" });
   const page = parsePage((await searchParams).page);
   const { rows, total } = await loadAgencyRequests(page, locale);
+  // Requests close while a later page is open: an empty one goes back to the first, never "none".
+  if (rows.length === 0 && page > 1) redirect({ href: "/portal/custom-trips", locale });
 
   return (
     <div className="flex flex-col gap-6">

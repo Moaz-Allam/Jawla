@@ -48,6 +48,7 @@ describe("a custom trip request", () => {
   it("reads Arabic digits and separators in the budget", () => {
     expect(customRequestSchema.parse({ ...good, budget: "١٢٬٥٠٠" }).budget).toBe(12500);
     expect(customRequestSchema.parse({ ...good, budget: "12,500" }).budget).toBe(12500);
+    expect(customRequestSchema.parse({ ...good, budget: " 1 250 000 " }).budget).toBe(1250000);
   });
 
   it("tidies own activities: spaces, empty boxes, and repeats", () => {
@@ -57,6 +58,13 @@ describe("a custom trip request", () => {
         ownActivities: ["  Birthday \n dinner ", "", "Birthday dinner"],
       }).ownActivities,
     ).toEqual(["Birthday dinner"]);
+  });
+
+  it("drops direction marks pasted along with an own activity", () => {
+    const pasted = `${String.fromCodePoint(0x2067)}عشاء على البحر${String.fromCodePoint(0x2069)}`;
+    expect(customRequestSchema.parse({ ...good, ownActivities: [pasted] }).ownActivities).toEqual([
+      "عشاء على البحر",
+    ]);
   });
 
   it("drops the place to sleep on a day trip", () => {
@@ -87,6 +95,21 @@ describe("a custom trip request", () => {
       { ownActivities: ["", "call 010 1234 5678"] },
       { "ownActivities.1": "contact_in_text" },
     ],
+    [
+      "a phone number split over two ideas",
+      { ownActivities: ["call 010 1234", "567 8901 please"] },
+      { ownActivities: "contact_in_text" },
+    ],
+    [
+      "digits of another script",
+      { ownActivities: ["०१०१२३४५६७८"] },
+      { "ownActivities.0": "contact_in_text" },
+    ],
+    [
+      "an idea nobody can see",
+      { ownActivities: [String.fromCodePoint(0x200b).repeat(3)] },
+      { "ownActivities.0": "own_activity_length" },
+    ],
     ["an unknown place to sleep", { stay: "palace" }, { stay: "invalid_input" }],
     [
       "everything at once",
@@ -94,6 +117,13 @@ describe("a custom trip request", () => {
       { tripDate: "date_needed", activities: "activity_needed", adults: "invalid_people" },
     ],
     ["a budget in words", { budget: "a lot" }, { budget: "invalid_budget" }],
+    ["a decimal comma in the budget", { budget: "99,50" }, { budget: "invalid_budget" }],
+    ["one emoji", { ownActivities: ["🐪"] }, { "ownActivities.0": "own_activity_length" }],
+    [
+      "an own activity of 61 characters",
+      { ownActivities: ["x".repeat(61)] },
+      { "ownActivities.0": "own_activity_length" },
+    ],
     ["a budget of 0", { budget: "0" }, { budget: "invalid_budget" }],
     ["an unknown currency", { budgetCurrency: "XXX" }, { budgetCurrency: "invalid_budget" }],
   ])("refuses %s", (_name, change, expected) => {
@@ -154,13 +184,15 @@ describe("the app and the database agree", () => {
       `adults between 1 and ${limits.maxPeople} and adults + cardinality(child_ages) <= ${limits.maxPeople}`,
       `cardinality(activities) <= ${limits.maxActivities}`,
       `not between ${limits.ownActivities.minLength} and ${limits.ownActivities.maxLength}`,
+      `cardinality(p_texts) <= ${limits.ownActivities.max}`,
       `budget_amount between 1 and ${limits.budgetMax}`,
       `0 <= all (p_ages) and ${limits.maxChildAge} >= all (p_ages)`,
       `p_trip_date < v_today + ${limits.leadDays} or p_trip_date > v_today + ${limits.maxDaysAhead} then`,
       `(p_trip_date - ${limits.closingDays})::timestamp`,
       `interval '${limits.openDays} days'`,
       `limit ${limits.portalPageSize} offset`,
-      `interval '24 hours') >= ${limits.requestsPerDay} then`,
+      `interval '24 hours') >= ${limits.requestsPerDay}\n`,
+      `${limits.requestsPerDay}, 86400) > 0 then`,
     ]) {
       expect(sql).toContain(text);
     }

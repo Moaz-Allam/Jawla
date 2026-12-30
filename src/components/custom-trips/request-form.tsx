@@ -51,7 +51,13 @@ export function RequestForm({
     null,
   );
   // Answers touched since the last send: their old error no longer applies.
+  // Kept while a new send is on its way, so a corrected answer does not turn red again.
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const [answered, setAnswered] = useState(state);
+  if (answered !== state) {
+    setAnswered(state);
+    setTouched(new Set());
+  }
   const [nights, setNights] = useState("");
   const [group, setGroup] = useState<GroupType | null>(null);
   const [adults, setAdults] = useState(2);
@@ -66,6 +72,8 @@ export function RequestForm({
     t.has(`errors.${code}`)
       ? t(`errors.${code}`, {
           lead: number(limits.leadDays),
+          min: number(limits.ownActivities.minLength),
+          max: number(limits.ownActivities.maxLength),
           number: number(
             code === "too_many_requests"
               ? limits.requestsPerDay
@@ -93,17 +101,14 @@ export function RequestForm({
   const shownAdults = rule?.adults ?? adults;
   const shownAges = rule?.children ? ages : [];
   const people = shownAdults + shownAges.length;
-  const dayTrip = nights === "0";
+  const sleepsOver = Number(nights) > 0;
 
   return (
     <form
       ref={formRef}
       method="post"
       noValidate
-      onSubmit={(event) => {
-        setTouched(new Set());
-        onSubmit(event);
-      }}
+      onSubmit={onSubmit}
       onChange={(event) => touch((event.target as unknown as HTMLInputElement).name)}
       data-ph-mask
       className="ph-no-capture flex flex-col gap-4"
@@ -183,82 +188,92 @@ export function RequestForm({
           error={errorOf("groupType")}
           onPick={(value) => {
             setGroup(value as GroupType);
+            // Children named before a change of group come back with the family: never past the limit.
+            if (GROUP_RULES[value as GroupType].children) {
+              setAdults((count) => Math.min(count, limits.maxPeople - ages.length));
+            }
             touch("adults");
           }}
         />
         <input type="hidden" name="adults" value={shownAdults} />
-        {rule?.adults != null ? (
-          <p className="text-body text-ink">
-            {t(group === "solo" ? "form.soloFixed" : "form.coupleFixed")}
+        <div
+          tabIndex={-1}
+          data-invalid={errorOf("adults") ? true : undefined}
+          className="flex flex-col gap-5 outline-none"
+        >
+          {rule?.adults != null ? (
+            <p className="text-body text-ink">
+              {t(group === "solo" ? "form.soloFixed" : "form.coupleFixed")}
+            </p>
+          ) : (
+            rule && (
+              <Stepper
+                id="request-adults"
+                label={t("form.adults")}
+                value={adults}
+                locale={locale}
+                canDecrease={adults > 1}
+                canIncrease={people < limits.maxPeople}
+                decreaseLabel={t("form.fewer", { label: t("form.adults") })}
+                increaseLabel={t("form.more", { label: t("form.adults") })}
+                onChange={(value) => {
+                  setAdults(value);
+                  touch("adults");
+                }}
+              />
+            )
+          )}
+          {rule?.children && (
+            <>
+              <Stepper
+                id="request-children"
+                label={t("form.children")}
+                hint={t("form.childrenHint", { age: number(limits.maxChildAge) })}
+                value={ages.length}
+                locale={locale}
+                canDecrease={ages.length > 0}
+                canIncrease={people < limits.maxPeople}
+                decreaseLabel={t("form.fewer", { label: t("form.children") })}
+                increaseLabel={t("form.more", { label: t("form.children") })}
+                onChange={(count) => {
+                  setAges((old) => (count > old.length ? [...old, ""] : old.slice(0, count)));
+                  touch("adults");
+                }}
+              />
+              {ages.length > 0 && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {ages.map((age, index) => (
+                    <SelectField
+                      key={index}
+                      id={`request-age-${index}`}
+                      name="childAge"
+                      label={t("form.childAge", { number: number(index + 1) })}
+                      required
+                      value={age}
+                      onChange={(event) =>
+                        setAges((old) =>
+                          old.map((value, at) => (at === index ? event.target.value : value)),
+                        )
+                      }
+                      error={age === "" ? errorOf(`childAges.${index}`, "none") : undefined}
+                    >
+                      <option value="">{t("form.choose")}</option>
+                      {Array.from({ length: limits.maxChildAge + 1 }, (_, value) => (
+                        <option key={value} value={value}>
+                          {value === 0 ? t("form.underOne") : number(value)}
+                        </option>
+                      ))}
+                    </SelectField>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <p className="text-small text-ink-muted">
+            {t("form.peopleMax", { number: number(limits.maxPeople) })}
           </p>
-        ) : (
-          rule && (
-            <Stepper
-              id="request-adults"
-              label={t("form.adults")}
-              value={adults}
-              locale={locale}
-              canDecrease={adults > 1}
-              canIncrease={people < limits.maxPeople}
-              decreaseLabel={t("form.fewer", { label: t("form.adults") })}
-              increaseLabel={t("form.more", { label: t("form.adults") })}
-              onChange={(value) => {
-                setAdults(value);
-                touch("adults");
-              }}
-            />
-          )
-        )}
-        {rule?.children && (
-          <>
-            <Stepper
-              id="request-children"
-              label={t("form.children")}
-              hint={t("form.childrenHint", { age: number(limits.maxChildAge) })}
-              value={ages.length}
-              locale={locale}
-              canDecrease={ages.length > 0}
-              canIncrease={people < limits.maxPeople}
-              decreaseLabel={t("form.fewer", { label: t("form.children") })}
-              increaseLabel={t("form.more", { label: t("form.children") })}
-              onChange={(count) => {
-                setAges((old) => (count > old.length ? [...old, ""] : old.slice(0, count)));
-                touch("adults");
-              }}
-            />
-            {ages.length > 0 && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {ages.map((age, index) => (
-                  <SelectField
-                    key={index}
-                    id={`request-age-${index}`}
-                    name="childAge"
-                    label={t("form.childAge", { number: number(index + 1) })}
-                    required
-                    value={age}
-                    onChange={(event) =>
-                      setAges((old) =>
-                        old.map((value, at) => (at === index ? event.target.value : value)),
-                      )
-                    }
-                    error={age === "" ? errorOf(`childAges.${index}`, "none") : undefined}
-                  >
-                    <option value="">{t("form.choose")}</option>
-                    {Array.from({ length: limits.maxChildAge + 1 }, (_, value) => (
-                      <option key={value} value={value}>
-                        {value === 0 ? t("form.underOne") : number(value)}
-                      </option>
-                    ))}
-                  </SelectField>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-        <p className="text-small text-ink-muted">
-          {t("form.peopleMax", { number: number(limits.maxPeople) })}
-        </p>
-        <ErrorLine text={errorOf("adults")} />
+          <ErrorLine text={errorOf("adults")} />
+        </div>
       </Part>
 
       <Part title={t("form.what")}>
@@ -269,7 +284,11 @@ export function RequestForm({
           items={options.activities}
           error={touched.has("ownActivity") ? undefined : errorOf("activities", "activity")}
         />
-        <div className="flex flex-col gap-3">
+        <div
+          tabIndex={-1}
+          data-invalid={errorOf("ownActivities", "ownActivity") ? true : undefined}
+          className="flex flex-col gap-3 outline-none"
+        >
           <div>
             <p className="text-small font-semibold text-ink">{t("form.own")}</p>
             <p className="text-small text-ink-muted">
@@ -311,6 +330,7 @@ export function RequestForm({
               </button>
             </div>
           ))}
+          <ErrorLine text={errorOf("ownActivities", "ownActivity")} />
           {own.length < limits.ownActivities.max && (
             <Button
               variant="secondary"
@@ -326,7 +346,7 @@ export function RequestForm({
       </Part>
 
       <Part title={t("form.extras")} hint={t("form.extrasHint")}>
-        {!dayTrip && (
+        {sleepsOver && (
           <SelectField name="stay" label={t("form.stay")} defaultValue="" error={errorOf("stay")}>
             <option value="">{t("form.noPreference")}</option>
             {stays.map((stay) => (

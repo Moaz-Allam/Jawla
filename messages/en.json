@@ -1068,7 +1068,8 @@
         "review": "Reviews",
         "review_reply": "Review replies",
         "agency_payout": "Payout details",
-        "trip_option": "Trip lists"
+        "trip_option": "Trip lists",
+        "custom_request": "Custom trip requests"
       },
       "entity": {
         "agency": "Agency",
@@ -1088,7 +1089,8 @@
         "settlement": "Settlement",
         "tourist": "Tourist account",
         "agency_payout": "Payout details",
-        "trip_option": "Trip list item"
+        "trip_option": "Trip list item",
+        "custom_request": "Custom trip request"
       },
       "siteSettingsSubject": "Home page",
       "apply": "Apply",
@@ -3576,7 +3578,7 @@
       "addOwn": "Add your own idea",
       "removeOwn": "Remove idea {number}",
       "extras": "Good to know",
-      "extrasHint": "Both are optional.",
+      "extrasHint": "All optional.",
       "stay": "Place to sleep",
       "noPreference": "No preference",
       "budget": "Budget per person",
@@ -3636,7 +3638,7 @@
       "child_age_needed": "Choose the age.",
       "activity_needed": "Pick at least one activity, or add your own.",
       "too_many_activities": "Pick {number} activities at most.",
-      "own_activity_length": "Use 2 to 60 characters.",
+      "own_activity_length": "Use {min} to {max} characters.",
       "contact_in_text": "Leave out phone numbers, emails, and links.",
       "invalid_budget": "Enter a whole number, or leave it empty.",
       "invalid_input": "This answer can't be used. Choose again.",

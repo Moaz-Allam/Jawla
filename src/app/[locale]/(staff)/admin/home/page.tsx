@@ -16,15 +16,15 @@ export default async function AdminHomePage() {
   await requireStaffPage("admin", "en");
   const t = await getTranslations({ locale: "en", namespace: "admin.homePage" });
   const supabase = await createClient();
-  const [{ data, error }, agencies] = await Promise.all([
-    supabase
-      .from("site_settings")
-      .select("hero_image_path, custom_trips, custom_trips_test_agency_id")
-      .maybeSingle(),
+  const [{ data, error }, agencies, testAgency] = await Promise.all([
+    supabase.from("site_settings").select("hero_image_path, custom_trips").maybeSingle(),
     supabase.from("agencies").select("id, name").is("disabled_at", null).order("name"),
+    supabase.schema("api").rpc("custom_trips_test_agency"),
   ]);
   if (agencies.error)
     throw new Error(`Reading the agencies failed (${agencies.error.code ?? "unknown"}).`);
+  if (testAgency.error)
+    throw new Error(`Reading the test agency failed (${testAgency.error.code ?? "unknown"}).`);
   if (error) throw new Error(`Reading the site settings failed (${error.code ?? "unknown"}).`);
 
   const card = "rounded-card bg-surface p-5 shadow-card md:p-6";
@@ -66,7 +66,7 @@ export default async function AdminHomePage() {
         <p className="mb-4 max-w-2xl text-small text-ink-muted">{t("customTrips.body")}</p>
         <CustomTripsSwitch
           mode={CUSTOM_TRIPS_MODES.find((mode) => mode === data?.custom_trips) ?? "off"}
-          testAgencyId={data?.custom_trips_test_agency_id ?? null}
+          testAgencyId={(testAgency.data as string | null) ?? null}
           agencies={agencies.data ?? []}
         />
       </section>

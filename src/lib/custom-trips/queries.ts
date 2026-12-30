@@ -75,7 +75,6 @@ export type CustomRequest = {
   stay: string | null;
   budget: { amount: number; currency: string } | null;
   closesAt: string;
-  createdAt: string;
 };
 
 function requestOf(
@@ -99,7 +98,6 @@ function requestOf(
     stay: row.stay as string | null,
     budget: budgetAmount === null ? null : { amount: budgetAmount, currency: row.budget_currency },
     closesAt: row.closes_at,
-    createdAt: row.created_at,
   };
 }
 
