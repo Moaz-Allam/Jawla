@@ -2,12 +2,13 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { platform } from "@/config/platform";
-import { Link } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { formatCairo } from "@/lib/admin/audit-format";
 import { requireStaffPage } from "@/lib/auth/session";
 import { departureBookings } from "@/lib/bookings/admin-queries";
 import { displayStatus } from "@/lib/bookings/status";
 import { ABANDONED_DETAILS_RETENTION_DAYS } from "@/lib/bookings/timing";
+import { customTripBooking } from "@/lib/custom-trips/booked";
 import { adminTripDepartures } from "@/lib/departures/queries";
 import { departureIdSchema } from "@/lib/departures/schemas";
 import { isUnlimitedAvailable } from "@/lib/departures/seats";
@@ -44,6 +45,9 @@ export default async function DepartureBookingsPage({ params }: Props) {
   if (!tripId.success || !departureId.success) notFound();
 
   const supabase = await createClient();
+  // Spec 0033: a custom trip's date holds one booking, read on the booking's own page.
+  const custom = await customTripBooking(supabase, tripId.data);
+  if (custom) redirect({ href: `/admin/bookings/${custom}`, locale: "en" });
   const [trip, departures, bookings] = await Promise.all([
     supabase.from("trips").select("id, title").eq("id", tripId.data).maybeSingle(),
     adminTripDepartures(supabase, tripId.data),

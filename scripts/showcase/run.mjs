@@ -417,7 +417,12 @@ async function erase() {
       `where o.name like any (${textArray(folders)}) ` +
       `or o.name = any (${textArray(destinationFiles)}) ` +
       "or exists (select 1 from public.trips t " +
-      `where t.agency_id in (${agencyIds}) and o.name like 'trips/' || t.id::text || '/%');`,
+      `where t.agency_id in (${agencyIds}) and o.name like 'trips/' || t.id::text || '/%') ` +
+      // Spec 0033: the photos of an offer, and of the custom trip booked from it, are in the offer's folder.
+      "or exists (select 1 from public.custom_offers c " +
+      `where c.agency_id in (${agencyIds}) and o.name like 'trips/' || c.id::text || '/%') ` +
+      "or exists (select 1 from public.trips t " +
+      `where t.agency_id in (${agencyIds}) and o.name like 'trips/' || t.custom_offer_id::text || '/%');`,
   ).map((row) => row.name);
 
   const sql = [
@@ -439,6 +444,13 @@ async function erase() {
   ];
   // The guards that keep these records permanent in normal use are off for each delete only, as in
   // the G3 wipe (scripts/g3/2-wipe.sql); the whole run is one transaction.
+  // Spec 0033: deleting a booked custom trip's booking deletes its request, which would write on the private
+  // trip while its guard is still on. So the trip lets go of the request first.
+  sql.push(
+    "alter table public.trips disable trigger user;",
+    "update public.trips set custom_request_id = null where id in (select id from sc_trips) and custom_request_id is not null;",
+    "alter table public.trips enable trigger user;",
+  );
   for (const [table, where] of ERASE_TABLES) {
     sql.push(
       `alter table public.${table} disable trigger user;`,

@@ -81,7 +81,7 @@ export async function searchBookings(
 export async function filterOptions(supabase: Client) {
   const [agencies, trips] = await Promise.all([
     supabase.from("agencies").select("id, name").order("name"),
-    supabase.from("trips").select("id, title, agency_id").order("title"),
+    supabase.from("trips").select("id, title, agency_id").neq("status", "private").order("title"),
   ]);
   if (agencies.error) failed("filterOptions agencies", agencies.error);
   if (trips.error) failed("filterOptions trips", trips.error);
@@ -120,14 +120,17 @@ export type BookingDetail = {
   cancellationReason: string | null;
   /** The admin named by the cancel's audit entry (rule 7), when an admin cancelled. */
   cancelActor: string | null;
-  trip: { id: string; title: string };
+  /** `custom`: booked from an offer (spec 0033); it has no editor and no departure page. */
+  trip: { id: string; title: string; custom: boolean };
   agency: { id: string; name: string };
   departureId: string;
   departsAt: string;
   adults: number;
   children: number;
-  adultPricePiasters: number;
-  childPricePiasters: number;
+  /** Null with one price for the whole group (spec 0033). */
+  adultPricePiasters: number | null;
+  childPricePiasters: number | null;
+  groupPricePiasters: number | null;
   totalPiasters: number;
   /** Spec 0032: the promo code on the booking; Leal pays its discount to the agency. */
   promo: { id: string; code: string; percent: number; discountPiasters: number } | null;
@@ -157,10 +160,10 @@ export async function bookingDetail(
     .select(
       `id, reference, status, hold_expires_at, created_at, confirmed_at, cancelled_at, cancelled_by,
        cancellation_reason, departure_id, departs_at, adults, children, adult_price_piasters,
-       child_price_piasters, total_piasters, promo_code_id, promo_code, promo_percent, discount_piasters,
+       child_price_piasters, group_price_piasters, total_piasters, promo_code_id, promo_code, promo_percent, discount_piasters,
        commission_bps, free_cancellation_hours, mandatory_fees,
        lead_email, lead_phone, lead_nationality, details_erased_at,
-       trip:trips(id, title), agency:agencies(id, name),
+       trip:trips(id, title, status), agency:agencies(id, name),
        travelers:booking_travelers(position, full_name, type),
        payments(id, status, created_at, paid_at, failed_at, failure_reason, paid_amount_piasters, paid_currency),
        refunds(id, payment_id, status, reason, amount_piasters, currency, created_at, refunded_at, provider_refund_id),
@@ -216,7 +219,7 @@ export async function bookingDetail(
     cancelledBy: row.cancelled_by,
     cancellationReason: row.cancellation_reason,
     cancelActor,
-    trip: { id: row.trip.id, title: row.trip.title },
+    trip: { id: row.trip.id, title: row.trip.title, custom: row.trip.status === "private" },
     agency: { id: row.agency.id, name: row.agency.name },
     departureId: row.departure_id,
     departsAt: row.departs_at,
@@ -224,6 +227,7 @@ export async function bookingDetail(
     children: row.children,
     adultPricePiasters: row.adult_price_piasters,
     childPricePiasters: row.child_price_piasters,
+    groupPricePiasters: row.group_price_piasters,
     totalPiasters: row.total_piasters,
     promo:
       row.promo_code_id && row.promo_code && row.promo_percent !== null

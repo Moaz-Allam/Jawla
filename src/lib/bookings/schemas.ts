@@ -15,6 +15,17 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 export const referenceSchema = z.string().regex(REFERENCE_PATTERN, "not_found");
 
+// The anonymous PostHog id is optional; a malformed one is dropped, never an error.
+// PostHog's anonymous ids are UUIDs; anything else is dropped (G1 review 2026-10-11). A caller can
+// still name another visitor's id, which only skews analytics, never money or access.
+export const analyticsIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
+  .optional()
+  .catch(undefined)
+  .transform((value) => value || undefined);
+
 /** Reserve Now: the chosen departure and travelers, the Turnstile token, and the page language. */
 export const startCheckoutSchema = z.object({
   departureId: z.uuid("departure_closed"),
@@ -31,16 +42,7 @@ export const startCheckoutSchema = z.object({
     .min(1, "bot_check_failed")
     .max(2048, "bot_check_failed"),
   locale: z.enum(routing.locales, "invalid_input"),
-  // The anonymous PostHog id is optional; a malformed one is dropped, never an error.
-  // PostHog's anonymous ids are UUIDs; anything else is dropped (G1 review 2026-10-11). A caller can
-  // still name another visitor's id, which only skews analytics, never money or access.
-  analyticsId: z
-    .string()
-    .trim()
-    .regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/)
-    .optional()
-    .catch(undefined)
-    .transform((value) => value || undefined),
+  analyticsId: analyticsIdSchema,
 });
 
 export type StartCheckoutInput = z.input<typeof startCheckoutSchema>;

@@ -652,7 +652,7 @@ commission rate at time of booking.
 - **Explore destinations** (`ExploreDestinations`, `ExploreDestinationsLink`): My bookings and
   Settings, when no row is labelled `confirmed` (confirmed and ahead).
 
-## Custom trips (spec 0033, slices A and B)
+## Custom trips (spec 0033, slices A to C)
 
 - **Switch:** `site_settings.custom_trips` is `off` (start), `test`, or `on`, set on `/admin/home`. Off: every page
   is a 404 and every function refuses. Test: only the chosen agency receives requests. The portal shows its menu
@@ -687,14 +687,32 @@ commission rate at time of booking.
   10 days (`api.agency_custom_outcomes`).
 - **Files:** a photo that leaves an offer, however it leaves, waits in `private.custom_media_trash`.
   `removeCustomOfferFiles` deletes what waits after a withdraw or a cancel; a file uploaded in the last 30 minutes stays
-  for a later call (the media release hold). The hourly job of slice C catches the rest.
+  for a later call (the media release hold). The hourly tick asks `/api/cron/custom-trips` (bearer `CRON_SECRET`) for
+  the rest, only when a file waits.
 - **Places:** a place counts for custom trips only while Leal lists stops there (`private.place_has_stops`), because an
   offer needs a stop in every place the request names.
 - **Compare:** `/custom-trips` shows cards by newest or by total (`compare.ts`), and `?offer=<id>` opens one in a window
   over them, so Back closes it. What must be paid on the day stands beside the total, and the window lists where the
   offer differs from the request.
-- **Later slices:** booking (C, with promo codes: `docs/specs/0033-custom-trips/promo-codes.md`), emails, entry
-  points, and privacy text (D). Keep the switch off for real customers until D brings the privacy text.
+- **Book (slice C, migration `custom_trip_bookings`):** `bookCustomOffer` proves the signed in account, then the server only
+  `api.custom_offer_checkout` writes a frozen copy of the version that was read: a trip with status `private`, its
+  photos, one date with exactly this group's seats, and a normal hold. The email is the account's own. The same offer
+  again opens the same checkout; another offer first settles and ends the running one (`endCheckout`).
+- **Private trips** are never public and never edited: `private.guard_private_trips` refuses every role, the server
+  included, unless one of the functions of this feature writes (`leal.custom_trip`). Agencies and admins do not find
+  them in their trip lists; an admin's old trip or date link leads to the booking. Only a copy that nobody paid for is
+  ever ended (`private.end_custom_trip`): its date is cancelled and its words emptied, the row stays for its booking.
+- **One price for the group** (`group_price_piasters` on trips and bookings) leaves the prices per person null.
+  `private.booking_subtotal` and `bookingSubtotal()` know both, so promo codes and settlements need nothing else.
+- **Paying:** `api.apply_payment_result` turns the request `BOOKED` in the same transaction and only while it is `OPEN`;
+  any other payment for that request is refunded. `finishCustomTrip` then deletes the offers; the tick does it again if that failed.
+- **While a payment is open** (also after its hold ended) an offer is not changed or taken back during the hold, and a
+  cancel, a new request, and an account deletion settle the payment with the provider first.
+- **Order of locks:** the request's advisory lock, the dates of its copies, the request, the offer. A checkout takes its
+  address lock first; confirming takes booking, payment, date, request.
+- **Booked trips stay** for the traveler (`/bookings/<ref>?trip=1`), the agency (`/portal/custom-trips`, also while the
+  switch is off), and the admin (`/admin/bookings/<ref>?trip=1`). A public review only says "Custom trip".
+- **Later slice:** emails, the admin's list and removal, entry points, and privacy text (D). Keep the switch off for real customers until D brings the privacy text.
 
 ## Support links and analytics (position 12, spec 0010)
 

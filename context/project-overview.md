@@ -99,7 +99,8 @@ Rules 8 to 11 were candidates until the owner approved them on 2026-10-09 (Q2, s
    booking's email or phone; never a reference alone. The link token and the account only view, ask
    to cancel (a request an admin confirms or declines, which changes nothing on the booking by
    itself; spec 0019, owner 2026-12-10), and write, edit, or delete the one review of a completed
-   booking (spec 0022, owner 2026-12-11; the checkout cookie too). Failed checks are rate limited.
+   booking (spec 0022, owner 2026-12-11; the checkout cookie too). A signed in account may also start a checkout
+   for an offer on its own custom trip request (spec 0033, owner 2026-12-30). Failed checks are rate limited.
    *Why:* brief §21, Q7; references are short.
 10. **Secrets never reach the client.** Only publishable values use `NEXT_PUBLIC_`; provider keys are
     read only inside their door (rule 4, lint enforced). *Why:* one leaked key is everyone's data.

@@ -156,6 +156,7 @@ async function OpenRequest({ request, locale }: { request: MyCustomRequest; loca
     feature_off: t("errors.feature_off"),
     already_extended: t("errors.already_extended"),
     extend_not_possible: t("errors.extend_not_possible"),
+    payment_open: t("errors.payment_open"),
   };
   return (
     <>
@@ -208,7 +209,7 @@ async function OpenRequest({ request, locale }: { request: MyCustomRequest; loca
             confirmLabel={t("request.cancelConfirm")}
             cancelLabel={t("request.keep")}
             action={cancelCustomRequest}
-            fields={{ requestId: request.id }}
+            fields={{ requestId: request.id, locale }}
             errorText={t("errors.unavailable")}
             errorTexts={errorTexts}
           >

@@ -100,7 +100,11 @@ export default async function PortalDashboard({ params }: Props) {
                   <tr key={departure.id} className={tbl.row}>
                     <td className={tbl.titleCell}>
                       <Link
-                        href={`/portal/trips/${departure.tripId}`}
+                        href={
+                          departure.customRequestId
+                            ? `/portal/custom-trips/${departure.customRequestId}`
+                            : `/portal/trips/${departure.tripId}`
+                        }
                         dir="auto"
                         className="inline-flex min-h-11 items-center rounded-control text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >

@@ -835,7 +835,11 @@
       "discardTitle": "Delete this draft?",
       "discardBody": "Its answers and photos are deleted. You can start again while the request is open.",
       "keep": "Go back",
-      "withdrawFailed": "That didn't go through. Reload the page and try again."
+      "withdrawFailed": "That didn't go through. Reload the page and try again.",
+      "inCheckout": "A traveler is booking this offer right now, so it can't be taken back. Try again in a few minutes.",
+      "booked": "Booked",
+      "bookedTitle": "Booked custom trip",
+      "bookedLink": "Booking {reference}: travelers and contact"
     }
   },
   "admin": {
@@ -1360,7 +1364,8 @@
       "photos_needed": "An offer needs 3 to 8 photos. Add more, then send it.",
       "offer_incomplete": "Some questions are still open. Answer them, then send the offer.",
       "offer_photos_full": "This offer already has 8 photos. Remove one first.",
-      "offer_date_gone": "The traveler can't come on this day any more. Pick another day, then send the offer."
+      "offer_date_gone": "The traveler can't come on this day any more. Pick another day, then send the offer.",
+      "offer_in_checkout": "A traveler is paying for this offer right now, so it can't change. Try again in a few minutes."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -1896,6 +1901,9 @@
         "pricesTitle": "Price (booking snapshot)",
         "adults": "{count, plural, one {# adult} other {# adults}} × {price}",
         "children": "{count, plural, one {# child} other {# children}} × {price}",
+        "group": "{children, plural, =0 {{adults, plural, one {# adult} other {# adults}}} one {{adults, plural, one {# adult} other {# adults}} and # child} other {{adults, plural, one {# adult} other {# adults}} and # children}}, one price for the group",
+        "customTrip": "Custom trip",
+        "closeTrip": "Close",
         "total": "Total",
         "commission": "Commission",
         "commissionValue": "{percent}% ({amount})",
@@ -2888,6 +2896,7 @@
       "adults": "{count, plural, one {{number} adult} other {{number} adults}}",
       "children": "{count, plural, one {{number} child} other {{number} children}}",
       "line": "{travelers} × {price}",
+      "groupPrice": "One price for the whole group",
       "total": "Pay now",
       "totalNote": "Paid online in EGP. Nothing is added at payment.",
       "feesTitle": "Paid on site",
@@ -2930,6 +2939,14 @@
       "done": "Your reservation is cancelled and the seats are released.",
       "back": "Back to the trip"
     },
+    "custom": {
+      "timerHint": "We keep this offer for you for {minutes} minutes while you pay.",
+      "expired": "You didn't pay in time, so nothing was booked. While the offer is open, you can book it again.",
+      "cancelConfirm": "Cancel this reservation? The offer stays with your other offers while your request is open.",
+      "keep": "Keep my reservation",
+      "cancelled": "Your reservation is cancelled. Nothing was charged.",
+      "back": "Back to your offers"
+    },
     "expired": {
       "title": "Your seat reservation expired",
       "body": "Your seat reservation expired. Please check availability again.",
@@ -2959,6 +2976,7 @@
       "payment_window_too_short": "Your seat reservation is about to expire, so there isn't enough time left to pay. Please check availability and start again.",
       "payment_attempts_exhausted": "The payment didn't go through after {max} tries. Please contact support for help with this booking.",
       "payment_unavailable": "We couldn't open the payment page just now. Please try again in a moment.",
+      "offer_gone": "This offer is no longer available, and you were not charged. The agency took it back or your request closed.",
       "cancel_failed": "We couldn't cancel your reservation just now. Please try again.",
       "children_not_allowed": "This trip takes no children. Remove the children and try again.",
       "promo_invalid": "This code can't be used. Check the spelling and try again.",
@@ -2973,6 +2991,7 @@
     "payment": {
       "lineAdult": "{trip}, {date} (adult)",
       "lineChild": "{trip}, {date} (child)",
+      "lineGroup": "{trip}, {date} ({count, plural, one {# traveler} other {# travelers}})",
       "pay": "Pay {amount}",
       "paying": "Opening payment…",
       "methods": "You pay by card or ValU on XPay's payment page.",
@@ -3120,6 +3139,10 @@
     "expiredBody": "No booking was made. You can check other dates on the trip page.",
     "cancelledTitle": "This booking was cancelled",
     "backToTrip": "Back to the trip",
+    "expiredBodyCustom": "No booking was made. While your request is open, you can book one of its offers.",
+    "backToOffers": "Back to your offers",
+    "fullTrip": "See the full trip",
+    "closeTrip": "Close",
     "cancelledBy": {
       "customer": "Your booking was cancelled at your request.",
       "agency": "Your booking was cancelled by the agency.",
@@ -3488,7 +3511,8 @@
       "deleteConfirm": "Delete my account",
       "errors": {
         "invalid": "Choose English or Arabic.",
-        "unavailable": "That didn't go through. Please try again in a moment."
+        "unavailable": "That didn't go through. Please try again in a moment.",
+        "payment_open": "You're paying for a custom trip offer right now. Finish the payment or cancel it, then try again."
       },
       "tripsHeading": "Your trips",
       "tripsNone": "No upcoming confirmed trips yet.",
@@ -3797,6 +3821,11 @@
       "not_found": "This request is no longer open. Reload the page.",
       "already_extended": "You already kept this request open longer.",
       "extend_not_possible": "The trip is too close to keep the request open longer.",
+      "payment_open": "A payment for one of your offers is still open. Finish it, or try again in a few minutes.",
+      "offer_changed": "The agency changed this offer while you were reading, so nothing was booked. This is the new version. Check it, then book again.",
+      "offer_gone": "This offer is no longer available. The agency took it back or the request closed.",
+      "request_closed": "This request is closed, so its offers can't be booked any more.",
+      "departure_closed": "This trip leaves too soon to book it now. Choose another offer.",
       "unavailable": "That didn't go through. Please try again in a moment."
     },
     "offers": {
@@ -3827,6 +3856,8 @@
       "priceTitle": "Price",
       "dayNote": "For the whole group, paid to the agency on the day, never online. It is not part of the total.",
       "extras": "What else you can pay for on the day",
+      "book": "Book this offer",
+      "bookHint": "Next: your details, then payment",
       "agency": "Agency",
       "agencyPage": "See the agency's page",
       "photo": "{title}, photo {number}"

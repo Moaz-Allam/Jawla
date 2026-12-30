@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 import { PriceEstimate } from "@/components/fx/display-currency";
 import type { AppLocale } from "@/i18n/routing";
 import type { CustomOffer } from "@/lib/custom-trips/queries";
@@ -11,10 +12,13 @@ export async function OfferPrice({
   offer,
   locale,
   large = false,
+  discount = null,
 }: {
   offer: CustomOffer;
   locale: AppLocale;
   large?: boolean;
+  /** Spec 0032: the traveler's own booking with a promo code, whose discount Leal pays. */
+  discount?: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: "customTrips.offers" });
   const price = (piasters: number) => (
@@ -29,6 +33,7 @@ export async function OfferPrice({
         {price(offer.totalPiasters)}
       </p>
       <PriceEstimate piasters={offer.totalPiasters} />
+      {discount && <p className="text-small font-semibold text-ink">{discount}</p>}
       <p className="text-small text-ink-muted">
         {offer.groupPricePiasters !== null
           ? t("group")

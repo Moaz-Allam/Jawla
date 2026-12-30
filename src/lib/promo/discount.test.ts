@@ -24,7 +24,18 @@ describe("promo discount (spec 0032)", () => {
         children: 1,
         adultPricePiasters: 150000,
         childPricePiasters: 90000,
+        groupPricePiasters: null,
       }),
     ).toBe(390000);
+  });
+
+  it("takes one price for the whole group as it is, however many come (spec 0033)", () => {
+    const group = {
+      adultPricePiasters: null,
+      childPricePiasters: null,
+      groupPricePiasters: 1800000,
+    };
+    expect(bookingSubtotal({ adults: 2, children: 1, ...group })).toBe(1800000);
+    expect(bookingSubtotal({ adults: 6, children: 0, ...group })).toBe(1800000);
   });
 });

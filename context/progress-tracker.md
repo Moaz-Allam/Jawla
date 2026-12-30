@@ -1218,7 +1218,7 @@ in `project-overview.md` §6).*
 - **2026-12-30:** Spec 0033 (custom trips: a signed in customer asks, agencies send offers, one is booked) written
   and accepted by the owner, `docs/specs/0033-custom-trips/`, on `feat/custom-trips`. Cross checked by a second
   model (21 gaps, all fixed in the spec). No code yet. Next: slice A (ask and receive) with `/develop`.
-- **2026-12-30:** Spec 0033 slice A (ask and receive) built on `feat/custom-trips`, not merged: migration
+- **2026-12-30:** Spec 0033 slice A (ask and receive) built on `feat/custom-trips`, merged the same day (PR #89): migration
   `custom_trip_requests`, `/custom-trips` and `/custom-trips/new`, portal Custom trips and "Places we work in", the
   switch on `/admin/home` (starts off). Local: pgTAP 2252, unit 1909, typecheck, lint, format, and build pass;
   checked in the browser at 390px in English and Arabic. The end to end test comes with slice D (task 14).
@@ -1226,14 +1226,24 @@ in `project-overview.md` §6).*
   1920). Renumbered from 0032 to 0033 with migration `20261231100000`, because promo codes (PR 88) keep 0032 and
   merge first. Owner 2026-12-30: promo codes apply to custom trips; slice C follows `promo-codes.md` beside the spec.
   Slice A is PR #89, brought up to date with promo codes after PR #88 merged (2026-12-30).
-- **2026-12-30:** Spec 0033 slice B (offer and compare) built on `feat/custom-trips-offers`, not pushed: migration
+- **2026-12-30:** Spec 0033 slice B (offer and compare) built on `feat/custom-trips-offers`, merged the same day (PR #91, migration live): migration
   `custom_trip_offers`, the standard form for offers on `/portal/custom-trips/<request>`, photos, sending, changing, and
   taking back; cards and the full view on `/custom-trips`. The switch stays off; there is no booking until slice C.
   Checked in the browser at 390px in English and Arabic and on a wide screen. Fresh slice and security reviews the same
   day, their fixes on the branch: an agency could take another one's photo folder by choosing a trip's id, a closing
   time told of other offers, requests of 12 nights or more and places without listed stops could not be answered, the
   form started over during the first upload, and the G3 wipe did not know the new tables. pgTAP 2489, unit 2025. Left
-  as it is: a photo's size is what the uploader's browser reports, as for trips. Next: slice C (book and pay).
+  as it is: a photo's size is what the uploader's browser reports, as for trips.
+- **2026-12-30:** Spec 0033 slice C (book and pay) built on `feat/custom-trips-booking`, not pushed: migration
+  `custom_trip_bookings` (private trips, one price for a group, Book, booked with the payment, finishing, the hourly job),
+  the checkout and booking pages, My bookings, the portal's booked list and page, and the admin's booking page. Checked in
+  the browser: an offer that changed while it was read, another offer during a checkout, paying, the full trip in
+  Arabic, the portal at 390px, the admin on a wide screen. Fresh slice and security reviews the same day, fixed on
+  the branch: the winning agency could empty the trip it had just been paid for by taking its offer back before the
+  offers were deleted; a cancel ignored a payment whose hold had ended; `showcase:erase` failed on a booked custom
+  trip (tried locally after the fix); the audit log did not name who booked; promo codes on custom trips were hardly
+  tested. pgTAP 2636. The switch stays off. Open for the owner: whether promo codes need a largest discount on custom
+  trips. Next: slice D (emails, admin list, entry points, privacy text, the end to end test).
 
 ## Blockers
 

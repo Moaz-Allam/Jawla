@@ -10,6 +10,8 @@ import { OwnReview, ReviewForm } from "@/components/reviews/review-form";
 import { formatReviewDate } from "@/components/reviews/review-item";
 import { CheckoutPolicy } from "@/components/checkout/checkout-policy";
 import { PaymentReturn } from "@/components/checkout/payment-return";
+import { OfferPanel } from "@/components/custom-trips/offer-panel";
+import { OfferView } from "@/components/custom-trips/offer-view";
 import { SupportLine, SupportLink } from "@/components/checkout/support-line";
 import { LegalFooter } from "@/components/legal/legal-links";
 import { PublicHeader } from "@/components/public/public-header";
@@ -36,6 +38,7 @@ import { bookingLinkUrl } from "@/lib/bookings/links";
 import { REFERENCE_PATTERN } from "@/lib/bookings/schemas";
 import { isHoldActive, isHoldStatus, isOpenPayment } from "@/lib/bookings/status";
 import { checkoutCookieName, viewCookieName } from "@/lib/bookings/tokens";
+import { loadBookedTrip } from "@/lib/custom-trips/booked";
 import {
   formatDepartureDateTime,
   formatDepartureDay,
@@ -52,7 +55,7 @@ import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 
 type Props = {
   params: Promise<{ locale: string; reference: string }>;
-  searchParams: Promise<{ token?: string | string[] }>;
+  searchParams: Promise<{ token?: string | string[]; trip?: string | string[] }>;
 };
 
 // The booking page (spec 0004 AC-28): `/bookings/<reference>?token=<link token>`, or the checkout
@@ -98,7 +101,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
 
   // A link token in the address (older links): move it into the view cookie before anything renders,
   // so no recorder ever sees it (G1 review 2026-10-11).
-  const tokenParam = (await searchParams).token;
+  const query = await searchParams;
+  const tokenParam = query.token;
   if (typeof tokenParam === "string" && REFERENCE_PATTERN.test(reference)) {
     redirect({
       href: `/bookings/${reference}/open?token=${encodeURIComponent(tokenParam)}`,
@@ -161,10 +165,15 @@ export default async function BookingPage({ params, searchParams }: Props) {
           <h1 className="font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md">
             {t("expiredTitle")}
           </h1>
-          <p className="text-body text-ink">{t("expiredBody")}</p>
+          <p className="text-body text-ink">
+            {booking.trip.custom ? t("expiredBodyCustom") : t("expiredBody")}
+          </p>
           <div>
-            <Link href={`/trips/${booking.trip.slug}#dates`} className={buttonClasses("primary")}>
-              {t("backToTrip")}
+            <Link
+              href={booking.trip.custom ? "/custom-trips" : `/trips/${booking.trip.slug}#dates`}
+              className={buttonClasses("primary")}
+            >
+              {booking.trip.custom ? t("backToOffers") : t("backToTrip")}
             </Link>
           </div>
           <SupportLine reference={booking.reference} locale={locale} />
@@ -172,7 +181,14 @@ export default async function BookingPage({ params, searchParams }: Props) {
       );
     }
   } else if (booking.status === "CONFIRMED" || booking.status === "COMPLETED") {
-    content = <Confirmed booking={booking} locale={locale} />;
+    content = (
+      <>
+        <Confirmed booking={booking} locale={locale} />
+        {booking.trip.custom && query.trip === "1" && (
+          <BookedTrip booking={booking} locale={locale} />
+        )}
+      </>
+    );
   } else if (booking.status === "ADMIN_CANCELLED" && booking.cancelledBy === "system") {
     const amount = booking.refund ?? { amountPiasters: booking.totalPiasters, currency: "EGP" };
     content = (
@@ -239,7 +255,11 @@ export default async function BookingPage({ params, searchParams }: Props) {
       <div className="print:hidden">
         <PublicHeader locale={locale} variant="checkout" />
       </div>
-      <main className="mx-auto flex max-w-page flex-col gap-6 px-4 pt-6 pb-16 lg:px-6 print:max-w-none print:p-0">
+      {/* A custom trip's plan can carry its traveler's own words (spec 0033): replays mask the page. */}
+      <main
+        data-ph-mask={booking.trip.custom || undefined}
+        className={`mx-auto flex max-w-page flex-col gap-6 px-4 pt-6 pb-16 lg:px-6 print:max-w-none print:p-0 ${booking.trip.custom ? "ph-no-capture" : ""}`}
+      >
         {content}
         {/* Spec 0012 AC-13: every booking made with one email, after signing in with it. */}
         <p className="text-small print:hidden">
@@ -254,6 +274,38 @@ export default async function BookingPage({ params, searchParams }: Props) {
       </main>
       <LegalFooter locale={locale} />
     </>
+  );
+}
+
+/** Spec 0033 AC-18: the whole booked trip over the page, as it was offered (`?trip=1`; Back closes it). */
+async function BookedTrip({ booking, locale }: { booking: BookingPageData; locale: AppLocale }) {
+  const trip = await loadBookedTrip(booking.id, locale);
+  if (!trip) return null;
+  const t = await getTranslations({ locale, namespace: "booking" });
+  return (
+    <OfferPanel
+      title={trip.page.title}
+      closeLabel={t("closeTrip")}
+      closeHref={`/bookings/${booking.reference}`}
+    >
+      <OfferView
+        offer={trip}
+        locale={locale}
+        discount={
+          booking.promo && (
+            <>
+              {t("promo", { code: booking.promo.code })}:{" "}
+              <span dir="ltr" className="whitespace-nowrap">
+                −{formatEgp(booking.promo.discountPiasters, locale)}
+              </span>
+              <span className="block">
+                {t("totalPaid")}: {formatEgp(booking.totalPiasters, locale)}
+              </span>
+            </>
+          )
+        }
+      />
+    </OfferPanel>
   );
 }
 
@@ -346,6 +398,15 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
               </dd>
             </div>
           </dl>
+          {booking.trip.custom && (
+            <Link
+              href={`/bookings/${booking.reference}?trip=1`}
+              scroll={false}
+              className={buttonClasses("primary", "w-full sm:w-fit print:hidden")}
+            >
+              {t("fullTrip")}
+            </Link>
+          )}
           <BookingActions url={shareUrl} reference={booking.reference} />
           <p className="text-small text-ink-muted print:hidden">{t("linkNote")}</p>
         </Card>

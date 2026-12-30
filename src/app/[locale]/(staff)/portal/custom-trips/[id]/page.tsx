@@ -2,17 +2,25 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { OfferForm } from "@/components/custom-trips/offer-form";
+import { OfferView } from "@/components/custom-trips/offer-view";
 import { Names, RequestFacts } from "@/components/custom-trips/request-facts";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ChevronStartIcon } from "@/components/ui/icons";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { withdrawOffer } from "@/lib/custom-trips/offer-actions";
 import { offerAnswers, offerRules } from "@/lib/custom-trips/offer-rules";
-import { loadAgencyRequest } from "@/lib/custom-trips/queries";
+import {
+  type AgencyBooked,
+  type CustomOffer,
+  loadAgencyBookedTrip,
+  loadAgencyRequest,
+} from "@/lib/custom-trips/queries";
 import { formatDepartureDateTime } from "@/lib/departures/time";
 import { payoutDetailsOf } from "@/lib/payouts/queries";
+import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
 import { parseUuid } from "@/lib/portal/params";
 import { requirePortalPage } from "@/lib/portal/session";
 import { createClient } from "@/lib/supabase/server";
@@ -28,15 +36,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${t("customTrips.offerTitle")} · ${t("metaTitle")} · ${brand.name[locale]}` };
 }
 
-// Spec 0033 AC-8 to AC-11: one request this agency received, beside the agency's own offer for it. A 404
-// for any other request, for a closed one, and while the feature is off (the database function decides).
+// Spec 0033 AC-8 to AC-11: one request this agency received, beside the agency's own offer for it; once a
+// traveler booked that offer, the whole trip as they booked it (AC-18), also while the feature is off (AC-25).
+// A 404 for any other request, and for a closed one (the database functions decide).
 export default async function PortalOfferPage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
   const staff = await requirePortalPage(locale);
   const requestId = parseUuid(id);
   const found = requestId ? await loadAgencyRequest(requestId, locale) : null;
-  if (!found) notFound();
+  if (!found) {
+    const booked = requestId ? await loadAgencyBookedTrip(requestId, locale) : null;
+    if (!booked) notFound();
+    return <BookedTrip {...booked} locale={locale} />;
+  }
   const { request, offer } = found;
 
   const supabase = await createClient();
@@ -52,13 +65,7 @@ export default async function PortalOfferPage({ params }: Props) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link
-          href="/portal/custom-trips"
-          className="inline-flex min-h-11 items-center gap-1 self-start rounded-control text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <ChevronStartIcon className="size-4" />
-          {t("back")}
-        </Link>
+        <BackLink label={t("back")} />
         <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("offerTitle")}</h1>
       </div>
 
@@ -108,11 +115,66 @@ export default async function PortalOfferPage({ params }: Props) {
             action={withdrawOffer}
             fields={{ offerId: offer.id, locale }}
             errorText={t("withdrawFailed")}
+            errorTexts={{ offer_in_checkout: t("inCheckout") }}
           >
             <p>{t(offer.sent ? "withdrawBody" : "discardBody")}</p>
           </ConfirmDialog>
         </div>
       )}
+    </div>
+  );
+}
+
+function BackLink({ label }: { label: string }) {
+  return (
+    <Link
+      href="/portal/custom-trips"
+      className="inline-flex min-h-11 items-center gap-1 self-start rounded-control text-small font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <ChevronStartIcon className="size-4" />
+      {label}
+    </Link>
+  );
+}
+
+/** AC-18: what this agency has to run. Who is coming is on the bookings page, inside its contact window. */
+async function BookedTrip({
+  booked,
+  trip,
+  locale,
+}: {
+  booked: AgencyBooked;
+  trip: CustomOffer;
+  locale: AppLocale;
+}) {
+  const t = await getTranslations({ locale, namespace: "portal" });
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <BackLink label={t("customTrips.back")} />
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-h1 font-bold text-primary md:text-h1-lg">
+            {t("customTrips.bookedTitle")}
+          </h1>
+          <StatusBadge tone={bookingStatusTone(booked.status)}>
+            {t(`bookings.status.${bookingStatusKey(booked.status)}`, { brand: brand.name[locale] })}
+          </StatusBadge>
+        </div>
+        <p className="text-body text-ink">
+          <Link
+            href={`/portal/bookings?ref=${booked.reference}`}
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {t("customTrips.bookedLink", { reference: `\u2066${booked.reference}\u2069` })}
+          </Link>
+        </p>
+        <p className="text-small text-ink-muted">
+          {formatDepartureDateTime(booked.departsAt, locale)} ({t("egyptTime")})
+        </p>
+      </div>
+      <div className="rounded-card bg-surface pt-5 shadow-card">
+        <OfferView offer={trip} locale={locale} />
+      </div>
     </div>
   );
 }

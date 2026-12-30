@@ -10,7 +10,7 @@ import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 import { PromoCodeField } from "./promo-code-field";
 
 // The checkout order summary (spec 0004 AC-14): trip, agency, date and time in Egypt time, travelers
-// with their unit prices, the total in EGP, and the mandatory fees paid on site. Every number is the
+// with their unit prices (one price for a group on some custom trips, spec 0033), the total in EGP, and the mandatory fees paid on site. Every number is the
 // booking's snapshot from the hold (rule 2), never the trip's current values.
 
 // `promoOpen`: the hold is live and has no open payment, so a code can still be applied (spec 0032).
@@ -26,6 +26,8 @@ async function SummaryBody({
   const tc = await getTranslations({ locale, namespace: "trip.extraCosts" });
   const line = (count: number, unit: number) =>
     t("line", { travelers: formatNumber(count, locale), price: formatEgp(unit, locale) });
+
+  const { adultPricePiasters, childPricePiasters } = booking;
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,8 +59,12 @@ async function SummaryBody({
           <dd className="flex flex-col items-end gap-0.5 text-ink">
             <span>
               {t("adults", { count: booking.adults, number: formatNumber(booking.adults, locale) })}
-              {" · "}
-              <span>{line(booking.adults, booking.adultPricePiasters)}</span>
+              {adultPricePiasters !== null && (
+                <>
+                  {" · "}
+                  <span>{line(booking.adults, adultPricePiasters)}</span>
+                </>
+              )}
             </span>
             {booking.children > 0 && (
               <span>
@@ -66,9 +72,16 @@ async function SummaryBody({
                   count: booking.children,
                   number: formatNumber(booking.children, locale),
                 })}
-                {" · "}
-                <span>{line(booking.children, booking.childPricePiasters)}</span>
+                {childPricePiasters !== null && (
+                  <>
+                    {" · "}
+                    <span>{line(booking.children, childPricePiasters)}</span>
+                  </>
+                )}
               </span>
+            )}
+            {booking.groupPricePiasters !== null && (
+              <span className="text-ink-muted">{t("groupPrice")}</span>
             )}
           </dd>
         </div>

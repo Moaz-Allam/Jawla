@@ -20,6 +20,7 @@ const redirect = vi.fn((path: string) => {
   throw new Error(`redirect ${path}`);
 });
 const removeCustomOfferFiles = vi.fn();
+const endCheckout = vi.fn(async (id: string): Promise<string> => (void id, "ended"));
 const after = vi.fn((work: () => void) => work());
 const error = vi.fn();
 const info = vi.fn();
@@ -33,6 +34,7 @@ vi.mock("@/lib/auth/session", () => ({
   requireStaff,
   requireAdmin: () => requireStaff({ role: "admin" }),
 }));
+vi.mock("@/lib/bookings/checkout-end", () => ({ endCheckout }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next/server", () => ({ after }));
@@ -155,6 +157,74 @@ it("cancels and extends the caller's own request, only as the page showed it", a
   rpc.mockClear();
   expect(await cancelCustomRequest(null, form())).toEqual({ ok: false, code: "not_found" });
   expect(rpc).not.toHaveBeenCalled();
+});
+
+describe("cancelling while its offer is in checkout (AC-5)", () => {
+  const open = {
+    data: null,
+    error: {
+      code: "P0001",
+      message: "payment_open",
+      details: '{"booking_id": "b1", "reference": "BK-7KQ2MX"}',
+    },
+  };
+
+  it("ends that checkout first, then cancels", async () => {
+    endCheckout.mockClear();
+    rpc.mockResolvedValueOnce(open);
+    expect(await cancelCustomRequest(null, form({ requestId: PLACE }))).toEqual({ ok: true });
+    expect(endCheckout.mock.calls).toEqual([["b1"]]);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the booking when the money had already arrived, and cancels nothing", async () => {
+    rpc.mockResolvedValueOnce(open);
+    endCheckout.mockResolvedValueOnce("paid");
+    await expect(cancelCustomRequest(null, form({ requestId: PLACE }))).rejects.toThrow(
+      "redirect /ar/bookings/BK-7KQ2MX",
+    );
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes nothing while the payment provider cannot be asked", async () => {
+    rpc.mockResolvedValueOnce(open);
+    endCheckout.mockResolvedValueOnce("unavailable");
+    expect(await cancelCustomRequest(null, form({ requestId: PLACE }))).toMatchObject({
+      ok: false,
+      code: "payment_open",
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("sending while the last request, past its time, has an unsettled payment", () => {
+  const open = {
+    data: null,
+    error: {
+      code: "P0001",
+      message: "payment_open",
+      details: '{"booking_id": "b1", "reference": "BK-7KQ2MX"}',
+    },
+  };
+
+  it("settles that payment, then sends", async () => {
+    rpc.mockResolvedValueOnce(open);
+    await expect(sendCustomRequest(null, form())).rejects.toThrow("redirect /ar/custom-trips");
+    expect(endCheckout.mock.calls).toEqual([["b1"]]);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the booking when it was paid, and sends nothing while nobody can tell", async () => {
+    rpc.mockResolvedValueOnce(open);
+    endCheckout.mockResolvedValueOnce("paid");
+    await expect(sendCustomRequest(null, form())).rejects.toThrow(
+      "redirect /ar/bookings/BK-7KQ2MX",
+    );
+    rpc.mockResolvedValueOnce(open);
+    endCheckout.mockResolvedValueOnce("unavailable");
+    expect(await sendCustomRequest(null, form())).toEqual({ ok: false, code: "payment_open" });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("the agency's places", () => {

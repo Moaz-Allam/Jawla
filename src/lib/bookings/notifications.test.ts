@@ -133,6 +133,23 @@ describe("sendBookingEmails", () => {
     expect(ops!.email.subject).toMatch(/^ATTENTION trip hidden: /);
   });
 
+  it("never calls a custom trip hidden, and links the team to its booking (spec 0033)", async () => {
+    db.queue(
+      "bookings",
+      row({
+        confirmation_email_sent_at: "2026-10-11T10:00:00Z",
+        trip: { ...row().trip, status: "private" },
+      }),
+    );
+    await sendBookingEmails(BOOKING_ID);
+    const [ops] = sendEmail.mock.calls.map(
+      ([input]) => input as unknown as { email: { subject: string; text: string } },
+    );
+    expect(ops!.email.subject).not.toContain("hidden");
+    expect(ops!.email.text).toContain(`/admin/bookings/${row().reference}`);
+    expect(ops!.email.text).not.toContain("/admin/trips/");
+  });
+
   it("sends the refund notice and the ops alert for a booking the system cancelled (AC-24)", async () => {
     db.queue(
       "bookings",

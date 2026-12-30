@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { OfferPanel } from "@/components/custom-trips/offer-panel";
+import { OfferView } from "@/components/custom-trips/offer-view";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Link } from "@/i18n/navigation";
 import { CAIRO_TIME_ZONE, formatCairo } from "@/lib/admin/audit-format";
@@ -15,6 +17,7 @@ import {
 } from "@/lib/bookings/cancellation";
 import { REFERENCE_PATTERN } from "@/lib/bookings/schemas";
 import { holdEndedWithoutPayment } from "@/lib/bookings/status";
+import { loadBookedTrip } from "@/lib/custom-trips/booked";
 import { formatDepartureDateTime, formatLocalDate } from "@/lib/departures/time";
 import { createClient } from "@/lib/supabase/server";
 import { formatEgp } from "@/lib/trips/format";
@@ -35,7 +38,10 @@ import { logger } from "@/lib/observability/logger";
 import { adminReviews } from "@/lib/reviews/queries";
 import { NoteForm } from "./note-form";
 
-type Props = { params: Promise<{ reference: string }> };
+type Props = {
+  params: Promise<{ reference: string }>;
+  searchParams: Promise<{ trip?: string | string[] }>;
+};
 
 const REQUEST_TONES = {
   PENDING: "warning",
@@ -75,7 +81,7 @@ function settlementActions(settlement: SettlementView) {
 // Spec 0009 AC-3, AC-8 to AC-11: one booking with its snapshot, contacts (masked from recording),
 // payments and refunds, settlement, notes, the tourist's cancellation requests (spec 0019 AC-14), and
 // the cancel panel. Admin and tourist text renders escaped (rule 11).
-export default async function AdminBookingPage({ params }: Props) {
+export default async function AdminBookingPage({ params, searchParams }: Props) {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const reference = (await params).reference.toUpperCase();
@@ -111,6 +117,11 @@ export default async function AdminBookingPage({ params }: Props) {
       });
       return undefined;
     });
+  // Spec 0033 AC-18: the whole custom trip as its traveler booked it, over the page (`?trip=1`).
+  const customTrip =
+    booking.trip.custom && (await searchParams).trip === "1"
+      ? await loadBookedTrip(booking.id, "en")
+      : null;
   const openRequest = requests.find((request) => request.status === "PENDING") ?? null;
   const deadline = freeCancellationDeadline(booking.departsAt, booking.freeCancellationHours);
 
@@ -271,11 +282,19 @@ export default async function AdminBookingPage({ params }: Props) {
               <dt className="text-ink-muted">{t("tripTitle")}</dt>
               <dd lang="en" dir="auto">
                 <Link
-                  href={`/admin/trips/${booking.trip.id}`}
+                  href={
+                    booking.trip.custom
+                      ? `/admin/bookings/${booking.reference}?trip=1`
+                      : `/admin/trips/${booking.trip.id}`
+                  }
+                  scroll={!booking.trip.custom}
                   className="font-semibold text-primary underline-offset-4 hover:underline"
                 >
                   {booking.trip.title}
                 </Link>
+                {booking.trip.custom && (
+                  <span className="block text-small text-ink-muted">{t("customTrip")}</span>
+                )}
               </dd>
             </div>
             <div className={row}>
@@ -285,27 +304,41 @@ export default async function AdminBookingPage({ params }: Props) {
             <div className={row}>
               <dt className="text-ink-muted">{t("departure")}</dt>
               <dd>
-                <Link
-                  href={`/admin/trips/${booking.trip.id}/departures/${booking.departureId}`}
-                  className="font-semibold text-primary underline-offset-4 hover:underline"
-                >
-                  {formatDepartureDateTime(booking.departsAt)}
-                </Link>
+                {booking.trip.custom ? (
+                  formatDepartureDateTime(booking.departsAt)
+                ) : (
+                  <Link
+                    href={`/admin/trips/${booking.trip.id}/departures/${booking.departureId}`}
+                    className="font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    {formatDepartureDateTime(booking.departsAt)}
+                  </Link>
+                )}
               </dd>
             </div>
           </dl>
           <h3 className="mt-6 mb-2 text-body font-bold text-ink">{t("pricesTitle")}</h3>
           <dl className="text-body">
-            <div className={row}>
-              <dt className="text-ink-muted">
-                {t("adults", {
-                  count: booking.adults,
-                  price: formatEgp(booking.adultPricePiasters, "en"),
-                })}
-              </dt>
-              <dd>{formatEgp(booking.adults * booking.adultPricePiasters, "en")}</dd>
-            </div>
-            {booking.children > 0 && (
+            {booking.groupPricePiasters !== null && (
+              <div className={row}>
+                <dt className="text-ink-muted">
+                  {t("group", { adults: booking.adults, children: booking.children })}
+                </dt>
+                <dd>{formatEgp(booking.groupPricePiasters, "en")}</dd>
+              </div>
+            )}
+            {booking.adultPricePiasters !== null && (
+              <div className={row}>
+                <dt className="text-ink-muted">
+                  {t("adults", {
+                    count: booking.adults,
+                    price: formatEgp(booking.adultPricePiasters, "en"),
+                  })}
+                </dt>
+                <dd>{formatEgp(booking.adults * booking.adultPricePiasters, "en")}</dd>
+              </div>
+            )}
+            {booking.children > 0 && booking.childPricePiasters !== null && (
               <div className={row}>
                 <dt className="text-ink-muted">
                   {t("children", {
@@ -634,6 +667,16 @@ export default async function AdminBookingPage({ params }: Props) {
           requestAskedAt={openRequest?.createdAt}
         />
       </section>
+
+      {customTrip && (
+        <OfferPanel
+          title={customTrip.page.title}
+          closeLabel={t("closeTrip")}
+          closeHref={`/admin/bookings/${booking.reference}`}
+        >
+          <OfferView offer={customTrip} locale="en" />
+        </OfferPanel>
+      )}
     </div>
   );
 }

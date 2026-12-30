@@ -11,23 +11,30 @@ import { offerDifferences } from "@/lib/custom-trips/compare";
 import type { CustomOffer, MyCustomRequest } from "@/lib/custom-trips/queries";
 import { formatDepartureTime, formatTripDate } from "@/lib/departures/time";
 import type { Rating } from "@/lib/reviews/queries";
-import { formatNumber, localeTag } from "@/lib/trips/format";
+import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { tripWords } from "@/lib/trips/standard/words";
+import { BookOffer } from "./book-offer";
 import { offerLength, OfferPrice } from "./offer-text";
 
 // One offer as a full trip page (spec 0033 AC-13): the sections of a standard trip, after what matters for
-// this request: the total for the group, and where the offer differs from what was asked.
+// this request: the total for the group, and where the offer differs from what was asked. A booked custom
+// trip reads the same way, for its traveler, its agency, and the admin (AC-18), without a request to
+// compare it with and without a button.
 
 export async function OfferView({
   offer,
-  request,
-  rating,
+  request = null,
+  rating = null,
+  discount = null,
   locale,
 }: {
   offer: CustomOffer;
-  request: MyCustomRequest;
-  rating: Rating | null;
+  /** The open request this offer answers; null once it is booked. */
+  request?: MyCustomRequest | null;
+  rating?: Rating | null;
+  /** What a promo code took off, on the traveler's own booking (spec 0032). */
+  discount?: ReactNode;
   locale: AppLocale;
 }) {
   const t = await getTranslations({ locale, namespace: "customTrips.offers" });
@@ -45,78 +52,88 @@ export async function OfferView({
 
   return (
     // The plan carries the traveler's own words, so replays mask it like the request.
-    <article data-ph-mask className="ph-no-capture flex flex-col gap-8 px-4 pt-2 pb-16 lg:px-8">
-      <div className="flex flex-col gap-2">
-        {offer.version > 1 && (
-          <p className="w-fit rounded-full bg-sky px-3 py-1 text-small font-semibold text-ink">
-            {t("updated")}
-          </p>
-        )}
-        <h2 className="font-display text-section font-semibold tracking-display text-ink">
-          {page.title}
-        </h2>
-        <p className="text-body text-ink-muted">
-          <time dateTime={offer.date}>{formatTripDate(offer.date, locale)}</time>
-          {" · "}
-          {await offerLength(request.nights, locale)}
-        </p>
-      </div>
-
-      <TripGallery items={photos} title={page.title} />
-
-      <div className="grid items-start gap-5 md:grid-cols-2">
-        <section aria-label={t("priceTitle")} className="rounded-card bg-muted p-5">
-          <OfferPrice offer={offer} locale={locale} large />
-          {offer.onTheDayPiasters > 0 && (
-            <p className="mt-1 text-small text-ink-muted">{t("dayNote")}</p>
-          )}
-          {page.notIncluded.some((line) => line.price) && (
-            <p className="mt-2">
-              <a
-                href="#extra-costs"
-                className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                {t("extras")}
-              </a>
+    <article data-ph-mask className="ph-no-capture">
+      <div className="flex flex-col gap-8 px-4 pt-2 pb-16 lg:px-8">
+        <div className="flex flex-col gap-2">
+          {request && offer.version > 1 && (
+            <p className="w-fit rounded-full bg-sky px-3 py-1 text-small font-semibold text-ink">
+              {t("updated")}
             </p>
           )}
-        </section>
-        <Differences offer={offer} request={request} locale={locale} />
-      </div>
-
-      <section aria-label={t("agency")} className="flex items-center gap-4">
-        <AgencyLogo name={agency.name} logoPath={agency.logoPath} size="md" />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p lang={agency.lang} dir="auto" className="text-body font-semibold text-ink">
-            {agency.name}
+          <h2 className="font-display text-section font-semibold tracking-display text-ink">
+            {page.title}
+          </h2>
+          <p className="text-body text-ink-muted">
+            <time dateTime={offer.date}>{formatTripDate(offer.date, locale)}</time>
+            {" · "}
+            {await offerLength(Number(offer.answers.nights ?? 0), locale)}
           </p>
-          {(agency.verified || rating) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {agency.verified && <VerifiedBadge locale={locale} />}
-              {rating && <RatingLine rating={rating} locale={locale} />}
-            </div>
-          )}
-          <Link
-            href={`/agencies/${agency.slug}`}
-            className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            {t("agencyPage")}
-          </Link>
         </div>
-      </section>
 
-      {page.summary && <p className="max-w-196 text-lead text-ink-muted">{page.summary}</p>}
+        <TripGallery items={photos} title={page.title} />
 
-      <div className="flex flex-col gap-12">
-        <StandardSections
-          page={page}
-          mapUrl={offer.mapUrl}
-          times={tTrip.rich("pickup.times", {
-            times: formatDepartureTime(offer.departsAt, locale),
-            clock: (chunks) => <span dir="ltr">{chunks}</span>,
-          })}
-        />
+        <div className="grid items-start gap-5 md:grid-cols-2">
+          <section aria-label={t("priceTitle")} className="rounded-card bg-muted p-5">
+            <OfferPrice offer={offer} locale={locale} large discount={discount} />
+            {offer.onTheDayPiasters > 0 && (
+              <p className="mt-1 text-small text-ink-muted">{t("dayNote")}</p>
+            )}
+            {page.notIncluded.some((line) => line.price) && (
+              <p className="mt-2">
+                <a
+                  href="#extra-costs"
+                  className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  {t("extras")}
+                </a>
+              </p>
+            )}
+          </section>
+          {request && <Differences offer={offer} request={request} locale={locale} />}
+        </div>
+
+        <section aria-label={t("agency")} className="flex items-center gap-4">
+          <AgencyLogo name={agency.name} logoPath={agency.logoPath} size="md" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p lang={agency.lang} dir="auto" className="text-body font-semibold text-ink">
+              {agency.name}
+            </p>
+            {(agency.verified || rating) && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {agency.verified && <VerifiedBadge locale={locale} />}
+                {rating && <RatingLine rating={rating} locale={locale} />}
+              </div>
+            )}
+            <Link
+              href={`/agencies/${agency.slug}`}
+              className="inline-flex min-h-11 items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {t("agencyPage")}
+            </Link>
+          </div>
+        </section>
+
+        {page.summary && <p className="max-w-196 text-lead text-ink-muted">{page.summary}</p>}
+
+        <div className="flex flex-col gap-12">
+          <StandardSections
+            page={page}
+            mapUrl={offer.mapUrl}
+            times={tTrip.rich("pickup.times", {
+              times: formatDepartureTime(offer.departsAt, locale),
+              clock: (chunks) => <span dir="ltr">{chunks}</span>,
+            })}
+          />
+        </div>
       </div>
+      {request && (
+        <BookOffer
+          offerId={offer.id}
+          version={offer.version}
+          locale={locale}
+          price={<span dir="auto">{formatEgp(offer.totalPiasters, locale)}</span>}
+        />
+      )}
     </article>
   );
 }

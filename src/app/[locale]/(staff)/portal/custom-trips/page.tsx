@@ -4,20 +4,24 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Names, RequestFacts } from "@/components/custom-trips/request-facts";
 import { PortalPagination } from "@/components/portal/portal-pagination";
 import { buttonClasses } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { brand } from "@/config/brand";
 import { platform } from "@/config/platform";
 import { Link, redirect } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { pageCount, parsePage } from "@/lib/admin/paging";
 import {
+  type AgencyBooked,
   type AgencyRequest,
   agencyCustomTripsOn,
+  loadAgencyBooked,
   loadAgencyRequests,
   loadOfferOutcomes,
   type OfferOutcome,
 } from "@/lib/custom-trips/queries";
 import { formatDepartureDateTime, formatTripDate } from "@/lib/departures/time";
 import type { SearchParams } from "@/lib/discovery/params";
+import { bookingStatusKey, bookingStatusTone } from "@/lib/portal/labels";
 import { requirePortalPage } from "@/lib/portal/session";
 import { formatEgp, formatNumber } from "@/lib/trips/format";
 
@@ -31,16 +35,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // Spec 0033 AC-7: the open requests this agency received, with everything the customer asked and nothing
 // about who asked (the database function has no such column, rule 3). Each links to the agency's own offer
-// for it; "Your offers" keeps those with one, and how its sent offers ended stays 10 days (AC-21). A 404
-// while the feature is off for this agency (AC-25).
+// for it; "Your offers" keeps those with one, and how its sent offers ended stays 10 days (AC-21). The trips
+// travelers booked stay here, also while the feature is off for this agency (AC-25); without any it is a 404.
 export default async function PortalCustomTrips({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   await requirePortalPage(locale);
-  if (!(await agencyCustomTripsOn())) notFound();
+  const [on, booked] = await Promise.all([agencyCustomTripsOn(), loadAgencyBooked(locale)]);
+  if (!on && booked.length === 0) notFound();
   const t = await getTranslations({ locale, namespace: "portal.customTrips" });
   const tTrips = await getTranslations({ locale, namespace: "customTrips" });
   const tPortal = await getTranslations({ locale, namespace: "portal" });
+  if (!on) {
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-h1 font-bold text-primary md:text-h1-lg">{t("title")}</h1>
+        <Booked trips={booked} locale={locale} />
+      </div>
+    );
+  }
   const query = await searchParams;
   const page = parsePage(query.page);
   const mine = query.view === "mine";
@@ -66,6 +79,8 @@ export default async function PortalCustomTrips({ params, searchParams }: Props)
           </Link>
         </p>
       </div>
+
+      {booked.length > 0 && <Booked trips={booked} locale={locale} />}
 
       <nav aria-label={t("viewsLabel")}>
         <ul className="flex flex-wrap gap-2">
@@ -159,6 +174,47 @@ async function OwnOffer({ request, locale }: { request: AgencyRequest; locale: A
         </p>
       )}
     </div>
+  );
+}
+
+/** AC-18: the custom trips travelers booked with this agency, each linking to the whole trip. */
+async function Booked({ trips, locale }: { trips: AgencyBooked[]; locale: AppLocale }) {
+  const t = await getTranslations({ locale, namespace: "portal" });
+  return (
+    <section aria-labelledby="custom-trips-booked" className="flex flex-col gap-3">
+      <h2 id="custom-trips-booked" className="text-h2 font-bold text-ink">
+        {t("customTrips.booked")}
+      </h2>
+      <ul className="flex flex-col divide-y divide-ink-muted/15 rounded-card bg-surface px-5 shadow-card">
+        {trips.map((trip) => (
+          <li key={trip.reference} className="flex flex-col gap-1 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <Link
+                href={`/portal/custom-trips/${trip.requestId}`}
+                dir="auto"
+                className="inline-flex min-h-11 items-center text-body font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {trip.title}
+              </Link>
+              <StatusBadge tone={bookingStatusTone(trip.status)}>
+                {t(`bookings.status.${bookingStatusKey(trip.status)}`, {
+                  brand: brand.name[locale],
+                })}
+              </StatusBadge>
+            </div>
+            <p className="text-small text-ink-muted">
+              <span dir="ltr">{trip.reference}</span>
+              {" · "}
+              <time dateTime={trip.departsAt}>
+                {formatDepartureDateTime(trip.departsAt, locale)}
+              </time>
+              {" · "}
+              <span dir="auto">{formatEgp(trip.totalPiasters, locale)}</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

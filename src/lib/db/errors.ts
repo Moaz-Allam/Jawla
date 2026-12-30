@@ -133,6 +133,12 @@ const GUARD_CODES = new Set([
   "extend_not_possible",
   "request_closed",
   "photos_needed",
+  // other_checkout_open and payment_open carry {"booking_id", "reference"}
+  "offer_changed",
+  "offer_gone",
+  "other_checkout_open",
+  "offer_in_checkout",
+  "payment_open",
 ]);
 
 const UNIQUE_CONSTRAINTS: Record<string, string> = {

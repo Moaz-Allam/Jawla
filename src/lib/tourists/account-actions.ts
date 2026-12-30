@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { isTouristClaims } from "@/lib/auth/claims";
+import { dbErrorCode } from "@/lib/db/errors";
 import { raiseAlert } from "@/lib/observability/alerts";
 import { localePath } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +16,7 @@ import { cardsAtProvider, forgetCardsAtProvider } from "./saved-cards";
 // stage and a code only: never the email (rule 3).
 
 export type AccountActionState =
-  { ok: true } | { ok: false; code: "invalid" | "unavailable" } | null;
+  { ok: true } | { ok: false; code: "invalid" | "unavailable" | "payment_open" } | null;
 
 /** The notices `/sign-in` shows after these actions. */
 export type SignInNotice =
@@ -100,6 +101,8 @@ export async function deleteMyAccount(
   const { data, error } = await supabase.schema("api").rpc("delete_my_account");
   if (error) {
     if (error.code === "42501") redirect(signInPath(locale));
+    // Spec 0033: a custom trip offer is being paid right now; the request would go with the account.
+    if (dbErrorCode(error) === "payment_open") return { ok: false, code: "payment_open" };
     report("delete_account", error.code);
     return { ok: false, code: "unavailable" };
   }

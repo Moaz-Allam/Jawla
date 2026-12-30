@@ -164,7 +164,8 @@ export async function promoChoices(supabase: Client): Promise<PromoChoices> {
     supabase
       .from("trips")
       .select("id, title, agency:agencies(name)")
-      .neq("status", "draft")
+      // Spec 0033: a code can't be limited to one customer's custom trip.
+      .in("status", ["published", "unpublished"])
       .order("title")
       .limit(1000),
   ]);

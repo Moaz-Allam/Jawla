@@ -79,6 +79,8 @@ export type PortalDeparture = {
   id: string;
   tripId: string;
   tripTitle: string;
+  /** Spec 0033: set on a booked custom trip, whose page is `/portal/custom-trips/<request>`. */
+  customRequestId: string | null;
   departsAt: string;
   status: "scheduled" | "cancelled";
   allocated: number;
@@ -118,6 +120,7 @@ function toDeparture(row: Awaited<ReturnType<typeof departuresCall>>[number]): P
     id: row.id,
     tripId: row.trip_id,
     tripTitle: row.trip_title,
+    customRequestId: row.custom_request_id as string | null,
     departsAt: row.departs_at,
     status: row.status === "cancelled" ? "cancelled" : "scheduled",
     allocated: row.allocated_seats,
@@ -164,6 +167,8 @@ export type PortalBooking = {
   reference: string;
   tripId: string;
   tripTitle: string;
+  /** Spec 0033: set on a booked custom trip, whose page is `/portal/custom-trips/<request>`. */
+  customRequestId: string | null;
   departureId: string;
   departsAt: string;
   adults: number;
@@ -209,6 +214,7 @@ export async function loadPortalBookings(
       reference: row.reference,
       tripId: row.trip_id,
       tripTitle: row.trip_title,
+      customRequestId: row.custom_request_id as string | null,
       departureId: row.departure_id,
       departsAt: row.departs_at,
       adults: row.adults,

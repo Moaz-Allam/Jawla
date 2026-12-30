@@ -1,7 +1,7 @@
 # 0033. Custom trips: ask for a trip, agencies send offers
 
 **Date**: 2026-12-30
-**Status**: In Progress (slices A and B built 2026-12-30; owner request and answers 2026-12-30)
+**Status**: In Progress (slices A to C built 2026-12-30; owner request and answers 2026-12-30)
 **Branch**: `feat/custom-trips`
 **Amends**: spec 0031 (owner decision 2, only for private offers), spec 0012 AC-9b (sign in email cap),
 spec 0004 (what a booking snapshots), spec 0022 (reviews of custom trips), the `main` freeze (lifted for this spec)
@@ -422,12 +422,22 @@ bullets: a thin path through every layer first). Order inside a slice: migration
 6. ✅ Offer photos, send, edit, withdraw. Satisfies **AC-10**, **AC-11**
 7. ✅ Cards and the panel, reusing the trip page's sections. Satisfies **AC-12**, **AC-13**
 
-**Slice C: book and pay** (first read [promo-codes.md](promo-codes.md): promo codes apply to custom trips, and this slice
+**Slice C: book and pay** (built 2026-12-30; it followed [promo-codes.md](promo-codes.md): promo codes apply to custom trips, and this slice
 builds on their functions)
 
-8. Migration: `private` trips and the table of rules above, group price on trips and bookings, `custom_offer_checkout`, ending, confirming, finishing. Satisfies **AC-9**, **AC-14** to **AC-17**, **AC-19**
-9. Checkout, booking page, emails, reviews, portal, and admin pages for private trips and group prices. Satisfies **AC-9**, **AC-14**, **AC-18**, **AC-19**
-10. Hourly job: finishing and R2 files (closing and the 10 day cleanup came with slice A, after its reviews). Satisfies **AC-17**, **AC-20**, **AC-21**
+8. ✅ Migration: `private` trips and the table of rules above, group price on trips and bookings, `custom_offer_checkout`, ending, confirming, finishing. Satisfies **AC-9**, **AC-14** to **AC-17**, **AC-19**
+9. ✅ Checkout, booking page, emails, reviews, portal, and admin pages for private trips and group prices. Satisfies **AC-9**, **AC-14**, **AC-18**, **AC-19**
+10. ✅ Hourly job: finishing and R2 files (closing and the 10 day cleanup came with slice A, after its reviews). Satisfies **AC-17**, **AC-20**, **AC-21**
+
+As built, where the text above left it open:
+
+- A copy that ends is always emptied and never deleted, because its booking record needs the row.
+- Finishing takes the booking's id, so the payment code needs to know nothing about requests.
+- A payment nobody settled yet also counts after its hold ended: cancelling, a new request, and deleting the account
+  ask the provider first. The job stops waiting after two days, and money that still arrives is refunded.
+- An agency that has booked custom trips keeps the menu item and the list while the switch is off.
+- "Back to your offers" on an ended checkout is a 404 if the switch was turned off during that checkout. Accepted: the
+  booking stays, and Leal turns the switch.
 
 **Slice D: tell and open**
 
@@ -465,4 +475,6 @@ The owner then tests with one agency in **test**, and turns it **on**.
 - [ ] Resend paid plan once sign in codes reach the warning (15 a day)
 - [ ] Let agencies start an offer from one of their trips, photos included, if they find the form too long
 - [ ] Email for agencies that lose, if they ask for it
+- [ ] Owner: decide whether promo codes need a largest discount on custom trips. A price is agreed in private and may be up
+  to EGP 10 million, a code can take up to 90 percent off, and Leal pays the discount (security review of slice C)
 - [ ] Update `context/`, `AGENTS.md`, and the Privacy page with the build

@@ -206,6 +206,11 @@ function offerOf(row: JsonOffer, locale: AppLocale): CustomOffer {
   };
 }
 
+/** One offer or booked trip in the shape the database gives both, or null. */
+export function offerFromJson(value: unknown, locale: AppLocale): CustomOffer | null {
+  return value ? offerOf(value as JsonOffer, locale) : null;
+}
+
 export type MyCustomRequest = CustomRequest & {
   canExtend: boolean;
   agencyCount: number;
@@ -339,6 +344,55 @@ export async function loadOfferOutcomes(locale: AppLocale): Promise<OfferOutcome
     places: namesIn(row.places, locale),
     outcome: OFFER_OUTCOMES.find((item) => item === row.outcome) ?? "closed",
   }));
+}
+
+export type AgencyBooked = {
+  requestId: string;
+  reference: string;
+  status: string;
+  departsAt: string;
+  title: string;
+  adults: number;
+  children: number;
+  /** What the agency's price came to; a promo code never lowers it (spec 0032). */
+  totalPiasters: number;
+};
+
+async function bookedRows(requestId?: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("api")
+    .rpc("agency_custom_booked", requestId ? { p_request_id: requestId } : {});
+  if (error) throw new Error(`Reading booked custom trips failed (${error.code ?? "unknown"}).`);
+  return data ?? [];
+}
+
+function bookedOf(row: Row<"agency_custom_booked">, locale: AppLocale): AgencyBooked {
+  return {
+    requestId: row.request_id,
+    reference: row.reference,
+    status: row.status,
+    departsAt: row.departs_at,
+    title: (locale === "ar" ? (row.title_ar as string | null) : null) ?? row.title,
+    adults: row.adults,
+    children: row.children,
+    totalPiasters: row.total_piasters,
+  };
+}
+
+/** AC-18: this agency's booked custom trips, latest departure first, whatever the switch says (AC-25). */
+export const loadAgencyBooked = cache(async (locale: AppLocale): Promise<AgencyBooked[]> =>
+  (await bookedRows()).map((row) => bookedOf(row, locale)),
+);
+
+/** One of them with the whole trip as it was booked, or null when it is not this agency's. */
+export async function loadAgencyBookedTrip(
+  requestId: string,
+  locale: AppLocale,
+): Promise<{ booked: AgencyBooked; trip: CustomOffer } | null> {
+  const row = (await bookedRows(requestId))[0];
+  const trip = row ? offerFromJson(row.trip, locale) : null;
+  return row && trip ? { booked: bookedOf(row, locale), trip } : null;
 }
 
 export type AgencyPlace = Named & { fromTrips: boolean; added: boolean };
