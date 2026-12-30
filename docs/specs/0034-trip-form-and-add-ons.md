@@ -1,7 +1,7 @@
 # 0034. Trip form changes and add-ons priced by nationality
 
 **Date**: 2026-12-30
-**Status**: Built on `claude/trip-form-activity-prices`, not merged (owner, voice call 2026-12-30;
+**Status**: Accepted, merged 2026-12-30 (PR #95, CI green, migration live) (owner, voice call 2026-12-30;
 decisions on the same call, in the Claude Doc "Leal trip form changes: plan and questions")
 **Branch**: `claude/trip-form-activity-prices`
 **Amends**: [spec 0031](0031-standard-trip-listing.md) (the standard trip form and page),

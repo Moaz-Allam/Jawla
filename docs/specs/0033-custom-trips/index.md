@@ -1,7 +1,7 @@
 # 0033. Custom trips: ask for a trip, agencies send offers
 
 **Date**: 2026-12-30
-**Status**: In Progress (slices A to D built 2026-12-30; owner request and answers 2026-12-30)
+**Status**: Accepted, merged 2026-12-30 in four slices (PRs #89, #91, #93, #94; owner request and answers 2026-12-30). The switch is off until the owner has tried it with one agency
 **Branch**: `feat/custom-trips`
 **Amends**: spec 0031 (owner decision 2, only for private offers), spec 0012 AC-9b (sign in email cap),
 spec 0004 (what a booking snapshots), spec 0022 (reviews of custom trips), the `main` freeze (lifted for this spec)
@@ -439,12 +439,12 @@ As built, where the text above left it open:
 - "Back to your offers" on an ended checkout is a 404 if the switch was turned off during that checkout. Accepted: the
   booking stays, and Leal turns the switch.
 
-**Slice D: tell and open** (built 2026-12-30)
+**Slice D: tell and open** (built and merged 2026-12-30)
 
 11. ✅ Emails, caps, summary, and the new sign in cap. Satisfies **AC-22**, **AC-23**
 12. ✅ Admin list and removal. Satisfies **AC-24**
 13. ✅ Entry points, privacy text, analytics events. Satisfies **AC-25**, **AC-26**
-14. End to end test at 390 pixels in both languages, then fresh slice and security reviews. Covers all criteria
+14. ✅ End to end test at 390 pixels in both languages, then fresh slice and security reviews. Covers all criteria
 
 As built, where the text above left it open:
 

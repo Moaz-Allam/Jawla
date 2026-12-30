@@ -1244,7 +1244,7 @@ in `project-overview.md` §6).*
   trip (tried locally after the fix); the audit log did not name who booked; promo codes on custom trips were hardly
   tested. pgTAP 2636. The switch stays off. Open for the owner: whether promo codes need a largest discount on custom
   trips.
-- **2026-12-30:** Spec 0033 slice D (tell and open) built on `feat/custom-trips-tell`, not pushed: migration
+- **2026-12-30:** Spec 0033 slice D (tell and open) built on `feat/custom-trips-tell`, merged the same day (PR #94, CI green, migration live): migration
   `custom_trip_emails` (who is emailed next, daily caps, the morning summary, the admin's list and removal), emails to
   agencies in both languages and to travelers in theirs, sign in codes 30 a day instead of 50, Admin → Custom trips,
   the ways in from home, the trips list, and the account menu (only while the switch is on), a privacy paragraph in both
@@ -1254,8 +1254,9 @@ in `project-overview.md` §6).*
   and used up the day's cap; a run sent faster than Resend allows; an agency that keeps changing offers could use up the
   travelers' emails; an admin could remove a draft; an offer's id reached PostHog in the page address; the privacy text
   said too little about sent emails and booked requests; a locator of the end to end test matched twice. pgTAP 2727,
-  unit 2108; the end to end test has not run yet (GitHub Actions only). The switch stays off.
-  Next: push, CI with the end to end run, merge; then the owner tries it with one agency in **test** and turns it **on**.
+  unit 2108. The custom trips journeys then ran in full on GitHub Actions for the first time (all 79 end to end
+  tests passed); an earlier run had stopped in their setup, which sent two SQL statements in one call. The switch stays off.
+  Next: the owner tries it with one agency in **test** and turns it **on**.
 - **2026-12-30:** Spec 0034 (trip form changes and add-ons, owner voice call): travel time off the public form (kept for
   offers), typed activities an admin approves, two prices per activity (Egyptians and everyone else), add-ons paid online
   at checkout with each traveler priced by their own nationality, both ways to join with a hotel pickup, date prices in
