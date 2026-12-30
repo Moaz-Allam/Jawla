@@ -188,8 +188,13 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(/^من دهب: البلو هول/);
   expect(await overflowX(visitor)).toBeLessThanOrEqual(0);
 
-  // A date never sells more seats than the largest group.
+  // A date never sells more seats than the largest group. Spec 0034: the dates sit in the Price step.
   await card.getByRole("link", { name: "Edit trip" }).click();
+  await portal
+    .getByRole("navigation", { name: "Steps" })
+    .getByRole("button", { name: /^Price/ })
+    .click();
+  await expect(portal.getByRole("heading", { level: 2, name: "Price" })).toBeVisible();
   const dates = portal.getByRole("region", { name: "Departures" });
   await expect(dates.getByLabel("Departure time (Egypt time)")).toHaveValue("08:00");
   await dates.getByLabel("Date 1", { exact: true }).fill(cairoDate(9));
