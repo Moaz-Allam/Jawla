@@ -1,7 +1,7 @@
 # 0032. Promo codes
 
 **Date**: 2026-12-30
-**Status**: In Progress (owner, 2026-12-30: "promo code which is admin adds promo codes and label them
+**Status**: Accepted (merged 2026-12-30 in PR #88; Terms v1.4 section 10.1 added after it) (owner, 2026-12-30: "promo code which is admin adds promo codes and label them
 with a specific name and code, the code itself, and the number of people applied it so far, also what
 is the percentage of this code promo and should also apply all the terms related to promo codes";
 research and this spec first, then the owner's workflow. Decisions on a call the same day: Leal pays

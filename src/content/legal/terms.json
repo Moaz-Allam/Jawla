@@ -6,7 +6,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "Version 1.3 | Last updated: 22 December 2026 (section 7) | Version 1.2 effective: 6 November 2026"
+            "text": "Version 1.4 | Last updated: 30 December 2026 (section 10.1) | Version 1.2 effective: 6 November 2026"
           },
           {
             "text": "\n"
@@ -1210,6 +1210,30 @@
         "runs": [
           {
             "text": "Such Provider-side commercial arrangements do not create an additional Customer charge unless that charge is clearly disclosed before payment."
+          }
+        ]
+      },
+      {
+        "type": "h3",
+        "runs": [
+          {
+            "text": "10.1 Promo codes"
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "Leal may offer promo codes. A promo code takes the percentage shown at checkout off the price of the Experience, for the dates and Experiences the code covers. Only one code can be used on a Booking, and each code can be used once per Customer. Leal identifies a Customer by the lead traveler's email address, and addresses that reach the same inbox count as one Customer. A code has no cash value and cannot be exchanged for money, transferred, or combined with another code."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "The discount reduces the amount the Customer pays. Leal pays the discount, so the Provider's payout is calculated on the full price. If the Provider or Leal cancels the Booking, the Customer may use the code again. If the Customer cancels the Booking, the code counts as used. A refund returns the amount the Customer actually paid. Leal may pause or end a code at any time; Bookings already paid keep their price. Leal may refuse a code that is used against these Terms."
           }
         ]
       },
@@ -4592,7 +4616,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "الإصدار: 1.3 | آخر تحديث: 22 ديسمبر 2026 (القسم 7) | سريان الإصدار 1.2: 6 نوفمبر 2026"
+            "text": "الإصدار: 1.4 | آخر تحديث: 30 ديسمبر 2026 (القسم 10.1) | سريان الإصدار 1.2: 6 نوفمبر 2026"
           },
           {
             "text": "\n"
@@ -5776,6 +5800,30 @@
         "runs": [
           {
             "text": "ولا ينتج عن هذه الترتيبات التجارية مع مقدم الخدمة أي تكلفة إضافية على العميل ما لم يتم الإفصاح عنها بوضوح قبل الدفع."
+          }
+        ]
+      },
+      {
+        "type": "h3",
+        "runs": [
+          {
+            "text": "10.1 أكواد الخصم"
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "يجوز لـ Leal تقديم أكواد خصم. يخصم كود الخصم النسبة الظاهرة عند الدفع من سعر التجربة، في التواريخ وعلى التجارب التي يشملها الكود. لا يجوز استخدام أكثر من كود واحد في الحجز الواحد، ويجوز لكل عميل استخدام كل كود مرة واحدة فقط. تعتمد Leal في تحديد العميل على البريد الإلكتروني للمسافر الرئيسي، وتُحسب العناوين التي تصل إلى صندوق البريد نفسه عميلاً واحداً. ليس للكود قيمة نقدية، ولا يجوز استبداله بمال أو نقله إلى شخص آخر أو جمعه مع كود آخر."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "يُخفض الخصم المبلغ الذي يدفعه العميل. تتحمل Leal قيمة الخصم، ويُحسب مستحق مقدم الخدمة على أساس السعر الكامل. إذا ألغى مقدم الخدمة أو Leal الحجز، يجوز للعميل استخدام الكود مرة أخرى. وإذا ألغى العميل الحجز بنفسه، يُحسب الكود مستخدماً. عند الاسترداد يُعاد المبلغ الذي دفعه العميل فعلياً. يجوز لـ Leal إيقاف أي كود أو إنهاؤه في أي وقت، وتحتفظ الحجوزات المدفوعة بسعرها. ويجوز لـ Leal رفض أي كود يُستخدم بما يخالف هذه الشروط."
           }
         ]
       },

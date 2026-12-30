@@ -26,6 +26,13 @@ describe("legal documents", () => {
     const terms = legalDocument("terms", "en").blocks.map((b) => text(b.runs));
     expect(terms).toContain("16.1 Cancellation at least 24 hours before departure");
     expect(terms).toContain("16.5 How to request cancellation.");
+    // Spec 0032: promo codes, at the end of section 10, before section 11.
+    const promo = terms.indexOf("10.1 Promo codes");
+    expect(terms[promo + 3]).toBe("11. PRICING ERRORS");
+    expect(terms[promo + 2]).toContain("Leal pays the discount");
+    expect(legalDocument("terms", "ar").blocks.map((b) => text(b.runs))).toContain(
+      "10.1 أكواد الخصم",
+    );
     expect(terms.join("\n")).toContain(
       "If the Customer cancels at least 24 hours before the scheduled Departure Time, the Customer is eligible for a 100% refund of the amount paid for the cancelled Booking.",
     );
