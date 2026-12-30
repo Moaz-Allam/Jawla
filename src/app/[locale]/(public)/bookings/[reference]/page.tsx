@@ -380,6 +380,26 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
               <dt className="text-ink-muted">{t("travelers")}</dt>
               <dd className="text-end text-ink">{travelers}</dd>
             </div>
+            {booking.addOns.length > 0 && (
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-ink-muted">{t("addOns")}</dt>
+                <dd className="flex flex-col items-end gap-0.5 text-end text-ink">
+                  {booking.addOns.map((addOn, index) => (
+                    <span key={index} dir="auto">
+                      {locale === "ar" ? addOn.labelAr : addOn.label}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            )}
+            {booking.hotelPickup && (
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-ink-muted">{t("hotelPickup")}</dt>
+                <dd className="text-end text-ink" dir="auto">
+                  {booking.hotelPickup}
+                </dd>
+              </div>
+            )}
             {booking.promo && (
               <div className="flex items-start justify-between gap-4">
                 <dt className="text-ink-muted">{t("promo", { code: booking.promo.code })}</dt>

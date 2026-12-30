@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PaymentStatus } from "@/lib/payments";
+import { type BoughtAddOn, boughtAddOns, type OfferedAddOn, offeredAddOns } from "./add-ons";
 import { type BookingStatus, BOOKING_STATUSES } from "./status";
 import { REFERENCE_PATTERN } from "./schemas";
 import { checkoutToken, tokenMatches } from "./tokens";
@@ -48,7 +49,17 @@ export type CheckoutBooking = {
     percent: number;
     discountPiasters: number;
     endsAt: string | null;
+    /** The code's largest discount, so the checkout's live total takes it off as the database will. */
+    maxDiscountPiasters: number | null;
   } | null;
+  /** Spec 0034: the add-ons bought, their total for every traveler, and how this booking joins. */
+  addOns: BoughtAddOn[];
+  addOnsPiasters: number;
+  /** How many travelers paid the Egyptian prices and the other prices (each by their own nationality). */
+  addOnsEgyptians: number;
+  addOnsOthers: number;
+  joinsBy: "meeting" | "hotel" | null;
+  hotelName: string | null;
   departsAt: string;
   mandatoryFees: MandatoryFee[];
   freeCancellationHours: number;
@@ -57,20 +68,36 @@ export type CheckoutBooking = {
   tripId: string;
   departureId: string;
   /** `custom`: booked from an offer, for this customer only (spec 0033). It has no public page. */
-  trip: { title: string; slug: string; childMaxAge: number | null; custom: boolean };
+  trip: {
+    title: string;
+    slug: string;
+    childMaxAge: number | null;
+    custom: boolean;
+    /** Spec 0034: how travelers join (`both`: each booking picks), and what it sells beside its price. */
+    join: "meeting" | "hotel" | "both" | null;
+    addOns: OfferedAddOn[];
+  };
   agencyName: string;
   lead: { email: string | null; phone: string | null; nationality: string | null };
-  travelers: { position: number; fullName: string; type: "adult" | "child" }[];
+  travelers: {
+    position: number;
+    fullName: string;
+    type: "adult" | "child";
+    /** Spec 0034: the traveler's own nationality, which prices their add-ons. */
+    nationality: string | null;
+  }[];
   /** Every payment attempt, oldest first (no amounts or provider data beyond what the page needs). */
   payments: CheckoutPayment[];
 };
 
 const COLUMNS = `id, reference, status, hold_expires_at, adults, children, adult_price_piasters,
   child_price_piasters, group_price_piasters, total_piasters, promo_code, promo_percent, discount_piasters,
-  promo:promo_codes(ends_at), departs_at, mandatory_fees, free_cancellation_hours, locale,
-  token_version, analytics_id, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
-  trip:trips(title, slug, status, child_max_age, extra_costs), agency:agencies(name),
-  travelers:booking_travelers(position, full_name, type),
+  promo:promo_codes(ends_at, max_discount_piasters), departs_at, mandatory_fees, free_cancellation_hours,
+  locale, token_version, analytics_id, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
+  add_ons, add_ons_piasters, add_ons_egyptians, add_ons_others, joins_by, hotel_name,
+  trip:trips(title, slug, status, standard, child_max_age, extra_costs, join:answers->>join,
+    add_ons_en:page->en->addOns, add_ons_ar:page->ar->addOns), agency:agencies(name),
+  travelers:booking_travelers(position, full_name, type, nationality),
   payments(id, status, provider_session_id, checkout_url, failure_reason, created_at)`;
 
 /**
@@ -106,6 +133,12 @@ export function fees(value: unknown, costs: unknown): MandatoryFee[] {
       },
     ];
   });
+}
+
+/** Spec 0034: how a standard trip's travelers join; an older trip says nothing. */
+function tripJoin(standard: boolean, join: unknown): CheckoutBooking["trip"]["join"] {
+  if (!standard) return null;
+  return join === "meeting" || join === "hotel" || join === "both" ? join : null;
 }
 
 /**
@@ -154,8 +187,15 @@ export async function loadCheckoutBooking(
             percent: data.promo_percent,
             discountPiasters: data.discount_piasters,
             endsAt: data.promo?.ends_at ?? null,
+            maxDiscountPiasters: data.promo?.max_discount_piasters ?? null,
           }
         : null,
+    addOns: boughtAddOns(data.add_ons),
+    addOnsPiasters: data.add_ons_piasters,
+    addOnsEgyptians: data.add_ons_egyptians ?? 0,
+    addOnsOthers: data.add_ons_others ?? 0,
+    joinsBy: data.joins_by === "meeting" || data.joins_by === "hotel" ? data.joins_by : null,
+    hotelName: data.hotel_name,
     departsAt: data.departs_at,
     mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,
@@ -168,6 +208,11 @@ export async function loadCheckoutBooking(
       slug: data.trip.slug,
       childMaxAge: data.trip.child_max_age,
       custom: data.trip.status === "private",
+      join: tripJoin(data.trip.standard, data.trip.join),
+      addOns:
+        data.trip.standard && data.trip.status === "published"
+          ? offeredAddOns(data.trip.add_ons_en, data.trip.add_ons_ar)
+          : [],
     },
     agencyName: data.agency.name,
     lead: { email: data.lead_email, phone: data.lead_phone, nationality: data.lead_nationality },
@@ -177,6 +222,7 @@ export async function loadCheckoutBooking(
         position: traveler.position,
         fullName: traveler.full_name,
         type: traveler.type === "child" ? "child" : "adult",
+        nationality: traveler.nationality ?? null,
       })),
     payments: [...(data.payments ?? [])]
       .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))

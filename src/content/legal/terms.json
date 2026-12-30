@@ -6,7 +6,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "Version 1.4 | Last updated: 30 December 2026 (section 10.1) | Version 1.2 effective: 6 November 2026"
+            "text": "Version 1.5 | Last updated: 30 December 2026 (sections 10.1 and 10.2) | Version 1.2 effective: 6 November 2026"
           },
           {
             "text": "\n"
@@ -1234,6 +1234,30 @@
         "runs": [
           {
             "text": "The discount reduces the amount the Customer pays. Leal pays the discount, so the Provider's payout is calculated on the full price. If the Provider or Leal cancels the Booking, the Customer may use the code again. If the Customer cancels the Booking, the code counts as used. A refund returns the amount the Customer actually paid. Leal may pause or end a code at any time; Bookings already paid keep their price. Leal may refuse a code that is used against these Terms."
+          }
+        ]
+      },
+      {
+        "type": "h3",
+        "runs": [
+          {
+            "text": "10.2 Optional add-ons and prices by nationality"
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "Some Experiences offer optional add-ons, such as an activity during the trip. The Customer chooses them at checkout and pays for them with the Booking. An add-on may have one price for Egyptian nationals and another price for everyone else. Each traveler pays the price for the nationality given for them at checkout."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "The Provider may check each traveler's ID on the day of the Experience. If a traveler's ID shows a nationality with a higher add-on price than the one paid, the Provider may charge that traveler the difference on the day. Add-ons are part of the Booking, and a refund of the Booking includes the add-ons the Customer paid for."
           }
         ]
       },
@@ -4616,7 +4640,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "الإصدار: 1.4 | آخر تحديث: 30 ديسمبر 2026 (القسم 10.1) | سريان الإصدار 1.2: 6 نوفمبر 2026"
+            "text": "الإصدار: 1.5 | آخر تحديث: 30 ديسمبر 2026 (القسمان 10.1 و10.2) | سريان الإصدار 1.2: 6 نوفمبر 2026"
           },
           {
             "text": "\n"
@@ -5824,6 +5848,30 @@
         "runs": [
           {
             "text": "يُخفض الخصم المبلغ الذي يدفعه العميل. تتحمل Leal قيمة الخصم، ويُحسب مستحق مقدم الخدمة على أساس السعر الكامل. إذا ألغى مقدم الخدمة أو Leal الحجز، يجوز للعميل استخدام الكود مرة أخرى. وإذا ألغى العميل الحجز بنفسه، يُحسب الكود مستخدماً. عند الاسترداد يُعاد المبلغ الذي دفعه العميل فعلياً. يجوز لـ Leal إيقاف أي كود أو إنهاؤه في أي وقت، وتحتفظ الحجوزات المدفوعة بسعرها. ويجوز لـ Leal رفض أي كود يُستخدم بما يخالف هذه الشروط."
+          }
+        ]
+      },
+      {
+        "type": "h3",
+        "runs": [
+          {
+            "text": "10.2 الإضافات الاختيارية والأسعار حسب الجنسية"
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "تقدم بعض التجارب إضافات اختيارية، مثل نشاط خلال الرحلة. يختارها العميل عند الدفع ويدفع ثمنها مع الحجز. قد يكون للإضافة سعر للمصريين وسعر آخر لغيرهم. يدفع كل مسافر السعر الخاص بالجنسية المُدخلة له عند الدفع."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "يجوز لمقدم الخدمة التحقق من هوية كل مسافر يوم التجربة. إذا أظهرت هوية المسافر جنسية سعر الإضافة لها أعلى من السعر المدفوع، يجوز لمقدم الخدمة أن يطلب من هذا المسافر دفع الفرق في ذلك اليوم. الإضافات جزء من الحجز، ويشمل استرداد الحجز الإضافات التي دفعها العميل."
           }
         ]
       },

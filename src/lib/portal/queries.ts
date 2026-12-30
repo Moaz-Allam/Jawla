@@ -178,7 +178,22 @@ export type PortalBooking = {
   /** Null outside the contact window (AC-9). */
   leadName: string | null;
   leadPhone: string | null;
+  /** Spec 0034: the add-ons bought (words only), how the booking joins, and its pickup hotel (AC-9 window). */
+  addOns: { label: string; labelAr: string }[];
+  joinsBy: "meeting" | "hotel" | null;
+  hotelName: string | null;
 };
+
+/** Spec 0034: the add-on words the database returns; anything malformed is left out. */
+function addOnLabels(value: unknown): { label: string; labelAr: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    const row = item as Record<string, unknown> | null;
+    return row && typeof row.label === "string" && typeof row.label_ar === "string"
+      ? [{ label: row.label, labelAr: row.label_ar }]
+      : [];
+  });
+}
 
 export type BookingQuery = {
   view: "upcoming" | "past" | "recent";
@@ -223,6 +238,9 @@ export async function loadPortalBookings(
       confirmedAt: row.confirmed_at,
       leadName: row.lead_name,
       leadPhone: row.lead_phone,
+      addOns: addOnLabels(row.add_ons),
+      joinsBy: row.joins_by === "meeting" || row.joins_by === "hotel" ? row.joins_by : null,
+      hotelName: row.hotel_name,
     })),
   };
 }

@@ -71,8 +71,15 @@ export type TimedStop = PlannedStop & {
   leave: number | null;
 };
 
-/** The plan with its clock. Later days have none: the form asks when the trip leaves, not each day. */
-export function timedStops(answers: Answers): TimedStop[] {
+/**
+ * The plan with its clock. Spec 0034 (owner 2026-12-30): a public trip no longer asks the way between
+ * stops, so its stops have no time of their own; an offer for a custom trip still asks it
+ * (`withTravel`), and its first day keeps a clock.
+ */
+export function timedStops(answers: Answers, withTravel = false): TimedStop[] {
+  if (!withTravel) {
+    return plannedStops(answers).map((item) => ({ ...item, arrive: null, leave: null }));
+  }
   const drive =
     answers.vehicle === undefined ? null : hasVehicle(answers) ? answers.driveMinutes : 0;
   let now: number | null =
@@ -98,13 +105,15 @@ export function firstDayEnds(answers: Answers): number {
 export type DayLoad = { day: number; used: number; available: number };
 
 /** What each day holds, and how long it is. A day trip is one day, from leaving to being back. */
-export function dayLoads(answers: Answers): DayLoad[] {
+export function dayLoads(answers: Answers, withTravel = false): DayLoad[] {
   const drive = hasVehicle(answers) ? (answers.driveMinutes ?? 0) : 0;
   const spent = (day: number) =>
     plannedStops(answers)
       .filter((item) => item.day === day)
       .reduce(
-        (sum, { stop, first }) => sum + (stop.minutes ?? 0) + (first ? 0 : (stop.travel ?? 0)),
+        // Spec 0034: on a public trip the stays only; an old answer's way between stops no longer counts.
+        (sum, { stop, first }) =>
+          sum + (stop.minutes ?? 0) + (withTravel && !first ? (stop.travel ?? 0) : 0),
         0,
       );
   if (answers.length === "day") {

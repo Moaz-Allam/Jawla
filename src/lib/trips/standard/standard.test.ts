@@ -101,7 +101,7 @@ describe("the page", () => {
       text: "Meet your guide at Go Bus station, Tahrir Square, then drive about 2 hours to Fayoum.",
     });
     expect(page.plan[1]).toMatchObject({
-      time: "10:00",
+      time: null,
       duration: "1 hour 30 minutes",
       title: "Tunis Village",
       ticket: "Entry ticket included",
@@ -109,10 +109,15 @@ describe("the page", () => {
     expect(page.included).toContain("Return transport from Cairo by air conditioned minibus");
     expect(page.included).toContain("Egyptian home style breakfast at Tunis Village");
     expect(page.included).toContain("Sandboarding session at Magic Lake, with sandboards");
+    // Spec 0034: a public trip's priced activity is added and paid when booking.
     expect(page.notIncluded).toContainEqual({
       text: "Pottery making session at Tunis Village, if you want it",
-      price: "EGP\u00a0150 per person",
+      price: "EGP\u00a0150 per person, add it when you book",
+      addOn: true,
     });
+    expect(page.addOns).toContainEqual(
+      expect.objectContaining({ text: "Pottery making session at Tunis Village, if you want it" }),
+    );
     expect(page.bring[0]).toBe("Your ID card or passport (the original)");
   });
 
@@ -133,11 +138,14 @@ describe("the page", () => {
       const arabic = leaves(pages.ar);
       const report = ([key, text]: [string, string]) => wrong.push({ key, text, answers: form });
       [...english, ...arabic]
+        // Spec 0034: an add-on's key is a code, not words.
+        .filter(([key]) => !/^addOns\.\d+\.key$/.test(key))
         .filter(
           ([, text]) => !/\S/.test(text) || /[{}]|undefined|null|NaN|text\.|lists\./.test(text),
         )
         .forEach(report);
       arabic
+        .filter(([key]) => !/^addOns\.\d+\.key$/.test(key))
         .filter(([, text]) => /[A-Za-z]{2,}/.test(text.replace(/EGP|x4|4x4/g, "")))
         .forEach(report);
       if (new Set(pages.en.included).size !== pages.en.included.length) {
@@ -206,7 +214,8 @@ describe("the older columns", () => {
 
 describe("the closed form", () => {
   it("does not finish while any asked question is open", () => {
-    for (const question of askedQuestions(example, options)) {
+    // Spec 0034: planned dates are never required.
+    for (const question of askedQuestions(example, options).filter((q) => q.id !== "dates")) {
       const rest = { ...example, [question.id]: undefined };
       expect(isComplete(rest, options), question.id).toBe(false);
     }
@@ -231,8 +240,16 @@ describe("the closed form", () => {
   });
 
   it("is the same form after it was cleaned once", () => {
+    // Spec 0034: an old answer's way between stops drops out, and planned dates are never part of
+    // the page; nothing else changes.
+    const noTravel = (form: Answers): Answers => {
+      const kept = structuredClone(form);
+      delete kept.dates;
+      for (const stop of kept.stops ?? []) delete stop.travel;
+      return kept;
+    };
     for (const form of forms) {
-      expect(withoutUnasked(form, options)).toEqual(form);
+      expect(withoutUnasked(form, options)).toEqual(noTravel(form));
     }
     const [first, second] = example.stops!;
     const messy: Answers = {
@@ -253,11 +270,10 @@ describe("the closed form", () => {
     expect(withoutUnasked(clean, options)).toEqual(clean);
   });
 
-  it("asks for the way to every stop but the first, and what each activity costs", () => {
+  it("asks what each activity costs, and no longer the way to a stop (spec 0034)", () => {
     const bare = { place: "magic_lake", doing: [{ id: "sandboard" }] };
-    expect(stopGaps(bare, example, true)).toEqual(["minutes", "ticket", "cost"]);
-    expect(stopGaps(bare, example, false)).toContain("travel");
-    expect(stopGaps({ ...bare, travel: 0 }, example, false)).not.toContain("travel");
+    expect(stopGaps(bare, example)).toEqual(["minutes", "ticket", "cost"]);
+    expect(stopGaps({ ...bare, travel: 30 }, example)).toEqual(["minutes", "ticket", "cost"]);
   });
 
   it("notices what a changed plan needs in the bag", () => {
@@ -375,10 +391,8 @@ describe("one place on two days", () => {
     expect(paid).toContainEqual(expect.stringMatching(/Sandboarding.*Magic Lake on day 2/));
     expect(arabic.included.join()).toContain("في اليوم 1");
     const { extra_costs: costs } = deriveFields(camp, options, write(camp), words);
-    expect(costs.map((cost) => cost.label)).toEqual([
-      "Entry ticket for Magic Lake on day 2",
-      "Sandboarding session at Magic Lake on day 2",
-    ]);
+    // Spec 0034: the priced activity is bought online, so it is not a cost paid on site.
+    expect(costs.map((cost) => cost.label)).toEqual(["Entry ticket for Magic Lake on day 2"]);
   });
 
   it("says a thing once when it is the same on both", () => {

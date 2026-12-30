@@ -77,6 +77,14 @@ export const nationalitySchema = z
 export const travelerSchema = z.object({
   fullName: fullNameSchema,
   type: z.enum(["adult", "child"], "invalid_travelers"),
+  /**
+   * Spec 0034: a traveler's own nationality prices their add-ons (owner 2026-12-30). Optional for the
+   * others; the lead's is `nationality`. Blank means not given.
+   */
+  nationality: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    nationalitySchema.optional(),
+  ),
 });
 
 /** The checkout form: the lead traveler's contact, then every traveler, lead first. */
@@ -91,6 +99,23 @@ export const checkoutDetailsSchema = z.object({
     .max(platform.maxTravelersPerBooking, "invalid_travelers"),
   /** Spec 0029: "Save this card"; counts only for a signed in tourist. Anything odd means no. */
   saveCard: z.boolean().optional().catch(false),
+  /** Spec 0034: the add-ons ticked, by key. The database prices them and refuses any it does not sell. */
+  addOns: z
+    .array(z.string().regex(/^\d{1,2}:[a-z0-9_]{1,60}$/, "add_on_unknown"), "add_on_unknown")
+    .max(40, "too_many_add_ons")
+    .optional(),
+  /** Spec 0034: on a trip with both ways to join, which one; the hotel for a pickup. */
+  joinsBy: z.enum(["meeting", "hotel"], "pickup_choice_required").optional(),
+  hotelName: z
+    .string("invalid_hotel_name")
+    .transform((value) =>
+      value
+        .replace(/[\p{Cc}\p{Cf}]/gu, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .pipe(z.string().max(80, "invalid_hotel_name"))
+    .optional(),
 });
 
 export type CheckoutDetailsInput = z.input<typeof checkoutDetailsSchema>;

@@ -37,7 +37,16 @@ export const CHAPTERS = [
 export type Chapter = (typeof CHAPTERS)[number];
 
 export type QuestionKind =
-  "pick" | "several" | "number" | "duration" | "time" | "stops" | "meals" | "gearPrices" | "own";
+  | "pick"
+  | "several"
+  | "number"
+  | "duration"
+  | "time"
+  | "stops"
+  | "meals"
+  | "gearPrices"
+  | "own"
+  | "dates";
 export type Question = {
   id: AnswerId;
   chapter: Chapter;
@@ -77,7 +86,7 @@ export const QUESTIONS: readonly Question[] = [
   { id: "shopping", chapter: "plan", kind: "pick" },
 
   { id: "join", chapter: "travel", kind: "pick" },
-  { id: "meetingPoint", chapter: "travel", kind: "pick", when: (a) => a.join === "meeting" },
+  { id: "meetingPoint", chapter: "travel", kind: "pick", when: meets },
   { id: "vehicle", chapter: "travel", kind: "pick" },
   { id: "ac", chapter: "travel", kind: "pick", when: hasVehicle },
   { id: "driveMinutes", chapter: "travel", kind: "duration", when: hasVehicle },
@@ -122,7 +131,18 @@ export const QUESTIONS: readonly Question[] = [
     kind: "number",
     when: (a, o) => takesChildren(a, o) && a.children === "less",
   },
+  // Spec 0034: dates and their own prices, before the trip is live. Never required; an offer has its date.
+  { id: "dates", chapter: "price", kind: "dates", when: (_, o) => !o.offer },
 ];
+
+/** Travelers may come to the meeting point (spec 0034: alone, or as one of two ways). */
+export function meets(answers: Answers): boolean {
+  return answers.join === "meeting" || answers.join === "both";
+}
+/** Travelers may be picked up from their hotel. */
+export function picksUp(answers: Answers): boolean {
+  return answers.join === "hotel" || answers.join === "both";
+}
 
 function takesChildren(answers: Answers, { offer }: TripOptions): boolean {
   // An offer asks only when a child comes and the price counts people.
@@ -174,7 +194,9 @@ export function destinationsOf(answers: Answers, options: TripOptions): string[]
 export function paidLines(answers: Answers, options: TripOptions): number {
   const stops = answers.stops ?? [];
   const tickets = stops.filter((stop) => stop.ticket === "extra").length;
-  const extras = stops.flatMap((stop) => stop.doing).filter((item) => item.cost === "extra").length;
+  const extras = stops
+    .flatMap((stop) => [...stop.doing, ...(options.offer ? [] : (stop.typed ?? []))])
+    .filter((item) => item.cost === "extra").length;
   const gear = answers.gear === "extra" ? gearNeeded(answers, options).length : 0;
   const own = ownActivities(answers, options).filter((item) => item.cost === "extra").length;
   return tickets + extras + gear + own;
@@ -232,19 +254,36 @@ export function withoutUnasked(answers: Answers, options: TripOptions): Answers 
   ) as Answers;
   const overnight = answers.length === "overnight";
   if (kept.stops) {
+    // Spec 0034: an offer still asks the way from the stop before, except to the first of a day.
     const first = new Set(
       plannedStops(answers)
         .filter((item) => item.first)
         .map((item) => item.index),
     );
-    kept.stops = kept.stops.map((stop, index) => ({
-      ...without(stop, {
-        day: !overnight,
-        travel: first.has(index),
-        ticketEgp: stop.ticket !== "extra",
-      }),
-      doing: stop.doing.map((item) => without(item, { egp: item.cost !== "extra" })),
-    }));
+    kept.stops = kept.stops.map((stop, index) => {
+      const typed = options.offer
+        ? []
+        : (stop.typed ?? []).map((item) =>
+            without(item, { egp: item.cost !== "extra", foreignEgp: item.cost !== "extra" }),
+          );
+      return {
+        ...without(stop, {
+          day: !overnight,
+          // Spec 0034: a public trip no longer asks the way between stops, so an old answer drops out.
+          travel: !options.offer || first.has(index),
+          ticketEgp: stop.ticket !== "extra",
+          typed: typed.length === 0,
+        }),
+        doing: stop.doing.map((item) =>
+          without(item, {
+            egp: item.cost !== "extra",
+            // Owner 2026-12-30: an offer has no price by nationality.
+            foreignEgp: item.cost !== "extra" || Boolean(options.offer),
+          }),
+        ),
+        ...(typed.length > 0 ? { typed } : {}),
+      };
+    });
   }
   if (kept.meals) {
     kept.meals = kept.meals.map((meal) => {
@@ -259,6 +298,8 @@ export function withoutUnasked(answers: Answers, options: TripOptions): Answers 
       .sort((x, y) => x.n - y.n)
       .map((item) => without(item, { egp: item.cost !== "extra" }));
   }
+  // Spec 0034: planned dates become departures when the trip goes live; they are never part of a page.
+  delete kept.dates;
   if (kept.gearPrices) {
     const needed = new Set(gearNeeded(answers, options).map((activity) => activity.code));
     kept.gearPrices = kept.gearPrices.filter((item) => needed.has(item.id));
@@ -295,17 +336,22 @@ export function offered(options: TripOptions, live: Answers | null): TripOptions
 export type StopGap =
   "minutes" | "travel" | "day" | "ticket" | "ticketEgp" | "doing" | "cost" | "egp";
 
-/** What a stop still lacks: the follow ups of one place on the plan. `first`: of its day. */
-export function stopGaps(stop: Stop, answers: Answers, first: boolean): StopGap[] {
+/**
+ * What a stop still lacks: the follow ups of one place on the plan. Spec 0034: only an offer asks the
+ * way from the stop before (`way`, with `first` for the first stop of its day); a public trip does not.
+ */
+export function stopGaps(stop: Stop, answers: Answers, way?: { first: boolean }): StopGap[] {
   const gaps: StopGap[] = [];
+  const typed = stop.typed ?? [];
   if (answers.length === "overnight" && stop.day === undefined) gaps.push("day");
-  if (!first && stop.travel === undefined) gaps.push("travel");
+  if (way && !way.first && stop.travel === undefined) gaps.push("travel");
   if (stop.minutes === undefined) gaps.push("minutes");
   if (stop.ticket === undefined) gaps.push("ticket");
   if (stop.ticket === "extra" && stop.ticketEgp === undefined) gaps.push("ticketEgp");
-  if (stop.doing.length === 0) gaps.push("doing");
-  if (stop.doing.some((item) => item.cost === undefined)) gaps.push("cost");
-  if (stop.doing.some((item) => item.cost === "extra" && item.egp === undefined)) gaps.push("egp");
+  if (stop.doing.length === 0 && typed.length === 0) gaps.push("doing");
+  const all = [...stop.doing, ...typed];
+  if (all.some((item) => item.cost === undefined)) gaps.push("cost");
+  if (all.some((item) => item.cost === "extra" && item.egp === undefined)) gaps.push("egp");
   return gaps;
 }
 
@@ -315,9 +361,14 @@ export function isAnswered(question: Question, answers: Answers, options: TripOp
       const stops = plannedStops(answers);
       return (
         stops.length > 0 &&
-        stops.every(({ stop, first }) => stopGaps(stop, answers, first).length === 0)
+        stops.every(
+          ({ stop, first }) =>
+            stopGaps(stop, answers, options.offer ? { first } : undefined).length === 0,
+        )
       );
     }
+    case "dates":
+      return true;
     case "own":
       return ownActivities(answers, options).every(
         (item) => item.cost !== undefined && (item.cost !== "extra" || item.egp !== undefined),
@@ -386,7 +437,10 @@ export type Clash = {
     // Offers for a custom trip request (spec 0033).
     | "dateGone"
     | "placeMissing"
-    | "childTooYoung";
+    | "childTooYoung"
+    // Spec 0034: dates planned in the Pricing step.
+    | "dateChildPriceUnasked"
+    | "dateChildAboveAdult";
   /** Where the form sends the agency to fix it. */
   question: AnswerId;
   values?: {
@@ -404,6 +458,8 @@ export type Clash = {
     from?: string;
     until?: string;
     age?: number;
+    /** YYYY-MM-DD */
+    date?: string;
   };
 };
 
@@ -431,7 +487,7 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   } else if (a.destination && !options.destinations.some((item) => item.slug === a.destination)) {
     found.push({ id: "unknownDestination", question: "destination" });
   }
-  if (a.join === "meeting" && a.meetingPoint) {
+  if (meets(a) && a.meetingPoint) {
     const point = options.meetingPoints.find((item) => item.code === a.meetingPoint);
     if (!point || point.city !== a.city) {
       found.push({ id: "meetingPointElsewhere", question: "meetingPoint" });
@@ -439,7 +495,7 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
       found.push({ id: "pointOff", question: "meetingPoint" });
     }
   }
-  if (a.join === "hotel" && a.vehicle === "none") {
+  if (picksUp(a) && a.vehicle === "none") {
     found.push({ id: "hotelNeedsVehicle", question: "vehicle" });
   }
 
@@ -467,9 +523,10 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   if (pricedFree) found.push({ id: "freeActivityPriced", question: "stops" });
   if (off) found.push({ id: "optionOff", question: "stops" });
 
-  const inPrice = [...stops.flatMap((stop) => stop.doing), ...ownActivities(a, options)].filter(
-    (item) => item.cost === "included",
-  );
+  const inPrice = [
+    ...stops.flatMap((stop) => [...stop.doing, ...(options.offer ? [] : (stop.typed ?? []))]),
+    ...ownActivities(a, options),
+  ].filter((item) => item.cost === "included");
   if (stops.length > 0 && inPrice.length === 0) {
     found.push({ id: "nothingInPrice", question: "stops" });
   } else if (new Set(stops.map((stop) => stop.place)).size === 1 && inPrice.length < 2) {
@@ -482,7 +539,7 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   if (a.length === "day" && a.start !== undefined && a.start === a.end) {
     found.push({ id: "sameTimes", question: "end" });
   }
-  for (const load of dayLoads(a)) {
+  for (const load of dayLoads(a, Boolean(offer))) {
     if (load.used <= load.available) continue;
     found.push({
       id: a.length === "day" ? "timeTooLong" : "dayTooLong",
@@ -490,7 +547,9 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
       values: { minutes: load.used, total: load.available, day: load.day },
     });
   }
-  const firstDay = timedStops(a).filter((item) => item.day === 1);
+  // Spec 0034: only an offer's stops have a clock (a public trip no longer asks the way between
+  // them), so only an offer is checked for an activity at the wrong hour.
+  const firstDay = offer ? timedStops(a, true).filter((item) => item.day === 1) : [];
   for (const { stop, arrive, leave, index } of firstDay) {
     if (arrive === null || leave === null) continue;
     // Where the first day ends, they stay for the night.
@@ -536,6 +595,22 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
     }
   }
 
+  if (!offer) {
+    for (const date of a.dates ?? []) {
+      const adult = date.price ?? a.price;
+      const childrenPay = takesChildren(a, options) && a.children === "less";
+      if (date.childPrice !== undefined && !childrenPay) {
+        found.push({ id: "dateChildPriceUnasked", question: "dates", values: { date: date.day } });
+      } else if (
+        childrenPay &&
+        adult !== undefined &&
+        (date.childPrice ?? a.childPrice) !== undefined &&
+        (date.childPrice ?? a.childPrice)! > adult
+      ) {
+        found.push({ id: "dateChildAboveAdult", question: "dates", values: { date: date.day } });
+      }
+    }
+  }
   if (a.groupMin !== undefined && a.groupMax !== undefined && a.groupMin > a.groupMax) {
     found.push({ id: "groupMinAboveMax", question: "groupMin" });
   }

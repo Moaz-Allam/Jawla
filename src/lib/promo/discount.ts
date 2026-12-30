@@ -19,10 +19,14 @@ export function bookingSubtotal(booking: {
   childPricePiasters: number | null;
   /** Spec 0033: a custom trip with one price for the whole group has no price per person. */
   groupPricePiasters: number | null;
+  /** Spec 0034: the add-ons bought, for every traveler. */
+  addOnsPiasters?: number;
 }): number {
-  if (booking.groupPricePiasters !== null) return booking.groupPricePiasters;
+  const addOns = booking.addOnsPiasters ?? 0;
+  if (booking.groupPricePiasters !== null) return booking.groupPricePiasters + addOns;
   return (
     booking.adults * (booking.adultPricePiasters ?? 0) +
-    booking.children * (booking.childPricePiasters ?? 0)
+    booking.children * (booking.childPricePiasters ?? 0) +
+    addOns
   );
 }

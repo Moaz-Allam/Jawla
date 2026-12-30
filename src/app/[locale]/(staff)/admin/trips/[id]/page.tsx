@@ -62,6 +62,21 @@ export default async function TripEditorPage({ params, searchParams }: Props) {
   // Server clock, so the "sales closed" marks and the earliest pickable date match the database.
   const now = new Date();
   const closeBefore = salesCloseBefore(now, platform.bookingCutoffHours).toISOString();
+  const datesPanel = (
+    <DeparturesPanel
+      tripId={trip.id}
+      departures={departures}
+      today={cairoToday(now)}
+      salesCloseBefore={closeBefore}
+      cutoffHours={platform.bookingCutoffHours}
+      unlimited={trip.unlimited_seats}
+      tripPrices={{
+        adultPiasters: trip.price_per_person_piasters,
+        childPiasters: trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
+      }}
+      standard={standardDates(live)}
+    />
+  );
 
   const t = await getTranslations({ locale: "en", namespace: "admin.trips" });
   const media = [...trip.media].sort(
@@ -126,7 +141,13 @@ export default async function TripEditorPage({ params, searchParams }: Props) {
           </Suspense>
         )}
 
-        {inForm && <TripForm {...editor.props} dateTimes={comingTimes(departures)} />}
+        {inForm && (
+          <TripForm
+            {...editor.props}
+            dateTimes={comingTimes(departures)}
+            datesPanel={trip.standard && live ? datesPanel : undefined}
+          />
+        )}
 
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="flex min-w-0 flex-col gap-8">
@@ -145,22 +166,8 @@ export default async function TripEditorPage({ params, searchParams }: Props) {
                 />
               </>
             )}
-            {(!trip.standard || live) && (
-              <DeparturesPanel
-                tripId={trip.id}
-                departures={departures}
-                today={cairoToday(now)}
-                salesCloseBefore={closeBefore}
-                cutoffHours={platform.bookingCutoffHours}
-                unlimited={trip.unlimited_seats}
-                tripPrices={{
-                  adultPiasters: trip.price_per_person_piasters,
-                  childPiasters:
-                    trip.child_max_age === null ? null : trip.child_price_per_person_piasters,
-                }}
-                standard={standardDates(live)}
-              />
-            )}
+            {/* Spec 0034: a standard trip's dates box sits in the form's Pricing step. */}
+            {!trip.standard && datesPanel}
             <DeleteTripPanel tripId={trip.id} wasPublished={trip.first_published_at !== null} />
           </div>
           <aside className="flex flex-col gap-6 lg:sticky lg:top-6">

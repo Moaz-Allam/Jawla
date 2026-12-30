@@ -2,7 +2,7 @@ import { slugify } from "@/lib/admin/schemas";
 import type { Answers, Stop } from "./answers";
 import type { StandardPage, Words } from "./compose";
 import type { TripOptions } from "./lists";
-import { destinationsOf, gearNeeded, gearPrice, ownActivities } from "./questions";
+import { destinationsOf, gearNeeded, gearPrice, meets, ownActivities } from "./questions";
 import { hasVehicle, plannedStops, tripHours } from "./times";
 
 // The trip's older columns, filled from the form (spec 0031): cards, search, comparison, checkout,
@@ -128,9 +128,11 @@ export function deriveFields(
             ),
           )
         : []),
+      // Spec 0034: a public trip's priced activities are bought online with the booking, so they are
+      // not costs paid on site; an offer's still are.
       ...stops.flatMap((stop) =>
         stop.doing
-          .filter((item) => item.cost === "extra")
+          .filter((item) => item.cost === "extra" && Boolean(options.offer))
           .map((item) =>
             cost(
               "text.doing",
@@ -159,7 +161,7 @@ export function deriveFields(
     pickup_area: en.meeting,
     departure_location: en.from,
     transport_to_destination: en.transport,
-    meeting_point_map_url: a.join === "meeting" ? (point?.mapUrl ?? null) : null,
+    meeting_point_map_url: meets(a) ? (point?.mapUrl ?? null) : null,
     audience: [...(a.audience ?? [])],
     min_age: a.minAge ? a.minAge : null,
   };

@@ -1244,6 +1244,11 @@ in `project-overview.md` §6).*
   trip (tried locally after the fix); the audit log did not name who booked; promo codes on custom trips were hardly
   tested. pgTAP 2636. The switch stays off. Open for the owner: whether promo codes need a largest discount on custom
   trips. Next: slice D (emails, admin list, entry points, privacy text, the end to end test).
+- **2026-12-30:** Spec 0034 (trip form changes and add-ons, owner voice call): travel time off the public form (kept for
+  offers), typed activities an admin approves, two prices per activity (Egyptians and everyone else), add-ons paid online
+  at checkout with each traveler priced by their own nationality, both ways to join with a hotel pickup, date prices in
+  the Pricing step on drafts, Terms v1.5 section 10.2. Built on `claude/trip-form-activity-prices`, migration
+  `20261231140000_trip_form_add_ons`, not merged; slice D also replaces `guard_bookings` (port on the second merge).
 
 ## Blockers
 

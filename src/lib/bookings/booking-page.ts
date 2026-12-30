@@ -11,6 +11,7 @@ import { consumeRateLimit, rateLimitRetryAfter } from "./rate-limit";
 import { REFERENCE_PATTERN } from "./schemas";
 import { type BookingStatus, BOOKING_STATUSES } from "./status";
 import { checkoutToken, linkToken, tokenMatches } from "./tokens";
+import { boughtAddOns } from "./add-ons";
 
 // The booking page loader (spec 0004 AC-28). Opens with the link token (`?token=`, view only) or the
 // checkout cookie. It never selects the tourist's name, email, phone, or nationality, so sharing the
@@ -29,6 +30,9 @@ export type BookingPageData = {
   totalPiasters: number;
   /** Spec 0032: the promo code on the booking and the EGP it took off. */
   promo: { code: string; discountPiasters: number } | null;
+  /** Spec 0034: the add-ons bought (words in both languages) and a hotel pickup the booking chose. */
+  addOns: { label: string; labelAr: string }[];
+  hotelPickup: string | null;
   departsAt: string;
   mandatoryFees: MandatoryFee[];
   freeCancellationHours: number;
@@ -68,7 +72,8 @@ export const CANCELLATION_REQUEST_STATUSES = ["PENDING", "APPROVED", "DECLINED",
 export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[number];
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
-  total_piasters, promo_code, discount_piasters, departs_at, mandatory_fees, free_cancellation_hours,
+  total_piasters, promo_code, discount_piasters, add_ons, joins_by, hotel_name, departs_at,
+  mandatory_fees, free_cancellation_hours,
   cancelled_by, trip:trips(title, slug, status, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name),
   payments(status, created_at),
@@ -153,6 +158,8 @@ function toBookingPageData(data: BookingRow): BookingPageData {
     promo: data.promo_code
       ? { code: data.promo_code, discountPiasters: data.discount_piasters }
       : null,
+    addOns: boughtAddOns(data.add_ons).map(({ label, labelAr }) => ({ label, labelAr })),
+    hotelPickup: data.joins_by === "hotel" ? data.hotel_name : null,
     departsAt: data.departs_at,
     mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,

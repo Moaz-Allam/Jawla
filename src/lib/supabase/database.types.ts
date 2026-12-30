@@ -74,7 +74,7 @@ export type Database = {
                            },
 "agency_bookings":
 { Args: { "p_departure_id"?: string,"p_limit"?: number,"p_offset"?: number,"p_reference"?: string,"p_trip_id"?: string,"p_view"?: string }; Returns: {
-              "adults": number,"cancelled_at": string,"children": number,"confirmed_at": string,"custom_request_id": string,"departs_at": string,"departure_id": string,"lead_name": string,"lead_phone": string,"reference": string,"status": string,"total_count": number,"trip_id": string,"trip_title": string
+              "add_ons": Json,"adults": number,"cancelled_at": string,"children": number,"confirmed_at": string,"custom_request_id": string,"departs_at": string,"departure_id": string,"hotel_name": string,"joins_by": string,"lead_name": string,"lead_phone": string,"reference": string,"status": string,"total_count": number,"trip_id": string,"trip_title": string
             }[]
                            },
 "agency_custom_booked":
@@ -177,6 +177,11 @@ export type Database = {
                            },
 "checkout_save_details":
 { Args: { "p_booking_id": string,"p_email": string,"p_nationality": string,"p_phone": string,"p_travelers": Json }; Returns: undefined
+                           },
+"checkout_set_add_ons":
+{ Args: { "p_booking_id": string,"p_hotel_name"?: string,"p_joins_by"?: string,"p_keys": (string)[] }; Returns: {
+              "add_ons_piasters": number,"discount_piasters": number,"total_piasters": number
+            }[]
                            },
 "checkout_start_payment":
 { Args: { "p_booking_id": string,"p_hold_minutes": number,"p_max_attempts": number,"p_min_window_minutes": number,"p_provider": string }; Returns: {
@@ -652,13 +657,13 @@ isOneToOne: false
                   ]
                 },"booking_travelers": {
                   Row: {
-                    "booking_id": string,"created_at": string,"full_name": string,"id": string,"position": number,"type": string
+                    "booking_id": string,"created_at": string,"full_name": string,"id": string,"nationality": string | null,"position": number,"type": string
                   }
                   Insert: {
-                    "booking_id": string,"created_at"?: string,"full_name": string,"id"?: string,"position": number,"type": string
+                    "booking_id": string,"created_at"?: string,"full_name": string,"id"?: string,"nationality"?: string | null,"position": number,"type": string
                   }
                   Update: {
-                    "booking_id"?: string,"created_at"?: string,"full_name"?: string,"id"?: string,"position"?: number,"type"?: string
+                    "booking_id"?: string,"created_at"?: string,"full_name"?: string,"id"?: string,"nationality"?: string | null,"position"?: number,"type"?: string
                   }
                   Relationships: [
                     {
@@ -671,13 +676,13 @@ isOneToOne: false
                   ]
                 },"bookings": {
                   Row: {
-                    "adult_price_piasters": number | null,"adults": number,"agency_id": string,"analytics_id": string | null,"cancellation_email_sent_at": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"child_price_piasters": number | null,"children": number,"client_hash": string | null,"commission_bps": number,"confirmation_email_sent_at": string | null,"confirmed_at": string | null,"created_at": string,"currency": string,"departs_at": string,"departure_id": string,"details_erased_at": string | null,"discount_piasters": number,"free_cancellation_hours": number,"group_price_piasters": number | null,"hold_expires_at": string,"hold_extended": boolean,"id": string,"lead_email": string | null,"lead_nationality": string | null,"lead_phone": string | null,"locale": string,"mandatory_fees": NonNullable<Json>,"ops_email_sent_at": string | null,"promo_code": string | null,"promo_code_id": string | null,"promo_customer_key": string | null,"promo_percent": number | null,"reference": string,"refund_email_sent_at": string | null,"seats": number | null,"status": string,"token_version": number,"total_piasters": number,"trip_id": string,"updated_at": string
+                    "add_ons": NonNullable<Json>,"add_ons_egyptians": number | null,"add_ons_others": number | null,"add_ons_piasters": number,"adult_price_piasters": number | null,"adults": number,"agency_id": string,"analytics_id": string | null,"cancellation_email_sent_at": string | null,"cancellation_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"child_price_piasters": number | null,"children": number,"client_hash": string | null,"commission_bps": number,"confirmation_email_sent_at": string | null,"confirmed_at": string | null,"created_at": string,"currency": string,"departs_at": string,"departure_id": string,"details_erased_at": string | null,"discount_piasters": number,"free_cancellation_hours": number,"group_price_piasters": number | null,"hold_expires_at": string,"hold_extended": boolean,"hotel_name": string | null,"id": string,"joins_by": string | null,"lead_email": string | null,"lead_nationality": string | null,"lead_phone": string | null,"locale": string,"mandatory_fees": NonNullable<Json>,"ops_email_sent_at": string | null,"promo_code": string | null,"promo_code_id": string | null,"promo_customer_key": string | null,"promo_percent": number | null,"reference": string,"refund_email_sent_at": string | null,"seats": number | null,"status": string,"token_version": number,"total_piasters": number,"trip_id": string,"updated_at": string
                   }
                   Insert: {
-                    "adult_price_piasters"?: number | null,"adults": number,"agency_id": string,"analytics_id"?: string | null,"cancellation_email_sent_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"child_price_piasters"?: number | null,"children": number,"client_hash"?: string | null,"commission_bps": number,"confirmation_email_sent_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"departs_at": string,"departure_id": string,"details_erased_at"?: string | null,"discount_piasters"?: number,"free_cancellation_hours": number,"group_price_piasters"?: number | null,"hold_expires_at": string,"hold_extended"?: boolean,"id"?: string,"lead_email"?: string | null,"lead_nationality"?: string | null,"lead_phone"?: string | null,"locale": string,"mandatory_fees"?: NonNullable<Json>,"ops_email_sent_at"?: string | null,"promo_code"?: string | null,"promo_code_id"?: string | null,"promo_customer_key"?: string | null,"promo_percent"?: number | null,"reference": string,"refund_email_sent_at"?: string | null,"seats"?: never,"status": string,"token_version"?: number,"total_piasters": number,"trip_id": string,"updated_at"?: string
+                    "add_ons"?: NonNullable<Json>,"add_ons_egyptians"?: number | null,"add_ons_others"?: number | null,"add_ons_piasters"?: number,"adult_price_piasters"?: number | null,"adults": number,"agency_id": string,"analytics_id"?: string | null,"cancellation_email_sent_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"child_price_piasters"?: number | null,"children": number,"client_hash"?: string | null,"commission_bps": number,"confirmation_email_sent_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"departs_at": string,"departure_id": string,"details_erased_at"?: string | null,"discount_piasters"?: number,"free_cancellation_hours": number,"group_price_piasters"?: number | null,"hold_expires_at": string,"hold_extended"?: boolean,"hotel_name"?: string | null,"id"?: string,"joins_by"?: string | null,"lead_email"?: string | null,"lead_nationality"?: string | null,"lead_phone"?: string | null,"locale": string,"mandatory_fees"?: NonNullable<Json>,"ops_email_sent_at"?: string | null,"promo_code"?: string | null,"promo_code_id"?: string | null,"promo_customer_key"?: string | null,"promo_percent"?: number | null,"reference": string,"refund_email_sent_at"?: string | null,"seats"?: never,"status": string,"token_version"?: number,"total_piasters": number,"trip_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "adult_price_piasters"?: number | null,"adults"?: number,"agency_id"?: string,"analytics_id"?: string | null,"cancellation_email_sent_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"child_price_piasters"?: number | null,"children"?: number,"client_hash"?: string | null,"commission_bps"?: number,"confirmation_email_sent_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"departs_at"?: string,"departure_id"?: string,"details_erased_at"?: string | null,"discount_piasters"?: number,"free_cancellation_hours"?: number,"group_price_piasters"?: number | null,"hold_expires_at"?: string,"hold_extended"?: boolean,"id"?: string,"lead_email"?: string | null,"lead_nationality"?: string | null,"lead_phone"?: string | null,"locale"?: string,"mandatory_fees"?: NonNullable<Json>,"ops_email_sent_at"?: string | null,"promo_code"?: string | null,"promo_code_id"?: string | null,"promo_customer_key"?: string | null,"promo_percent"?: number | null,"reference"?: string,"refund_email_sent_at"?: string | null,"seats"?: never,"status"?: string,"token_version"?: number,"total_piasters"?: number,"trip_id"?: string,"updated_at"?: string
+                    "add_ons"?: NonNullable<Json>,"add_ons_egyptians"?: number | null,"add_ons_others"?: number | null,"add_ons_piasters"?: number,"adult_price_piasters"?: number | null,"adults"?: number,"agency_id"?: string,"analytics_id"?: string | null,"cancellation_email_sent_at"?: string | null,"cancellation_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"child_price_piasters"?: number | null,"children"?: number,"client_hash"?: string | null,"commission_bps"?: number,"confirmation_email_sent_at"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"currency"?: string,"departs_at"?: string,"departure_id"?: string,"details_erased_at"?: string | null,"discount_piasters"?: number,"free_cancellation_hours"?: number,"group_price_piasters"?: number | null,"hold_expires_at"?: string,"hold_extended"?: boolean,"hotel_name"?: string | null,"id"?: string,"joins_by"?: string | null,"lead_email"?: string | null,"lead_nationality"?: string | null,"lead_phone"?: string | null,"locale"?: string,"mandatory_fees"?: NonNullable<Json>,"ops_email_sent_at"?: string | null,"promo_code"?: string | null,"promo_code_id"?: string | null,"promo_customer_key"?: string | null,"promo_percent"?: number | null,"reference"?: string,"refund_email_sent_at"?: string | null,"seats"?: never,"status"?: string,"token_version"?: number,"total_piasters"?: number,"trip_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1246,6 +1251,31 @@ isOneToOne: false
       columns: ["destination_id"]
 isOneToOne: false
       referencedRelation: "destinations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_typed_activities": {
+                  Row: {
+                    "agency_id": string,"created_at": string,"created_by": string | null,"decided_at": string | null,"decided_by": string | null,"id": string,"status": string,"text": string,"text_key": string | null,"trip_id": string
+                  }
+                  Insert: {
+                    "agency_id": string,"created_at"?: string,"created_by"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"status"?: string,"text": string,"text_key"?: never,"trip_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"created_at"?: string,"created_by"?: string | null,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"status"?: string,"text"?: string,"text_key"?: never,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_typed_activities_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trip_typed_activities_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
       referencedColumns: ["id"]
     }
                   ]
