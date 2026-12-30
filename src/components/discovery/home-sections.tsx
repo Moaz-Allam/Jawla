@@ -284,10 +284,10 @@ export async function FeaturedTrips({
 }
 
 /**
- * AC-12, spec 0013: the reference's "Ready to plan?" card (its export): 630px, sky ground, 30px
- * corners, 10px padding; inside, a 20px panel with a dashed white line, the fan of three 90 x 130
- * photos, the 26px heading with its accent, and the white button with a pink arrow. Our WhatsApp
- * only when the number is set (round 4, AC-20).
+ * AC-12, spec 0013: the reference's "Ready to plan?" card: sky ground, 30px corners, 10px padding;
+ * inside, a 20px panel with a dashed white line, the fan of three photos, the heading with its accent,
+ * and the white button. Larger than the reference and centred (owner 2026-12-30): stacked in the
+ * middle, side by side from `lg`. Our WhatsApp only when the number is set (round 4, AC-20).
  */
 export async function SupportBand({
   locale,
@@ -307,32 +307,34 @@ export async function SupportBand({
   );
   // Spec 0013 round 4, AC-20: no band without a real number to message.
   if (!url) return null;
-  const fan = [
-    "start-0 z-1 -rotate-6",
-    "start-11.25 z-2 -translate-y-1",
-    "start-22.5 z-1 rotate-6",
-  ];
+  const fan = ["start-0 z-1 -rotate-6", "start-1/4 z-2 -translate-y-1", "start-1/2 z-1 rotate-6"];
 
   const band = (
     <section
       aria-labelledby="home-support"
-      className={`relative mt-5 w-full max-w-157.5 rounded-card p-2.5 ${tone === "sky" ? "bg-sky" : "bg-blush"}`}
+      className={`relative mt-5 w-full max-w-225 rounded-card p-2.5 ${tone === "sky" ? "bg-sky" : "bg-blush"}`}
     >
-      <div className="relative flex flex-col items-start gap-7.5 rounded-[20px] border border-dashed border-surface p-5 md:flex-row md:items-center md:p-7.5">
-        <div aria-hidden="true" className="relative h-32.5 w-45 shrink-0">
+      <div className="relative flex flex-col items-center gap-7.5 rounded-[20px] border border-dashed border-surface px-5 py-10 sm:gap-10 sm:py-14 lg:flex-row lg:justify-center lg:gap-14">
+        <div aria-hidden="true" className="relative aspect-18/13 w-56 shrink-0 sm:w-80">
           {brandPhotos.supportFan.map((src, i) => (
             <span
               key={src}
-              className={`absolute bottom-0 block h-32.5 w-22.5 overflow-hidden rounded-[20px] ${fan[i]}`}
+              className={`absolute bottom-0 block h-full w-1/2 overflow-hidden rounded-[20px] sm:rounded-card ${fan[i]}`}
             >
-              <Image src={src} alt="" fill sizes="90px" className="object-cover" />
+              <Image
+                src={src}
+                alt=""
+                fill
+                sizes="(min-width: 640px) 160px, 112px"
+                className="object-cover"
+              />
             </span>
           ))}
         </div>
-        <div className="flex flex-1 flex-col items-start gap-4">
+        <div className="flex flex-col items-center gap-6 text-center sm:gap-8">
           <h2
             id="home-support"
-            className="max-w-[90%] font-display text-h3 font-semibold tracking-display text-ink md:text-h3-md"
+            className="font-display text-section font-semibold tracking-display text-balance text-ink sm:text-section-md lg:max-w-96"
           >
             {t("design.support.before")}{" "}
             <span className="font-accent font-semibold italic rtl:not-italic">
@@ -343,7 +345,9 @@ export async function SupportBand({
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className={buttonClasses("light", "", { arrow: true })}
+            className={buttonClasses("light", "sm:gap-6 sm:py-2 sm:ps-9 sm:pe-2 sm:text-xl", {
+              arrow: true,
+            })}
           >
             {t("supportCta")}
             <ButtonArrow tone={tone === "sky" ? "amber" : "dark"} />
@@ -356,7 +360,7 @@ export async function SupportBand({
           height={50}
           unoptimized
           aria-hidden="true"
-          className="pointer-events-none absolute end-[-20px] top-10 h-8.5 w-auto md:end-[-50px] md:h-10 xl:end-[-80px] xl:h-12.5"
+          className="pointer-events-none absolute end-[-20px] top-[-18px] h-9 w-auto sm:top-10 sm:h-14 md:end-[-30px] lg:top-[-32px] xl:end-[-80px] xl:h-17"
         />
       </div>
     </section>
