@@ -5,7 +5,8 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { buildWithoutDatabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/public";
 import { type PriceRange, shownPrice } from "@/lib/departures/prices";
-import { offeredAddOns, requiredPerTraveler } from "@/lib/bookings/add-ons";
+import { offeredAddOns, type PriceRates, requiredPerTraveler } from "@/lib/bookings/add-ons";
+import { loadPriceRates } from "@/lib/fx/display";
 import { hasMandatoryCosts } from "@/lib/trips/content";
 import type { ExtraCost } from "@/lib/trips/schemas";
 import { type NextDeparture, nextByTrip } from "./cards";
@@ -66,13 +67,15 @@ function toListingTrip(
   row: VisibleTripRow,
   range: PriceRange | undefined,
   credit: PhotoCredit | undefined,
+  rates: PriceRates,
 ): ListingTrip {
   const cover = row.cover[0] ?? null;
   const shown = shownPrice(row.price_per_person_piasters ?? 0, range);
   // Spec 0035 gap 3 (owner, 2026-12-31): the shown price counts the activities every traveler pays
   // for, at their lower price, and reads "From" when some travelers pay more for them. Search
   // filters and sorts by this same price.
-  const required = requiredPerTraveler(offeredAddOns(row.add_ons, null));
+  // Spec 0039: a price in dollars or euros counts in pounds at today's rate.
+  const required = requiredPerTraveler(offeredAddOns(row.add_ons, null, rates));
   return {
     id: row.id,
     slug: row.slug,
@@ -124,6 +127,7 @@ export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
   const supabase = createPublicClient();
   const ranges = loadPriceRanges(supabase);
   const credits = loadDestinationCredits();
+  const priceRates = loadPriceRates();
   const { data, error } = await supabase
     .from("trips")
     .select(VISIBLE_TRIP_COLUMNS)
@@ -143,9 +147,12 @@ export const loadVisibleTrips = cache(async (): Promise<ListingTrip[]> => {
   const rows = data as unknown as VisibleTripRow[];
   const byTrip = await ranges;
   const byDestination = await credits;
+  const rates = await priceRates;
   return rows
     .filter((row) => row.price_per_person_piasters !== null)
-    .map((row) => toListingTrip(row, byTrip.get(row.id), byDestination.get(row.destination.id)));
+    .map((row) =>
+      toListingTrip(row, byTrip.get(row.id), byDestination.get(row.destination.id), rates),
+    );
 });
 
 /**

@@ -1,9 +1,11 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { ClockIcon } from "@/components/ui/icons";
+import { type PriceRates, pricePiasters } from "@/lib/bookings/add-ons";
+import { formatEgp } from "@/lib/trips/format";
 import type { StandardPage } from "@/lib/trips/standard/compose";
 import { SectionHeading } from "./section-heading";
-import { Facts, Meeting, PaidLines, Plan, Sentences } from "./standard-parts";
+import { Facts, Meeting, PaidLines, Plan, type PoundEstimates, Sentences } from "./standard-parts";
 
 // The body of a standard trip page (spec 0031), in the order travelers decide in: why go, is it for
 // me, what happens, what is paid for, what to bring, where to be. Every sentence was written from the
@@ -22,13 +24,34 @@ export function StandardSections({
   page,
   mapUrl,
   times,
+  rates = {},
+  locale,
 }: {
   page: StandardPage;
   mapUrl: string | null;
   /** The departure times of the open dates, already written for the page's language. */
   times: ReactNode;
+  /** Spec 0039: today's rates, to show a dollar or euro price in pounds. */
+  rates?: PriceRates;
+  locale: "en" | "ar";
 }) {
   const t = useTranslations("trip.standard");
+  // Spec 0039: an activity priced in dollars or euros also says what it is in pounds today, which is
+  // what the checkout charges.
+  const estimates: PoundEstimates = {};
+  for (const addOn of page.addOns ?? []) {
+    const about = (amount: number, currency: typeof addOn.currency) => {
+      if (!currency) return undefined;
+      const piasters = pricePiasters(amount, currency, rates);
+      return piasters === null ? undefined : t("inPounds", { price: formatEgp(piasters, locale) });
+    };
+    const price = about(addOn.egp, addOn.currency);
+    const foreign =
+      addOn.foreignEgp === addOn.egp && addOn.foreignCurrency === addOn.currency
+        ? undefined
+        : about(addOn.foreignEgp, addOn.foreignCurrency);
+    if (price || foreign) estimates[addOn.key] = { price, foreign };
+  }
   const tPickup = useTranslations("trip.pickup");
   const before = [
     ["goodFor", page.goodFor, "check"],
@@ -60,7 +83,7 @@ export function StandardSections({
         </Section>
         {/* The price block links here from "+ mandatory fees paid on site". */}
         <Section id="extra-costs" title={t("notIncluded")}>
-          <PaidLines lines={page.notIncluded} />
+          <PaidLines lines={page.notIncluded} estimates={estimates} />
         </Section>
       </div>
 

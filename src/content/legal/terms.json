@@ -6,7 +6,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "Version 1.5 | Last updated: 30 December 2026 (sections 10.1 and 10.2) | Version 1.2 effective: 6 November 2026"
+            "text": "Version 1.6 | Last updated: 31 December 2026 (section 10.2) | Version 1.2 effective: 6 November 2026"
           },
           {
             "text": "\n"
@@ -1258,6 +1258,14 @@
         "runs": [
           {
             "text": "The Provider may check each traveler's ID on the day of the Experience. If a traveler's ID shows a nationality with a higher add-on price than the one paid, the Provider may charge that traveler the difference on the day. Add-ons are part of the Booking, and a refund of the Booking includes the add-ons the Customer paid for."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "An add-on's price may be set in US dollars or euros. Leal charges every payment in Egyptian pounds: such a price is converted at the exchange rate shown at checkout when the Customer chooses the add-on, and that amount in Egyptian pounds is fixed for the Booking. A later change in the exchange rate does not change it, and a refund returns the amount in Egyptian pounds that the Customer paid."
           }
         ]
       },
@@ -4640,7 +4648,7 @@
         "type": "p",
         "runs": [
           {
-            "text": "الإصدار: 1.5 | آخر تحديث: 30 ديسمبر 2026 (القسمان 10.1 و10.2) | سريان الإصدار 1.2: 6 نوفمبر 2026"
+            "text": "الإصدار: 1.6 | آخر تحديث: 31 ديسمبر 2026 (القسم 10.2) | سريان الإصدار 1.2: 6 نوفمبر 2026"
           },
           {
             "text": "\n"
@@ -5872,6 +5880,14 @@
         "runs": [
           {
             "text": "يجوز لمقدم الخدمة التحقق من هوية كل مسافر يوم التجربة. إذا أظهرت هوية المسافر جنسية سعر الإضافة لها أعلى من السعر المدفوع، يجوز لمقدم الخدمة أن يطلب من هذا المسافر دفع الفرق في ذلك اليوم. الإضافات جزء من الحجز، ويشمل استرداد الحجز الإضافات التي دفعها العميل."
+          }
+        ]
+      },
+      {
+        "type": "p",
+        "runs": [
+          {
+            "text": "قد يُحدَّد سعر الإضافة بالدولار الأمريكي أو باليورو. تحصّل Leal جميع المدفوعات بالجنيه المصري: يُحوَّل هذا السعر بسعر الصرف المعروض عند الدفع وقت اختيار العميل للإضافة، ويثبت هذا المبلغ بالجنيه المصري للحجز. ولا يغيّره أي تغيّر لاحق في سعر الصرف، وعند الاسترداد يُعاد المبلغ بالجنيه المصري الذي دفعه العميل."
           }
         ]
       },

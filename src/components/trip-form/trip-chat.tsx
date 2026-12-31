@@ -16,8 +16,10 @@ import { Button } from "@/components/ui/button";
 import { ArrowUpIcon, ChatIcon, CheckIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { readTripText } from "@/lib/trips/helper/actions";
+import { formatUnits } from "@/lib/fx/convert";
 import {
   type Gap,
+  type GapPrice,
   gapItem,
   gapKey,
   needsWholePlan,
@@ -32,6 +34,7 @@ import {
   typedChoices,
   typedMinutes,
   typedNumber,
+  typedPrice,
   typedTime,
 } from "@/lib/trips/helper/typed";
 import type { Part, Proposal, Reading } from "@/lib/trips/helper/types";
@@ -273,7 +276,7 @@ export function TripChat({
 
   /** One answer from a button, a box, or a short message: it is saved, and the chat goes on. */
   const answer = (ask: Ask, value: unknown): void => {
-    const saved = ask.gap ? withGap(answers, ask.gap, value as string | number) : value;
+    const saved = ask.gap ? withGap(answers, ask.gap, value as string | number | GapPrice) : value;
     set(ask.id, saved as never);
     finish(ask, applyAnswer(answers, ask.id, saved as never, options));
   };
@@ -299,6 +302,10 @@ export function TripChat({
     if (label) return label.label;
     if (typeof value !== "number") return "";
     if (gap.is === "minutes") return answerText("driveMinutes", { driveMinutes: value });
+    // Spec 0039: a price in dollars or euros says so.
+    const item = "list" in gap ? gapItem(now, gap) : undefined;
+    const currency = gap.is === "egp" ? item?.currency : item?.foreignCurrency;
+    if (currency && currency !== "EGP") return formatUnits(value, currency, locale);
     return answerText("price", { price: value });
   };
   const skip = (ask: Ask) =>
@@ -338,6 +345,10 @@ export function TripChat({
   /** A short message that answers the question on the screen, read by our own code. */
   const typedAnswer = (ask: Ask, text: string): unknown => {
     const kind = kindOf(ask);
+    // Spec 0039: an activity's price may be in dollars or euros: "60 USD".
+    if (ask.gap?.is === "egp" || ask.gap?.is === "foreignEgp") {
+      return typedPrice(text, LIMITS.egp);
+    }
     if (kind.is === "number") return typedNumber(text, kind.range);
     if (kind.is === "minutes") return typedMinutes(text, kind.range);
     if (kind.is === "time") return typedTime(text);
@@ -658,7 +669,12 @@ function useAskText() {
     }[gap.is];
     return {
       ask: w(ask, { activity }),
-      why: gap.is === "optional" ? w("form.activityAddOnHint") : "",
+      why:
+        gap.is === "optional"
+          ? w("form.activityAddOnHint")
+          : gap.is === "egp" || gap.is === "foreignEgp"
+            ? w("helper.priceCurrency")
+            : "",
     };
   };
 }

@@ -7,6 +7,7 @@ import {
   CHILDREN,
   CITIES,
   COSTS,
+  PRICE_CURRENCIES,
   DRINKS,
   EFFORTS,
   GEAR,
@@ -61,6 +62,9 @@ const ownText = (range: { min: number; max: number }) =>
 const pricing = {
   optional: z.enum(YES_NO).optional(),
   samePrice: z.enum(YES_NO).optional(),
+  /** Spec 0039: the currency of `egp` and of `foreignEgp`, each its own; EGP when empty. */
+  currency: z.enum(PRICE_CURRENCIES).optional(),
+  foreignCurrency: z.enum(PRICE_CURRENCIES).optional(),
 };
 
 const doingSchema = z.strictObject({

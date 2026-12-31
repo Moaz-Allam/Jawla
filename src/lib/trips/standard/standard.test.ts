@@ -98,6 +98,10 @@ describe("a live trip's dates", () => {
   });
 });
 
+// Codes, not words: an add-on's key (spec 0034), on its line too (spec 0039), and its currencies.
+const CODES =
+  /^(addOns|notIncluded)\.\d+\.key$|^addOns\.\d+\.(currency|foreignCurrency)$|^meetingIn\.\d+\.(city|mapUrl)$/;
+
 describe("the page", () => {
   it("reads as sentences in English", () => {
     const page = write(example).en;
@@ -117,7 +121,8 @@ describe("the page", () => {
     });
     expect(page.plan[1]).toMatchObject({
       time: null,
-      duration: "1 hour 30 minutes",
+      // Spec 0039: a public trip no longer says how long it stays at each place.
+      duration: null,
       title: "Tunis Village",
       // Spec 0035: a public trip no longer asks the entry ticket; it is one of the activities.
       ticket: null,
@@ -130,6 +135,8 @@ describe("the page", () => {
       text: "Pottery making session at Tunis Village, if you want it",
       price: "EGP\u00a0150 per person, add it when you book",
       addOn: true,
+      // Spec 0039: the add-on it is, so the page can show a dollar price in pounds.
+      key: "1:pottery",
     });
     expect(page.addOns).toContainEqual(
       expect.objectContaining({ text: "Pottery making session at Tunis Village, if you want it" }),
@@ -176,7 +183,7 @@ describe("the page", () => {
     expect(page.title).toBe("من القاهرة: قرية تونس ووادي الريان والهايكنج");
     expect(page.people).toBe("رحلة لمجموعة صغيرة: حتى 15 مسافرًا");
     expect(page.included).toContain("النقل ذهابًا وعودة من القاهرة في ميني باص مكيف");
-    expect(page.plan[1]!.duration).toBe("ساعة و30 دقيقة");
+    expect(page.plan[1]!.duration).toBeNull();
     expect(JSON.stringify(page)).not.toMatch(/[٠-٩]/);
   });
 
@@ -189,7 +196,7 @@ describe("the page", () => {
       const report = ([key, text]: [string, string]) => wrong.push({ key, text, answers: form });
       [...english, ...arabic]
         // Spec 0034: an add-on's key is a code, not words.
-        .filter(([key]) => !/^addOns\.\d+\.key$|^meetingIn\.\d+\.(city|mapUrl)$/.test(key))
+        .filter(([key]) => !CODES.test(key))
         .filter(
           ([, text]) => !/\S/.test(text) || /[{}]|undefined|null|NaN|text\.|lists\./.test(text),
         )
@@ -205,7 +212,7 @@ describe("the page", () => {
           .sort((x, y) => y.length - x.length)
           .reduce((rest, word) => rest.split(word).join(""), text);
       arabic
-        .filter(([key]) => !/^addOns\.\d+\.key$|^meetingIn\.\d+\.(city|mapUrl)$/.test(key))
+        .filter(([key]) => !CODES.test(key))
         .filter(([, text]) => /[A-Za-z]{2,}/.test(withoutOwn(text).replace(/EGP|x4|4x4/g, "")))
         .forEach(report);
       if (new Set(pages.en.included).size !== pages.en.included.length) {
@@ -315,7 +322,11 @@ describe("the closed form", () => {
     const noTravel = (form: Answers): Answers => {
       const kept = structuredClone(form);
       delete kept.dates;
-      for (const stop of kept.stops ?? []) delete stop.travel;
+      // Spec 0039: nor how long it stays at each place.
+      for (const stop of kept.stops ?? []) {
+        delete stop.travel;
+        delete stop.minutes;
+      }
       return kept;
     };
     for (const form of forms) {
@@ -334,7 +345,9 @@ describe("the closed form", () => {
     };
     const clean = withoutUnasked(messy, options);
     expect(clean.gearPrices).toBeUndefined();
-    expect(clean.stops![0]).toEqual(first);
+    const firstWithoutStay = { ...first! };
+    delete firstWithoutStay.minutes;
+    expect(clean.stops![0]).toEqual(firstWithoutStay);
     expect(clean.stops![1]!.doing).toEqual([{ id: "waterfalls", cost: "included" }]);
     expect(clean.meals).toEqual([{ id: "lunch", cost: "extra" }]);
     expect(withoutUnasked(clean, options)).toEqual(clean);
@@ -343,8 +356,9 @@ describe("the closed form", () => {
   it("asks what each activity costs, and no longer the way to a stop (spec 0034)", () => {
     const bare = { place: "magic_lake", doing: [{ id: "sandboard" }] };
     // Spec 0035: nor the entry ticket, which only an offer asks.
-    expect(stopGaps(bare, example)).toEqual(["minutes", "cost"]);
-    expect(stopGaps({ ...bare, travel: 30 }, example)).toEqual(["minutes", "cost"]);
+    // Spec 0039: nor how long it stays; it asks first whether travelers choose the activity.
+    expect(stopGaps(bare, example)).toEqual(["optional", "cost"]);
+    expect(stopGaps({ ...bare, travel: 30 }, example)).toEqual(["optional", "cost"]);
     expect(stopGaps(bare, example, { first: true })).toEqual(["minutes", "ticket", "cost"]);
   });
 
@@ -398,7 +412,8 @@ describe("the closed form", () => {
     expect(shown([{ ...stop!, doing: [{ id: "photo_stop", cost: "included" }] }])).toContain(
       "oneStopNeedsTwoActivities",
     );
-    expect(ids({ driveMinutes: 300 })).toEqual(["timeTooLong"]);
+    // Spec 0039: on a public trip the drive alone fills the day.
+    expect(ids({ driveMinutes: 361 })).toEqual(["timeTooLong"]);
     expect(ids({ groupMin: 20 })).toEqual(["groupMinAboveMax"]);
     expect(ids({ audience: ["families"], minAge: 18, children: undefined })).toContain(
       "familiesAdultsOnly",

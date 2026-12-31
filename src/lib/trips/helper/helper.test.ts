@@ -25,7 +25,14 @@ import {
   sourceOf,
   withoutContacts,
 } from "./text";
-import { typedChoice, typedChoices, typedMinutes, typedNumber, typedTime } from "./typed";
+import {
+  typedChoice,
+  typedChoices,
+  typedMinutes,
+  typedNumber,
+  typedPrice,
+  typedTime,
+} from "./typed";
 import type { Proposal } from "./types";
 
 const options = fixture as unknown as TripOptions;
@@ -533,9 +540,9 @@ describe("the plan, with its activities typed (spec 0035)", () => {
       "price:blue_hole:camel ride=300",
       "price:blue_hole:park ticket=50/200",
     ]);
+    // Spec 0039: how long it stays is no longer kept.
     expect(stopOf(proposals)[0]).toEqual({
       place: "blue_hole",
-      minutes: 120,
       doing: [],
       typed: [
         { text: "Snorkeling", cost: "included" },
@@ -706,7 +713,7 @@ describe("a proposal against the draft (AC-3, AC-6)", () => {
     const first = fill([bare, price], DAHAB, options);
     expect(first.waiting).toEqual([price]);
     expect(first.answers.stops![0]!.typed![0]).toEqual({ text: "Camel ride", cost: "extra" });
-    const [, gap] = planGaps(first.answers, options);
+    const [gap] = planGaps(first.answers, options);
     expect(gap!.is).toBe("optional");
     const then = { ...first.answers, stops: withGap(first.answers, gap!, "yes") };
     const second = fill(first.waiting, then, options);
@@ -891,7 +898,8 @@ describe("what the plan still lacks, one thing at a time (AC-4)", () => {
       answers = { ...answers, stops: withGap(answers, gap, value ?? 100 * asked.length) };
       expect(asked.length).toBeLessThan(10);
     }
-    expect(asked).toEqual(["minutes", "cost", "optional", "samePrice", "egp", "foreignEgp"]);
+    // Spec 0039: whether travelers choose it comes first, and how long it stays is no longer asked.
+    expect(asked).toEqual(["optional", "cost", "samePrice", "egp", "foreignEgp"]);
     expect(answersSchema.safeParse(answers).success).toBe(true);
     expect(openQuestions(answers, options).map(({ id }) => id)).not.toContain("stops");
   });
@@ -916,7 +924,41 @@ describe("what the plan still lacks, one thing at a time (AC-4)", () => {
 
   it("asks the day only on a trip with nights", () => {
     expect(keys({ ...plan, length: "overnight" })[0]).toBe("stops:0:day");
-    expect(keys(plan)[0]).toBe("stops:0:minutes");
+    expect(keys(plan)[0]).toBe("stops:0:typed:1:optional");
+  });
+
+  it("takes a price in dollars or euros, and makes one that travelers choose paid (spec 0039)", () => {
+    const priced: Answers = {
+      ...DAHAB,
+      stops: [{ place: "blue_hole", doing: [], typed: [{ text: "Balloon" }] }],
+    };
+    const [optional] = planGaps(priced, options);
+    const chosen = { ...priced, stops: withGap(priced, optional!, "yes") };
+    expect(chosen.stops![0]!.typed![0]).toEqual({
+      text: "Balloon",
+      optional: "yes",
+      cost: "extra",
+    });
+    expect(keys(chosen)).toEqual(["stops:0:typed:0:samePrice"]);
+    const two = { ...chosen, stops: withGap(chosen, planGaps(chosen, options)[0]!, "no") };
+    const egp = {
+      ...two,
+      stops: withGap(two, planGaps(two, options)[0]!, { value: 3000, currency: "EGP" }),
+    };
+    const both = {
+      ...egp,
+      stops: withGap(egp, planGaps(egp, options)[0]!, { value: 60, currency: "USD" }),
+    };
+    expect(both.stops![0]!.typed![0]).toEqual({
+      text: "Balloon",
+      optional: "yes",
+      cost: "extra",
+      samePrice: "no",
+      egp: 3000,
+      foreignEgp: 60,
+      foreignCurrency: "USD",
+    });
+    expect(answersSchema.safeParse(both).success).toBe(true);
   });
 });
 
@@ -935,6 +977,22 @@ describe("a short typed answer (AC-4)", () => {
     ["about 12", null],
   ])("number %s: %s", (text, value) => {
     expect(typedNumber(text, egp)).toBe(value);
+  });
+  // Spec 0039: an activity's price, in pounds unless it says dollars or euros.
+  it.each([
+    ["450", { value: 450, currency: "EGP" }],
+    ["1,500 EGP", { value: 1500, currency: "EGP" }],
+    ["60 USD", { value: 60, currency: "USD" }],
+    ["$60", { value: 60, currency: "USD" }],
+    ["60 dollars", { value: 60, currency: "USD" }],
+    ["60 دولار", { value: 60, currency: "USD" }],
+    ["50 €", { value: 50, currency: "EUR" }],
+    ["50 يورو", { value: 50, currency: "EUR" }],
+    ["60 USD or 50 EUR", null],
+    ["60 GBP", null],
+    ["about 60", null],
+  ])("price %s: %o", (text, value) => {
+    expect(typedPrice(text, egp)).toEqual(value);
   });
   it.each([
     ["17:00", "17:00"],

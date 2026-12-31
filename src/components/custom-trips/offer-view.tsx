@@ -119,6 +119,7 @@ export async function OfferView({
           <StandardSections
             page={page}
             mapUrl={offer.mapUrl}
+            locale={locale}
             times={tTrip.rich("pickup.times", {
               times: formatDepartureTime(offer.departsAt, locale),
               clock: (chunks) => <span dir="ltr">{chunks}</span>,

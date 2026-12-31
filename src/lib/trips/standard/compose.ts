@@ -1,7 +1,15 @@
 import type { AppLocale } from "@/i18n/routing";
+import { formatUnits } from "@/lib/fx/convert";
 import { formatEgp, formatNumber, localeTag } from "../format";
 import { type Answers, type Doing, placeKey, type Stop, typedKey } from "./answers";
-import { ON_THE_ROAD, OTHER, PHOTO_BOXES, type PhotoBox, type TripOptions } from "./lists";
+import {
+  ON_THE_ROAD,
+  OTHER,
+  PHOTO_BOXES,
+  type PhotoBox,
+  type PriceCurrency,
+  type TripOptions,
+} from "./lists";
 import {
   citiesOf,
   destinationsOf,
@@ -47,6 +55,8 @@ export type PaidLine = {
   addOn?: boolean;
   /** Spec 0035: an activity every traveler has and pays for when booking, not one they choose. */
   required?: boolean;
+  /** Spec 0039: the add-on it is (`AddOn.key`), so the page can show a dollar price in pounds. */
+  key?: string;
 };
 
 /**
@@ -60,6 +70,9 @@ export type AddOn = {
   foreignEgp: number;
   /** Spec 0035: every booking has it, for each traveler. */
   required?: boolean;
+  /** Spec 0039: the currency of `egp` and of `foreignEgp`, when not EGP. */
+  currency?: Exclude<PriceCurrency, "EGP">;
+  foreignCurrency?: Exclude<PriceCurrency, "EGP">;
 };
 
 export type StandardPage = {
@@ -116,6 +129,11 @@ export function compose(
   const either = (words: string[]) => orList.format(words);
   const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const egp = (value: number) => formatEgp(value * 100, locale);
+  /** Spec 0039: a price in its own currency, as the agency wrote it. */
+  const money = (value: number, currency: PriceCurrency | undefined) =>
+    currency === undefined || currency === "EGP"
+      ? egp(value)
+      : formatUnits(value, currency, locale);
   const counted = (key: string, count: number) =>
     t(`text.${key}`, { count, n: formatNumber(count, locale) });
   const length = (minutes: number, alone = false) => minutesText(t, locale, minutes, alone);
@@ -374,11 +392,21 @@ export function compose(
    */
   const priced = (
     text: string,
-    item: { egp?: number; foreignEgp?: number; optional?: string },
+    item: {
+      egp?: number;
+      foreignEgp?: number;
+      optional?: string;
+      currency?: PriceCurrency;
+      foreignCurrency?: PriceCurrency;
+    },
     where: "step" | "out",
+    key?: string,
   ): PaidLine => {
     if (item.egp === undefined) return { text, price: null };
-    const two = item.foreignEgp !== undefined && item.foreignEgp !== item.egp;
+    const two =
+      item.foreignEgp !== undefined &&
+      (item.foreignEgp !== item.egp ||
+        (item.foreignCurrency ?? "EGP") !== (item.currency ?? "EGP"));
     // Spec 0035: an activity that is not optional is part of every booking.
     const required = online && item.optional === "no";
     const single = required
@@ -391,11 +419,18 @@ export function compose(
     return {
       text,
       price: two
-        ? t("text.priceEgyptians", { price: egp(item.egp) })
-        : t(`text.${single}`, { price: egp(item.egp) }),
-      ...(two ? { foreign: t("text.priceOthers", { price: egp(item.foreignEgp!) }) } : {}),
+        ? t("text.priceEgyptians", { price: money(item.egp, item.currency) })
+        : t(`text.${single}`, { price: money(item.egp, item.currency) }),
+      ...(two
+        ? {
+            foreign: t("text.priceOthers", {
+              price: money(item.foreignEgp!, item.foreignCurrency),
+            }),
+          }
+        : {}),
       ...(online ? { addOn: true } : {}),
       ...(required ? { required: true } : {}),
+      ...(key ? { key } : {}),
     };
   };
   const leaves = point ?? (hotel ? "hotel" : null);
@@ -439,7 +474,8 @@ export function compose(
       step({
         day: overnight ? day : null,
         time: arrive === null ? null : toClock(arrive),
-        duration: stop.minutes === undefined ? null : length(stop.minutes, true),
+        // Spec 0039: only an offer says how long it stays at each place.
+        duration: online || stop.minutes === undefined ? null : length(stop.minutes, true),
         title: place.label,
         text: [
           actions.length > 0
@@ -599,19 +635,19 @@ export function compose(
       noun: upper(entry.activity.noun),
       place: onDay(entry.stop, entry.place.label, againOf(entry.stop, entry.item.id).length > 0),
     });
-    notIncluded.push(priced(text, entry.item, "out"));
-    if (online && entry.item.egp !== undefined) {
-      addOns.push(addOnOf(addOnKey(entry.stop, a, entry.item.id), text, entry.item));
-    }
+    const key = addOnKey(entry.stop, a, entry.item.id);
+    const sold = online && entry.item.egp !== undefined;
+    notIncluded.push(priced(text, entry.item, "out", sold ? key : undefined));
+    if (sold) addOns.push(addOnOf(key, text, entry.item));
   }
   for (const { stop, place } of stops) {
     for (const [n, item] of typedOf(stop).entries()) {
       if (item.cost !== "extra") continue;
       const text = t(`text.${outKey(item)}`, { noun: item.text, place: place.label });
-      notIncluded.push(priced(text, item, "out"));
-      if (online && item.egp !== undefined) {
-        addOns.push(addOnOf(addOnKey(stop, a, `typed_${n + 1}`), text, item));
-      }
+      const key = addOnKey(stop, a, `typed_${n + 1}`);
+      const sold = online && item.egp !== undefined;
+      notIncluded.push(priced(text, item, "out", sold ? key : undefined));
+      if (sold) addOns.push(addOnOf(key, text, item));
     }
   }
   for (const item of own) if (item.cost === "extra") out(item.text, item.egp);
@@ -708,14 +744,26 @@ export function addOnKey(stop: Stop, answers: Answers, id: string): string {
 function addOnOf(
   key: string,
   text: string,
-  item: { egp?: number; foreignEgp?: number; optional?: string },
+  item: {
+    egp?: number;
+    foreignEgp?: number;
+    optional?: string;
+    currency?: PriceCurrency;
+    foreignCurrency?: PriceCurrency;
+  },
 ): AddOn {
+  // One price for everyone is in one currency (`private.trip_add_ons` reads it the same way).
+  const currency = item.currency ?? "EGP";
+  const foreignCurrency =
+    item.foreignEgp === undefined ? currency : (item.foreignCurrency ?? "EGP");
   return {
     key,
     text,
     egp: item.egp!,
     foreignEgp: item.foreignEgp ?? item.egp!,
     ...(item.optional === "no" ? { required: true } : {}),
+    ...(currency !== "EGP" ? { currency } : {}),
+    ...(foreignCurrency !== "EGP" ? { foreignCurrency } : {}),
   };
 }
 

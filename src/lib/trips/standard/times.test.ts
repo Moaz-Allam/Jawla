@@ -36,16 +36,21 @@ const ids = (answers: Answers) => clashes(answers, options).map((item) => item.i
 
 describe("a day trip's clock", () => {
   // Spec 0034: the way between stops is no longer asked, so no stop has a clock time of its own.
-  it("counts the drive and each stay, never an old answer's way between the stops", () => {
+  // Spec 0039: nor its stays, which a public trip no longer asks; an offer counts both.
+  it("counts the drive, never an old answer's stays or way between the stops", () => {
     expect(clock(day)).toEqual([null, null, null]);
-    expect(dayLoads(day)).toEqual([{ day: 1, used: 90 * 2 + 60 + 90 + 120, available: 600 }]);
+    expect(dayLoads(day)).toEqual([{ day: 1, used: 90 * 2, available: 600 }]);
+    expect(dayLoads(day, true)).toEqual([
+      { day: 1, used: 90 * 2 + 60 + 90 + 30 + 120 + 15, available: 600 },
+    ]);
   });
 
   it("refuses a plan that is longer than the trip", () => {
     expect(ids(day)).not.toContain("timeTooLong");
-    const long = structuredClone(day);
-    long.stops![1]!.minutes = 400;
-    expect(ids(long)).toContain("timeTooLong");
+    const stays = structuredClone(day);
+    stays.stops![1]!.minutes = 400;
+    expect(ids(stays)).not.toContain("timeTooLong");
+    expect(ids({ ...day, driveMinutes: 301 })).toContain("timeTooLong");
     const far = structuredClone(day);
     far.stops![1]!.travel = 600;
     expect(ids(far)).not.toContain("timeTooLong");
@@ -92,8 +97,8 @@ describe("an overnight trip's days", () => {
 
   it("each have their own room: the first after leaving, the last before coming back", () => {
     expect(dayLoads(trip)).toEqual([
-      { day: 1, used: 180, available: 900 },
-      { day: 2, used: 300, available: 1020 },
+      { day: 1, used: 120, available: 900 },
+      { day: 2, used: 120, available: 1020 },
     ]);
     const early = { ...trip, end: "04:30" };
     expect(dayLoads(early)[1]!.available).toBe(1440 + 270);
@@ -102,7 +107,7 @@ describe("an overnight trip's days", () => {
   });
 
   it("are refused when one holds too much, by its number", () => {
-    const full = { ...trip, end: "05:00", driveMinutes: 150 };
+    const full = { ...trip, end: "05:00", driveMinutes: 301 };
     expect(clashes(full, options).find((item) => item.id === "dayTooLong")?.values).toMatchObject({
       day: 2,
     });

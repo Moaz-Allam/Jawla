@@ -9,6 +9,7 @@ import {
   parseChosenCurrency,
   ratesFresh,
 } from "./convert";
+import type { PriceRates } from "@/lib/bookings/add-ons";
 import { readStoredRates, type StoredRates } from "./rates";
 
 // The visitor's display currency for one request (spec 0005 slice 06b, AC-20, AC-21, AC-23): the
@@ -67,4 +68,16 @@ export const displayContext = cache(async (): Promise<DisplayContext> => {
   const fresh = await loadFreshRates();
   const estimate = chosen === "EGP" ? null : (fresh[chosen] ?? null);
   return { chosen, estimate, unavailable: chosen !== "EGP" && estimate === null, fresh };
+});
+
+/**
+ * Spec 0039: today's rates for an activity priced in dollars or euros, which is charged in pounds at
+ * that rate. Only fresh rates; the database applies the same rule (`private.price_piasters`).
+ */
+export const loadPriceRates = cache(async (): Promise<PriceRates> => {
+  const fresh = await loadFreshRates();
+  const rates: PriceRates = {};
+  if (fresh.USD) rates.USD = fresh.USD.rateE10;
+  if (fresh.EUR) rates.EUR = fresh.EUR.rateE10;
+  return rates;
 });

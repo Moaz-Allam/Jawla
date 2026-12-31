@@ -6,6 +6,7 @@ import { plainDigits } from "@/lib/digits";
 import { containsContact } from "@/lib/agencies/contact";
 import { typedText } from "@/lib/trips/standard/answers";
 import { formatNumber } from "@/lib/trips/format";
+import { PRICE_CURRENCIES, type PriceCurrency } from "@/lib/trips/standard/lists";
 import { useMinutesText, useTripForm } from "./context";
 
 // The trip form's controls (spec 0031): big targets for a phone, one question each, and no text field.
@@ -122,6 +123,7 @@ export function NumberInput({
   step,
   onChange,
   small = false,
+  currency,
 }: {
   label: string;
   hint?: string;
@@ -132,6 +134,11 @@ export function NumberInput({
   step?: number;
   onChange: (value: number | undefined) => void;
   small?: boolean;
+  /** Spec 0039: the unit is a choice of currency, in place of `unit`. */
+  currency?: {
+    value: PriceCurrency;
+    onChange: (currency: PriceCurrency) => void;
+  };
 }) {
   const { w, locale } = useTripForm();
   const id = useId();
@@ -202,7 +209,22 @@ export function NumberInput({
             <PlusIcon />
           </button>
         )}
-        <span className="text-small text-ink-muted">{unit}</span>
+        {currency ? (
+          <select
+            aria-label={w("form.currencyOf", { price: label })}
+            value={currency.value}
+            onChange={(event) => currency.onChange(event.target.value as PriceCurrency)}
+            className="min-h-11 rounded-field border border-ink-muted bg-surface px-2 text-body font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+          >
+            {PRICE_CURRENCIES.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="text-small text-ink-muted">{unit}</span>
+        )}
       </div>
       {outside && (
         <p id={`${id}-range`} role="alert" className="text-small font-semibold text-danger">

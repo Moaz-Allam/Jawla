@@ -2943,6 +2943,7 @@
       "prepare": "Before you come",
       "photoMore": "{alt}, photo {number}",
       "addOnNote": "Activities marked \"add it when you book\" are added at checkout and paid online with your booking. Anything else with a price is paid on the day.",
+      "inPounds": "About {price} today, charged in pounds when you book",
       "extrasNoteOnline": "Extras are your choice. Add them when you book: they are paid online with your booking."
     }
   },
@@ -3073,6 +3074,7 @@
       "invalid_hotel_name": "Write your hotel's name, 2 to 80 characters.",
       "nationality_required": "Choose every traveler's nationality: it sets their price for the add-ons.",
       "city_choice_required": "Choose the city you start from.",
+      "rate_unavailable": "A price in dollars or euros cannot be turned into pounds right now. Please try again later.",
       "required_add_ons_missing": "This trip changed. Refresh the page and choose again."
     },
     "timerWarning": "One minute left to finish your details.",
@@ -3128,7 +3130,10 @@
       "toPay": "Total to pay",
       "askNationalities": "Choose every traveler's nationality to see the total.",
       "nationalityHint": "Sets this traveler's price for the add-ons.",
-      "required": "Every traveler has this, so it is in the total."
+      "required": "Every traveler has this, so it is in the total.",
+      "converted": "{price} (about {egp} today)",
+      "currencyNote": "Prices in dollars or euros are charged in Egyptian pounds at today's exchange rate, fixed when you book.",
+      "noRate": "A price in dollars or euros cannot be turned into pounds right now. Please try again later."
     },
     "join": {
       "title": "How you join",

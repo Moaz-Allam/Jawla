@@ -2,18 +2,57 @@
 // prices both (`private.trip_add_ons`, `api.checkout_set_add_ons`, rule 2); this file reads them and
 // mirrors the arithmetic for the checkout's live total only. Integer piasters. Unit tested.
 
+import { unitsToEgp } from "@/lib/fx/convert";
 import { promoDiscount } from "@/lib/promo/discount";
+import { PRICE_CURRENCIES, type PriceCurrency } from "@/lib/trips/standard/lists";
 
 /** An add-on as a live trip page offers it, in both languages, with its two prices per traveler. */
 export type OfferedAddOn = {
   key: string;
   text: string;
   textAr: string;
+  /** In piasters: a price in dollars or euros at today's rate (spec 0039), 0 while it has none. */
   egpPiasters: number;
   foreignPiasters: number;
   /** Spec 0035: every booking has it, for each traveler; the checkout shows it ticked. */
   required: boolean;
+  /** Spec 0039: the prices as the agency wrote them, in whole units of their currency. */
+  amount: number;
+  currency: PriceCurrency;
+  foreignAmount: number;
+  foreignCurrency: PriceCurrency;
+  /** False while a price in dollars or euros has no current exchange rate: it cannot be bought then. */
+  priced: boolean;
 };
+
+/**
+ * Spec 0039: today's rates for the currencies an activity may be priced in, as stored for the display
+ * currency (`fx_rates`, units per 1 EGP times 10^10); only current ones (`ratesFresh`).
+ */
+export type PriceRates = Partial<Record<Exclude<PriceCurrency, "EGP">, bigint>>;
+
+/**
+ * Whole units of a price's currency in piasters, as `private.price_piasters` computes them: whole EGP,
+ * rounded half up. Null when it is in dollars or euros and there is no current rate.
+ */
+export function pricePiasters(
+  amount: number,
+  currency: PriceCurrency,
+  rates: PriceRates,
+): number | null {
+  if (currency === "EGP") return amount * 100;
+  const rate = rates[currency];
+  if (!rate) return null;
+  const egp = unitsToEgp(amount, rate);
+  // As the database: a price past a million pounds is no price.
+  return egp >= 1 && egp <= 1_000_000 ? egp * 100 : null;
+}
+
+function priceCurrency(value: unknown): PriceCurrency {
+  return (PRICE_CURRENCIES as readonly unknown[]).includes(value)
+    ? (value as PriceCurrency)
+    : "EGP";
+}
 
 /** An add-on a booking bought: its words and both its prices per traveler, fixed when it was chosen. */
 export type BoughtAddOn = {
@@ -31,8 +70,11 @@ export function paysEgyptian(nationality: string | null | undefined): boolean {
 
 const KEY = /^\d{1,2}:[a-z0-9_]{1,60}$/;
 
-/** The add-ons of a live page: `en` and `ar` are `page.en.addOns` and `page.ar.addOns`, as stored. */
-export function offeredAddOns(en: unknown, ar: unknown): OfferedAddOn[] {
+/**
+ * The add-ons of a live page: `en` and `ar` are `page.en.addOns` and `page.ar.addOns`, as stored, priced
+ * in pounds at `rates` (spec 0039).
+ */
+export function offeredAddOns(en: unknown, ar: unknown, rates: PriceRates = {}): OfferedAddOn[] {
   if (!Array.isArray(en)) return [];
   const arabic = new Map<string, string>();
   for (const item of Array.isArray(ar) ? ar : []) {
@@ -52,14 +94,23 @@ export function offeredAddOns(en: unknown, ar: unknown): OfferedAddOn[] {
     ) {
       return [];
     }
+    const currency = priceCurrency(row.currency);
+    const foreignCurrency = priceCurrency(row.foreignCurrency);
+    const egp = pricePiasters(row.egp as number, currency, rates);
+    const foreign = pricePiasters(row.foreignEgp as number, foreignCurrency, rates);
     return [
       {
         key: row.key,
         text: row.text,
         textAr: arabic.get(row.key) ?? row.text,
-        egpPiasters: (row.egp as number) * 100,
-        foreignPiasters: (row.foreignEgp as number) * 100,
+        egpPiasters: egp ?? 0,
+        foreignPiasters: foreign ?? 0,
         required: row.required === true,
+        amount: row.egp as number,
+        currency,
+        foreignAmount: row.foreignEgp as number,
+        foreignCurrency,
+        priced: egp !== null && foreign !== null,
       },
     ];
   });
@@ -77,7 +128,7 @@ export function requiredPerTraveler(addOns: readonly OfferedAddOn[]): {
   let low = 0;
   let high = 0;
   for (const addOn of addOns) {
-    if (!addOn.required) continue;
+    if (!addOn.required || !addOn.priced) continue;
     low += Math.min(addOn.egpPiasters, addOn.foreignPiasters);
     high += Math.max(addOn.egpPiasters, addOn.foreignPiasters);
   }
@@ -111,8 +162,21 @@ export function boughtAddOns(value: unknown): BoughtAddOn[] {
   });
 }
 
-/** Whether an add-on costs Egyptians and everyone else differently, so each traveler's nationality counts. */
-export function hasTwoPrices(addOn: { egpPiasters: number; foreignPiasters: number }): boolean {
+/**
+ * Whether an add-on costs Egyptians and everyone else differently, so each traveler's nationality counts.
+ * Spec 0039: two prices in different currencies are two prices, as the database counts them.
+ */
+export function hasTwoPrices(addOn: {
+  egpPiasters: number;
+  foreignPiasters: number;
+  currency?: PriceCurrency;
+  foreignCurrency?: PriceCurrency;
+  amount?: number;
+  foreignAmount?: number;
+}): boolean {
+  if (addOn.currency !== undefined && addOn.foreignCurrency !== undefined) {
+    return addOn.currency !== addOn.foreignCurrency || addOn.amount !== addOn.foreignAmount;
+  }
   return addOn.egpPiasters !== addOn.foreignPiasters;
 }
 
@@ -135,6 +199,8 @@ export function checkoutTotal(input: {
   const picked = input.offered.filter((addOn) => addOn.required || chosen.has(addOn.key));
   const unknown = input.nationalities.some((nationality) => !nationality);
   if (unknown && picked.some(hasTwoPrices)) return null;
+  // Spec 0039: a price in dollars or euros with no current rate has no total yet.
+  if (picked.some((addOn) => !addOn.priced)) return null;
   const egyptians = input.nationalities.filter(paysEgyptian).length;
   const others = input.nationalities.length - egyptians;
   const addOnsPiasters = picked.reduce(

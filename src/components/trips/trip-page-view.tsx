@@ -43,6 +43,7 @@ import type { PickerDeparture } from "./departure-picker";
 import { Itinerary } from "./itinerary";
 import { SectionHeading } from "./section-heading";
 import { SectionTabs } from "./section-tabs";
+import { loadPriceRates } from "@/lib/fx/display";
 import { StandardSections } from "./standard-sections";
 import { type GalleryItemView, TripGallery } from "./trip-gallery";
 
@@ -468,6 +469,8 @@ export async function TripPageView({
                 page={standard}
                 mapUrl={trip.meeting_point_map_url}
                 times={timesText}
+                rates={await loadPriceRates()}
+                locale={locale}
               />
             ) : (
               <>

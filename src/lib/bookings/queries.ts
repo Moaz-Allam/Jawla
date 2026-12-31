@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PaymentStatus } from "@/lib/payments";
+import { loadPriceRates } from "@/lib/fx/display";
 import { type BoughtAddOn, boughtAddOns, type OfferedAddOn, offeredAddOns } from "./add-ons";
 import { type BookingStatus, BOOKING_STATUSES } from "./status";
 import { REFERENCE_PATTERN } from "./schemas";
@@ -229,7 +230,7 @@ export async function loadCheckoutBooking(
       join: tripJoin(data.trip.standard, data.trip.join),
       addOns:
         data.trip.standard && data.trip.status === "published"
-          ? offeredAddOns(data.trip.add_ons_en, data.trip.add_ons_ar)
+          ? offeredAddOns(data.trip.add_ons_en, data.trip.add_ons_ar, await loadPriceRates())
           : [],
       cities: data.trip.standard ? tripCities(data.trip.cities) : [],
     },
