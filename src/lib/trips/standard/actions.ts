@@ -17,7 +17,7 @@ import { takeOverBox } from "./box";
 import { sameAnswers } from "./edit";
 import { REJECT_REASONS } from "./lists";
 import { loadTripForm, loadTripOptions, type TripForm } from "./load";
-import { photoState } from "./photos";
+import { photoState, subjectPart } from "./photos";
 import { publishForm, publishIfReady, type PublishRefusal } from "./publish";
 import { isComplete, offered, withoutUnasked } from "./questions";
 
@@ -290,10 +290,7 @@ const reviewSchema = z.discriminatedUnion("decision", [
     ...looked,
     decision: z.literal("approved"),
     /** What the page said the photo should show (`photoSubject`): it is approved for that plan. */
-    approvedFor: z
-      .array(z.string().regex(/^(place|do|vehicle|stay|destination):[a-z0-9_-]{1,60}$/))
-      .min(1)
-      .max(40),
+    approvedFor: z.array(subjectPart).min(1).max(40),
   }),
   z.strictObject({
     ...looked,

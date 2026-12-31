@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Answers } from "./answers";
-import { photoSubject } from "./photos";
+import { photoSubject, subjectPart } from "./photos";
 
 // Spec 0031: what each photo stands for. The database works it out too (`private.trip_photo_subject`);
 // supabase/tests/database/196_standard_trips_review_fixes.test.sql asks it the same questions about the
@@ -90,5 +90,23 @@ describe("what a photo stands for", () => {
   it("is the destination for a video, and nothing before there is a plan", () => {
     expect(photoSubject(EXAMPLE, null)).toEqual(["destination:dahab"]);
     expect(photoSubject({}, "cover")).toEqual([]);
+  });
+});
+
+describe("subjectPart (spec 0035)", () => {
+  it("takes list codes and the words an agency typed, as the admin page sends them", () => {
+    for (const part of [
+      "place:blue_hole",
+      "do:snorkel",
+      "typed:entry ticket",
+      "typed:the protected area's fee",
+      "place:other:wadi el gemal",
+      "stay:other:نزل الواحة",
+    ]) {
+      expect(subjectPart.safeParse(part).success).toBe(true);
+    }
+    for (const part of ["typed:", "place:Blue", "note:x", "typed:a\u0000b"]) {
+      expect(subjectPart.safeParse(part).success).toBe(false);
+    }
   });
 });

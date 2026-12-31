@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { type Answers, placeKey, typedKey } from "./answers";
 import { OTHER, PHOTO_RULES, type PhotoBox, type RejectReason } from "./lists";
 import { photoBoxes } from "./questions";
@@ -119,3 +120,12 @@ export function photoState(answers: Answers, media: readonly FormMedia[]): Photo
 export function boxPhoto(media: readonly FormMedia[], box: PhotoBox): FormMedia | null {
   return media.filter((item) => item.slot === box).at(-1) ?? null;
 }
+
+/**
+ * One part of what a photo should show (`photoSubject`): a list code, or (spec 0035) the words the
+ * agency typed for an activity, a place or a stay, as `typedKey` keeps them.
+ */
+export const subjectPart = z.union([
+  z.string().regex(/^(place|do|vehicle|stay|destination):[a-z0-9_-]{1,60}$/),
+  z.string().regex(/^(typed:|place:other:|stay:other:)[^\p{Cc}\p{Cf}]{1,80}$/u),
+]);
