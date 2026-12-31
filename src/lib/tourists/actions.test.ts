@@ -73,7 +73,8 @@ vi.mock("./send-code", async () => {
 });
 vi.mock("server-only", () => ({}));
 
-const { requestTouristCode, confirmTouristSession, signOutTourist } = await import("./actions");
+const { requestTouristCode, confirmTouristSession, applySavedTouristCurrency, signOutTourist } =
+  await import("./actions");
 
 const EMAIL = "Tourist.One@Example.com";
 const request = { email: EMAIL, turnstileToken: "token", locale: "ar" };
@@ -302,6 +303,16 @@ describe("confirmTouristSession", () => {
     expect(setCurrencyCookie).not.toHaveBeenCalled();
   });
 
+  it("leaves the saved currency for later with deferCurrency (spec 0036)", async () => {
+    claims = {
+      sub: "u1",
+      app_metadata: { account: "tourist" },
+      user_metadata: { currency: "JPY" },
+    };
+    expect(await confirmTouristSession({ deferCurrency: true })).toEqual({ ok: true });
+    expect(setCurrencyCookie).not.toHaveBeenCalled();
+  });
+
   it("signs out any other session in this browser at once", async () => {
     claims = { sub: "u2", app_metadata: {} };
     expect(await confirmTouristSession()).toEqual({ ok: false, code: "invalid_code" });
@@ -310,6 +321,25 @@ describe("confirmTouristSession", () => {
 
   it("refuses without a session", async () => {
     expect(await confirmTouristSession()).toEqual({ ok: false, code: "invalid_code" });
+    expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe("applySavedTouristCurrency", () => {
+  it("makes a tourist's saved currency this browser's", async () => {
+    claims = {
+      sub: "u1",
+      app_metadata: { account: "tourist" },
+      user_metadata: { currency: "JPY" },
+    };
+    await applySavedTouristCurrency();
+    expect(setCurrencyCookie).toHaveBeenCalledWith("JPY");
+  });
+
+  it("changes nothing for another session or none", async () => {
+    claims = { sub: "u2", app_metadata: {}, user_metadata: { currency: "JPY" } };
+    await applySavedTouristCurrency();
+    expect(setCurrencyCookie).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
   });
 });

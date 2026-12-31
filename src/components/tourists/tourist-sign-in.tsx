@@ -165,7 +165,8 @@ export function TouristSignIn({
         setError({ code: verifyError.status === 429 ? "verify_limited" : "invalid_code" });
         return;
       }
-      const confirmed = await confirmTouristSession();
+      // The sign in page's password step comes next; it sets the saved currency when it leaves.
+      const confirmed = await confirmTouristSession({ deferCurrency: !confirm });
       if (!confirmed.ok) {
         await supabase.auth.signOut({ scope: "local" });
         setError({ code: "invalid_code" });

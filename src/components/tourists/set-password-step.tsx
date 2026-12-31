@@ -8,6 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { PasswordField } from "@/components/ui/password-field";
 import { useFormAction } from "@/components/ui/use-form-action";
 import type { AppLocale } from "@/i18n/routing";
+import { applySavedTouristCurrency } from "@/lib/tourists/actions";
 import { type PasswordChangeState, saveTouristPassword } from "@/lib/tourists/password-actions";
 
 // The sign in page's last step after an emailed code (owner 2026-12-31): "Sign up" offers to add a
@@ -36,9 +37,19 @@ export function SetPasswordStep({
     null,
   );
 
+  const [skipping, setSkipping] = useState(false);
+  const leaving = skipping || state?.ok === true;
+
+  // Saved: the account's saved currency becomes this browser's (spec 0036), then on to `next`.
   useEffect(() => {
-    if (state?.ok) router.replace(next);
+    if (!state?.ok) return;
+    void applySavedTouristCurrency().finally(() => router.replace(next));
   }, [state, router, next]);
+
+  function skip() {
+    setSkipping(true);
+    void applySavedTouristCurrency().finally(() => router.replace(next));
+  }
 
   const code = state && !state.ok ? state.code : null;
   const minutes = state && !state.ok ? (state.minutes ?? 1) : 1;
@@ -84,7 +95,7 @@ export function SetPasswordStep({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button
             type="submit"
-            pending={pending || state?.ok === true}
+            pending={pending || leaving}
             disabled={!ready}
             className="w-full px-5 sm:w-fit"
           >
@@ -93,8 +104,8 @@ export function SetPasswordStep({
           <Button
             type="button"
             variant="secondary"
-            disabled={!ready || pending || state?.ok === true}
-            onClick={() => router.replace(next)}
+            disabled={!ready || pending || leaving}
+            onClick={skip}
             className="w-full px-5 sm:w-fit"
           >
             {t("skip")}

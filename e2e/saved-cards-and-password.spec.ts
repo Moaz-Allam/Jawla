@@ -162,10 +162,12 @@ test("sign in page: the password form first, Sign up offers a password, Forgot p
 
   // Sign up: email and code, then an optional password, saved with Settings' own rules.
   await openCodeSteps(page, "en", "signUp");
-  await expect(main.getByRole("heading", { name: "Create an account" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Create an account", exact: true })).toBeVisible();
   await requestCode(page, email, "en");
   await enterCode(page, codeOf(await nthSignInEmail(email, 1)), "en");
-  await expect(main.getByRole("heading", { name: "Add a password (optional)" })).toBeVisible();
+  await expect(
+    main.getByRole("heading", { name: "Add a password (optional)", exact: true }),
+  ).toBeVisible();
   const save = main.getByRole("button", { name: "Save password" });
   await expect(save).toBeEnabled({ timeout: 20_000 });
   await main.locator('input[name="newPassword"]').fill("too short");
@@ -193,7 +195,9 @@ test("sign in page: the password form first, Sign up offers a password, Forgot p
   await requestCode(other, email, "en");
   await enterCode(other, codeOf(await nthSignInEmail(email, 2)), "en");
   const reset = other.locator("main");
-  await expect(reset.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+  await expect(
+    reset.getByRole("heading", { name: "Set a new password", exact: true }),
+  ).toBeVisible();
   await reset.locator('input[name="newPassword"]').fill(SECOND);
   await reset.locator('input[name="confirmPassword"]').fill(SECOND);
   await reset.getByRole("button", { name: "Save password" }).click();

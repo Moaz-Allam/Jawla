@@ -159,11 +159,13 @@ export async function requestTouristCode(input: {
  * whose signed claims carry the tourist mark stays; any other (a staff or unmarked user who got a
  * code from Supabase directly) is signed out at once, in this browser only. A kept session's saved
  * display currency becomes this browser's (spec 0016 AC-7; the fresh token carries the account's
- * `user_metadata`).
+ * `user_metadata`), unless `deferCurrency`: setting a cookie re-renders the page, and the sign in
+ * page sends a signed in tourist on to `next`, so its optional password step (spec 0036) sets the
+ * currency with `applySavedTouristCurrency` when it leaves.
  */
-export async function confirmTouristSession(): Promise<
-  { ok: true } | { ok: false; code: "invalid_code" }
-> {
+export async function confirmTouristSession(options?: {
+  deferCurrency?: boolean;
+}): Promise<{ ok: true } | { ok: false; code: "invalid_code" }> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getClaims();
@@ -172,12 +174,31 @@ export async function confirmTouristSession(): Promise<
       await supabase.auth.signOut({ scope: "local" });
       return { ok: false, code: "invalid_code" };
     }
-    const saved = savedCurrencyOf(data.claims.user_metadata);
-    if (saved) await setCurrencyCookie(saved);
+    if (options?.deferCurrency !== true) {
+      const saved = savedCurrencyOf(data.claims.user_metadata);
+      if (saved) await setCurrencyCookie(saved);
+    }
     return { ok: true };
   } catch (error) {
     report("confirm", error);
     return { ok: false, code: "invalid_code" };
+  }
+}
+
+/**
+ * Spec 0036: the deferred half of `confirmTouristSession`, when the sign in page's password step is
+ * left (saved or skipped). A tourist session's saved display currency becomes this browser's; any
+ * other session, or none, changes nothing. Best effort: a failure is reported and the page goes on.
+ */
+export async function applySavedTouristCurrency(): Promise<void> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
+    if (!data?.claims.sub || !isTouristClaims(data.claims)) return;
+    const saved = savedCurrencyOf(data.claims.user_metadata);
+    if (saved) await setCurrencyCookie(saved);
+  } catch (error) {
+    report("currency", error);
   }
 }
 
