@@ -3568,20 +3568,46 @@
     "noUpcoming": "You have no upcoming trips.",
     "reviewYourTrip": "Review your trip",
     "passwordSignIn": {
-      "usePassword": "Use a password instead",
-      "useCode": "Email me a code instead",
       "label": "Password",
-      "hint": "Forgot it, or never added one? Use an emailed code, then set a new password in Settings.",
+      "hint": "Never added a password? Continue with a code below.",
+      "forgot": "Forgot password?",
+      "continueWithCode": "Continue with code",
+      "noAccount": "Don't have an account?",
+      "signUp": "Sign up",
+      "haveAccount": "Already have an account?",
+      "remembered": "Remembered your password?",
+      "backToPassword": "Sign in with password",
+      "signup": {
+        "title": "Create an account",
+        "intro": "Enter your email and we'll send you an 8 digit code. The code creates your account."
+      },
+      "reset": {
+        "title": "Continue with code",
+        "intro": "Enter your email and we'll send you an 8 digit code to sign in. Then you can set a new password."
+      },
+      "setPassword": {
+        "signup": {
+          "title": "Add a password (optional)",
+          "intro": "Next time you can sign in with your email and password. You can skip this and keep using emailed codes."
+        },
+        "reset": {
+          "title": "Set a new password",
+          "intro": "You're signed in. Choose a new password, or skip and set one later in Settings."
+        },
+        "save": "Save password",
+        "skip": "Skip for now",
+        "codeExpired": "The few minutes for this step ran out. Skip for now, then set a password in Settings."
+      },
       "errors": {
-        "invalid_credentials": "That email and password don't match, or the account has no password. Try again, or use an emailed code.",
-        "locked": "{count, plural, one {Too many wrong passwords. Password sign in opens again in {minutes} minute. You can still use an emailed code.} other {Too many wrong passwords. Password sign in opens again in {minutes} minutes. You can still use an emailed code.}}"
+        "invalid_credentials": "That email and password don't match, or the account has no password yet. Try again, or continue with a code.",
+        "locked": "{count, plural, one {Too many wrong passwords. Password sign in opens again in {minutes} minute. You can still continue with a code.} other {Too many wrong passwords. Password sign in opens again in {minutes} minutes. You can still continue with a code.}}"
       }
     }
   },
   "signIn": {
     "metaTitle": "Sign in · {brand}",
     "title": "Sign in or create an account",
-    "intro": "We'll email you a code. If you added a password to your account, you can use that instead.",
+    "intro": "Sign in with your email and password. New here, or never added a password? We'll email you a code.",
     "privacy": "We use your email only to sign you in and show your bookings. <link>Privacy policy</link>",
     "notices": {
       "signed_out_everywhere": "You're signed out on all devices.",
