@@ -161,8 +161,9 @@ test("sign in page: the password form first, Sign up offers a password, Forgot p
   await expect(main.getByText("Don't have an account?")).toBeVisible();
 
   // Sign up: email and code, then an optional password, saved with Settings' own rules.
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   await openCodeSteps(page, "en", "signUp");
-  await expect(main.getByRole("heading", { name: "Create an account", exact: true })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Create an account");
   await requestCode(page, email, "en");
   await enterCode(page, codeOf(await nthSignInEmail(email, 1)), "en");
   await expect(

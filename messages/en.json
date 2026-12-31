@@ -3569,7 +3569,6 @@
     "reviewYourTrip": "Review your trip",
     "passwordSignIn": {
       "label": "Password",
-      "hint": "Never added a password? Continue with a code below.",
       "forgot": "Forgot password?",
       "continueWithCode": "Continue with code",
       "noAccount": "Don't have an account?",
@@ -3578,11 +3577,9 @@
       "remembered": "Remembered your password?",
       "backToPassword": "Sign in with password",
       "signup": {
-        "title": "Create an account",
         "intro": "Enter your email and we'll send you an 8 digit code. The code creates your account."
       },
       "reset": {
-        "title": "Continue with code",
         "intro": "Enter your email and we'll send you an 8 digit code to sign in. Then you can set a new password."
       },
       "setPassword": {
@@ -3608,8 +3605,9 @@
   },
   "signIn": {
     "metaTitle": "Sign in · {brand}",
-    "title": "Sign in or create an account",
-    "intro": "Sign in with your email and password. New here, or never added a password? We'll email you a code.",
+    "title": "Sign in",
+    "createTitle": "Create an account",
+    "intro": "Sign in with your email and password.",
     "privacy": "We use your email only to sign you in and show your bookings. <link>Privacy policy</link>",
     "notices": {
       "signed_out_everywhere": "You're signed out on all devices.",
