@@ -709,7 +709,7 @@
     "cancel": "Cancel",
     "stopsLeft": "Pick a place to add it to the plan",
     "pickDestinationFirst": "Answer \"Where does the trip go?\" first. The places depend on it.",
-    "pickCityFirst": "Answer \"Which city does it leave from?\" first.",
+    "pickCityFirst": "Answer \"Which cities does it leave from?\" first.",
     "noPoints": "No meeting point in this city yet. Ask {brand} to add yours.",
     "stopTitle": "{n}. {place}",
     "stopMinutes": "How long do you stay here?",

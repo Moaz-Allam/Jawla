@@ -111,7 +111,8 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
 
   await next(portal, "Getting there");
   await choose(portal, "How do travelers join?", "They come to a meeting point");
-  await choose(portal, "Where do you meet?", "Dahab Lighthouse");
+  // Spec 0035: one meeting point for each city the trip leaves from.
+  await choose(portal, "Dahab: where do you meet?", "Dahab Lighthouse");
   await choose(portal, "What do you drive?", "Minibus");
   await choose(portal, "Does it have air conditioning?", "Yes");
   await question(portal, "How long is the drive, one way?")
