@@ -94,12 +94,8 @@ export function PhotosChapter({
           {
             prepare,
             add: (item) => addTripMedia({ tripId, slot, ...item }),
-            refuse: ({ width, height }) =>
-              width <= height
-                ? "photo_not_landscape"
-                : width < PHOTO_RULES.minWidth
-                  ? "photo_too_small"
-                  : null,
+            // Spec 0035 (owner 2026-12-31): any shape, at least minWidth wide.
+            refuse: ({ width }) => (width < PHOTO_RULES.minWidth ? "photo_too_small" : null),
           },
           file,
         );

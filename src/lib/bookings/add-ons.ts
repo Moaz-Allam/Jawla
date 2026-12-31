@@ -11,6 +11,8 @@ export type OfferedAddOn = {
   textAr: string;
   egpPiasters: number;
   foreignPiasters: number;
+  /** Spec 0035: every booking has it, for each traveler; the checkout shows it ticked. */
+  required: boolean;
 };
 
 /** An add-on a booking bought: its words and both its prices per traveler, fixed when it was chosen. */
@@ -57,6 +59,7 @@ export function offeredAddOns(en: unknown, ar: unknown): OfferedAddOn[] {
         textAr: arabic.get(row.key) ?? row.text,
         egpPiasters: (row.egp as number) * 100,
         foreignPiasters: (row.foreignEgp as number) * 100,
+        required: row.required === true,
       },
     ];
   });
@@ -109,7 +112,8 @@ export function checkoutTotal(input: {
   promo: { percent: number; maxDiscountPiasters: number | null } | null;
 }): { addOnsPiasters: number; discountPiasters: number; totalPiasters: number } | null {
   const chosen = new Set(input.chosen);
-  const picked = input.offered.filter((addOn) => chosen.has(addOn.key));
+  // Spec 0035: an activity every traveler has is bought whatever is ticked, as the database does.
+  const picked = input.offered.filter((addOn) => addOn.required || chosen.has(addOn.key));
   const unknown = input.nationalities.some((nationality) => !nationality);
   if (unknown && picked.some(hasTwoPrices)) return null;
   const egyptians = input.nationalities.filter(paysEgyptian).length;

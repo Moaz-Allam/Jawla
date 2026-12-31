@@ -32,7 +32,10 @@ const NOT_SHOWN: readonly string[] = ["photo_stop", "free_time"];
  */
 export function photoSubject(answers: Answers, slot: PhotoBox | null): string[] {
   const stops = answers.stops ?? [];
-  const main = (stops.find((stop) => stop.main) ?? stops[0])?.place;
+  // Spec 0035: only an offer (the answers with a date) still says which place the trip is mainly
+  // about; a public trip's first place leads, even where an older draft still marks another one.
+  const marked = answers.date === undefined ? undefined : stops.find((stop) => stop.main);
+  const main = (marked ?? stops[0])?.place;
   const mine = stops.filter((stop) => stop.place === main);
   const here = answers.destination ? [`destination:${answers.destination}`] : [];
   const once = (items: string[]) => [...new Set(items)];

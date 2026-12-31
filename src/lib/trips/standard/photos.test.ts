@@ -6,8 +6,10 @@ import { photoSubject } from "./photos";
 // supabase/tests/database/196_standard_trips_review_fixes.test.sql asks it the same questions about the
 // same answers (`pg_temp.answers()`), so the form and the database never disagree about a photo.
 
+// An offer (it has a date) still says which place it is mainly about (spec 0035).
 const EXAMPLE: Answers = {
   destination: "dahab",
+  date: "2027-01-10",
   length: "day",
   stops: [
     { place: "three_pools", doing: [{ id: "swim", cost: "included" }] },
@@ -34,6 +36,13 @@ describe("what a photo stands for", () => {
       stops: EXAMPLE.stops!.map((stop) => ({ ...stop, main: undefined })),
     };
     expect(photoSubject(noMain, "cover")).toEqual(["place:three_pools"]);
+  });
+
+  it("is a public trip's first place, even where an older draft marks another (spec 0035)", () => {
+    const publicTrip = { ...EXAMPLE };
+    delete publicTrip.date;
+    expect(photoSubject(publicTrip, "cover")).toEqual(["place:three_pools"]);
+    expect(photoSubject(publicTrip, "second_place")).toEqual(["place:blue_hole"]);
   });
 
   it("is what people do there for the activity photo, not standing still", () => {

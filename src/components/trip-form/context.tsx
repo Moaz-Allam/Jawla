@@ -23,8 +23,6 @@ export type TripFormValue = {
    * yet (the step plans its dates instead) and on an offer.
    */
   datesPanel?: ReactNode;
-  /** Spec 0034: what Leal said of each typed activity, by its key (`typedKey`). */
-  typedReviews?: Record<string, "pending" | "approved" | "declined">;
 };
 
 const TripFormContext = createContext<TripFormValue | null>(null);

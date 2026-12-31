@@ -1,9 +1,9 @@
 -- Spec 0034 (owner, voice call 2026-12-30): a public trip's priced activities are add-ons, priced for
 -- Egyptians and for everyone else by each traveler's own nationality; both ways to join; typed activities
--- that show only once an admin approved them. Rules 2 (the database prices), 5 and 7 (audit).
+-- (spec 0035: with no check by Leal). Rules 2 (the database prices), 5 and 7 (audit).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(39);
 
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
@@ -51,8 +51,6 @@ from (values
   ('c0000000-0000-4000-8000-000000002072', 'addons-old', 'meeting', false)
 ) as v(id, slug, way, add_ons)
 cross join (select id from public.destinations where slug = 'dahab') d;
-insert into public.trip_typed_activities (trip_id, agency_id, text, status, decided_at) values
-  ('c0000000-0000-4000-8000-000000002071', 'a0000000-0000-4000-8000-000000002071', 'Felucca ride', 'approved', now());
 insert into public.departures (id, trip_id, departs_at, allocated_seats) values
   ('f0000000-0000-4000-8000-000000002071', 'c0000000-0000-4000-8000-000000002071', now() + interval '10 days', 20),
   ('f0000000-0000-4000-8000-000000002072', 'c0000000-0000-4000-8000-000000002072', now() + interval '10 days', 20);
@@ -277,78 +275,7 @@ select ok((pg_temp.b('erase')).hotel_name is null and (pg_temp.b('erase')).detai
 select ok('meetingPoint' = any (private.trip_answers_missing('{"join": "both"}')), 'both ways need a meeting point');
 select ok(not ('meetingPoint' = any (private.trip_answers_missing('{"join": "hotel"}'))), 'a pickup alone does not');
 
--- ---------------------------------------------------------------- typed activities
-select pg_temp.as_agency('00000000-0000-4000-8000-0000000207b1');
-set local role authenticated;
-select lives_ok(
-  $$ insert into public.trip_typed_activities (trip_id, text) values ('c0000000-0000-4000-8000-000000002071', '  Fishing   trip ') $$,
-  'an agency asks Leal to check an activity it typed for its own trip'
-);
-select results_eq(
-  $$ select text, status from public.trip_typed_activities where text_key = 'fishing trip' $$,
-  $$ values ('Fishing trip'::text, 'pending'::text) $$,
-  'kept in one line, waiting for Leal'
-);
-select throws_ok(
-  $$ insert into public.trip_typed_activities (trip_id, text) values ('c0000000-0000-4000-8000-000000002071', 'Call 01001234567') $$,
-  'P0001', 'contact_in_text', 'a phone number is refused'
-);
-update public.trip_typed_activities set status = 'approved' where text_key = 'fishing trip';
-select is(
-  (select status from public.trip_typed_activities where text_key = 'fishing trip'), 'pending',
-  'an agency cannot approve its own words'
-);
-reset role;
-select pg_temp.as_agency('00000000-0000-4000-8000-0000000207c1');
-set local role authenticated;
-select throws_ok(
-  $$ insert into public.trip_typed_activities (trip_id, text) values ('c0000000-0000-4000-8000-000000002071', 'Diving') $$,
-  '42501', null, 'nor ask for another agency''s trip'
-);
-reset role;
-select ok(
-  private.typed_unchecked('c0000000-0000-4000-8000-000000002071',
-    jsonb_set(pg_temp.answers('both'), '{stops,0,typed,0,text}', '"Fishing trip"')),
-  'live answers never carry words Leal has not approved'
-);
-select ok(
-  not private.typed_unchecked('c0000000-0000-4000-8000-000000002071', pg_temp.answers('both')),
-  'approved words pass'
-);
-select pg_temp.as_admin();
-set local role authenticated;
-update public.trip_typed_activities set status = 'approved' where text_key = 'fishing trip';
-reset role;
-select is(
-  (select decided_by from public.trip_typed_activities where text_key = 'fishing trip'),
-  '00000000-0000-4000-8000-0000000207a1'::uuid, 'an admin approves, and the row says who'
-);
-select ok(
-  not private.typed_unchecked('c0000000-0000-4000-8000-000000002071',
-    jsonb_set(pg_temp.answers('both'), '{stops,0,typed,0,text}', '"Fishing trip"')),
-  'once approved, the page may carry them'
-);
-select ok(
-  not private.typed_unchecked('c0000000-0000-4000-8000-000000002071',
-    jsonb_set(pg_temp.answers('both'), '{stops,0,typed,0,text}', '"Fishing Trip"')),
-  'the same words in other capitals are the same words'
-);
-select pg_temp.as_admin();
-set local role authenticated;
-select throws_ok(
-  $$ update public.trip_typed_activities set status = 'declined' where text_key = 'fishing trip' $$,
-  'P0001', 'typed_activity_decided', 'a decision is final'
-);
-select throws_ok(
-  $$ select decided_by from public.trip_typed_activities $$,
-  '42501', null, 'nobody reads who decided through the API'
-);
-insert into public.trip_typed_activities (trip_id, text) values ('c0000000-0000-4000-8000-000000002071', 'Stargazing');
-select is(
-  (select status from public.trip_typed_activities where text_key = 'stargazing'), 'approved',
-  'an admin''s own typed words are approved as they are asked about'
-);
-reset role;
+-- Spec 0035: typed activities go live as typed, with no check by Leal (208 tests it).
 
 -- ---------------------------------------------------------------- what the agency runs
 select pg_temp.as_agency('00000000-0000-4000-8000-0000000207b1');

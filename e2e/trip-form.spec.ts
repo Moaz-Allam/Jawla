@@ -3,8 +3,8 @@ import { expectPath, freshAgencyLogin, seeded, signIn } from "./support/staff";
 import { cairoDate, FIXTURE_PHOTO, overflowX } from "./support/trips";
 
 // Spec 0031 (the standard trip form, group trips, and the photo check, owner 2026-12-28) at 390px:
-// an agency answers the nine steps on its phone and types no text of its own; the site writes the
-// sentences. It sends the trip, an admin sends one photo back and approves the rest, the agency
+// an agency answers the nine steps on its phone; the site writes the sentences around the few words
+// it types itself (spec 0035: its activities, as typed). It sends the trip, an admin sends one photo back and approves the rest, the agency
 // replaces that photo, and the trip goes live by itself in both languages. Then its dates never pass
 // its largest group.
 
@@ -49,7 +49,7 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   await expectPath(portal, /\/portal\/trips\/[0-9a-f-]{36}\/edit$/);
   await expect(portal.getByRole("heading", { level: 2, name: "The trip" })).toBeVisible();
 
-  await choose(portal, "Which city does it leave from?", "Dahab");
+  await choose(portal, "Which cities does it leave from?", "Dahab");
   await choose(portal, "Do travelers go home the same day?", "Yes, back the same day");
   await portal.getByLabel("What time do you leave?").fill("08:00");
   await portal.getByLabel("What time are you back?").fill("17:00");
@@ -76,7 +76,8 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   await choose(portal, "Who is it good for?", "Adults", "Couples");
   await choose(portal, "Who should not come?", "Nobody: everyone can join");
 
-  // The plan: places and activities come from the lists; a follow up asks what each one costs.
+  // The plan: places come from the list; spec 0035: the agency types each activity, and a follow up
+  // asks what it costs.
   await next(portal, "The plan");
   await portal.getByRole("button", { name: "Blue Hole", exact: true }).click();
   // Hours and minutes, however they are typed: 150 minutes are 2 hours and 30.
@@ -85,11 +86,27 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   await stay.getByRole("textbox", { name: "Minutes" }).blur();
   await expect(stay.getByRole("textbox", { name: "Hours" })).toHaveValue("2");
   await expect(stay.getByRole("textbox", { name: "Minutes" })).toHaveValue("30");
-  await choose(portal, "What do travelers do here?", "Snorkeling", "Swimming");
-  // Swimming is free; for snorkeling nothing is assumed.
-  await choose(portal, "Snorkeling: is it in the price?", "In the price");
-  await choose(portal, "Entry ticket", "They pay at the gate");
-  await portal.getByRole("textbox", { name: "Ticket price at the gate, per person" }).fill("100");
+  const typeActivity = async (name: string, about: string) => {
+    await portal.getByRole("textbox", { name: "Its name" }).fill(name);
+    await portal.getByRole("textbox", { name: "A short description" }).last().fill(about);
+    await portal.getByRole("button", { name: "Add this activity" }).click();
+  };
+  await typeActivity("Snorkeling", "An hour on the reef with masks and fins.");
+  await choose(portal, "Snorkeling: is it in the trip price?", "In the price");
+  // Spec 0035: the entry ticket is an activity every traveler pays for when booking.
+  await typeActivity("Entry ticket", "The protected area's fee.");
+  await choose(portal, "Entry ticket: is it in the trip price?", "Paid extra");
+  await choose(
+    portal,
+    "Entry ticket: can travelers choose whether to take it?",
+    "No, every traveler has it",
+  );
+  await choose(
+    portal,
+    "Entry ticket: do Egyptians pay the same as everyone else?",
+    "Yes, one price for everyone",
+  );
+  await portal.getByRole("textbox", { name: "Entry ticket: price per person" }).fill("100");
   await choose(portal, "Do you stop at a shop?", "No");
 
   await next(portal, "Getting there");
@@ -106,12 +123,10 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
     await choose(portal, meal, "Not in the price");
   }
   await choose(portal, "Which drinks are in the price?", "Water");
-  await choose(portal, "Is the equipment in the price?", "In the price");
   await choose(portal, "Does a photographer come along?", "No");
 
   await next(portal, "Before they come");
   await choose(portal, "What is not allowed?", "Touching or taking coral");
-  await expect(portal.getByText("Swimwear, worn under your clothes")).toBeVisible();
   await next(portal, "Price");
   await portal.getByRole("textbox", { name: "What does one adult pay?" }).fill("1500");
   await choose(portal, "Do children pay less?", "No, the same price");

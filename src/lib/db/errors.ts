@@ -56,12 +56,13 @@ const GUARD_CODES = new Set([
   "add_on_unknown",
   "too_many_add_ons",
   "nationality_required",
-  "typed_activity_decided",
   "add_ons_changed",
   "pickup_choice_required",
   "invalid_hotel_name",
-  "typed_activity_unchecked",
   "too_many_typed_requests",
+  // spec 0035: a public trip's departure city and its activities every traveler has
+  "city_choice_required",
+  "required_add_ons_missing",
   // spec 0004 slice 05 (payment)
   "payment_window_too_short",
   "payment_attempts_exhausted",

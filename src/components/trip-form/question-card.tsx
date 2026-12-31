@@ -21,16 +21,24 @@ import {
   NOT_ALLOWED,
   NOT_SUITABLE,
   PRICE_BASES,
-  STAYS,
+  TRIP_STAYS,
   VEHICLES,
   YES_NO,
 } from "@/lib/trips/standard/lists";
-import { gearNeeded, gearPrice, neededBring, type Question } from "@/lib/trips/standard/questions";
+import {
+  citiesOf,
+  gearNeeded,
+  gearPrice,
+  meetingPointsOf,
+  neededBring,
+  type Question,
+} from "@/lib/trips/standard/questions";
 import { useLabel, useTripForm } from "./context";
 import {
   type Choice,
   DurationInput,
   NumberInput,
+  OwnTextInput,
   PickOne,
   PickSeveral,
   questionClass,
@@ -49,8 +57,9 @@ import { StopsField } from "./stops-field";
 const LISTS: Partial<Record<AnswerId, { ids: readonly string[]; words: (id: string) => string }>> =
   {
     city: { ids: CITIES, words: (id) => `lists.cities.${id}` },
+    cities: { ids: CITIES, words: (id) => `lists.cities.${id}` },
     length: { ids: LENGTHS, words: (id) => `lists.lengths.${id}` },
-    stay: { ids: STAYS, words: (id) => `lists.stays.${id}.label` },
+    stay: { ids: TRIP_STAYS, words: (id) => `lists.stays.${id}.label` },
     languages: { ids: LANGUAGES, words: (id) => `lists.languages.${id}` },
     effort: { ids: EFFORTS, words: (id) => `lists.efforts.${id}.label` },
     audience: { ids: AUDIENCES, words: (id) => `lists.audiences.${id}` },
@@ -95,6 +104,7 @@ export function QuestionCard({ question }: { question: Question }) {
   if (question.kind === "gearPrices") return <GearPricesField />;
   if (question.kind === "own") return <OwnField />;
   if (question.kind === "dates") return <DatesField />;
+  if (question.kind === "meetingPoints") return <MeetingPointsField />;
 
   const ask = w(`questions.${id}.ask`);
   const why =
@@ -109,6 +119,18 @@ export function QuestionCard({ question }: { question: Question }) {
       : w(options.offer && OFFER_WHY.includes(id) ? `offer.why.${id}` : `questions.${id}.why`);
   const value = answers[id];
 
+  if (question.kind === "text") {
+    return (
+      <OwnTextInput
+        label={ask}
+        hint={why}
+        value={value as string | undefined}
+        range={LIMITS.ownName}
+        invalid={w("form.placeNameInvalid")}
+        onChange={save}
+      />
+    );
+  }
   if (question.kind === "time") {
     return <TimeInput label={ask} hint={why} value={value as string | undefined} onChange={save} />;
   }
@@ -247,6 +269,60 @@ export function QuestionCard({ question }: { question: Question }) {
       value={value as string | undefined}
       onChange={save}
     />
+  );
+}
+
+/**
+ * Spec 0035: a public trip's meeting points, one in each city it leaves from. Each city lists only its
+ * own points, so a point can never be in a city the trip does not leave from.
+ */
+function MeetingPointsField() {
+  const { answers, set, options, w } = useTripForm();
+  const label = useLabel();
+  const cities = citiesOf(answers);
+  const chosen = meetingPointsOf(answers);
+  const cityOf = (code: string) => options.meetingPoints.find((item) => item.code === code)?.city;
+  const pick = (city: string, code: string) =>
+    set("meetingPoints", [
+      ...cities.flatMap((other) =>
+        other === city ? [code] : chosen.filter((item) => cityOf(item) === other),
+      ),
+    ]);
+  return (
+    <section aria-labelledby="question-meetingPoints" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 id="question-meetingPoints" className={questionClass}>
+          {w("questions.meetingPoints.ask")}
+        </h3>
+        <p className="text-small text-ink-muted">{w("questions.meetingPoints.why")}</p>
+      </div>
+      {cities.length === 0 && <p className="text-body text-ink">{w("form.pickCityFirst")}</p>}
+      {cities.map((city) => {
+        const current = chosen.find((code) => cityOf(code) === city);
+        const points = options.meetingPoints.filter(
+          (item) => item.city === city && (!item.off || item.code === current),
+        );
+        const name = w(`lists.cities.${city}`);
+        return points.length > 0 ? (
+          <PickOne
+            key={city}
+            small
+            label={w("form.meetingPointIn", { city: name })}
+            choices={points.map((item) => ({ value: item.code, label: label(item) }))}
+            value={current}
+            onChange={(code) => pick(city, code)}
+          />
+        ) : (
+          <div key={city} className="flex flex-col gap-1">
+            <p className="text-small font-semibold text-ink">
+              {w("form.meetingPointIn", { city: name })}
+            </p>
+            <p className="text-body text-ink">{w("form.noPoints")}</p>
+          </div>
+        );
+      })}
+      <MissingItem kind="meeting_point" />
+    </section>
   );
 }
 

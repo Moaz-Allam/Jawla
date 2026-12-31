@@ -17,6 +17,7 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { logger } from "@/lib/observability/logger";
 import { platform } from "@/config/platform";
 import { appOrigin, localePath } from "@/lib/site";
+import { cityName } from "@/lib/trips/standard/words";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bookingLinkHours, bookingSignInUrl } from "@/lib/tourists/booking-link";
 import type { ItineraryStep } from "@/lib/trips/schemas";
@@ -45,7 +46,7 @@ export type EmailsDue = {
 };
 
 const COLUMNS = `id, reference, status, locale, adults, children, total_piasters, promo_code,
-  discount_piasters, departs_at, add_ons, joins_by, hotel_name,
+  discount_piasters, departs_at, add_ons, joins_by, hotel_name, departure_city,
   mandatory_fees, free_cancellation_hours, token_version, trip_id, departure_id, lead_email,
   cancelled_by, cancellation_reason, confirmation_email_sent_at, ops_email_sent_at,
   refund_email_sent_at, cancellation_email_sent_at, agency_email_sent_at, agency_id,
@@ -193,6 +194,8 @@ export async function sendBookingEmails(
 
     // Spec 0031: a standard trip's text, in the booking's language.
     const page = storedPage(row.trip.page)?.[locale] ?? null;
+    // Spec 0035: on a trip that leaves from several cities, the one these travelers start from.
+    const startsFrom = row.departure_city ? await cityName(row.departure_city, locale) : null;
     if (now.confirmation && row.lead_email) {
       const email = confirmationEmail({
         locale,
@@ -211,6 +214,7 @@ export async function sendBookingEmails(
           locale === "ar" ? addOn.labelAr : addOn.label,
         ),
         hotelPickup: row.joins_by === "hotel" ? row.hotel_name : null,
+        startsFrom,
         pickupArea: page?.meeting ?? row.trip.pickup_area,
         pickupInstructions: row.trip.pickup_instructions,
         itinerary: page

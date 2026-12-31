@@ -636,7 +636,8 @@
         "none": "No add-ons",
         "pickup": "Hotel pickup",
         "pickupFrom": "Hotel pickup: {hotel}",
-        "meeting": "Meeting point"
+        "meeting": "Meeting point",
+        "startsFrom": "Starts from {city}"
       }
     },
     "profile": {
@@ -1378,10 +1379,7 @@
       "offer_in_checkout": "A traveler is paying for this offer right now, so it can't change. Try again in a few minutes.",
       "custom_trip_just_paid": "The traveler just paid for this trip, so it's booked now. Open its booking to cancel it.",
       "payment_open": "The traveler is paying right now, and the payment provider can't be reached. Try again in a few minutes.",
-      "too_many_typed_requests": "{brand} is still checking 50 of your typed activities. Try again later.",
-      "typed_activity_unchecked": "{brand} has not checked every activity you typed yet. The trip goes live once it has.",
-      "typed_activity_declined": "{brand} did not accept the words of an activity you typed. Change it or remove it, then send the trip again.",
-      "typed_activity_decided": "This activity was already decided. Refresh to see the latest."
+      "too_many_typed_requests": "{brand} is still checking 50 of your typed activities. Try again later."
     },
     "retrySync": "Retry the sign in block",
     "trips": {
@@ -2529,16 +2527,7 @@
       "videoHint": "Press the picture to play it. No text, prices, or logos.",
       "shouldShow": "On this trip's plan: {items}",
       "watchFirst": "Play the video first, then approve it.",
-      "notPublished": "Approved, but the trip could not go live: {reason}",
-      "typed": {
-        "title": "Activities agencies typed",
-        "intro": "Each one shows on its trip page exactly as written once you approve it. Decline anything with contact details, prices, or words that are not an activity.",
-        "approve": "Approve",
-        "decline": "Decline",
-        "approved": "Approved. The trip goes live once nothing else is missing.",
-        "declined": "Declined. The agency sees it in the form.",
-        "published": "Approved, and the trip is live."
-      }
+      "notPublished": "Approved, but the trip could not go live: {reason}"
     },
     "tripLists": {
       "metaTitle": "Trip lists · Admin",
@@ -2762,7 +2751,8 @@
       "perAdult": "per adult",
       "childLine": "{price} per child (up to age {age})",
       "labelSplit": "Prices",
-      "from": "From"
+      "from": "From",
+      "requiredAddOns": "+ activities every traveler pays for when booking"
     },
     "sections": {
       "tabsLabel": "Trip sections",
@@ -3080,7 +3070,9 @@
       "add_ons_changed": "The agency changed the price of an add-on. Refresh the page to see the new price.",
       "pickup_choice_required": "Choose the meeting point or a pickup from your hotel.",
       "invalid_hotel_name": "Write your hotel's name, 2 to 80 characters.",
-      "nationality_required": "Choose every traveler's nationality: it sets their price for the add-ons."
+      "nationality_required": "Choose every traveler's nationality: it sets their price for the add-ons.",
+      "city_choice_required": "Choose the city you start from.",
+      "required_add_ons_missing": "This trip changed. Refresh the page and choose again."
     },
     "timerWarning": "One minute left to finish your details.",
     "payment": {
@@ -3134,7 +3126,8 @@
       "discount": "Promo code",
       "toPay": "Total to pay",
       "askNationalities": "Choose every traveler's nationality to see the total.",
-      "nationalityHint": "Sets this traveler's price for the add-ons."
+      "nationalityHint": "Sets this traveler's price for the add-ons.",
+      "required": "Every traveler has this, so it is in the total."
     },
     "join": {
       "title": "How you join",
@@ -3143,6 +3136,10 @@
       "hotel": "Pick me up from my hotel",
       "hotelName": "Your hotel's name",
       "hotelHint": "The agency picks you up there and may contact you to agree the time."
+    },
+    "city": {
+      "title": "Where you start",
+      "intro": "This trip leaves from more than one city, for the same price. Choose yours."
     }
   },
   "email": {
@@ -3185,7 +3182,8 @@
       "promo": "Promo code",
       "promoValue": "{code}, {amount} off",
       "addOns": "Add-ons",
-      "hotelPickup": "Hotel pickup"
+      "hotelPickup": "Hotel pickup",
+      "startsFrom": "Starts from"
     },
     "refund": {
       "subject": "We couldn't confirm your booking {reference}: full refund on its way",
@@ -3348,7 +3346,8 @@
     "promo": "Promo code {code}",
     "addOns": "Add-ons",
     "hotelPickup": "Hotel pickup",
-    "joins": "How you join"
+    "joins": "How you join",
+    "startsFrom": "Starts from"
   },
   "compare": {
     "metaTitle": "Compare trips",

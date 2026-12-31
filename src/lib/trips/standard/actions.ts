@@ -12,14 +12,13 @@ import { payoutDetailsOf } from "@/lib/payouts/queries";
 import { pingTripPagesById } from "@/lib/seo/indexnow-pages";
 import type { Database } from "@/lib/supabase/database.types";
 import { mediaIdSchema, tripIdSchema } from "../schemas";
-import { type Answers, answersSchema, typedKey } from "./answers";
+import { type Answers, answersSchema } from "./answers";
 import { takeOverBox } from "./box";
 import { sameAnswers } from "./edit";
 import { REJECT_REASONS } from "./lists";
 import { loadTripForm, loadTripOptions, type TripForm } from "./load";
 import { photoState } from "./photos";
 import { publishForm, publishIfReady, type PublishRefusal } from "./publish";
-import { loadTypedReviews, requestTypedReviews, typedApproved, typedTexts } from "./typed";
 import { isComplete, offered, withoutUnasked } from "./questions";
 
 type DraftAnswers = NonNullable<Database["public"]["Tables"]["trip_drafts"]["Insert"]["answers"]>;
@@ -185,20 +184,9 @@ export async function submitTripForm(
   const photos = photoState(answers, form.media);
   if (!photos.complete) return fail("trip_photos_needed");
 
-  // Spec 0034: every activity the agency typed goes to Leal; the trip waits for those answers too.
-  let reviews =
-    typedTexts(answers).length > 0 ? await loadTypedReviews(guard.supabase, form.id) : {};
-  if (typedTexts(answers).some((text) => reviews[typedKey(text)] === "declined")) {
-    return fail("typed_activity_declined");
-  }
-  const asked = await requestTypedReviews(guard.supabase, form.id, answers, reviews);
-  if (!asked.ok) return fail(asked.code);
-  // An admin's own typed words are approved as they are asked about (the database decides that).
-  if (guard.staff.role === "admin" && !typedApproved(answers, reviews)) {
-    reviews = await loadTypedReviews(guard.supabase, form.id);
-  }
-
-  if (photos.approved && typedApproved(answers, reviews)) {
+  // Spec 0035 (owner 2026-12-31): the agency's own words go live as typed, with no check by Leal;
+  // the contact rule still holds (the answers refuse a phone number, email or link, and so does the database).
+  if (photos.approved) {
     const result = await publishForm(guard.supabase, form, loaded, guard.staff.userId);
     if (!result.ok) return result;
     revalidatePublicPages();
@@ -362,54 +350,6 @@ export async function reviewTripMedia(
   revalidatePublicPages();
   revalidateStaff();
   if (!published) await pingTripPagesById(guard.supabase, { tripId: item.trip_id });
-  return ok({ published, refused });
-}
-
-const typedReviewSchema = z.strictObject({
-  id: z.uuid(),
-  decision: z.enum(["approved", "declined"]),
-});
-
-/**
- * Spec 0034: an admin's answer to an activity an agency typed. Approved words may show on that trip's
- * page, so a trip waiting only for them goes live; declined ones take the trip out of the line, and
- * the form says why.
- */
-export async function reviewTypedActivity(
-  input: unknown,
-): Promise<ActionResult<{ published: boolean; refused: Omit<PublishRefusal, "ok"> | null }>> {
-  const guard = await requireAdmin();
-  if (!guard.ok) return guard;
-  const parsed = typedReviewSchema.safeParse(input);
-  if (!parsed.success) return fail("invalid_input");
-
-  const { data, error } = await guard.supabase
-    .from("trip_typed_activities")
-    .update({ status: parsed.data.decision })
-    .eq("id", parsed.data.id)
-    .select("trip_id");
-  if (error) return refusal(error, "reviewTypedActivity");
-  const item = data[0];
-  if (!item) return fail("not_found");
-
-  let published = false;
-  let refused: Omit<PublishRefusal, "ok"> | null = null;
-  if (parsed.data.decision === "approved") {
-    const result = await publishIfReady(guard.supabase, item.trip_id);
-    if (result?.ok) published = true;
-    else if (result) {
-      refused = { code: result.code, detail: "detail" in result ? result.detail : undefined };
-    }
-  } else {
-    const { error: held } = await guard.supabase
-      .from("trip_drafts")
-      .update({ submitted_at: null, held_back: { code: "typed_activity_declined" } })
-      .eq("trip_id", item.trip_id)
-      .not("submitted_at", "is", null);
-    if (held) return refusal(held, "reviewTypedActivity hold back");
-  }
-  if (published) revalidatePublicPages();
-  revalidateStaff();
   return ok({ published, refused });
 }
 

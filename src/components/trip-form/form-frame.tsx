@@ -63,12 +63,9 @@ export function FormFrame<Version extends string | number>({
   status,
   finish,
   datesPanel,
-  typedReviews,
 }: {
   /** Spec 0034: the live trip's dates box, shown in the Pricing step. */
   datesPanel?: ReactNode;
-  /** Spec 0034: Leal's word on each typed activity. */
-  typedReviews?: Record<string, "pending" | "approved" | "declined">;
   /** The trip a missing list item is asked for; an offer has none. */
   tripId: string;
   messages: TripFormMessages;
@@ -126,7 +123,7 @@ export function FormFrame<Version extends string | number>({
 
   const form = { answers, unchanged: version === storedVersion, save, readVersion };
   const words = options.offer ? "offer" : "form";
-  const value = { tripId, locale, options, answers, set, w, canAsk, datesPanel, typedReviews };
+  const value = { tripId, locale, options, answers, set, w, canAsk, datesPanel };
   return (
     <TripFormProvider value={value}>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">

@@ -160,7 +160,8 @@ select throws_ok($$ select api.add_custom_offer_photo(pg_temp.offer(), 'trips/' 
 select pg_temp.sign_in('b2');
 select throws_ok($$ select api.reserve_media_upload('trips/' || pg_temp.offer('b1') || '/00000000-0000-4000-8000-000000000098.jpg', 'image/jpeg', 1000) $$, '42501', null, 'another agency does not');
 select pg_temp.sign_in('b1');
-select throws_ok($$ select api.add_custom_offer_photo(pg_temp.offer(), pg_temp.file(1), 900, 1600) $$, 'P0001', 'photo_not_landscape', 'a tall photo is refused');
+-- Spec 0035: any shape, at least 1280 pixels wide.
+select throws_ok($$ select api.add_custom_offer_photo(pg_temp.offer(), pg_temp.file(1), 900, 1600) $$, 'P0001', 'photo_too_small', 'a tall photo is refused only when it is under 1280 pixels wide');
 select throws_ok($$ select api.add_custom_offer_photo(pg_temp.offer(), pg_temp.file(1), 1200, 900) $$, 'P0001', 'photo_too_small', 'a small photo is refused');
 select throws_ok($$ select api.add_custom_offer_photo(pg_temp.offer(), pg_temp.file(1, 'c0000000-0000-4000-8000-000000002009'), 1600, 900) $$, 'P0001', 'upload_missing', 'a file of another folder is refused');
 select is(jsonb_array_length(api.add_custom_offer_photo(pg_temp.offer(), pg_temp.file(1), 1600, 900)), 1, 'the first photo');

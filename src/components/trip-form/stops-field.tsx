@@ -13,11 +13,18 @@ import {
   typedText,
 } from "@/lib/trips/standard/answers";
 import { withMain } from "@/lib/trips/standard/edit";
-import { COSTS, LIMITS, TICKETS } from "@/lib/trips/standard/lists";
+import { COSTS, LIMITS, OTHER, TICKETS, YES_NO } from "@/lib/trips/standard/lists";
 import { stopGaps } from "@/lib/trips/standard/questions";
 import { dayLoads, plannedStops } from "@/lib/trips/standard/times";
 import { useLabel, useMinutesText, useTripForm } from "./context";
-import { DurationInput, NumberInput, PickOne, PickSeveral, questionClass } from "./controls";
+import {
+  DurationInput,
+  NumberInput,
+  OwnTextInput,
+  PickOne,
+  PickSeveral,
+  questionClass,
+} from "./controls";
 import { MissingItem } from "./missing-item";
 
 /** The plan: tap a place to add it, then its follow ups open under it. */
@@ -65,6 +72,9 @@ export function StopsField() {
       .map((item): Doing => (item.free ? { id: item.code, cost: "included" } : { id: item.code }));
     set("stops", [...stops, { place: code, doing }]);
   };
+  // Spec 0035: a public trip may stop at a place that is not in the list, in the agency's own words.
+  const addTyped = (placeName: string) =>
+    set("stops", [...stops, { place: OTHER, placeName, doing: [] }]);
 
   // Spec 0034: only an offer for a custom trip still asks the way from the stop before.
   const planned = plannedStops(answers);
@@ -131,7 +141,7 @@ export function StopsField() {
               })}
             </p>
           )}
-          {stops.length < LIMITS.stops && groups.length > 0 && (
+          {stops.length < LIMITS.stops && (groups.length > 0 || !offer) && (
             <div className="flex flex-col gap-3">
               <p className="text-small font-semibold text-ink">{w("form.stopsLeft")}</p>
               {groups.map((group) => (
@@ -153,6 +163,7 @@ export function StopsField() {
                   </ul>
                 </div>
               ))}
+              {!offer && <TypedPlace onAdd={addTyped} />}
             </div>
           )}
           {wanted.length > 0 && (
@@ -188,8 +199,10 @@ function StopCard({
 }) {
   const { answers, options, w, locale } = useTripForm();
   const label = useLabel();
+  const { offer } = options;
+  const typedPlace = !offer && stop.place === OTHER;
   const place = options.places.find((item) => item.code === stop.place);
-  const name = label(place);
+  const name = typedPlace ? (stop.placeName ?? w("form.placeUnnamed")) : label(place);
   const overnight = answers.length === "overnight";
   // What the place offers, and what is ticked although it does not any more, so it can be unticked.
   const here = (place?.do ?? []).filter(
@@ -199,7 +212,7 @@ function StopCard({
   const activityLabel = (code: string) =>
     label(options.activities.find((item) => item.code === code)) || code;
   const full = stop.doing.length >= LIMITS.doing;
-  const open = stopGaps(stop, answers, options.offer ? { first: from === null } : undefined).length;
+  const open = stopGaps(stop, answers, offer ? { first: from === null } : undefined).length;
   const iconButton =
     "inline-flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40";
 
@@ -218,7 +231,7 @@ function StopCard({
   return (
     <li className="flex flex-col gap-5 rounded-card border border-ink-muted/25 bg-bg p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-body font-bold text-primary">
+        <h4 className="text-body font-bold text-primary" dir="auto">
           {w("form.stopTitle", { n: formatNumber(index + 1, locale), place: name })}
           {open > 0 && (
             <span className="ms-2 text-small font-semibold text-danger">
@@ -256,6 +269,17 @@ function StopCard({
         </div>
       </div>
 
+      {typedPlace && (
+        <OwnTextInput
+          small
+          label={w("form.placeNameLabel")}
+          hint={w("form.placeNameHint")}
+          value={stop.placeName}
+          range={LIMITS.ownName}
+          invalid={w("form.placeNameInvalid")}
+          onChange={(placeName) => onChange(clean({ ...stop, placeName }))}
+        />
+      )}
       {overnight && (
         <PickOne
           small
@@ -268,7 +292,7 @@ function StopCard({
           onChange={(day) => onChange({ ...stop, day: Number(day) })}
         />
       )}
-      {options.offer && from !== null && (
+      {offer && from !== null && (
         <DurationInput
           small
           label={w("form.stopTravel", {
@@ -287,96 +311,138 @@ function StopCard({
         range={LIMITS.stopMinutes}
         onChange={(minutes) => onChange(clean({ ...stop, minutes }))}
       />
-      <PickSeveral
-        small
-        label={w("form.stopDoing")}
-        hint={w("form.stopDoingHint")}
-        choices={[
-          ...here.map((code) => ({ value: code, label: activityLabel(code) })),
-          ...gone.map((code) => ({
-            value: code,
-            label: w("form.doingGone", { activity: activityLabel(code) }),
-          })),
-        ]}
-        values={stop.doing.map((item) => item.id)}
-        full={full}
-        onToggle={toggle}
-      />
-      {full && (
-        <p className="text-small text-ink-muted" role="status">
-          {w("form.doingFull", { max: formatNumber(LIMITS.doing, locale) })}
-        </p>
+      {offer ? (
+        <>
+          <PickSeveral
+            small
+            label={w("form.stopDoing")}
+            hint={w("form.stopDoingHint")}
+            choices={[
+              ...here.map((code) => ({ value: code, label: activityLabel(code) })),
+              ...gone.map((code) => ({
+                value: code,
+                label: w("form.doingGone", { activity: activityLabel(code) }),
+              })),
+            ]}
+            values={stop.doing.map((item) => item.id)}
+            full={full}
+            onToggle={toggle}
+          />
+          {full && (
+            <p className="text-small text-ink-muted" role="status">
+              {w("form.doingFull", { max: formatNumber(LIMITS.doing, locale) })}
+            </p>
+          )}
+        </>
+      ) : (
+        // Spec 0035 (owner 2026-12-31): a public trip's activities are the agency's own words.
+        <div className="flex flex-col gap-1">
+          <p className="text-small font-semibold text-ink">{w("form.stopDoing")}</p>
+          <p className="text-small text-ink-muted">{w("form.stopDoingTyped")}</p>
+        </div>
       )}
       {stop.doing.map((item) => {
         const activity = options.activities.find((other) => other.code === item.id);
-        if (!activity || activity.free) return null;
+        // An activity from the list an older draft has: it keeps its questions and can be removed.
+        const old = !offer;
+        if (!activity || (activity.free && !old)) return null;
+        const title = old
+          ? w("form.doingFromList", { activity: label(activity) })
+          : label(activity);
         return (
           <div key={item.id} className="flex flex-col gap-4 border-s-2 border-primary/30 ps-4">
-            <PickOne
-              small
-              label={w("form.activityCost", { activity: label(activity) })}
-              choices={COSTS.map((cost) => ({ value: cost, label: w(`lists.costs.${cost}`) }))}
-              value={item.cost}
-              onChange={(cost) =>
-                price(
-                  item.id,
-                  cost === "extra" ? { ...item, cost } : { id: item.id, cost: "included" },
-                )
-              }
-            />
-            {item.cost === "extra" && (
-              <PriceInputs
+            {old && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-body font-semibold text-ink">{title}</p>
+                <RemoveButton
+                  label={w("form.typedRemove", { activity: label(activity) })}
+                  onClick={() =>
+                    onChange({ ...stop, doing: stop.doing.filter((x) => x.id !== item.id) })
+                  }
+                />
+              </div>
+            )}
+            {!activity.free && (
+              <PriceQuestions
                 name={label(activity)}
                 item={item}
-                onChange={(next) => price(item.id, { ...next, id: item.id, cost: "extra" })}
+                onChange={(next) => price(item.id, { ...next, id: item.id })}
               />
             )}
           </div>
         );
       })}
-      {!options.offer && <TypedActivities stop={stop} onChange={onChange} />}
-      <MissingItem kind="activity" />
-      <PickOne
-        small
-        label={w("form.stopTicket")}
-        choices={TICKETS.map((ticket) => ({ value: ticket, label: w(`lists.tickets.${ticket}`) }))}
-        value={stop.ticket}
-        onChange={(ticket) =>
-          onChange(clean({ ...stop, ticket: ticket as Stop["ticket"], ticketEgp: undefined }))
-        }
-      />
-      {stop.ticket === "extra" && (
-        <NumberInput
-          small
-          label={w("form.ticketPrice")}
-          unit={w("form.unitEgp")}
-          value={stop.ticketEgp}
-          range={LIMITS.egp}
-          onChange={(ticketEgp) => onChange(clean({ ...stop, ticketEgp }))}
-        />
+      {!offer && <TypedActivities stop={stop} onChange={onChange} />}
+      {offer && <MissingItem kind="activity" />}
+      {offer && (
+        <>
+          <PickOne
+            small
+            label={w("form.stopTicket")}
+            choices={TICKETS.map((ticket) => ({
+              value: ticket,
+              label: w(`lists.tickets.${ticket}`),
+            }))}
+            value={stop.ticket}
+            onChange={(ticket) =>
+              onChange(clean({ ...stop, ticket: ticket as Stop["ticket"], ticketEgp: undefined }))
+            }
+          />
+          {stop.ticket === "extra" && (
+            <NumberInput
+              small
+              label={w("form.ticketPrice")}
+              unit={w("form.unitEgp")}
+              value={stop.ticketEgp}
+              range={LIMITS.egp}
+              onChange={(ticketEgp) => onChange(clean({ ...stop, ticketEgp }))}
+            />
+          )}
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink">
+            <input
+              type="radio"
+              name="main-stop"
+              checked={stop.main ?? false}
+              onChange={onMain}
+              className="mt-1 size-4 accent-primary"
+            />
+            <span>
+              <span className="font-semibold">{w("form.stopMain")}</span>
+              <span className="block text-small text-ink-muted">{w("form.stopMainHint")}</span>
+            </span>
+          </label>
+        </>
       )}
-      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink">
-        <input
-          type="radio"
-          name="main-stop"
-          checked={stop.main ?? false}
-          onChange={onMain}
-          className="mt-1 size-4 accent-primary"
-        />
-        <span>
-          <span className="font-semibold">{w("form.stopMain")}</span>
-          <span className="block text-small text-ink-muted">{w("form.stopMainHint")}</span>
-        </span>
-      </label>
     </li>
   );
 }
 
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-danger hover:bg-danger/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+    >
+      {label}
+    </button>
+  );
+}
+
+type Priced = {
+  cost?: "included" | "extra";
+  optional?: "yes" | "no";
+  samePrice?: "yes" | "no";
+  egp?: number;
+  foreignEgp?: number;
+};
+
 /**
- * Spec 0034: the price of an activity that is not in the trip price, for Egyptians and, when it
- * differs, for everyone else. Travelers add it when they book.
+ * The price of one activity (spec 0035, owner 2026-12-31): is it in the trip price? If not, may
+ * travelers choose it, and do Egyptians pay what everyone else pays: one price, or one for each.
+ * Travelers pay for it online when they book. An offer keeps one agreed price, so it asks the price only.
  */
-function PriceInputs<T extends { egp?: number; foreignEgp?: number }>({
+function PriceQuestions<T extends Priced>({
   name,
   item,
   onChange,
@@ -386,52 +452,104 @@ function PriceInputs<T extends { egp?: number; foreignEgp?: number }>({
   onChange: (next: T) => void;
 }) {
   const { w, options } = useTripForm();
-  const set = (key: "egp" | "foreignEgp", value: number | undefined) => {
-    const next = { ...item };
-    if (value === undefined) delete next[key];
-    else next[key] = value;
-    onChange(next);
+  const { offer } = options;
+  /** The item with these answers, without those that no longer apply. */
+  const change = (patch: Partial<Priced>) => {
+    const next: Priced = { ...item, ...patch };
+    if (next.cost !== "extra") {
+      delete next.optional;
+      delete next.samePrice;
+      delete next.egp;
+    }
+    if (next.cost !== "extra" || next.samePrice !== "no") delete next.foreignEgp;
+    for (const key of Object.keys(next) as (keyof Priced)[]) {
+      if (next[key] === undefined) delete next[key];
+    }
+    onChange(next as T);
   };
+  const yesNo = (list: "optional" | "samePrice") =>
+    YES_NO.map((value) => ({ value, label: w(`lists.${list}.${value}`) }));
+  const two = item.samePrice === "no";
   return (
     <>
-      <NumberInput
+      <PickOne
         small
-        label={w(options.offer ? "form.activityPrice" : "form.activityPriceEgyptian", {
-          activity: name,
-        })}
-        hint={options.offer ? undefined : w("form.activityAddOnHint")}
-        unit={w("form.unitEgp")}
-        value={item.egp}
-        range={LIMITS.egp}
-        onChange={(egp) => set("egp", egp)}
+        label={w("form.activityCost", { activity: name })}
+        choices={COSTS.map((cost) => ({ value: cost, label: w(`lists.costs.${cost}`) }))}
+        value={item.cost}
+        onChange={(cost) => change({ cost: cost as Priced["cost"] })}
       />
-      {/* Owner 2026-12-30: an offer keeps one agreed price, with no price by nationality. */}
-      {!options.offer && (
+      {item.cost === "extra" && offer && (
         <NumberInput
           small
-          label={w("form.activityPriceForeign", { activity: name })}
-          hint={w("form.activityPriceForeignHint")}
+          label={w("form.activityPrice", { activity: name })}
           unit={w("form.unitEgp")}
-          value={item.foreignEgp}
+          value={item.egp}
           range={LIMITS.egp}
-          onChange={(foreignEgp) => set("foreignEgp", foreignEgp)}
+          onChange={(egp) => change({ egp })}
         />
+      )}
+      {item.cost === "extra" && !offer && (
+        <>
+          <PickOne
+            small
+            label={w("form.activityOptional", { activity: name })}
+            hint={w(
+              item.optional === "no" ? "form.activityRequiredHint" : "form.activityAddOnHint",
+            )}
+            choices={yesNo("optional")}
+            value={item.optional}
+            onChange={(optional) => change({ optional: optional as Priced["optional"] })}
+          />
+          <PickOne
+            small
+            label={w("form.activitySamePrice", { activity: name })}
+            choices={yesNo("samePrice")}
+            value={item.samePrice}
+            onChange={(samePrice) => change({ samePrice: samePrice as Priced["samePrice"] })}
+          />
+          {item.samePrice !== undefined && (
+            <NumberInput
+              small
+              label={w(two ? "form.activityPriceEgyptian" : "form.activityPrice", {
+                activity: name,
+              })}
+              unit={w("form.unitEgp")}
+              value={item.egp}
+              range={LIMITS.egp}
+              onChange={(egp) => change({ egp })}
+            />
+          )}
+          {two && (
+            <NumberInput
+              small
+              label={w("form.activityPriceForeign", { activity: name })}
+              unit={w("form.unitEgp")}
+              value={item.foreignEgp}
+              range={LIMITS.egp}
+              onChange={(foreignEgp) => change({ foreignEgp })}
+            />
+          )}
+        </>
       )}
     </>
   );
 }
 
-const typedOk = (text: string) =>
-  answersSchema.safeParse({ stops: [{ place: "x", doing: [], typed: [{ text }] }] }).success;
+const typedOk = (text: string, about?: string) =>
+  answersSchema.safeParse({
+    stops: [{ place: "x", doing: [], typed: [{ text, ...(about ? { about } : {}) }] }],
+  }).success;
 
 /**
- * Spec 0034: activities the agency names itself, in its own words. Leal checks each one before the
- * page shows it; the stop keeps it meanwhile.
+ * Spec 0034 and 0035: activities the agency names itself, with a short description, in its own words.
+ * Travelers read them as typed, on both pages, with no check by Leal first (owner 2026-12-31).
  */
 function TypedActivities({ stop, onChange }: { stop: Stop; onChange: (stop: Stop) => void }) {
-  const { w, locale, typedReviews } = useTripForm();
+  const { w, locale } = useTripForm();
   const id = useId();
   const [draft, setDraft] = useState("");
+  const [about, setAbout] = useState("");
   const [error, setError] = useState<string | null>(null);
   const typed = stop.typed ?? [];
   const full = typed.length >= LIMITS.typed;
@@ -439,99 +557,109 @@ function TypedActivities({ stop, onChange }: { stop: Stop; onChange: (stop: Stop
     onChange(clean({ ...stop, typed: next.length > 0 ? next : undefined }));
   const add = () => {
     const text = typedText(draft);
+    const described = typedText(about);
     if (!typedOk(text)) return setError(w("form.typedInvalid"));
+    if (described && !typedOk(text, described)) return setError(w("form.typedAboutInvalid"));
     if (typed.some((item) => typedKey(item.text) === typedKey(text))) {
       return setError(w("form.typedDuplicate"));
     }
     setError(null);
     setDraft("");
-    write([...typed, { text }]);
+    setAbout("");
+    write([...typed, { text, ...(described ? { about: described } : {}) }]);
   };
   const change = (index: number, next: Typed) =>
     write(typed.map((item, at) => (at === index ? next : item)));
+  const field =
+    "min-h-11 min-w-0 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   return (
     <div className="flex flex-col gap-4">
-      {typed.map((item, index) => {
-        const review = typedReviews?.[typedKey(item.text)] ?? "pending";
-        return (
-          <div key={item.text} className="flex flex-col gap-4 border-s-2 border-primary/30 ps-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+      {typed.map((item, index) => (
+        <div key={item.text} className="flex flex-col gap-4 border-s-2 border-primary/30 ps-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-1">
               <p className="text-body font-semibold text-ink" dir="auto">
                 {item.text}
-                <span
-                  className={`ms-2 text-small font-normal ${review === "declined" ? "text-danger" : "text-ink-muted"}`}
-                >
-                  {w(
-                    review === "approved"
-                      ? "form.typedApproved"
-                      : review === "declined"
-                        ? "form.typedDeclined"
-                        : "form.typedPending",
-                  )}
-                </span>
               </p>
-              <button
-                type="button"
-                onClick={() => write(typed.filter((_, at) => at !== index))}
-                className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-danger hover:bg-danger/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
-              >
-                {w("form.typedRemove", { activity: item.text })}
-              </button>
+              {item.about && (
+                <p className="text-small text-ink-muted" dir="auto">
+                  {item.about}
+                </p>
+              )}
             </div>
-            <PickOne
-              small
-              label={w("form.activityCost", { activity: item.text })}
-              choices={COSTS.map((cost) => ({ value: cost, label: w(`lists.costs.${cost}`) }))}
-              value={item.cost}
-              onChange={(cost) =>
-                change(
-                  index,
-                  cost === "extra"
-                    ? { ...item, cost: "extra" }
-                    : { text: item.text, cost: "included" },
-                )
-              }
+            <RemoveButton
+              label={w("form.typedRemove", { activity: item.text })}
+              onClick={() => write(typed.filter((_, at) => at !== index))}
             />
-            {item.cost === "extra" && (
-              <PriceInputs
-                name={item.text}
-                item={item}
-                onChange={(next) => change(index, { ...next, text: item.text, cost: "extra" })}
-              />
-            )}
           </div>
-        );
-      })}
+          <OwnTextInput
+            small
+            label={w("form.typedAboutLabel")}
+            hint={w("form.typedAboutHint")}
+            value={item.about}
+            range={LIMITS.typedAbout}
+            invalid={w("form.typedAboutInvalid")}
+            onChange={(next) => {
+              const copy: Typed = { ...item };
+              if (next === undefined) delete copy.about;
+              else copy.about = next;
+              change(index, copy);
+            }}
+          />
+          <PriceQuestions
+            name={item.text}
+            item={item}
+            onChange={(next) => change(index, { ...next, text: item.text })}
+          />
+        </div>
+      ))}
       {full ? (
         <p className="text-small text-ink-muted" role="status">
           {w("form.typedFull", { max: formatNumber(LIMITS.typed, locale) })}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          <label htmlFor={id} className="text-small font-semibold text-ink">
-            {w("form.typedTitle")}
+          <p className="text-small font-semibold text-ink">{w("form.typedTitle")}</p>
+          <label htmlFor={id} className="text-small text-ink">
+            {w("form.typedLabel")}
           </label>
           <p id={`${id}-hint`} className="text-small text-ink-muted">
             {w("form.typedHint")}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              id={id}
-              type="text"
-              dir="auto"
-              value={draft}
-              maxLength={LIMITS.typedText.max}
-              aria-describedby={`${id}-hint`}
-              aria-invalid={error !== null}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  add();
-                }
-              }}
-              className="min-h-11 min-w-0 flex-1 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            />
+          <input
+            id={id}
+            type="text"
+            dir="auto"
+            value={draft}
+            maxLength={LIMITS.typedText.max}
+            aria-describedby={`${id}-hint`}
+            aria-invalid={error !== null}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                add();
+              }
+            }}
+            className={field}
+          />
+          <label htmlFor={`${id}-about`} className="text-small text-ink">
+            {w("form.typedAboutLabel")}
+          </label>
+          <p id={`${id}-about-hint`} className="text-small text-ink-muted">
+            {w("form.typedAboutHint")}
+          </p>
+          <textarea
+            id={`${id}-about`}
+            dir="auto"
+            rows={2}
+            value={about}
+            maxLength={LIMITS.typedAbout.max}
+            aria-describedby={`${id}-about-hint`}
+            onChange={(event) => setAbout(event.target.value)}
+            className={`${field} py-2`}
+          />
+          <div>
             <button
               type="button"
               onClick={add}
@@ -549,6 +677,94 @@ function TypedActivities({ stop, onChange }: { stop: Stop; onChange: (stop: Stop
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Spec 0035: "Other, please specify" under the places: a place the list does not have yet. */
+function TypedPlace({ onAdd }: { onAdd: (name: string) => void }) {
+  const { w } = useTripForm();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState(false);
+  const add = () => {
+    const name = typedText(draft);
+    const ok = answersSchema.safeParse({
+      stops: [{ place: OTHER, placeName: name, doing: [] }],
+    }).success;
+    setError(!ok);
+    if (!ok) return;
+    setDraft("");
+    setOpen(false);
+    onAdd(name);
+  };
+  if (!open) {
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex min-h-11 items-center gap-2 rounded-control border border-dashed border-primary/60 bg-surface px-3.5 text-body font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <PlusIcon className="size-4" />
+          {w("form.placeOther")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-card border border-ink-muted/25 p-4">
+      <label htmlFor={id} className="text-small font-semibold text-ink">
+        {w("form.placeNameLabel")}
+      </label>
+      <p id={`${id}-hint`} className="text-small text-ink-muted">
+        {w("form.placeNameHint")}
+      </p>
+      <input
+        id={id}
+        type="text"
+        dir="auto"
+        value={draft}
+        maxLength={LIMITS.ownName.max}
+        aria-describedby={`${id}-hint`}
+        aria-invalid={error}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add();
+          }
+        }}
+        className="min-h-11 min-w-0 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      />
+      {error && (
+        <p className="text-small font-semibold text-danger" role="alert">
+          {w("form.placeNameInvalid")}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={add}
+          disabled={typedText(draft) === ""}
+          className="inline-flex min-h-11 items-center gap-2 rounded-control border border-dashed border-primary/60 bg-surface px-3.5 text-body font-semibold text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+        >
+          <PlusIcon className="size-4" />
+          {w("form.placeNameAdd")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setDraft("");
+            setError(false);
+          }}
+          className="inline-flex min-h-11 items-center rounded-control px-3 text-small font-semibold text-ink-muted hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {w("form.cancel")}
+        </button>
+      </div>
     </div>
   );
 }

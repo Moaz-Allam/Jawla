@@ -52,6 +52,7 @@ import { bookingReview, reviewsEnabled } from "@/lib/reviews/queries";
 import { touristBookingAccess } from "@/lib/tourists/queries";
 import { costName } from "@/lib/trips/display";
 import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
+import { cityName } from "@/lib/trips/standard/words";
 
 type Props = {
   params: Promise<{ locale: string; reference: string }>;
@@ -310,6 +311,8 @@ async function BookedTrip({ booking, locale }: { booking: BookingPageData; local
 }
 
 async function Confirmed({ booking, locale }: { booking: BookingPageData; locale: AppLocale }) {
+  // Spec 0035: the city the travelers start from, on a trip that leaves from several.
+  const startsFrom = booking.departureCity ? await cityName(booking.departureCity, locale) : null;
   const t = await getTranslations({ locale, namespace: "booking" });
   const summary = await getTranslations({ locale, namespace: "checkout.summary" });
   const costs = await getTranslations({ locale, namespace: "trip.extraCosts" });
@@ -396,6 +399,12 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
               <div className="flex items-start justify-between gap-4">
                 <dt className="text-ink-muted">{t("joins")}</dt>
                 <dd className="text-end text-ink">{t("hotelPickup")}</dd>
+              </div>
+            )}
+            {startsFrom && (
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-ink-muted">{t("startsFrom")}</dt>
+                <dd className="text-end text-ink">{startsFrom}</dd>
               </div>
             )}
             {booking.promo && (

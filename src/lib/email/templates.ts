@@ -54,6 +54,8 @@ export type ConfirmationEmailData = {
   addOns?: readonly string[];
   /** Spec 0034: on a trip with both ways to join, a pickup from this hotel replaces the meeting point. */
   hotelPickup?: string | null;
+  /** Spec 0035: the city the travelers start from, on a trip that leaves from several. */
+  startsFrom?: string | null;
   pickupArea: string | null;
   pickupInstructions: string | null;
   itinerary: readonly ItineraryStep[];
@@ -269,6 +271,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     ),
     heading(t("confirmation.pickupTitle")),
     table([
+      ...(data.startsFrom ? [row(t("confirmation.startsFrom"), content(data.startsFrom))] : []),
       ...(data.hotelPickup
         ? [row(t("confirmation.hotelPickup"), content(data.hotelPickup))]
         : data.pickupArea
@@ -318,6 +321,7 @@ export function confirmationEmail(data: ConfirmationEmailData): RenderedEmail {
     t("confirmation.myBookings", { url: data.myBookingsUrl }),
     "",
     t("confirmation.pickupTitle"),
+    ...(data.startsFrom ? [`${t("confirmation.startsFrom")}: ${data.startsFrom}`] : []),
     ...(data.hotelPickup
       ? [`${t("confirmation.hotelPickup")}: ${data.hotelPickup}`]
       : data.pickupArea

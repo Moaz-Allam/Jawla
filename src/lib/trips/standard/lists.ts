@@ -26,6 +26,10 @@ export const STAYS = [
   "hotel5",
   "boat_cabin",
 ] as const;
+/** Spec 0035: the stay, or the stop's place, the agency names itself. */
+export const OTHER = "other";
+/** Spec 0035: a trip's stays: the list, or anything else in the agency's own words (`stayOther`). */
+export const TRIP_STAYS = [...STAYS, OTHER] as const;
 export const LANGUAGES = ["en", "ar", "de", "fr", "it", "es", "ru"] as const;
 export const EFFORTS = ["easy", "moderate", "hard"] as const;
 /** The page's "Suitable for" values (owner 2026-12-21), the same as `trips.audience`. */
@@ -137,9 +141,15 @@ export const LIMITS = {
   /** The page's extra costs list holds 15 lines. */
   paidLines: 15,
   bring: 4,
-  /** Spec 0034: activities an agency types itself, per stop, and their length. */
-  typed: 3,
+  /**
+   * Spec 0034: activities an agency types itself, per stop, and their length. Spec 0035: on a public
+   * trip every new activity is typed, so a stop takes as many as it took from the list.
+   */
+  typed: 8,
   typedText: { min: 2, max: 60 },
+  /** Spec 0035: a typed activity's short description, a typed place's name, a typed stay. */
+  typedAbout: { min: 2, max: 200 },
+  ownName: { min: 2, max: 60 },
   /** Spec 0034: dates planned in the Pricing step before the trip is live. */
   plannedDates: 30,
 } as const;

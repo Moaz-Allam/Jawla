@@ -195,28 +195,3 @@ export async function loadTripFlags(supabase: Client): Promise<Map<string, TripF
     ),
   ]);
 }
-
-/** Spec 0034: an activity an agency typed, waiting for an admin. */
-export type TypedToCheck = {
-  id: string;
-  text: string;
-  createdAt: string;
-  trip: { id: string; title: string; agency: string };
-};
-
-/** Spec 0034: the typed activities waiting for an admin, oldest first (admins only, by RLS). */
-export async function typedToCheck(supabase: Client): Promise<TypedToCheck[]> {
-  const { data, error } = await supabase
-    .from("trip_typed_activities")
-    .select("id, text, created_at, trip:trips!inner(id, title, agency:agencies!inner(name))")
-    .eq("status", "pending")
-    .order("created_at")
-    .limit(100);
-  if (error) throw new Error(`typedToCheck failed (${error.code ?? "unknown"}).`);
-  return data.map((row) => ({
-    id: row.id,
-    text: row.text,
-    createdAt: row.created_at,
-    trip: { id: row.trip.id, title: row.trip.title, agency: row.trip.agency.name },
-  }));
-}

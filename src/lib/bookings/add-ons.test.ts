@@ -23,6 +23,7 @@ describe("offeredAddOns", () => {
         textAr: "الغطس",
         egpPiasters: 35000,
         foreignPiasters: 70000,
+        required: false,
       },
       {
         key: "1:typed_1",
@@ -30,8 +31,17 @@ describe("offeredAddOns", () => {
         textAr: "Fishing trip",
         egpPiasters: 20000,
         foreignPiasters: 20000,
+        required: false,
       },
     ]);
+  });
+
+  it("reads which add-ons every booking has (spec 0035)", () => {
+    const [ticket] = offeredAddOns(
+      [{ key: "2:typed_1", text: "Entry ticket", egp: 100, foreignEgp: 450, required: true }],
+      [],
+    );
+    expect(ticket?.required).toBe(true);
   });
 
   it("finds nothing on a page from before spec 0034", () => {
@@ -73,6 +83,18 @@ describe("prices by nationality", () => {
 
 describe("checkoutTotal", () => {
   const base = { seatsPiasters: 200000, offered, promo: null };
+
+  it("always counts an activity every traveler has, ticked or not (spec 0035)", () => {
+    const required = { ...offered[1]!, required: true };
+    expect(
+      checkoutTotal({
+        ...base,
+        offered: [offered[0]!, required],
+        nationalities: ["EG"],
+        chosen: [],
+      }),
+    ).toEqual({ addOnsPiasters: 20000, discountPiasters: 0, totalPiasters: 220000 });
+  });
 
   it("charges each traveler the price for their own nationality", () => {
     expect(checkoutTotal({ ...base, nationalities: ["EG", "DE"], chosen: ["1:snorkel"] })).toEqual({

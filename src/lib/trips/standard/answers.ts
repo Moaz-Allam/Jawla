@@ -20,7 +20,7 @@ import {
   NOT_SUITABLE,
   OWN_COSTS,
   PRICE_BASES,
-  STAYS,
+  TRIP_STAYS,
   TICKETS,
   VEHICLES,
   YES_NO,
@@ -28,7 +28,8 @@ import {
 
 // The answers of the standard trip form (spec 0031), as they are saved while an agency works: every
 // answer may still be missing, but a given answer is always a value of a closed list, a number in
-// range, or a clock time. There is no text field anywhere, and unknown keys are refused.
+// range, a clock time, or (spec 0034 and 0035) a short text of the agency's own: an activity, its
+// description, a place or a stay, one line, with no phone number, email or link. Unknown keys are refused.
 
 const whole = (range: { min: number; max: number }) => z.int().min(range.min).max(range.max);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -43,37 +44,59 @@ const several = <T extends readonly [string, ...string[]]>(values: T) =>
     .max(values.length)
     .refine((list) => new Set(list).size === list.length);
 
+/** The agency's own words: one line, single spaces, with no phone number, email or link (rule 3). */
+const ownText = (range: { min: number; max: number }) =>
+  z
+    .string()
+    .min(range.min)
+    .max(range.max)
+    .refine((value) => value === typedText(value))
+    .refine((value) => !containsContact(value));
+
+/**
+ * Spec 0035: what a priced activity also says. `optional`: travelers choose it when they book (`yes`),
+ * or every traveler has it (`no`). `samePrice`: Egyptians pay what everyone else pays (`yes`), or each
+ * has its price (`no`, with `foreignEgp`). An offer asks neither: it keeps one agreed price.
+ */
+const pricing = {
+  optional: z.enum(YES_NO).optional(),
+  samePrice: z.enum(YES_NO).optional(),
+};
+
 const doingSchema = z.strictObject({
   id: code,
   /** Asked beside each activity; missing until the agency says it. */
   cost: z.enum(COSTS).optional(),
+  ...pricing,
   /** The price for Egyptians, or for everyone when `foreignEgp` is empty (spec 0034). */
   egp: whole(LIMITS.egp).optional(),
   /** Spec 0034: the price for everyone who is not Egyptian; empty means `egp` for everyone. */
   foreignEgp: whole(LIMITS.egp).optional(),
 });
-/** Spec 0034: an activity the agency typed itself. It shows only once a Leal admin approved it. */
+/**
+ * Spec 0034: an activity the agency typed itself, shown as typed on both pages. Spec 0035: with a short
+ * description, and no check by Leal first (owner 2026-12-31).
+ */
 const typedSchema = z.strictObject({
-  text: z
-    .string()
-    .min(LIMITS.typedText.min)
-    .max(LIMITS.typedText.max)
-    .refine((value) => value === typedText(value))
-    // Rule 3: no phone numbers, emails, or links on a trip page.
-    .refine((value) => !containsContact(value)),
+  text: ownText(LIMITS.typedText),
+  about: ownText(LIMITS.typedAbout).optional(),
   cost: z.enum(COSTS).optional(),
+  ...pricing,
   egp: whole(LIMITS.egp).optional(),
   foreignEgp: whole(LIMITS.egp).optional(),
 });
 const stopSchema = z.strictObject({
+  /** A place of the lists, or (spec 0035, public trips) `other` with its name in `placeName`. */
   place: code,
+  placeName: ownText(LIMITS.ownName).optional(),
   /** Overnight trips: which day, from 1. */
   day: whole({ min: 1, max: LIMITS.nights.max + 1 }).optional(),
   minutes: whole(LIMITS.stopMinutes).optional(),
   /** Minutes from the stop before it on the same day. */
   travel: whole(LIMITS.travelMinutes).optional(),
-  /** The place the trip is about: it leads the title. */
+  /** The place the trip is about: it leads the title. Spec 0035: asked on an offer only. */
   main: z.boolean().optional(),
+  /** Spec 0035: asked on an offer only; a public trip types an entry ticket as an activity. */
   ticket: z.enum(TICKETS).optional(),
   ticketEgp: whole(LIMITS.egp).optional(),
   doing: z
@@ -104,10 +127,15 @@ const plannedDateSchema = z.strictObject({
 
 const tripAnswers = z.strictObject({
   destination: code,
+  /** An offer leaves from one city, its request's. */
   city: z.enum(CITIES),
+  /** Spec 0035: a public trip may leave from several cities; each traveler picks one when booking. */
+  cities: several(CITIES).refine((list) => list.length > 0),
   length: z.enum(LENGTHS),
   nights: whole(LIMITS.nights),
-  stay: z.enum(STAYS),
+  stay: z.enum(TRIP_STAYS),
+  /** Spec 0035: the stay in the agency's own words, when it is `other`. */
+  stayOther: ownText(LIMITS.ownName),
   start: time,
   end: time,
   groupMax: whole(LIMITS.groupMax),
@@ -121,6 +149,12 @@ const tripAnswers = z.strictObject({
   shopping: z.enum(YES_NO),
   join: z.enum(JOINS),
   meetingPoint: code,
+  /** Spec 0035: a public trip's meeting points, one in each city it leaves from. */
+  meetingPoints: z
+    .array(code)
+    .min(1)
+    .max(CITIES.length)
+    .refine((list) => new Set(list).size === list.length),
   vehicle: z.enum(VEHICLES),
   ac: z.enum(YES_NO),
   driveMinutes: whole(LIMITS.driveMinutes),
@@ -210,4 +244,12 @@ export function readAnswers(
     if (schema.safeParse({ [key]: answer }).success) kept[key] = answer;
   }
   return schema.parse(kept);
+}
+
+/**
+ * Spec 0035: what makes two stops the same place. A typed place is the same as another typed place
+ * only when it has the same name.
+ */
+export function placeKey(stop: Pick<Stop, "place" | "placeName">): string {
+  return stop.place === "other" ? `other:${typedKey(stop.placeName ?? "")}` : stop.place;
 }

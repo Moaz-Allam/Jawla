@@ -28,3 +28,13 @@ export function wordsOver(messages: TripFormMessages, locale: AppLocale): Words 
 export async function tripWords(locale: AppLocale): Promise<Words> {
   return wordsOver(await tripFormMessages(locale), locale);
 }
+
+/**
+ * Spec 0035: a departure city's name, from its code (`lists.cities`). A code the list no longer has is
+ * shown as it is stored rather than not at all.
+ */
+export async function cityName(code: string, locale: AppLocale): Promise<string> {
+  const messages = await tripFormMessages(locale);
+  const cities = messages.lists.cities as Record<string, string>;
+  return Object.hasOwn(cities, code) ? cities[code]! : code;
+}

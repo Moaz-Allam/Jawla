@@ -72,6 +72,9 @@ type Props = {
   join: "meeting" | "hotel" | "both" | null;
   joinsBy: "meeting" | "hotel" | null;
   hotelName: string;
+  /** Spec 0035: the cities a trip leaves from, when each booking picks one, and this hold's pick. */
+  cities: { code: string; name: string }[];
+  departureCity: string | null;
   seatsPiasters: number;
   promo: { percent: number; maxDiscountPiasters: number | null } | null;
   summaryPhone: ReactNode;
@@ -331,6 +334,8 @@ function DetailsForm({
   join,
   joinsBy,
   hotelName,
+  cities,
+  departureCity,
   seatsPiasters,
   promo,
 }: Props & { analytics: Record<string, string | number>; onExpired: () => void }) {
@@ -347,6 +352,9 @@ function DetailsForm({
     () => new Set(chosenAddOns.filter((key) => addOns.some((addOn) => addOn.key === key))),
   );
   const [way, setWay] = useState<"meeting" | "hotel" | null>(joinsBy);
+  const [city, setCity] = useState<string | null>(
+    cities.some((item) => item.code === departureCity) ? departureCity : null,
+  );
   const nationalities = slots.map((_, index) =>
     index === 0 ? nationality : asksEach ? othersNationality[index] : nationality,
   );
@@ -394,6 +402,7 @@ function DetailsForm({
         ...(join === "both" && way === "hotel"
           ? { hotelName: String(formData.get("hotelName") ?? "") }
           : {}),
+        ...(cities.length > 0 && city ? { departureCity: city } : {}),
       }).catch(() => ({ ok: false as const, code: "payment_unavailable" }));
       if (!result.ok) return result;
       // Sent with sendBeacon so the navigation to the payment page does not drop it (AC-33).
@@ -630,9 +639,12 @@ function DetailsForm({
               return (
                 <li key={addOn.key}>
                   <label className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink">
+                    {/* Spec 0035: an activity every traveler has is ticked, and cannot be unticked. */}
                     <input
                       type="checkbox"
-                      checked={chosen.has(addOn.key)}
+                      checked={addOn.required || chosen.has(addOn.key)}
+                      disabled={addOn.required}
+                      aria-describedby={addOn.required ? `required-${addOn.key}` : undefined}
                       onChange={() =>
                         setChosen((now) => {
                           const next = new Set(now);
@@ -645,6 +657,14 @@ function DetailsForm({
                     />
                     <span className="min-w-0">
                       <span dir="auto">{locale === "ar" ? addOn.textAr : addOn.text}</span>
+                      {addOn.required && (
+                        <span
+                          id={`required-${addOn.key}`}
+                          className="block text-small text-ink-muted"
+                        >
+                          {t("addOns.required")}
+                        </span>
+                      )}
                       {two ? (
                         <>
                           <strong className="block text-small font-semibold">
@@ -671,6 +691,35 @@ function DetailsForm({
           </ul>
           {addOns.some((addOn) => addOn.egpPiasters !== addOn.foreignPiasters) && (
             <p className="text-small text-ink-muted">{t("addOns.rateNote")}</p>
+          )}
+        </fieldset>
+      )}
+
+      {cities.length > 0 && (
+        <fieldset className="flex flex-col gap-4 border-t border-ink-muted/20 pt-6">
+          <legend className="text-body font-bold text-ink">{t("city.title")}</legend>
+          <p className="text-small text-ink-muted">{t("city.intro")}</p>
+          {cities.map((option) => (
+            <label
+              key={option.code}
+              className="flex min-h-11 cursor-pointer items-center gap-3 text-body text-ink"
+            >
+              <input
+                type="radio"
+                name="departureCity"
+                value={option.code}
+                checked={city === option.code}
+                required
+                onChange={() => setCity(option.code)}
+                className="size-5 shrink-0 accent-primary"
+              />
+              {option.name}
+            </label>
+          ))}
+          {fieldError("departureCity") && (
+            <p className="text-small font-semibold text-danger" role="alert">
+              {fieldError("departureCity")}
+            </p>
           )}
         </fieldset>
       )}

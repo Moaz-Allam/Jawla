@@ -7,10 +7,9 @@ import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { REJECT_REASONS, type RejectReason } from "@/lib/trips/standard/lists";
 import { loadTripOptions } from "@/lib/trips/standard/load";
-import { photosToCheck, typedToCheck } from "@/lib/trips/standard/review-queries";
+import { photosToCheck } from "@/lib/trips/standard/review-queries";
 import { tripWords } from "@/lib/trips/standard/words";
 import { PhotoReview } from "./photo-review";
-import { TypedReview } from "./typed-review";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations({ locale: "en", namespace: "admin.photos" });
@@ -24,9 +23,8 @@ export default async function AdminPhotosPage() {
   setRequestLocale("en");
   await requireStaffPage("admin", "en");
   const supabase = await createClient();
-  const [{ trips, total }, typed, { options }, t, w] = await Promise.all([
+  const [{ trips, total }, { options }, t, w] = await Promise.all([
     photosToCheck(supabase),
-    typedToCheck(supabase),
     loadTripOptions(supabase),
     getTranslations({ locale: "en", namespace: "admin.photos" }),
     tripWords("en"),
@@ -70,37 +68,6 @@ export default async function AdminPhotosPage() {
           ))}
         </ul>
       </section>
-
-      {/* Spec 0034: activities agencies typed; a page shows one only once it is approved here. */}
-      {typed.length > 0 && (
-        <section
-          aria-labelledby="typed-activities"
-          className="flex flex-col gap-4 rounded-card bg-surface p-5 shadow-card md:p-6"
-        >
-          <div>
-            <h2 id="typed-activities" className="text-h3 font-bold text-ink">
-              {t("typed.title")}
-            </h2>
-            <p className="mt-1 max-w-2xl text-body text-ink-muted">{t("typed.intro")}</p>
-          </div>
-          <ul className="flex flex-col gap-5">
-            {typed.map((item) => (
-              <li key={item.id} className="flex flex-col gap-2 border-t border-ink-muted/20 pt-4">
-                <p className="text-small text-ink-muted">
-                  <Link
-                    href={`/admin/trips/${item.trip.id}`}
-                    className="font-semibold text-primary underline underline-offset-4"
-                  >
-                    {item.trip.title}
-                  </Link>{" "}
-                  · {item.trip.agency}
-                </p>
-                <TypedReview id={item.id} text={item.text} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {trips.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink-muted/40 bg-surface p-5 text-body text-ink-muted">

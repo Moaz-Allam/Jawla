@@ -104,6 +104,12 @@ export const checkoutDetailsSchema = z.object({
     .array(z.string().regex(/^\d{1,2}:[a-z0-9_]{1,60}$/, "add_on_unknown"), "add_on_unknown")
     .max(40, "too_many_add_ons")
     .optional(),
+  /** Spec 0035: on a trip that leaves from several cities, the one the travelers start from. */
+  departureCity: z
+    .string("city_choice_required")
+    .regex(/^[a-z]+(_[a-z]+)*$/, "city_choice_required")
+    .max(40, "city_choice_required")
+    .optional(),
   /** Spec 0034: on a trip with both ways to join, which one; the hotel for a pickup. */
   joinsBy: z.enum(["meeting", "hotel"], "pickup_choice_required").optional(),
   hotelName: z

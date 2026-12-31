@@ -62,7 +62,7 @@ select is(
     'checkout_payment_session(p_payment_id uuid, p_session_id text, p_checkout_url text): service_role',
     'checkout_remove_promo(p_booking_id uuid): service_role',
     'checkout_save_details(p_booking_id uuid, p_email text, p_phone text, p_nationality text, p_travelers jsonb): service_role',
-    'checkout_set_add_ons(p_booking_id uuid, p_keys text[], p_joins_by text, p_hotel_name text): service_role',
+    'checkout_set_add_ons(p_booking_id uuid, p_keys text[], p_joins_by text, p_hotel_name text, p_city text): service_role',
     'checkout_start_payment(p_booking_id uuid, p_provider text, p_max_attempts integer, p_hold_minutes integer, p_min_window_minutes integer): service_role',
     'clear_staff_sign_in_lock(p_email_hash text): service_role',
     'confirm_media_upload(p_name text, p_content_type text, p_byte_size bigint): service_role',

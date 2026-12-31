@@ -34,6 +34,8 @@ export type BookingPageData = {
    * hotel's name is not read: the view link may be shared, and where someone sleeps is personal. */
   addOns: { label: string; labelAr: string }[];
   hotelPickup: boolean;
+  /** Spec 0035: the city the travelers start from, as a code of `lists.cities`, when the trip has several. */
+  departureCity: string | null;
   departsAt: string;
   mandatoryFees: MandatoryFee[];
   freeCancellationHours: number;
@@ -73,7 +75,7 @@ export const CANCELLATION_REQUEST_STATUSES = ["PENDING", "APPROVED", "DECLINED",
 export type CancellationRequestStatus = (typeof CANCELLATION_REQUEST_STATUSES)[number];
 
 const COLUMNS = `id, reference, status, token_version, locale, hold_expires_at, adults, children,
-  total_piasters, promo_code, discount_piasters, add_ons, joins_by, departs_at,
+  total_piasters, promo_code, discount_piasters, add_ons, joins_by, departure_city, departs_at,
   mandatory_fees, free_cancellation_hours,
   cancelled_by, trip:trips(title, slug, status, pickup_area, pickup_instructions, itinerary, page, extra_costs),
   agency:agencies(name),
@@ -161,6 +163,7 @@ function toBookingPageData(data: BookingRow): BookingPageData {
       : null,
     addOns: boughtAddOns(data.add_ons).map(({ label, labelAr }) => ({ label, labelAr })),
     hotelPickup: data.joins_by === "hotel",
+    departureCity: data.departure_city ?? null,
     departsAt: data.departs_at,
     mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,

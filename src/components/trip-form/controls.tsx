@@ -3,6 +3,8 @@
 import { type ReactNode, useId, useState } from "react";
 import { MinusIcon, PlusIcon } from "@/components/ui/icons";
 import { plainDigits } from "@/lib/digits";
+import { containsContact } from "@/lib/agencies/contact";
+import { typedText } from "@/lib/trips/standard/answers";
 import { formatNumber } from "@/lib/trips/format";
 import { useMinutesText, useTripForm } from "./context";
 
@@ -318,6 +320,81 @@ export function TimeInput({
         aria-describedby={`${id}-hint`}
         className="min-h-11 w-40 rounded-field border border-ink-muted bg-surface px-3 text-body font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
       />
+    </div>
+  );
+}
+
+/**
+ * Spec 0035: a short text in the agency's own words, saved when it leaves the field. One line, with no
+ * phone number, email or link: the server refuses the same.
+ */
+export function OwnTextInput({
+  label,
+  hint,
+  value,
+  range,
+  invalid,
+  small = false,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string | undefined;
+  range: { min: number; max: number };
+  invalid: string;
+  small?: boolean;
+  onChange: (value: string | undefined) => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState(value ?? "");
+  const [error, setError] = useState(false);
+  const commit = () => {
+    const text = typedText(draft);
+    if (text === (value ?? "")) return setError(false);
+    if (text === "") {
+      setError(false);
+      return onChange(undefined);
+    }
+    const ok = text.length >= range.min && text.length <= range.max && !containsContact(text);
+    setError(!ok);
+    if (ok) {
+      setDraft(text);
+      onChange(text);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className={small ? "text-small font-semibold text-ink" : questionClass}>
+        {label}
+      </label>
+      {hint && (
+        <p id={`${id}-hint`} className="text-small text-ink-muted">
+          {hint}
+        </p>
+      )}
+      <input
+        id={id}
+        type="text"
+        dir="auto"
+        value={draft}
+        maxLength={range.max}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-invalid={error}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commit();
+          }
+        }}
+        className="min-h-11 min-w-0 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      />
+      {error && (
+        <p className="text-small font-semibold text-danger" role="alert">
+          {invalid}
+        </p>
+      )}
     </div>
   );
 }

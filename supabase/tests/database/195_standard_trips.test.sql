@@ -170,10 +170,11 @@ select throws_ok(
      values ('c0000000-0000-4000-8000-000000001952', 'photo', pg_temp.file('1952', 1), 1600, 1000) $$,
   'P0001', 'photo_box_required', 'an agency photo names its box'
 );
+-- Spec 0035 (owner 2026-12-31): a photo may be upright, as long as it is 1280 pixels wide.
 select throws_ok(
   $$ insert into public.trip_media (trip_id, kind, storage_path, width, height, slot)
      values ('c0000000-0000-4000-8000-000000001952', 'photo', pg_temp.file('1952', 1), 1000, 1600, 'cover') $$,
-  'P0001', 'photo_not_landscape', 'an upright photo is refused'
+  'P0001', 'photo_too_small', 'an upright photo under 1280 pixels wide is refused'
 );
 select throws_ok(
   $$ insert into public.trip_media (trip_id, kind, storage_path, width, height, slot)

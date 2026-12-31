@@ -26,13 +26,27 @@ import {
   suggestedBring,
   withoutUnasked,
 } from "./questions";
+import { upgradeAnswers } from "./upgrade";
 import { tripWords } from "./words";
 
 // Spec 0031: the closed form's rules and the writer, over the lists the migration seeds.
 
 const options = optionsFixture as TripOptions;
+/** A request a custom trip offer answers (spec 0033), for the rules only an offer still has. */
+const OFFER: NonNullable<TripOptions["offer"]> = {
+  places: ["fayoum"],
+  named: [],
+  dates: ["2027-02-01"],
+  adults: 2,
+  childAges: [],
+  wanted: [],
+  own: [],
+  locked: [],
+};
 const words = { en: await tripWords("en"), ar: await tripWords("ar") };
-const example: Answers = answersSchema.parse(exampleFile.answers);
+// Spec 0035: the example was written before; it opens as the form reads it now (one city in a list,
+// no main place, no entry ticket question, each priced activity optional as it was).
+const example: Answers = upgradeAnswers(answersSchema.parse(exampleFile.answers));
 const write = (answers: Answers) => ({
   en: compose(answers, options, "en", words.en),
   ar: compose(answers, options, "ar", words.ar),
@@ -87,9 +101,10 @@ describe("a live trip's dates", () => {
 describe("the page", () => {
   it("reads as sentences in English", () => {
     const page = write(example).en;
-    expect(page.title).toBe("From Cairo: Magic Lake, Tunis Village, and Sandboarding");
+    // Spec 0035: the plan's first places lead the title; nothing is "the main place" any more.
+    expect(page.title).toBe("From Cairo: Tunis Village, Wadi El Rayan, and Hiking");
     expect(page.summary).toBe(
-      "Full day Fayoum trip from Cairo: Magic Lake among the sand dunes and the potters' village of Tunis, with breakfast and dinner.",
+      "Full day Fayoum trip from Cairo: the potters' village of Tunis and the Wadi El Rayan waterfalls, with breakfast and dinner.",
     );
     expect(page.people).toBe("Small group trip: up to 15 travelers");
     expect(page.running).toBe(
@@ -104,7 +119,8 @@ describe("the page", () => {
       time: null,
       duration: "1 hour 30 minutes",
       title: "Tunis Village",
-      ticket: "Entry ticket included",
+      // Spec 0035: a public trip no longer asks the entry ticket; it is one of the activities.
+      ticket: null,
     });
     expect(page.included).toContain("Return transport from Cairo by air conditioned minibus");
     expect(page.included).toContain("Egyptian home style breakfast at Tunis Village");
@@ -157,7 +173,7 @@ describe("the page", () => {
 
   it("reads as sentences in Arabic, with Western digits", () => {
     const page = write(example).ar;
-    expect(page.title).toBe("من القاهرة: البحيرة المسحورة وقرية تونس والتزلج على الرمال");
+    expect(page.title).toBe("من القاهرة: قرية تونس ووادي الريان والهايكنج");
     expect(page.people).toBe("رحلة لمجموعة صغيرة: حتى 15 مسافرًا");
     expect(page.included).toContain("النقل ذهابًا وعودة من القاهرة في ميني باص مكيف");
     expect(page.plan[1]!.duration).toBe("ساعة و30 دقيقة");
@@ -178,9 +194,19 @@ describe("the page", () => {
           ([, text]) => !/\S/.test(text) || /[{}]|undefined|null|NaN|text\.|lists\./.test(text),
         )
         .forEach(report);
+      // Spec 0034 and 0035: the agency's own words are on both pages as typed.
+      const own = (form.stops ?? []).flatMap((stop) => [
+        ...(stop.placeName ? [stop.placeName] : []),
+        ...(stop.typed ?? []).flatMap((item) => [item.text, ...(item.about ? [item.about] : [])]),
+      ]);
+      if (form.stayOther) own.push(form.stayOther);
+      const withoutOwn = (text: string) =>
+        [...own]
+          .sort((x, y) => y.length - x.length)
+          .reduce((rest, word) => rest.split(word).join(""), text);
       arabic
         .filter(([key]) => !/^addOns\.\d+\.key$/.test(key))
-        .filter(([, text]) => /[A-Za-z]{2,}/.test(text.replace(/EGP|x4|4x4/g, "")))
+        .filter(([, text]) => /[A-Za-z]{2,}/.test(withoutOwn(text).replace(/EGP|x4|4x4/g, "")))
         .forEach(report);
       if (new Set(pages.en.included).size !== pages.en.included.length) {
         report(["included", pages.en.included.join(" | ")]);
@@ -229,11 +255,21 @@ describe("the older columns", () => {
   });
 
   it("say up front what a traveler must pay on the day (rule 2)", () => {
+    // Spec 0035: only an offer still has an entry ticket paid at the gate.
     const stops = example.stops!.map((stop, index) =>
       index === 0 ? { ...stop, ticket: "extra" as const, ticketEgp: 100 } : stop,
     );
     const form = { ...example, stops };
-    const fields = deriveFields(form, options, write(form), words);
+    const offerOptions = { ...options, offer: OFFER };
+    const fields = deriveFields(
+      form,
+      offerOptions,
+      {
+        en: compose(form, offerOptions, "en", words.en),
+        ar: compose(form, offerOptions, "ar", words.ar),
+      },
+      words,
+    );
     expect(fields.extra_costs[0]).toEqual({
       label: "Entry ticket for Tunis Village",
       label_ar: "تذكرة دخول قرية تونس",
@@ -242,7 +278,7 @@ describe("the older columns", () => {
       per: "person",
     });
     expect(fields.extra_costs.filter((cost) => cost.mandatory)).toHaveLength(1);
-    expect(fields.incl_entry_tickets).toBeNull();
+    expect(fields.incl_entry_tickets).toBe("not_included");
   });
 });
 
@@ -306,8 +342,40 @@ describe("the closed form", () => {
 
   it("asks what each activity costs, and no longer the way to a stop (spec 0034)", () => {
     const bare = { place: "magic_lake", doing: [{ id: "sandboard" }] };
-    expect(stopGaps(bare, example)).toEqual(["minutes", "ticket", "cost"]);
-    expect(stopGaps({ ...bare, travel: 30 }, example)).toEqual(["minutes", "ticket", "cost"]);
+    // Spec 0035: nor the entry ticket, which only an offer asks.
+    expect(stopGaps(bare, example)).toEqual(["minutes", "cost"]);
+    expect(stopGaps({ ...bare, travel: 30 }, example)).toEqual(["minutes", "cost"]);
+    expect(stopGaps(bare, example, { first: true })).toEqual(["minutes", "ticket", "cost"]);
+  });
+
+  it("asks of a priced activity whether it is optional and who pays what (spec 0035)", () => {
+    const stop = (typed: NonNullable<Answers["stops"]>[number]["typed"]) => ({
+      place: "other",
+      placeName: "Philae Temple",
+      minutes: 60,
+      doing: [],
+      typed,
+    });
+    expect(stopGaps(stop([{ text: "Sound and light show", cost: "extra" }]), example)).toEqual([
+      "optional",
+      "samePrice",
+      "egp",
+    ]);
+    expect(
+      stopGaps(
+        stop([{ text: "Boat", cost: "extra", optional: "no", samePrice: "no", egp: 100 }]),
+        example,
+      ),
+    ).toEqual(["foreignEgp"]);
+    expect(
+      stopGaps(
+        stop([{ text: "Boat", cost: "extra", optional: "no", samePrice: "yes", egp: 100 }]),
+        example,
+      ),
+    ).toEqual([]);
+    expect(
+      stopGaps({ ...stop([{ text: "Walk", cost: "included" }]), placeName: undefined }, example),
+    ).toEqual(["placeName"]);
   });
 
   it("notices what a changed plan needs in the bag", () => {
@@ -337,7 +405,12 @@ describe("the closed form", () => {
     );
     expect(ids({ childPrice: 1500 })).toEqual(["childPriceNotLower"]);
     expect(ids({ childMaxAge: 5 })).toEqual(["childAgeBelowMinimum"]);
-    expect(ids({ city: "giza" })).toEqual(["meetingPointElsewhere"]);
+    // Spec 0035: one meeting point in each city the trip leaves from, and none elsewhere.
+    expect(ids({ cities: ["giza"] })).toEqual(["meetingPointElsewhere"]);
+    expect(ids({ cities: ["cairo", "luxor"] })).toEqual([]);
+    expect(ids({ cities: ["cairo"], meetingPoints: ["gobus_tahrir", "gobus_tahrir"] })).toEqual([
+      "meetingPointElsewhere",
+    ]);
     expect(ids({ join: "hotel", vehicle: "none" })).toContain("hotelNeedsVehicle");
     expect(ids({ destination: "dahab" })).toContain("placeElsewhere");
     expect(ids({ notSuitable: ["everyone", "heart"] })).toEqual(["standsAlone"]);
@@ -475,11 +548,13 @@ describe("a photo is approved for a plan", () => {
   });
 
   it("and falls out of its box when the plan loses what it shows", () => {
+    // Spec 0035: the activity photo shows the plan's first place, Tunis Village, and its workshop.
     const noSand = example.stops!.map((stop) => ({
       ...stop,
-      doing: stop.doing.filter((doing) => doing.id !== "sandboard"),
+      doing: stop.doing.filter((doing) => doing.id !== "workshop_visit"),
     }));
-    const elsewhere = { ...example, stops: example.stops!.slice(0, 3) };
+    // Spec 0035: the cover shows the plan's first place.
+    const elsewhere = { ...example, stops: example.stops!.slice(1) };
     expect(isOutdated(example, item("activity"))).toBe(false);
     expect(isOutdated({ ...example, stops: noSand }, item("activity"))).toBe(true);
     expect(isOutdated({ ...example, stops: noSand }, item("cover"))).toBe(false);
@@ -506,18 +581,24 @@ describe("changing one answer", () => {
     const moved = change(example, "destination", "dahab", options);
     expect(moved.stops).toBeUndefined();
     expect(moved.meals!.every((meal) => meal.at === undefined)).toBe(true);
-    expect(change(example, "city", "giza", options).meetingPoint).toBeUndefined();
-    expect(change(example, "city", "cairo", options).meetingPoint).toBe("gobus_tahrir");
+    expect(change(example, "cities", ["giza"], options).meetingPoints).toBeUndefined();
+    expect(change(example, "cities", ["cairo", "luxor"], options).meetingPoints).toEqual([
+      "gobus_tahrir",
+    ]);
     const without = change(example, "stops", example.stops!.slice(0, 3), options);
     expect(without.meals!.find((meal) => meal.id === "dinner")!.at).toBeUndefined();
     expect(without.meals!.find((meal) => meal.id === "breakfast")!.at).toBe("tunis_village");
   });
 
-  it("keeps exactly one main place", () => {
+  it("keeps exactly one main place on an offer, and none on a public trip (spec 0035)", () => {
     const mains = (answers: Answers) =>
       answers.stops!.filter((stop) => stop.main).map((s) => s.place);
-    expect(mains(example)).toEqual(["magic_lake"]);
-    expect(mains(change(example, "stops", example.stops!.slice(0, 3), options))).toEqual([
+    const raw = answersSchema.parse(exampleFile.answers);
+    expect(mains(raw)).toEqual(["magic_lake"]);
+    expect(mains(example)).toEqual([]);
+    expect(mains(change(raw, "stops", raw.stops!.slice(0, 3), options))).toEqual([]);
+    const offerOptions = { ...options, offer: OFFER };
+    expect(mains(change(raw, "stops", raw.stops!.slice(0, 3), offerOptions))).toEqual([
       "tunis_village",
     ]);
   });

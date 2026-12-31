@@ -7,6 +7,7 @@ import type { TripStatus } from "../queries";
 import { type Answers, answersSchema, readAnswers } from "./answers";
 import type { PhotoBox, RejectReason, TripOptions } from "./lists";
 import type { FormMedia } from "./photos";
+import { upgradeAnswers } from "./upgrade";
 
 // Reads for the standard trip form (spec 0031), all with the caller's own session: an agency sees only
 // its own trips and drafts, and every staff member reads the lists.
@@ -157,7 +158,8 @@ export async function loadTripForm(supabase: Client, tripId: string): Promise<Tr
   if (error) failed("loadTripForm", error);
   if (!data) return null;
 
-  const live = data.answers === null ? null : readAnswers(data.answers);
+  // Spec 0035: a public trip's older answers open in today's questions (this form never loads an offer).
+  const live = data.answers === null ? null : upgradeAnswers(readAnswers(data.answers));
   const media = [...data.media]
     .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
     .map((row): FormMedia => ({
@@ -183,7 +185,7 @@ export async function loadTripForm(supabase: Client, tripId: string): Promise<Tr
     hiddenByAdmin: data.hidden_by_admin,
     live,
     answers: data.draft
-      ? readAnswers(data.draft.answers)
+      ? upgradeAnswers(readAnswers(data.draft.answers))
       : (live ?? (data.standard ? { destination: data.destination.slug } : knownFrom(data))),
     version: data.draft?.updated_at ?? null,
     submittedAt: data.draft?.submitted_at ?? null,
