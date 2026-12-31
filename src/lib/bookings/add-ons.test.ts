@@ -1,7 +1,14 @@
 // Spec 0034: the checkout's live total mirrors api.checkout_set_add_ons (pgTAP 207 checks the database).
 import { describe, expect, it } from "vitest";
 
-import { boughtAddOns, checkoutTotal, hasTwoPrices, offeredAddOns, paysEgyptian } from "./add-ons";
+import {
+  boughtAddOns,
+  checkoutTotal,
+  hasTwoPrices,
+  offeredAddOns,
+  paysEgyptian,
+  requiredPerTraveler,
+} from "./add-ons";
 
 const page = {
   en: [
@@ -131,5 +138,23 @@ describe("checkoutTotal", () => {
         promo: { percent: 10, maxDiscountPiasters: null },
       }),
     ).toEqual({ addOnsPiasters: 70000, discountPiasters: 27000, totalPiasters: 243000 });
+  });
+});
+
+describe("requiredPerTraveler (spec 0035 gap 3)", () => {
+  it("adds up only the activities every traveler has, at their lower and higher prices", () => {
+    const offered = offeredAddOns(
+      [
+        { key: "1:typed_1", text: "Entry ticket", egp: 100, foreignEgp: 500, required: true },
+        { key: "1:typed_2", text: "Boat", egp: 300, foreignEgp: 300, required: true },
+        { key: "2:camel", text: "Camel ride", egp: 900, foreignEgp: 900, required: false },
+      ],
+      null,
+    );
+    expect(requiredPerTraveler(offered)).toEqual({ low: 40000, high: 80000 });
+  });
+
+  it("is zero for a trip with nothing required, or no page", () => {
+    expect(requiredPerTraveler(offeredAddOns(null, null))).toEqual({ low: 0, high: 0 });
   });
 });

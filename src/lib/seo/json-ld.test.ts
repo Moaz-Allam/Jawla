@@ -225,6 +225,31 @@ describe("tripJsonLd (AC-2 to AC-4, AC-7)", () => {
     expect(same).toMatchObject({ offers: { "@type": "Offer", price: "1600.00" } });
   });
 
+  it("puts the activities every traveler pays for in the offer's price (spec 0035 gap 3)", () => {
+    const page = {
+      en: {
+        addOns: [
+          { key: "1:typed_1", text: "Entry ticket", egp: 100, foreignEgp: 500, required: true },
+          { key: "2:camel", text: "Camel ride", egp: 900, foreignEgp: 900, required: false },
+        ],
+      },
+    };
+    const [trip] = tripJsonLd({
+      ...tripInput({ page }),
+      departures: [{ available: 3, adultPiasters: 150000 }],
+    });
+    expect(trip).toMatchObject({
+      offers: { "@type": "AggregateOffer", lowPrice: "1600.00", highPrice: "2000.00" },
+    });
+    const [same] = tripJsonLd({
+      ...tripInput({
+        page: { en: { addOns: [{ ...page.en.addOns[0], foreignEgp: 100 }] } },
+      }),
+      departures: [{ available: 3, adultPiasters: 150000 }],
+    });
+    expect(same).toMatchObject({ offers: { "@type": "Offer", price: "1600.00" } });
+  });
+
   it("dates the offer to the last open date in Cairo and counts the open dates (SEO plan §5)", () => {
     const [range] = tripJsonLd({
       ...tripInput(),

@@ -9,6 +9,7 @@ import type {
   WebSite,
 } from "schema-dts";
 import type { AppLocale } from "@/i18n/routing";
+import { offeredAddOns, requiredPerTraveler } from "@/lib/bookings/add-ons";
 import { openPriceRange } from "@/lib/departures/prices";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { tripText } from "@/lib/discovery/localized";
@@ -116,6 +117,8 @@ export type TripJsonLdInput = {
     extra_costs: readonly ExtraCost[];
     media: readonly MediaRow[];
     agency: { slug: string; name: string; name_ar: string | null };
+    /** Spec 0035: a standard trip's live page, whose add-ons every traveler may have to buy. */
+    page?: { en?: { addOns?: unknown } } | null;
   };
   /** The page's own `publicTripDepartures` read (booking cutoff applied), with each date's price. */
   departures: readonly { available: number; adultPiasters: number; departsAt?: string }[];
@@ -176,8 +179,16 @@ export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
 
   // Rule 2 (owner, 2026-12-06): no price in search results that leaves out a required cost.
   // Spec 0024 AC-9: open dates' prices (the page's own numbers); an AggregateOffer when they differ.
-  const range = openPriceRange(input.departures);
-  const price = range?.min ?? trip.price_per_person_piasters;
+  // Spec 0035 gap 3 (owner, 2026-12-31): activities every traveler pays for are in the price, at
+  // their lower price for the low end and their higher one for the high end, as on the trip cards.
+  const required = requiredPerTraveler(offeredAddOns(trip.page?.en?.addOns, null));
+  const dates = openPriceRange(input.departures);
+  const range = dates ? { min: dates.min + required.low, max: dates.max + required.high } : null;
+  const price =
+    range?.min ??
+    (trip.price_per_person_piasters === null
+      ? null
+      : trip.price_per_person_piasters + required.low);
   const offered = trip.price_per_person_piasters !== null && !hasMandatoryCosts(trip.extra_costs);
   const availability: ItemAvailability = range
     ? "https://schema.org/InStock"

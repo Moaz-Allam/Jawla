@@ -75,3 +75,12 @@ rule that a photo must be wider than it is tall.
 - pgTAP: `208_trip_form_round_2` (cities, required add-ons, the city guard, the own words guard, photos,
   the agency's view); 195, 196, 200 and 207 follow the changes.
 - e2e: `trip-form.spec.ts` types its activities and makes the entry ticket a required activity.
+
+## Gap 3: the shown price counts required activities (owner, 2026-12-31: "1")
+
+Trip cards, search (price filter, price sort, the price slider's bounds) and the Google offer show the
+trip's price plus every activity every traveler pays for, at its lower (Egyptian) price. When some
+travelers pay more for those activities, the card reads "From" and the Google offer is an
+AggregateOffer whose high price uses their higher prices. The trip page's own price block is
+unchanged: it shows the trip's price with the line "+ activities every traveler pays for when
+booking". (`requiredPerTraveler` in `src/lib/bookings/add-ons.ts`.)
