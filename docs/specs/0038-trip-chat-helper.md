@@ -4,7 +4,7 @@
 
 **Date**: 2026-12-31
 **Status**: In Progress. The first version merged 2026-12-31 (PR #100) and is live for admins
-(`TRIP_HELPER=admin`). The owner tried it the same day and changed how it works: see Owner change below.
+(`TRIP_HELPER=admin`). The owner tried it the same day and changed how it works (PR #102, merged 2026-12-31): see Owner change below.
 **Branch**: `claude/trip-chat-helper`, then `claude/trip-chat-ui`
 **Extends**: [spec 0031](0031-standard-trip-listing.md) (the standard trip form), as changed by
 [spec 0035](0035-trip-form-round-2.md)
