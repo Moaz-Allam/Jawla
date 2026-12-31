@@ -1268,7 +1268,7 @@ in `project-overview.md` §6).*
   the rest. No migration. Off until `TRIP_HELPER` is set (S21). Not verified: the real model on the form after spec 0035.
 - **2026-12-31:** Spec 0038 merged (PR #100) and live for admins. The owner tried it and changed it the same day: answers go
   into the form at once with no approvals, the preview at the end is the check, and it looks and moves like any chat. Built on
-  `claude/trip-chat-ui`. It also fixes the guide language and the stop that the try missed. The stop is not verified on
+  `claude/trip-chat-ui`, merged the same day (PR #102, CI green), live. It also fixes the guide language and the stop that the try missed. The stop is not verified on
   the real model.
 
 ## Blockers
@@ -1348,6 +1348,7 @@ until the owner overrides it (ratifying spec 0001 ratifies the scaffold defaults
 
 | Date | Decision | By | Where |
 |---|---|---|---|
+| 2026-12-31 | **Security dependency update, second round (Hostinger's scan: 9 findings, none high; `npm audit` and OSV matched 5, in glob 13 and minimatch 10, build and lint tooling only):** @sentry/nextjs 11.9.0 → 11.30.0 (brings glob 14 and minimatch 11) and typescript-eslint 8.70.1 → 8.79.0 in the lock file. Left, build time only: two glob advisories fixed in 15.0.5 and 15.0.14. Forcing glob 15 with an npm `overrides` entry was tried and dropped: Sentry's upload filter then fails the webpack build that Hostinger runs (`e.isDirectory is not a function`), and CI does not see it, since it builds with Turbopack and no Sentry token. Sentry's own move is getsentry/sentry-javascript issue 28048; take that release when it is out. Checked with a webpack build against a fake local Sentry | Default (the owner asked for the update) | `AGENTS.md` Stack |
 | 2026-12-30 | **Security dependency update (Hostinger's scan of leal.world: 45 findings, 2 critical, 14 high):** next 16.5.1 → 16.5.3 and eslint-config-next to match, next-intl 4.14.7 → 4.17.5, @sentry/nextjs 11.0.0 → 11.9.0 (smallest release with the tunnel cookie fix), the OTel logs set to 0.223.3 with @opentelemetry/resources 2.12.2 (brings core 2.12.2), vitest 5.0.2 → 5.1.2 (vite 8.3.x and @vitest/mocker fixed), and in the lock file cross-spawn 7.1.2, js-yaml 4.3.3, flatted 3.6.1, semver 6.3.2 and 7.8.6, glob 13.0.7. Left, build time only: glob 13 and minimatch 10 under the Sentry bundler plugin (fixes need glob 14 or 15, a major), and the typescript-eslint moderates in the ESLint tooling | Default | `AGENTS.md` Stack |
 | 2026-12-30 | **Custom trips** (spec 0033, the full list of answers is there): one open request per customer, one offer per agency covering all the places, open 7 days, price per person or for the group; offer photos show without an admin check (exception to spec 0031, private offers only); losing offers are deleted after payment and the agency sees one line for 10 days; public reviews show only "Custom trip"; sign in codes go from 50 to 30 a day to make room for 20 emails; merged behind a switch that starts off; the `main` freeze is lifted for this spec | Owner | `docs/specs/0033-custom-trips/` |
 | 2026-12-28 | **Lengths in the trip form are asked in hours and minutes**, not minutes only | Owner | spec 0031 |
