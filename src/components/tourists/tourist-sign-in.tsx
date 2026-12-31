@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { TurnstileWidget } from "@/components/checkout/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -68,6 +68,7 @@ export function TouristSignIn({
   next,
   confirm,
   google = false,
+  frame,
 }: {
   locale: AppLocale;
   siteKey: string | null;
@@ -75,8 +76,14 @@ export function TouristSignIn({
   confirm?: { email: string };
   /** Spec 0037: "Continue with Google" shows only when the server has the Google settings. */
   google?: boolean;
+  /**
+   * The sign in page (owner 2026-12-31): the page's heading follows the step, "Sign in" or "Create an
+   * account", never both; `notice` goes under it and `footer` at the end of the card.
+   */
+  frame?: { notice?: ReactNode; footer?: ReactNode };
 }) {
   const t = useTranslations("myBookings");
+  const ts = useTranslations("signIn");
   const tp = useTranslations("touristAccount.settings.password");
   const router = useRouter();
   const hydrated = useHydrated();
@@ -255,9 +262,36 @@ export function TouristSignIn({
     />
   );
 
-  if (step.name === "setPassword") {
+  /** On the sign in page, the heading and its line follow the step; Settings has neither. */
+  const framed = (body: ReactNode) => {
+    if (!frame) return body;
+    const creating = step.name !== "password" && step.purpose === "signup";
+    const intro =
+      step.name === "password"
+        ? ts("intro")
+        : step.name === "email"
+          ? t(`passwordSignIn.${step.purpose}.intro`)
+          : null;
     return (
-      <SetPasswordStep locale={locale} email={step.email} purpose={step.purpose} next={next} />
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-display text-section font-semibold tracking-display text-ink md:text-section-md">
+            {creating ? ts("createTitle") : ts("title")}
+          </h1>
+          {intro && <p className="text-body text-ink-muted">{intro}</p>}
+        </div>
+        {frame.notice}
+        <section className="flex flex-col gap-5 rounded-card bg-muted p-5 md:p-8">
+          {body}
+          {frame.footer}
+        </section>
+      </div>
+    );
+  };
+
+  if (step.name === "setPassword") {
+    return framed(
+      <SetPasswordStep locale={locale} email={step.email} purpose={step.purpose} next={next} />,
     );
   }
 
@@ -295,7 +329,7 @@ export function TouristSignIn({
       </div>
     ) : null;
 
-  return (
+  return framed(
     <div className="flex flex-col gap-5">
       {step.name !== "code" && googleChoice}
       {step.name === "email" && confirm ? (
@@ -310,12 +344,9 @@ export function TouristSignIn({
         </Button>
       ) : step.name === "email" ? (
         <form onSubmit={onSubmitEmail} noValidate className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-body font-semibold text-ink">
-              {t(`passwordSignIn.${step.purpose}.title`)}
-            </h2>
+          {!frame && (
             <p className="text-small text-ink-muted">{t(`passwordSignIn.${step.purpose}.intro`)}</p>
-          </div>
+          )}
           {emailField}
           <Button
             type="submit"
@@ -444,6 +475,6 @@ export function TouristSignIn({
           resetKey={resetKey}
         />
       )}
-    </div>
+    </div>,
   );
 }

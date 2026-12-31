@@ -73,39 +73,42 @@ export default async function SignInPage({ params, searchParams }: Props) {
     <>
       <PublicHeader locale={locale} />
       <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 pt-8 pb-16 lg:px-8">
-        <div className="flex flex-col gap-2">
-          <h1 className="font-display text-section font-semibold tracking-display text-ink md:text-section-md">
-            {t("title")}
-          </h1>
-          <p className="text-body text-ink-muted">{t("intro")}</p>
-        </div>
-        {notice && <Notice tone="success">{t(`notices.${notice}`)}</Notice>}
-        {errorNotice && <Notice tone="error">{t(`notices.${errorNotice}`)}</Notice>}
-        <section className="flex flex-col gap-5 rounded-card bg-muted p-5 md:p-8">
-          <TouristSignIn
-            locale={locale}
-            siteKey={turnstileSiteKey()}
-            next={next}
-            google={googleSignInEnabled()}
-          />
-          <p className="text-small text-ink-muted">
-            {t.rich("privacy", {
-              link: (chunks) => (
-                <Link
-                  href="/privacy"
-                  className="font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  {chunks}
-                </Link>
-              ),
-            })}
-          </p>
-          {/* A tourist session the database no longer counts (blocked, or never confirmed) can
-              still end itself. */}
-          {session.status === "tourist" && (
-            <TouristSignOut locale={locale} label={menu("signOut")} />
-          )}
-        </section>
+        {/* The heading follows the step (owner 2026-12-31): "Sign in" or "Create an account". */}
+        <TouristSignIn
+          locale={locale}
+          siteKey={turnstileSiteKey()}
+          next={next}
+          google={googleSignInEnabled()}
+          frame={{
+            notice: (
+              <>
+                {notice && <Notice tone="success">{t(`notices.${notice}`)}</Notice>}
+                {errorNotice && <Notice tone="error">{t(`notices.${errorNotice}`)}</Notice>}
+              </>
+            ),
+            footer: (
+              <>
+                <p className="text-small text-ink-muted">
+                  {t.rich("privacy", {
+                    link: (chunks) => (
+                      <Link
+                        href="/privacy"
+                        className="font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        {chunks}
+                      </Link>
+                    ),
+                  })}
+                </p>
+                {/* A tourist session the database no longer counts (blocked, or never confirmed)
+                    can still end itself. */}
+                {session.status === "tourist" && (
+                  <TouristSignOut locale={locale} label={menu("signOut")} />
+                )}
+              </>
+            ),
+          }}
+        />
       </main>
       <PublicFooter locale={locale} />
     </>

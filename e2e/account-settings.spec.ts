@@ -24,7 +24,7 @@ test("sign in comes back to the page; the menu, Settings, saved currency and ema
   await expect(banner.getByRole("link", { name: /Find a trip/ })).toHaveCount(0);
   await banner.getByRole("link", { name: "Sign in" }).click();
   await expectPath(phone, "/sign-in");
-  await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Sign in or create an account");
+  await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   await expect(phone.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await signInWithCode(phone, email, 1, "en");
   await expect(phone).toHaveURL(/\/trips\?sort=price_asc$/);
