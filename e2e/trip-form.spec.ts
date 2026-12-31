@@ -93,6 +93,9 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   };
   await typeActivity("Snorkeling", "An hour on the reef with masks and fins.");
   await choose(portal, "Snorkeling: is it in the trip price?", "In the price");
+  // With one stop, the price covers at least two activities there.
+  await typeActivity("Swimming", "Free time in the lagoon's shallow water.");
+  await choose(portal, "Swimming: is it in the trip price?", "In the price");
   // Spec 0035: the entry ticket is an activity every traveler pays for when booking.
   await typeActivity("Entry ticket", "The protected area's fee.");
   await choose(portal, "Entry ticket: is it in the trip price?", "Paid extra");
