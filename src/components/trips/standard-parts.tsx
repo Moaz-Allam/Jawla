@@ -40,7 +40,16 @@ export function Sentences({ lines, icon }: { lines: string[]; icon: "check" | "c
   );
 }
 
-export function PaidLines({ lines }: { lines: PaidLine[] }) {
+/** Spec 0039: what a price in dollars or euros is in pounds today, by add-on key. */
+export type PoundEstimates = Record<string, { price?: string; foreign?: string }>;
+
+export function PaidLines({
+  lines,
+  estimates = {},
+}: {
+  lines: PaidLine[];
+  estimates?: PoundEstimates;
+}) {
   const t = useTranslations("trip.standard");
   return (
     <div className="flex flex-col gap-3">
@@ -49,9 +58,17 @@ export function PaidLines({ lines }: { lines: PaidLine[] }) {
           <Line key={line.text} icon={cross}>
             {line.text}
             {line.price && <strong className="block text-small font-semibold">{line.price}</strong>}
+            {line.key && estimates[line.key]?.price && (
+              <span className="block text-small text-ink-muted">{estimates[line.key]!.price}</span>
+            )}
             {/* Spec 0034: the non-Egyptians' price, as clearly as the Egyptians'. */}
             {line.foreign && (
               <strong className="block text-small font-semibold">{line.foreign}</strong>
+            )}
+            {line.key && estimates[line.key]?.foreign && (
+              <span className="block text-small text-ink-muted">
+                {estimates[line.key]!.foreign}
+              </span>
             )}
           </Line>
         ))}

@@ -151,3 +151,89 @@ export function toggled(id: AnswerId, list: readonly string[], value: string): s
   if (value === alone) return [value];
   return [...list.filter((item) => item !== alone), value];
 }
+
+// ------------------------------------------------------------------------------ the plan by days
+// Spec 0039 (owner 2026-12-31): an overnight trip's plan is its days, each with its places in order.
+// The stops keep their `day`; the list is kept in the order the plan reads (`plannedStops`).
+
+/** The stops in the order the plan reads: by day, then as listed. */
+function inPlanOrder(stops: readonly Stop[], overnight: boolean): Stop[] {
+  return overnight
+    ? stops
+        .map((stop, index) => ({ stop, index }))
+        .sort((a, b) => (a.stop.day ?? 1) - (b.stop.day ?? 1) || a.index - b.index)
+        .map(({ stop }) => stop)
+    : [...stops];
+}
+
+/** A new stop at the end of its day. */
+export function addStop(
+  stops: readonly Stop[],
+  stop: Stop,
+  overnight: boolean,
+  day: number,
+): Stop[] {
+  return inPlanOrder([...stops, overnight ? { ...stop, day } : stop], overnight);
+}
+
+/**
+ * One stop up or down the plan. Past the first or last place of its day it moves to the day before or
+ * after, at its end or start; it never leaves the trip's days.
+ */
+export function moveStop(
+  stops: readonly Stop[],
+  index: number,
+  by: -1 | 1,
+  overnight: boolean,
+  lastDay: number,
+): Stop[] {
+  const order = inPlanOrder(stops, overnight);
+  const mine = stops[index];
+  if (!mine) return order;
+  const at = order.indexOf(mine);
+  if (!overnight) {
+    const to = at + by;
+    if (to < 0 || to >= order.length) return order;
+    [order[at], order[to]] = [order[to]!, order[at]!];
+    return order;
+  }
+  const day = mine.day ?? 1;
+  const next = order[at + by];
+  if (next && (next.day ?? 1) === day) {
+    [order[at], order[at + by]] = [next, mine];
+    return order;
+  }
+  const to = day + by;
+  if (to < 1 || to > lastDay) return order;
+  order.splice(at, 1);
+  const moved = { ...mine, day: to };
+  // Up: the last place of the day before; down: the first of the day after.
+  return inPlanOrder(by < 0 ? [...order, moved] : [moved, ...order], overnight);
+}
+
+/** Whether a stop can move up or down the plan at all. */
+export function canMoveStop(
+  stops: readonly Stop[],
+  index: number,
+  by: -1 | 1,
+  overnight: boolean,
+  lastDay: number,
+): boolean {
+  const order = inPlanOrder(stops, overnight);
+  const mine = stops[index];
+  if (!mine) return false;
+  const at = order.indexOf(mine);
+  if (!overnight) return at + by >= 0 && at + by < order.length;
+  const day = mine.day ?? 1;
+  const next = order[at + by];
+  return (next !== undefined && (next.day ?? 1) === day) || (day + by >= 1 && day + by <= lastDay);
+}
+
+/** One of a stop's activities up or down its list. */
+export function moveItem<T>(items: readonly T[], index: number, by: -1 | 1): T[] {
+  const order = [...items];
+  const to = index + by;
+  if (index < 0 || index >= order.length || to < 0 || to >= order.length) return order;
+  [order[index], order[to]] = [order[to]!, order[index]!];
+  return order;
+}

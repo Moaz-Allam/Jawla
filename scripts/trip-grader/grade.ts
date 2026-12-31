@@ -183,19 +183,11 @@ export const CHECKS: readonly Check[] = [
     "Where do you stop, in order?",
   ),
   check(
-    "stop_time",
-    "The plan",
-    3,
-    "How long each stop is",
-    "All four sites",
-    (p) => some(stopsOf(p), (s) => Boolean(s.duration)),
-    "How long do you stay at each place?",
-  ),
-  check(
     "stop_what",
     "The plan",
-    // Spec 0035: an entry ticket is one of the activities now, so its 2 points went here.
-    5,
+    // Spec 0035: an entry ticket is one of the activities now, so its 2 points went here; spec 0039:
+    // and a stop's length, which a public trip no longer asks (owner 2026-12-31), its 3.
+    8,
     "What travelers do at each stop",
     "All four sites",
     (p) =>
@@ -209,12 +201,10 @@ export const CHECKS: readonly Check[] = [
     "adds_up",
     "The plan",
     2,
-    "Stops, the way between them, and driving fit inside each day",
+    // Spec 0039: on a public trip the drive; the stays are no longer asked.
+    "The driving fits inside each day",
     "Leal rule 2",
-    (p) =>
-      some(p.days, (day) => day.used <= day.available) &&
-      p.days.some((day) => day.used > 0) &&
-      some(stopsOf(p), (s) => Boolean(s.duration)),
+    (p) => p.days.length > 0 && some(p.days, (day) => day.used <= day.available),
     "Check the times",
   ),
 

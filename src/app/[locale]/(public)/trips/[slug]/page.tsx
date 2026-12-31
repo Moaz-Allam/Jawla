@@ -26,6 +26,7 @@ import {
   tripRatings,
   tripReviews,
 } from "@/lib/reviews/queries";
+import { loadPriceRates } from "@/lib/fx/display";
 import { breadcrumbJsonLd, tripJsonLd } from "@/lib/seo/json-ld";
 import { siteUrl } from "@/lib/site";
 import { SLUG_MAX, SLUG_PATTERN } from "@/lib/slug";
@@ -104,6 +105,7 @@ async function tripStructuredData(
       trip,
       departures,
       rating,
+      rates: await loadPriceRates(),
     }),
     breadcrumbJsonLd(base, [
       { name: t("breadcrumb.home"), path: publicPath(locale, "/") },

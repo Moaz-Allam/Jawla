@@ -9,7 +9,7 @@ import type {
   WebSite,
 } from "schema-dts";
 import type { AppLocale } from "@/i18n/routing";
-import { offeredAddOns, requiredPerTraveler } from "@/lib/bookings/add-ons";
+import { offeredAddOns, type PriceRates, requiredPerTraveler } from "@/lib/bookings/add-ons";
 import { openPriceRange } from "@/lib/departures/prices";
 import { agencyDisplayName } from "@/lib/discovery/home";
 import { tripText } from "@/lib/discovery/localized";
@@ -127,6 +127,8 @@ export type TripJsonLdInput = {
    * none or reviews are off. Only a trip with an offer (a `Product`) carries `aggregateRating`.
    */
   rating?: { average: number; count: number } | null;
+  /** Spec 0039: today's rates, for activities priced in dollars or euros. */
+  rates?: PriceRates;
 };
 
 /**
@@ -181,7 +183,7 @@ export function tripJsonLd(input: TripJsonLdInput): JsonLdNode[] {
   // Spec 0024 AC-9: open dates' prices (the page's own numbers); an AggregateOffer when they differ.
   // Spec 0035 gap 3 (owner, 2026-12-31): activities every traveler pays for are in the price, at
   // their lower price for the low end and their higher one for the high end, as on the trip cards.
-  const required = requiredPerTraveler(offeredAddOns(trip.page?.en?.addOns, null));
+  const required = requiredPerTraveler(offeredAddOns(trip.page?.en?.addOns, null, input.rates));
   const dates = openPriceRange(input.departures);
   const range = dates ? { min: dates.min + required.low, max: dates.max + required.high } : null;
   const price =

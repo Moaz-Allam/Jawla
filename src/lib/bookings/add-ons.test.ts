@@ -7,6 +7,7 @@ import {
   hasTwoPrices,
   offeredAddOns,
   paysEgyptian,
+  pricePiasters,
   requiredPerTraveler,
 } from "./add-ons";
 
@@ -31,6 +32,11 @@ describe("offeredAddOns", () => {
         egpPiasters: 35000,
         foreignPiasters: 70000,
         required: false,
+        amount: 350,
+        currency: "EGP",
+        foreignAmount: 700,
+        foreignCurrency: "EGP",
+        priced: true,
       },
       {
         key: "1:typed_1",
@@ -39,6 +45,11 @@ describe("offeredAddOns", () => {
         egpPiasters: 20000,
         foreignPiasters: 20000,
         required: false,
+        amount: 200,
+        currency: "EGP",
+        foreignAmount: 200,
+        foreignCurrency: "EGP",
+        priced: true,
       },
     ]);
   });
@@ -49,6 +60,62 @@ describe("offeredAddOns", () => {
       [],
     );
     expect(ticket?.required).toBe(true);
+  });
+
+  it("prices dollars and euros in pounds at today's rate, as the database does (spec 0039)", () => {
+    // 1 USD is EGP 50; 1 EUR is EGP 55.56.
+    const rates = { USD: 200_000_000n, EUR: 180_000_000n };
+    const [balloon, felucca] = offeredAddOns(
+      [
+        { key: "1:typed_1", text: "Balloon", egp: 3000, foreignEgp: 60, foreignCurrency: "USD" },
+        {
+          key: "1:typed_2",
+          text: "Felucca",
+          egp: 3,
+          foreignEgp: 3,
+          currency: "EUR",
+          foreignCurrency: "EUR",
+        },
+      ],
+      [],
+      rates,
+    );
+    expect(balloon).toMatchObject({ egpPiasters: 300000, foreignPiasters: 300000, priced: true });
+    // Two prices in two currencies, though the same pounds today.
+    expect(hasTwoPrices(balloon!)).toBe(true);
+    expect(felucca).toMatchObject({ egpPiasters: 16700, foreignPiasters: 16700 });
+    expect(hasTwoPrices(felucca!)).toBe(false);
+    expect(pricePiasters(60, "EUR", rates)).toBe(333300);
+    expect(pricePiasters(60, "USD", {})).toBeNull();
+    expect(pricePiasters(100_000, "USD", rates)).toBeNull();
+  });
+
+  it("has no total while a dollar price has no rate (spec 0039)", () => {
+    const [balloon] = offeredAddOns(
+      [
+        {
+          key: "1:typed_1",
+          text: "Balloon",
+          egp: 60,
+          foreignEgp: 60,
+          currency: "USD",
+          foreignCurrency: "USD",
+          required: true,
+        },
+      ],
+      [],
+    );
+    expect(balloon?.priced).toBe(false);
+    expect(
+      checkoutTotal({
+        seatsPiasters: 100000,
+        nationalities: ["EG"],
+        offered: [balloon!],
+        chosen: [],
+        promo: null,
+      }),
+    ).toBeNull();
+    expect(requiredPerTraveler([balloon!])).toEqual({ low: 0, high: 0 });
   });
 
   it("finds nothing on a page from before spec 0034", () => {

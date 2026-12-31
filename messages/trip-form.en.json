@@ -827,6 +827,14 @@
     "activityOptional": "{activity}: can travelers choose whether to take it?",
     "activitySamePrice": "{activity}: do Egyptians pay the same as everyone else?",
     "activityRequiredHint": "Every traveler pays for it online when they book. The price shows on the trip page.",
+    "activityEveryoneHint": "Pick “No” when every traveler has it, in the trip price or paid when they book.",
+    "currencyOf": "Currency: {price}",
+    "currencyHint": "Cards are charged in Egyptian pounds. A price in dollars or euros is turned into pounds at the exchange rate on the day a traveler books, and the trip page shows both.",
+    "addToDay": "Add places to which day?",
+    "stopsLeftOn": "Tap a place to add it to day {day}, in the order travelers go",
+    "dayEmpty": "No place on this day yet. Pick this day above, then tap its places.",
+    "typedUp": "Move {activity} up",
+    "typedDown": "Move {activity} down",
     "meetingPointIn": "{city}: where do you meet?",
     "textSave": "Save"
   },
@@ -876,6 +884,7 @@
     "photoLive": "The offer is sent, so a changed photo shows at once."
   },
   "helper": {
+    "priceCurrency": "In pounds, unless you write USD or EUR beside it, for example 60 USD.",
     "title": "Paste your trip and we fill it in",
     "card": "Put everything you have about this trip in one message, in Arabic, English, or both. The form fills in at once, then you are asked only for what is missing.",
     "open": "Open the trip helper",

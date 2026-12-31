@@ -111,9 +111,10 @@ export function dayLoads(answers: Answers, withTravel = false): DayLoad[] {
     plannedStops(answers)
       .filter((item) => item.day === day)
       .reduce(
-        // Spec 0034: on a public trip the stays only; an old answer's way between stops no longer counts.
+        // Spec 0034: an old answer's way between stops no longer counts on a public trip; spec 0039: nor
+        // its stays, since a public trip no longer asks them. An offer counts both.
         (sum, { stop, first }) =>
-          sum + (stop.minutes ?? 0) + (withTravel && !first ? (stop.travel ?? 0) : 0),
+          sum + (withTravel ? (stop.minutes ?? 0) + (first ? 0 : (stop.travel ?? 0)) : 0),
         0,
       );
   if (answers.length === "day") {

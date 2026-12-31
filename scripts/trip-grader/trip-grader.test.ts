@@ -38,7 +38,6 @@ const BREAK: Record<string, (p: GradedPage) => void> = {
   effort: (p) => (p.effort = null),
   highlights: (p) => (p.highlights[0] = "Sandboarding"),
   stops: (p) => p.plan.pop(),
-  stop_time: (p) => (stopsOf(p)[1]!.duration = null),
   stop_what: (p) => {
     stopsOf(p)[1]!.text = "Wadi El Rayan";
     stopsOf(p)[1]!.extras = [];

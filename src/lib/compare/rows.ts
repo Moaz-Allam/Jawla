@@ -1,3 +1,4 @@
+import { formatUnits } from "@/lib/fx/convert";
 import { platform } from "@/config/platform";
 import type { AppLocale } from "@/i18n/routing";
 import { pricedAsCheapestDate } from "@/lib/departures/prices";
@@ -225,15 +226,20 @@ export function buildCompareRows(
         // Spec 0035: activities every traveler has are paid with the booking, so they count too.
         const required = (trip.page?.[locale]?.addOns ?? []).filter((addOn) => addOn.required);
         if (mandatory.length === 0 && required.length === 0) return text(t("compare.none"));
+        // Spec 0039: each price in the currency the agency wrote it in.
+        const money = (amount: number, currency: string | undefined) =>
+          currency === "USD" || currency === "EUR"
+            ? formatUnits(amount, currency, locale)
+            : formatEgp(amount * 100, locale);
         const requiredLines = required.flatMap((addOn) => [
           { text: addOn.text, content: true },
           {
             text:
-              addOn.foreignEgp === addOn.egp
-                ? t("compare.requiredOne", { price: formatEgp(addOn.egp * 100, locale) })
+              addOn.foreignEgp === addOn.egp && addOn.foreignCurrency === addOn.currency
+                ? t("compare.requiredOne", { price: money(addOn.egp, addOn.currency) })
                 : t("compare.requiredTwo", {
-                    price: formatEgp(addOn.egp * 100, locale),
-                    foreign: formatEgp(addOn.foreignEgp * 100, locale),
+                    price: money(addOn.egp, addOn.currency),
+                    foreign: money(addOn.foreignEgp, addOn.foreignCurrency),
                   }),
           },
         ]);

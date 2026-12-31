@@ -80,30 +80,31 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   // asks what it costs.
   await next(portal, "The plan");
   await portal.getByRole("button", { name: "Blue Hole", exact: true }).click();
-  // Hours and minutes, however they are typed: 150 minutes are 2 hours and 30.
-  const stay = question(portal, "How long do you stay here?");
-  await stay.getByRole("textbox", { name: "Minutes" }).fill("150");
-  await stay.getByRole("textbox", { name: "Minutes" }).blur();
-  await expect(stay.getByRole("textbox", { name: "Hours" })).toHaveValue("2");
-  await expect(stay.getByRole("textbox", { name: "Minutes" })).toHaveValue("30");
+  // Spec 0039 (owner 2026-12-31): a public trip no longer asks how long it stays at a place.
+  await expect(question(portal, "How long do you stay here?")).toHaveCount(0);
   const typeActivity = async (name: string, about: string) => {
     await portal.getByRole("textbox", { name: "Its name" }).fill(name);
     await portal.getByRole("textbox", { name: "A short description" }).last().fill(about);
     await portal.getByRole("button", { name: "Add this activity" }).click();
   };
+  // Spec 0039: right after its name, whether travelers choose it; then, for one every traveler has,
+  // whether the trip price has it.
+  const everyone = async (name: string, cost: "In the price" | "Paid extra") => {
+    await choose(
+      portal,
+      `${name}: can travelers choose whether to take it?`,
+      "No, every traveler has it",
+    );
+    await choose(portal, `${name}: is it in the trip price?`, cost);
+  };
   await typeActivity("Snorkeling", "An hour on the reef with masks and fins.");
-  await choose(portal, "Snorkeling: is it in the trip price?", "In the price");
+  await everyone("Snorkeling", "In the price");
   // With one stop, the price covers at least two activities there.
   await typeActivity("Swimming", "Free time in the lagoon's shallow water.");
-  await choose(portal, "Swimming: is it in the trip price?", "In the price");
+  await everyone("Swimming", "In the price");
   // Spec 0035: the entry ticket is an activity every traveler pays for when booking.
   await typeActivity("Entry ticket", "The protected area's fee.");
-  await choose(portal, "Entry ticket: is it in the trip price?", "Paid extra");
-  await choose(
-    portal,
-    "Entry ticket: can travelers choose whether to take it?",
-    "No, every traveler has it",
-  );
+  await everyone("Entry ticket", "Paid extra");
   await choose(
     portal,
     "Entry ticket: do Egyptians pay the same as everyone else?",

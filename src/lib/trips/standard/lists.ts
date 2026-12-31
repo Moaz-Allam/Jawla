@@ -84,6 +84,13 @@ export const NOT_ALLOWED = [
 export const CHILDREN = ["same", "less"] as const;
 export const TICKETS = ["included", "free", "extra"] as const;
 export const COSTS = ["included", "extra"] as const;
+/**
+ * Spec 0039 (owner 2026-12-31): the currency an activity's price is in. Some places charge in dollars
+ * or euros; Leal still charges cards in pounds, at the exchange rate when the traveler books. EGP when
+ * the answer is empty.
+ */
+export const PRICE_CURRENCIES = ["EGP", "USD", "EUR"] as const;
+export type PriceCurrency = (typeof PRICE_CURRENCIES)[number];
 
 /** Why an admin sent a photo back (`trip_media.reject_reason`). */
 export const REJECT_REASONS = [

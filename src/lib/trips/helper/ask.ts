@@ -205,7 +205,6 @@ export function helperRequests(
   const fields = Object.entries(fieldsFor(options)) as [string, Field][];
   const places = options.places.filter(isPlaceOf(destination));
   const user = `The agency's text:\n<<<\n${text}\n>>>`;
-  const minutes = object({ q: quote, v: whole }, ["q", "v"]);
   const activity = object(
     {
       name: { type: "string", maxLength: LIMITS.typedText.max },
@@ -220,7 +219,6 @@ export function helperRequests(
   const stop = {
     q: quote,
     day: whole,
-    minutes,
     do: { type: "array", maxItems: LIMITS.typed, items: activity },
   };
   return [
@@ -279,7 +277,6 @@ ${options.meetingPoints.filter(isOpenPoint).map(named).join("\n")}`,
 For each place:
 - "q": the words that name the place.
 - "day": the day number, only on a trip with nights.
-- "minutes": how long they stay at the place, "v" in minutes. Leave it out when only one activity has a length.
 - "do": each thing travelers do there, and each entry ticket the text names. "name": 1 to 6 words copied from the text. "q": the words about it, with its price. "cost" when the text says it. "optional": yes when travelers may choose it, no when the text says everyone must take it. "egp": its own price in Egyptian pounds. When Egyptians and foreigners pay different prices, "egp" is the price for Egyptians and "foreignEgp" the price for foreigners.
 
 Places (code: name / Arabic name):

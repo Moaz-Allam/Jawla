@@ -14,6 +14,7 @@ import { checkoutTotal, hasTwoPrices, type OfferedAddOn } from "@/lib/bookings/a
 import { errorKeyForField } from "@/lib/bookings/form-fields";
 import { reserveErrorMessage } from "@/lib/bookings/messages";
 import { track } from "@/lib/observability/analytics";
+import { formatUnits } from "@/lib/fx/convert";
 import { formatEgp, formatNumber } from "@/lib/trips/format";
 
 // The live part of the checkout page (spec 0004 AC-14 to AC-16, AC-20, AC-21, AC-25, AC-33): the
@@ -635,7 +636,17 @@ function DetailsForm({
           <p className="text-small text-ink-muted">{t("addOns.intro", { count: slots.length })}</p>
           <ul className="flex flex-col gap-3">
             {addOns.map((addOn) => {
-              const two = addOn.egpPiasters !== addOn.foreignPiasters;
+              const two = hasTwoPrices(addOn);
+              // Spec 0039: a price in dollars or euros, and what it is in pounds today.
+              const price = (amount: number, currency: typeof addOn.currency, piasters: number) =>
+                currency === "EGP"
+                  ? formatEgp(piasters, locale)
+                  : addOn.priced
+                    ? t("addOns.converted", {
+                        price: formatUnits(amount, currency, locale),
+                        egp: formatEgp(piasters, locale),
+                      })
+                    : formatUnits(amount, currency, locale);
               return (
                 <li key={addOn.key}>
                   <label className="flex min-h-11 cursor-pointer items-start gap-3 text-body text-ink">
@@ -669,18 +680,24 @@ function DetailsForm({
                         <>
                           <strong className="block text-small font-semibold">
                             {t("addOns.egyptians", {
-                              price: formatEgp(addOn.egpPiasters, locale),
+                              price: price(addOn.amount, addOn.currency, addOn.egpPiasters),
                             })}
                           </strong>
                           <strong className="block text-small font-semibold">
                             {t("addOns.others", {
-                              price: formatEgp(addOn.foreignPiasters, locale),
+                              price: price(
+                                addOn.foreignAmount,
+                                addOn.foreignCurrency,
+                                addOn.foreignPiasters,
+                              ),
                             })}
                           </strong>
                         </>
                       ) : (
                         <strong className="block text-small font-semibold">
-                          {t("addOns.yourPrice", { price: formatEgp(addOn.egpPiasters, locale) })}
+                          {t("addOns.yourPrice", {
+                            price: price(addOn.amount, addOn.currency, addOn.egpPiasters),
+                          })}
                         </strong>
                       )}
                     </span>
@@ -689,8 +706,11 @@ function DetailsForm({
               );
             })}
           </ul>
-          {addOns.some((addOn) => addOn.egpPiasters !== addOn.foreignPiasters) && (
+          {addOns.some(hasTwoPrices) && (
             <p className="text-small text-ink-muted">{t("addOns.rateNote")}</p>
+          )}
+          {addOns.some((addOn) => addOn.currency !== "EGP" || addOn.foreignCurrency !== "EGP") && (
+            <p className="text-small text-ink-muted">{t("addOns.currencyNote")}</p>
           )}
         </fieldset>
       )}
@@ -791,6 +811,8 @@ function DetailsForm({
                 {formatEgp(live.totalPiasters, locale)}
               </dd>
             </div>
+          ) : addOns.some((addOn) => !addOn.priced && (addOn.required || chosen.has(addOn.key))) ? (
+            <p className="text-small text-ink-muted">{t("addOns.noRate")}</p>
           ) : (
             <p className="text-small text-ink-muted">{t("addOns.askNationalities")}</p>
           )}

@@ -62,6 +62,8 @@ const GUARD_CODES = new Set([
   "too_many_typed_requests",
   // spec 0035: a public trip's departure city and its activities every traveler has
   "city_choice_required",
+  // spec 0039: a price in dollars or euros with no current exchange rate
+  "rate_unavailable",
   "required_add_ons_missing",
   // spec 0004 slice 05 (payment)
   "payment_window_too_short",

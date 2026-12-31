@@ -400,20 +400,14 @@ function planOf(
     // The AI copied its words wrongly, but the listed place's own name is there.
     if (quotes.length === 0) quotes.push(...names.filter((name) => isQuoted(name, source)));
     if (quotes.length === 0 || quotes.every((quote) => leftOut(quote, source))) return;
-    const minutes = isObject(item.minutes) ? item.minutes : {};
-    const stay = wordsOf(minutes.q);
-    const long =
-      wholeIn(minutes.v, LIMITS.stopMinutes) &&
-      isQuoted(stay, source) &&
-      (minutesIn(stay) ?? []).includes(minutes.v);
-    if (long && !quotes.some((quote) => plain(quote).includes(plain(stay)))) quotes.push(stay);
+    // Spec 0039 (owner 2026-12-31): a public trip no longer asks how long it stays at a place, so the
+    // length the AI read is not kept.
     const day = { min: 1, max: LIMITS.nights.max + 1 };
     const stop = answersSchema.safeParse({
       stops: [
         {
           ...named,
           ...(length === "overnight" && wholeIn(item.day, day) ? { day: item.day } : {}),
-          ...(long ? { minutes: minutes.v } : {}),
           doing: [],
           ...(typed.length > 0 ? { typed } : {}),
         },

@@ -293,14 +293,21 @@ export function withoutUnasked(given: Answers, options: TripOptions): Answers {
   ) as Answers;
   const offer = Boolean(options.offer);
   /** A priced activity's answers, without those its cost or (on an offer) the agreed price leave out. */
-  const pricedOnly = <T extends { cost?: string; samePrice?: string }>(item: T) => {
+  const pricedOnly = <T extends { cost?: string; samePrice?: string; optional?: string }>(
+    item: T,
+  ) => {
     const extra = item.cost === "extra";
+    const foreign = !extra || offer || item.samePrice !== "no";
     return without(item, {
       egp: !extra,
       // Owner 2026-12-30: an offer has no price by nationality, and (spec 0035) nothing optional.
-      foreignEgp: !extra || offer || item.samePrice !== "no",
-      optional: !extra || offer,
+      foreignEgp: foreign,
+      // Spec 0039: one every traveler has keeps its answer, in the trip price too.
+      optional: offer || (!extra && item.optional !== "no"),
       samePrice: !extra || offer,
+      // Spec 0039: an offer's price is in pounds; each price keeps its own currency.
+      currency: !extra || offer,
+      foreignCurrency: foreign,
     } as Partial<Record<keyof T, boolean>>);
   };
   const overnight = answers.length === "overnight";
@@ -316,6 +323,8 @@ export function withoutUnasked(given: Answers, options: TripOptions): Answers {
       return {
         ...without(stop, {
           day: !overnight,
+          // Spec 0039: only an offer asks how long it stays.
+          minutes: !offer,
           // Spec 0034: a public trip no longer asks the way between stops, so an old answer drops out.
           travel: !offer || first.has(index),
           // Spec 0035: only an offer asks the entry ticket and the main place.
@@ -405,14 +414,20 @@ export function stopGaps(stop: Stop, answers: Answers, way?: { first: boolean })
   if (!offer && stop.place === OTHER && stop.placeName === undefined) gaps.push("placeName");
   if (answers.length === "overnight" && stop.day === undefined) gaps.push("day");
   if (way && !way.first && stop.travel === undefined) gaps.push("travel");
-  if (stop.minutes === undefined) gaps.push("minutes");
+  // Spec 0039 (owner 2026-12-31): a public trip no longer asks how long it stays at a place; an offer,
+  // whose plan keeps a clock, still does.
+  if (offer && stop.minutes === undefined) gaps.push("minutes");
   if (offer && stop.ticket === undefined) gaps.push("ticket");
   if (offer && stop.ticket === "extra" && stop.ticketEgp === undefined) gaps.push("ticketEgp");
   if (stop.doing.length === 0 && typed.length === 0) gaps.push("doing");
   const all = [...stop.doing, ...typed];
   const extra = all.filter((item) => item.cost === "extra");
+  // Spec 0039: a public trip asks first whether travelers choose it; one in the price from before is
+  // one every traveler has.
+  if (!offer && all.some((item) => item.optional === undefined && item.cost !== "included")) {
+    gaps.push("optional");
+  }
   if (all.some((item) => item.cost === undefined)) gaps.push("cost");
-  if (!offer && extra.some((item) => item.optional === undefined)) gaps.push("optional");
   if (!offer && extra.some((item) => item.samePrice === undefined)) gaps.push("samePrice");
   if (extra.some((item) => item.egp === undefined)) gaps.push("egp");
   if (!offer && extra.some((item) => item.samePrice === "no" && item.foreignEgp === undefined)) {
@@ -626,6 +641,7 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   if (a.length === "day" && a.start !== undefined && a.start === a.end) {
     found.push({ id: "sameTimes", question: "end" });
   }
+  // Spec 0039: on a public trip only the drive counts, since it no longer asks how long it stays.
   for (const load of dayLoads(a, Boolean(offer))) {
     if (load.used <= load.available) continue;
     found.push({

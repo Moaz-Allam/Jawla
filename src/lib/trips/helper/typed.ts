@@ -1,4 +1,5 @@
 import { plainDigits } from "@/lib/digits";
+import type { PriceCurrency } from "@/lib/trips/standard/lists";
 import { folded, minutesIn, plain } from "./text";
 
 // A short answer typed into the chat (spec 0038 AC-4): "12", "5 PM", "yes". Our own code reads it, so it
@@ -98,4 +99,26 @@ export function typedChoices(
   return found.length > 0 && found.every((value) => value !== null)
     ? [...new Set(found as string[])]
     : null;
+}
+
+const DOLLARS = /\$|(?<!\p{L})(?:usd|us dollars?|dollars?)(?!\p{L})|دولار(?:ات)?/gu;
+const EUROS = /€|(?<!\p{L})(?:eur|euros?)(?!\p{L})|يورو/gu;
+
+/**
+ * Spec 0039: an activity's price typed into the chat, in pounds unless it says dollars or euros:
+ * "450", "60 USD", "$60", "50 يورو". A price that names both is not guessed.
+ */
+export function typedPrice(
+  text: string,
+  range: Range,
+): { value: number; currency: PriceCurrency } | null {
+  const words = folded(plainDigits(text));
+  const dollars = words.match(DOLLARS) !== null;
+  const euros = words.match(EUROS) !== null;
+  if (dollars && euros) return null;
+  const rest = words.replace(DOLLARS, " ").replace(EUROS, " ").replace(UNITS, " ").trim();
+  if (!/^\d{1,7}$/.test(rest)) return null;
+  const value = Number(rest);
+  if (value < range.min || value > range.max) return null;
+  return { value, currency: dollars ? "USD" : euros ? "EUR" : "EGP" };
 }

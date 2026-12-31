@@ -12,8 +12,15 @@ import {
   typedKey,
   typedText,
 } from "@/lib/trips/standard/answers";
-import { withMain } from "@/lib/trips/standard/edit";
-import { COSTS, LIMITS, OTHER, TICKETS, YES_NO } from "@/lib/trips/standard/lists";
+import { addStop, canMoveStop, moveItem, moveStop, withMain } from "@/lib/trips/standard/edit";
+import {
+  COSTS,
+  LIMITS,
+  OTHER,
+  type PriceCurrency,
+  TICKETS,
+  YES_NO,
+} from "@/lib/trips/standard/lists";
 import { stopGaps } from "@/lib/trips/standard/questions";
 import { dayLoads, plannedStops } from "@/lib/trips/standard/times";
 import { useLabel, useMinutesText, useTripForm } from "./context";
@@ -70,11 +77,11 @@ export function StopsField() {
       .flatMap((id) => options.activities.find((item) => item.code === id && !item.off) ?? [])
       .slice(0, LIMITS.doing)
       .map((item): Doing => (item.free ? { id: item.code, cost: "included" } : { id: item.code }));
-    set("stops", [...stops, { place: code, doing }]);
+    set("stops", addStop(stops, { place: code, doing }, overnight, addDay));
   };
   // Spec 0035: a public trip may stop at a place that is not in the list, in the agency's own words.
   const addTyped = (placeName: string) =>
-    set("stops", [...stops, { place: OTHER, placeName, doing: [] }]);
+    set("stops", addStop(stops, { place: OTHER, placeName, doing: [] }, overnight, addDay));
 
   // Spec 0034: only an offer for a custom trip still asks the way from the stop before.
   const planned = plannedStops(answers);
@@ -82,18 +89,49 @@ export function StopsField() {
     const at = planned.findIndex((item) => item.index === index);
     return planned[at]?.first ? null : (planned[at - 1]?.stop.place ?? null);
   };
-  const day = overnight ? undefined : dayLoads(answers, Boolean(offer))[0];
+  // Spec 0039: only an offer still asks how long it stays at each place, so only an offer counts time.
+  const day = overnight || !offer ? undefined : dayLoads(answers, true)[0];
+  // Spec 0039 (owner 2026-12-31): an overnight plan is its days; places are added to the day chosen.
+  const lastDay = overnight ? (answers.nights ?? 1) + 1 : 1;
+  const [chosenDay, setChosenDay] = useState(1);
+  const addDay = Math.min(chosenDay, lastDay);
+  const days = Array.from({ length: lastDay }, (_, at) => at + 1);
+  // A place left on a day the trip no longer has (fewer nights now) still shows, so it can be moved.
+  const shownDays = Array.from(
+    { length: Math.max(lastDay, ...stops.map((stop) => stop.day ?? 1)) },
+    (_, at) => at + 1,
+  );
 
   const update = (index: number, stop: Stop) =>
     set(
       "stops",
       stops.map((item, at) => (at === index ? stop : item)),
     );
-  const move = (index: number, by: -1 | 1) => {
-    const order = [...stops];
-    const [stop] = order.splice(index, 1);
-    order.splice(index + by, 0, stop!);
-    set("stops", order);
+  const move = (index: number, by: -1 | 1) =>
+    set("stops", moveStop(stops, index, by, overnight, lastDay));
+  const card = (index: number, number: number) => {
+    const stop = stops[index]!;
+    return (
+      <StopCard
+        key={`${stop.place}-${stop.placeName ?? ""}-${index}`}
+        stop={stop}
+        index={index}
+        number={number}
+        heading={overnight ? "h5" : "h4"}
+        from={offer ? before(index) : null}
+        canUp={canMoveStop(stops, index, -1, overnight, lastDay)}
+        canDown={canMoveStop(stops, index, 1, overnight, lastDay)}
+        onChange={(next) => update(index, next)}
+        onMain={() => set("stops", withMain(stops, index))}
+        onMove={(by) => move(index, by)}
+        onRemove={() =>
+          set(
+            "stops",
+            stops.filter((_, at) => at !== index),
+          )
+        }
+      />
+    );
   };
 
   return (
@@ -108,28 +146,33 @@ export function StopsField() {
         <p className="text-body text-ink">{w("form.pickDestinationFirst")}</p>
       ) : (
         <>
-          {stops.length > 0 && (
-            <ol className="flex flex-col gap-4">
-              {stops.map((stop, index) => (
-                <StopCard
-                  key={`${stop.place}-${index}`}
-                  stop={stop}
-                  index={index}
-                  from={offer ? before(index) : null}
-                  last={index === stops.length - 1}
-                  onChange={(next) => update(index, next)}
-                  onMain={() => set("stops", withMain(stops, index))}
-                  onMove={(by) => move(index, by)}
-                  onRemove={() =>
-                    set(
-                      "stops",
-                      stops.filter((_, at) => at !== index),
-                    )
-                  }
-                />
-              ))}
-            </ol>
-          )}
+          {overnight
+            ? shownDays.map((dayNumber) => {
+                const onDay = planned.filter((item) => item.day === dayNumber);
+                return (
+                  <section
+                    key={dayNumber}
+                    aria-labelledby={`plan-day-${dayNumber}`}
+                    className="flex flex-col gap-3"
+                  >
+                    <h4 id={`plan-day-${dayNumber}`} className="text-body font-bold text-ink">
+                      {w("form.dayN", { n: formatNumber(dayNumber, locale) })}
+                    </h4>
+                    {onDay.length > 0 ? (
+                      <ol className="flex flex-col gap-4">
+                        {onDay.map((item, at) => card(item.index, at + 1))}
+                      </ol>
+                    ) : (
+                      <p className="text-small text-ink-muted">{w("form.dayEmpty")}</p>
+                    )}
+                  </section>
+                );
+              })
+            : stops.length > 0 && (
+                <ol className="flex flex-col gap-4">
+                  {stops.map((_, index) => card(index, index + 1))}
+                </ol>
+              )}
           {day && stops.length > 0 && (
             <p
               className={`text-small font-semibold ${day.used > day.available ? "text-danger" : "text-ink"}`}
@@ -143,7 +186,23 @@ export function StopsField() {
           )}
           {stops.length < LIMITS.stops && (groups.length > 0 || !offer) && (
             <div className="flex flex-col gap-3">
-              <p className="text-small font-semibold text-ink">{w("form.stopsLeft")}</p>
+              {overnight && (
+                <PickOne
+                  small
+                  label={w("form.addToDay")}
+                  choices={days.map((dayNumber) => ({
+                    value: String(dayNumber),
+                    label: w("form.dayN", { n: formatNumber(dayNumber, locale) }),
+                  }))}
+                  value={String(addDay)}
+                  onChange={(value) => setChosenDay(Number(value))}
+                />
+              )}
+              <p className="text-small font-semibold text-ink">
+                {overnight
+                  ? w("form.stopsLeftOn", { day: formatNumber(addDay, locale) })
+                  : w("form.stopsLeft")}
+              </p>
               {groups.map((group) => (
                 <div key={group.slug} className="flex flex-col gap-2">
                   {groups.length > 1 && <p className="text-small text-ink-muted">{group.name}</p>}
@@ -179,9 +238,11 @@ export function StopsField() {
 
 function StopCard({
   stop,
-  index,
+  number,
+  heading: Heading,
   from,
-  last,
+  canUp,
+  canDown,
   onChange,
   onMain,
   onMove,
@@ -189,9 +250,14 @@ function StopCard({
 }: {
   stop: Stop;
   index: number;
+  /** Its place in its day, from 1. */
+  number: number;
+  /** Under a day's heading on an overnight trip (spec 0039). */
+  heading: "h4" | "h5";
   /** Offers only: the place before it on the same day; null for the first stop of a day. */
   from: string | null;
-  last: boolean;
+  canUp: boolean;
+  canDown: boolean;
   onChange: (stop: Stop) => void;
   onMain: () => void;
   onMove: (by: -1 | 1) => void;
@@ -231,18 +297,18 @@ function StopCard({
   return (
     <li className="flex flex-col gap-5 rounded-card border border-ink-muted/25 bg-bg p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-body font-bold text-primary" dir="auto">
-          {w("form.stopTitle", { n: formatNumber(index + 1, locale), place: name })}
+        <Heading className="text-body font-bold text-primary" dir="auto">
+          {w("form.stopTitle", { n: formatNumber(number, locale), place: name })}
           {open > 0 && (
             <span className="ms-2 text-small font-semibold text-danger">
               {w("form.openHere", { count: open, n: formatNumber(open, locale) })}
             </span>
           )}
-        </h4>
+        </Heading>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            disabled={index === 0}
+            disabled={!canUp}
             aria-label={w("form.moveUp", { place: name })}
             onClick={() => onMove(-1)}
             className={iconButton}
@@ -251,7 +317,7 @@ function StopCard({
           </button>
           <button
             type="button"
-            disabled={last}
+            disabled={!canDown}
             aria-label={w("form.moveDown", { place: name })}
             onClick={() => onMove(1)}
             className={iconButton}
@@ -280,7 +346,9 @@ function StopCard({
           onChange={(placeName) => onChange(clean({ ...stop, placeName }))}
         />
       )}
-      {overnight && (
+      {/* Spec 0039: the day is where the place was added; an older draft's undated place, or one on a
+      day the trip no longer has, asks it. */}
+      {overnight && (stop.day === undefined || stop.day > (answers.nights ?? 1) + 1) && (
         <PickOne
           small
           label={w("form.stopDay")}
@@ -304,13 +372,16 @@ function StopCard({
           onChange={(travel) => onChange(clean({ ...stop, travel }))}
         />
       )}
-      <DurationInput
-        small
-        label={w("form.stopMinutes")}
-        value={stop.minutes}
-        range={LIMITS.stopMinutes}
-        onChange={(minutes) => onChange(clean({ ...stop, minutes }))}
-      />
+      {/* Spec 0039 (owner 2026-12-31): only an offer asks how long it stays here. */}
+      {offer && (
+        <DurationInput
+          small
+          label={w("form.stopMinutes")}
+          value={stop.minutes}
+          range={LIMITS.stopMinutes}
+          onChange={(minutes) => onChange(clean({ ...stop, minutes }))}
+        />
+      )}
       {offer ? (
         <>
           <PickSeveral
@@ -435,12 +506,16 @@ type Priced = {
   samePrice?: "yes" | "no";
   egp?: number;
   foreignEgp?: number;
+  currency?: PriceCurrency;
+  foreignCurrency?: PriceCurrency;
 };
 
 /**
- * The price of one activity (spec 0035, owner 2026-12-31): is it in the trip price? If not, may
- * travelers choose it, and do Egyptians pay what everyone else pays: one price, or one for each.
- * Travelers pay for it online when they book. An offer keeps one agreed price, so it asks the price only.
+ * The price of one activity. Spec 0039 (owner 2026-12-31): right after its name, may travelers choose
+ * it? One they choose is paid extra; one every traveler has is in the trip price or paid extra. A paid
+ * one then asks whether Egyptians pay what everyone else pays (spec 0035): one price, or one for each,
+ * each in EGP, USD or EUR. Travelers pay for it online when they book. An offer keeps one agreed price
+ * in pounds, so it asks whether it is in the price, and that price only.
  */
 function PriceQuestions<T extends Priced>({
   name,
@@ -456,12 +531,20 @@ function PriceQuestions<T extends Priced>({
   /** The item with these answers, without those that no longer apply. */
   const change = (patch: Partial<Priced>) => {
     const next: Priced = { ...item, ...patch };
+    // One that travelers choose is always paid for (spec 0039).
+    if (!offer && next.optional === "yes") next.cost = "extra";
     if (next.cost !== "extra") {
-      delete next.optional;
+      if (offer || next.optional === "yes") delete next.optional;
       delete next.samePrice;
       delete next.egp;
+      delete next.currency;
     }
-    if (next.cost !== "extra" || next.samePrice !== "no") delete next.foreignEgp;
+    if (next.cost !== "extra" || next.samePrice !== "no") {
+      delete next.foreignEgp;
+      delete next.foreignCurrency;
+    }
+    if (next.currency === "EGP") delete next.currency;
+    if (next.foreignCurrency === "EGP") delete next.foreignCurrency;
     for (const key of Object.keys(next) as (keyof Priced)[]) {
       if (next[key] === undefined) delete next[key];
     }
@@ -470,37 +553,50 @@ function PriceQuestions<T extends Priced>({
   const yesNo = (list: "optional" | "samePrice") =>
     YES_NO.map((value) => ({ value, label: w(`lists.${list}.${value}`) }));
   const two = item.samePrice === "no";
+  const costQuestion = (
+    <PickOne
+      small
+      label={w("form.activityCost", { activity: name })}
+      choices={COSTS.map((cost) => ({ value: cost, label: w(`lists.costs.${cost}`) }))}
+      value={item.cost}
+      onChange={(cost) => change({ cost: cost as Priced["cost"] })}
+    />
+  );
+  if (offer) {
+    return (
+      <>
+        {costQuestion}
+        {item.cost === "extra" && (
+          <NumberInput
+            small
+            label={w("form.activityPrice", { activity: name })}
+            unit={w("form.unitEgp")}
+            value={item.egp}
+            range={LIMITS.egp}
+            onChange={(egp) => change({ egp })}
+          />
+        )}
+      </>
+    );
+  }
+  // An activity in the trip price, from before this question came first, is one every traveler has.
+  const optional = item.optional ?? (item.cost === "included" ? "no" : undefined);
   return (
     <>
       <PickOne
         small
-        label={w("form.activityCost", { activity: name })}
-        choices={COSTS.map((cost) => ({ value: cost, label: w(`lists.costs.${cost}`) }))}
-        value={item.cost}
-        onChange={(cost) => change({ cost: cost as Priced["cost"] })}
+        label={w("form.activityOptional", { activity: name })}
+        hint={w(optional === "yes" ? "form.activityAddOnHint" : "form.activityEveryoneHint")}
+        choices={yesNo("optional")}
+        value={optional}
+        onChange={(value) => change({ optional: value as Priced["optional"] })}
       />
-      {item.cost === "extra" && offer && (
-        <NumberInput
-          small
-          label={w("form.activityPrice", { activity: name })}
-          unit={w("form.unitEgp")}
-          value={item.egp}
-          range={LIMITS.egp}
-          onChange={(egp) => change({ egp })}
-        />
-      )}
-      {item.cost === "extra" && !offer && (
+      {optional === "no" && costQuestion}
+      {item.cost === "extra" && optional !== undefined && (
         <>
-          <PickOne
-            small
-            label={w("form.activityOptional", { activity: name })}
-            hint={w(
-              item.optional === "no" ? "form.activityRequiredHint" : "form.activityAddOnHint",
-            )}
-            choices={yesNo("optional")}
-            value={item.optional}
-            onChange={(optional) => change({ optional: optional as Priced["optional"] })}
-          />
+          {optional === "no" && (
+            <p className="text-small text-ink-muted">{w("form.activityRequiredHint")}</p>
+          )}
           <PickOne
             small
             label={w("form.activitySamePrice", { activity: name })}
@@ -518,6 +614,10 @@ function PriceQuestions<T extends Priced>({
               value={item.egp}
               range={LIMITS.egp}
               onChange={(egp) => change({ egp })}
+              currency={{
+                value: item.currency ?? "EGP",
+                onChange: (currency) => change({ currency }),
+              }}
             />
           )}
           {two && (
@@ -528,8 +628,16 @@ function PriceQuestions<T extends Priced>({
               value={item.foreignEgp}
               range={LIMITS.egp}
               onChange={(foreignEgp) => change({ foreignEgp })}
+              currency={{
+                value: item.foreignCurrency ?? "EGP",
+                onChange: (foreignCurrency) => change({ foreignCurrency }),
+              }}
             />
           )}
+          {(item.currency ?? "EGP") !== "EGP" ||
+          (two && (item.foreignCurrency ?? "EGP") !== "EGP") ? (
+            <p className="text-small text-ink-muted">{w("form.currencyHint")}</p>
+          ) : null}
         </>
       )}
     </>
@@ -570,6 +678,8 @@ function TypedActivities({ stop, onChange }: { stop: Stop; onChange: (stop: Stop
   };
   const change = (index: number, next: Typed) =>
     write(typed.map((item, at) => (at === index ? next : item)));
+  const orderButton =
+    "inline-flex size-11 items-center justify-center rounded-control text-ink-muted hover:bg-bg hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40";
   const field =
     "min-h-11 min-w-0 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   return (
@@ -587,10 +697,31 @@ function TypedActivities({ stop, onChange }: { stop: Stop; onChange: (stop: Stop
                 </p>
               )}
             </div>
-            <RemoveButton
-              label={w("form.typedRemove", { activity: item.text })}
-              onClick={() => write(typed.filter((_, at) => at !== index))}
-            />
+            <div className="flex items-center gap-1">
+              {/* Spec 0039: the activities of a place in the order travelers do them. */}
+              <button
+                type="button"
+                disabled={index === 0}
+                aria-label={w("form.typedUp", { activity: item.text })}
+                onClick={() => write(moveItem(typed, index, -1))}
+                className={orderButton}
+              >
+                <ArrowUpIcon />
+              </button>
+              <button
+                type="button"
+                disabled={index === typed.length - 1}
+                aria-label={w("form.typedDown", { activity: item.text })}
+                onClick={() => write(moveItem(typed, index, 1))}
+                className={orderButton}
+              >
+                <ArrowDownIcon />
+              </button>
+              <RemoveButton
+                label={w("form.typedRemove", { activity: item.text })}
+                onClick={() => write(typed.filter((_, at) => at !== index))}
+              />
+            </div>
           </div>
           <OwnTextInput
             small
