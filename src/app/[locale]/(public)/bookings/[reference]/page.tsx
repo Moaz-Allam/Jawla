@@ -52,6 +52,8 @@ import { bookingReview, reviewsEnabled } from "@/lib/reviews/queries";
 import { touristBookingAccess } from "@/lib/tourists/queries";
 import { costName } from "@/lib/trips/display";
 import { formatEgp, formatNumber, localeTag } from "@/lib/trips/format";
+import { meetingFor } from "@/lib/trips/standard/page";
+import { cityName } from "@/lib/trips/standard/words";
 
 type Props = {
   params: Promise<{ locale: string; reference: string }>;
@@ -310,6 +312,9 @@ async function BookedTrip({ booking, locale }: { booking: BookingPageData; local
 }
 
 async function Confirmed({ booking, locale }: { booking: BookingPageData; locale: AppLocale }) {
+  // Spec 0035: the city the travelers start from, on a trip that leaves from several.
+  const startsFrom = booking.departureCity ? await cityName(booking.departureCity, locale) : null;
+  const meeting = meetingFor(booking.trip.page?.[locale], booking.departureCity);
   const t = await getTranslations({ locale, namespace: "booking" });
   const summary = await getTranslations({ locale, namespace: "checkout.summary" });
   const costs = await getTranslations({ locale, namespace: "trip.extraCosts" });
@@ -398,6 +403,12 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
                 <dd className="text-end text-ink">{t("hotelPickup")}</dd>
               </div>
             )}
+            {startsFrom && (
+              <div className="flex items-start justify-between gap-4">
+                <dt className="text-ink-muted">{t("startsFrom")}</dt>
+                <dd className="text-end text-ink">{startsFrom}</dd>
+              </div>
+            )}
             {booking.promo && (
               <div className="flex items-start justify-between gap-4">
                 <dt className="text-ink-muted">{t("promo", { code: booking.promo.code })}</dt>
@@ -436,10 +447,10 @@ async function Confirmed({ booking, locale }: { booking: BookingPageData; locale
         <Card>
           <h2 className="text-body font-bold text-ink">{t("pickupTitle")}</h2>
           <dl className="flex flex-col gap-3 text-small">
-            {page?.meeting ? (
+            {meeting ? (
               <div className="flex flex-col gap-0.5">
                 <dt className="text-ink-muted">{t("pickupArea")}</dt>
-                <dd className="text-body text-ink">{page.meeting}</dd>
+                <dd className="text-body text-ink">{meeting}</dd>
               </div>
             ) : (
               booking.trip.pickupArea && (

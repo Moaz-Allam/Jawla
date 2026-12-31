@@ -60,6 +60,8 @@ export type CheckoutBooking = {
   addOnsOthers: number;
   joinsBy: "meeting" | "hotel" | null;
   hotelName: string | null;
+  /** Spec 0035: the city the travelers start from, on a trip that leaves from several. */
+  departureCity: string | null;
   departsAt: string;
   mandatoryFees: MandatoryFee[];
   freeCancellationHours: number;
@@ -76,6 +78,8 @@ export type CheckoutBooking = {
     /** Spec 0034: how travelers join (`both`: each booking picks), and what it sells beside its price. */
     join: "meeting" | "hotel" | "both" | null;
     addOns: OfferedAddOn[];
+    /** Spec 0035: the cities a live public trip leaves from, when each booking picks one (else empty). */
+    cities: string[];
   };
   agencyName: string;
   lead: { email: string | null; phone: string | null; nationality: string | null };
@@ -94,8 +98,9 @@ const COLUMNS = `id, reference, status, hold_expires_at, adults, children, adult
   child_price_piasters, group_price_piasters, total_piasters, promo_code, promo_percent, discount_piasters,
   promo:promo_codes(ends_at, max_discount_piasters), departs_at, mandatory_fees, free_cancellation_hours,
   locale, token_version, analytics_id, trip_id, departure_id, lead_email, lead_phone, lead_nationality,
-  add_ons, add_ons_piasters, add_ons_egyptians, add_ons_others, joins_by, hotel_name,
+  add_ons, add_ons_piasters, add_ons_egyptians, add_ons_others, joins_by, hotel_name, departure_city,
   trip:trips(title, slug, status, standard, child_max_age, extra_costs, join:answers->>join,
+    cities:answers->cities,
     add_ons_en:page->en->addOns, add_ons_ar:page->ar->addOns), agency:agencies(name),
   travelers:booking_travelers(position, full_name, type, nationality),
   payments(id, status, provider_session_id, checkout_url, failure_reason, created_at)`;
@@ -133,6 +138,18 @@ export function fees(value: unknown, costs: unknown): MandatoryFee[] {
       },
     ];
   });
+}
+
+/**
+ * Spec 0035: a standard trip's cities when it leaves from several, as `private.trip_cities` reads them;
+ * one city, or none, needs no choice.
+ */
+export function tripCities(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const cities = value.filter(
+    (item): item is string => typeof item === "string" && /^[a-z]+(_[a-z]+)*$/.test(item),
+  );
+  return cities.length > 1 ? cities : [];
 }
 
 /** Spec 0034: how a standard trip's travelers join; an older trip says nothing. */
@@ -196,6 +213,7 @@ export async function loadCheckoutBooking(
     addOnsOthers: data.add_ons_others ?? 0,
     joinsBy: data.joins_by === "meeting" || data.joins_by === "hotel" ? data.joins_by : null,
     hotelName: data.hotel_name,
+    departureCity: data.departure_city ?? null,
     departsAt: data.departs_at,
     mandatoryFees: fees(data.mandatory_fees, data.trip.extra_costs),
     freeCancellationHours: data.free_cancellation_hours,
@@ -213,6 +231,7 @@ export async function loadCheckoutBooking(
         data.trip.standard && data.trip.status === "published"
           ? offeredAddOns(data.trip.add_ons_en, data.trip.add_ons_ar)
           : [],
+      cities: data.trip.standard ? tripCities(data.trip.cities) : [],
     },
     agencyName: data.agency.name,
     lead: { email: data.lead_email, phone: data.lead_phone, nationality: data.lead_nationality },

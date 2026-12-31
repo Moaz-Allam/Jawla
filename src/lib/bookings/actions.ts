@@ -378,8 +378,11 @@ export async function payBooking(
   const asks =
     booking.trip.addOns.length > 0 ||
     booking.trip.join === "both" ||
+    // Spec 0035: a trip that leaves from several cities.
+    booking.trip.cities.length > 0 ||
     booking.addOns.length > 0 ||
-    booking.joinsBy !== null;
+    booking.joinsBy !== null ||
+    booking.departureCity !== null;
   const chosen = !asks
     ? { error: null }
     : await supabase.schema("api").rpc("checkout_set_add_ons", {
@@ -389,6 +392,7 @@ export async function payBooking(
         ...(parsed.data.joinsBy === "hotel" && parsed.data.hotelName
           ? { p_hotel_name: parsed.data.hotelName }
           : {}),
+        ...(parsed.data.departureCity ? { p_city: parsed.data.departureCity } : {}),
       });
   if (chosen.error) {
     if (await paymentOpenedMeanwhile(chosen.error, reference.data, token)) {
@@ -397,6 +401,9 @@ export async function payBooking(
     const code = dbError(chosen.error)?.code;
     if (code === "invalid_hotel_name") {
       return { ok: false, code, fields: { hotelName: code } };
+    }
+    if (code === "city_choice_required") {
+      return { ok: false, code, fields: { departureCity: code } };
     }
     if (code === "nationality_required") {
       const missing = details.travelers.findIndex(

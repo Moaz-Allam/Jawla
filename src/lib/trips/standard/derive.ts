@@ -1,8 +1,15 @@
 import { slugify } from "@/lib/admin/schemas";
-import type { Answers, Stop } from "./answers";
+import { type Answers, placeKey, type Stop } from "./answers";
 import type { StandardPage, Words } from "./compose";
 import type { TripOptions } from "./lists";
-import { destinationsOf, gearNeeded, gearPrice, meets, ownActivities } from "./questions";
+import {
+  destinationsOf,
+  gearNeeded,
+  gearPrice,
+  meetingPointsOf,
+  meets,
+  ownActivities,
+} from "./questions";
 import { hasVehicle, plannedStops, tripHours } from "./times";
 
 // The trip's older columns, filled from the form (spec 0031): cards, search, comparison, checkout,
@@ -25,7 +32,11 @@ export function deriveFields(
   const overnight = a.length === "overnight";
   const stops = plannedStops(a).map((item) => item.stop);
   const activity = (code: string) => options.activities.find((item) => item.code === code);
-  const point = options.meetingPoints.find((item) => item.code === a.meetingPoint);
+  // Spec 0035: the page keeps one map link, so it has one only when there is one meeting point; a
+  // link to one city's point would send the other city's travelers to the wrong place.
+  const points = meetingPointsOf(a);
+  const point =
+    points.length === 1 ? options.meetingPoints.find((item) => item.code === points[0]) : undefined;
   const gear = gearNeeded(a, options);
   const childPays = a.children === "less" && a.childPrice !== undefined;
 
@@ -55,8 +66,8 @@ export function deriveFields(
   /** The place, and its day when the trip goes there on more than one. */
   const placeName = (stop: Stop, locale: "en" | "ar", t: Words) => {
     const row = options.places.find((item) => item.code === stop.place);
-    const label = (locale === "ar" ? row?.labelAr : row?.label) ?? stop.place;
-    return stops.some((other) => other !== stop && other.place === stop.place)
+    const label = (locale === "ar" ? row?.labelAr : row?.label) ?? stop.placeName ?? stop.place;
+    return stops.some((other) => other !== stop && placeKey(other) === placeKey(stop))
       ? t("text.onDay", { place: label, day: String(stop.day ?? 1) })
       : label;
   };
@@ -160,7 +171,8 @@ export function deriveFields(
           per: "person" as const,
         })),
     ],
-    pickup_area: en.meeting,
+    // Spec 0035: two cities' meeting points can be longer than the column; the page has them in full.
+    pickup_area: en.meeting === null ? null : clip(en.meeting, 120),
     departure_location: en.from,
     transport_to_destination: en.transport,
     meeting_point_map_url: meets(a) ? (point?.mapUrl ?? null) : null,

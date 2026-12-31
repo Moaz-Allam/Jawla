@@ -12,7 +12,6 @@ import { deriveFields } from "./derive";
 import { type LoadedOptions, loadTripForm, loadTripOptions, type TripForm } from "./load";
 import { photoState } from "./photos";
 import { isComplete, offered, withoutUnasked } from "./questions";
-import { loadTypedReviews, typedApproved, typedTexts } from "./typed";
 import { tripWords } from "./words";
 
 // Turns finished answers into a live page (spec 0031): the server writes the sentences in both
@@ -35,8 +34,6 @@ export async function publishForm(
   const answers = withoutUnasked(form.answers, options);
   if (!isComplete(answers, options)) return { ok: false, code: "trip_form_incomplete" };
   if (!photoState(answers, form.media).approved) return { ok: false, code: "trip_photos_needed" };
-  // Spec 0034: Leal approved every activity the agency typed (the database checks it again).
-  if (!(await typedReady(answers, form.id))) return { ok: false, code: "typed_activity_unchecked" };
 
   const [en, ar] = await Promise.all([tripWords("en"), tripWords("ar")]);
   const page = {
@@ -87,12 +84,6 @@ export async function publishForm(
   }
   await pingTripPagesById(supabase, { tripId: form.id });
   return ok({ slug: (data as { slug: string }).slug });
-}
-
-/** Spec 0034: Leal approved every typed activity; read with the secret key, only when there is one. */
-async function typedReady(answers: TripForm["answers"], tripId: string): Promise<boolean> {
-  if (typedTexts(answers).length === 0) return true;
-  return typedApproved(answers, await loadTypedReviews(createAdminClient(), tripId));
 }
 
 /**
@@ -196,8 +187,6 @@ export async function publishIfReady(
   const loaded = await loadTripOptions(supabase);
   const asked = withoutUnasked(form.answers, loaded.options);
   if (!photoState(asked, form.media).approved) return null;
-  // Spec 0034: it also waits for Leal's word on every typed activity.
-  if (!(await typedReady(asked, tripId))) return null;
   let result: PublishResult;
   try {
     result = await publishForm(supabase, form, loaded, form.submittedBy);

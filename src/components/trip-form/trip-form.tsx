@@ -48,8 +48,6 @@ export type TripFormProps = {
   viewer: "agency" | "admin";
   /** Spec 0034: the live trip's dates box, drawn in the Pricing step. */
   datesPanel?: ReactNode;
-  /** Spec 0034: Leal's word on each typed activity, by its key. */
-  typedReviews?: Record<string, "pending" | "approved" | "declined">;
 };
 
 export function TripForm(props: TripFormProps) {
@@ -90,7 +88,6 @@ export function TripForm(props: TripFormProps) {
       status={(form) => <StatusLines {...props} {...form} />}
       finish={(form) => <Publish {...props} {...form} />}
       datesPanel={props.datesPanel}
-      typedReviews={props.typedReviews}
     />
   );
 }

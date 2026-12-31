@@ -254,7 +254,7 @@ export const platform = {
     maxActivities: 20,
     budgetMax: 100_000_000,
     portalPageSize: 25,
-    /** An offer's photos: how many, and the least width in pixels (landscape only). */
+    /** An offer's photos: how many, and the least width in pixels (any shape, spec 0035). */
     offerPhotos: { min: 3, max: 8, minWidth: 1280 },
     /**
      * Emails a UTC day through Resend (spec 0033 "Email budget"): new requests and summaries to agencies,

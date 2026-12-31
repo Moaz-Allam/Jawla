@@ -1,7 +1,7 @@
 import type { Answers } from "@/lib/trips/standard/answers";
 import { compose, type Words } from "@/lib/trips/standard/compose";
 import type { TripOptions } from "@/lib/trips/standard/lists";
-import { photoBoxes } from "@/lib/trips/standard/questions";
+import { meetingPointsOf, photoBoxes } from "@/lib/trips/standard/questions";
 import { dayLoads, tripMinutes } from "@/lib/trips/standard/times";
 import type { GradedPage, GradedPhoto } from "./grade";
 
@@ -24,7 +24,8 @@ export function gradedPage(
     minStops: 1,
     groupMax: answers.groupMax ?? null,
     mapUrl:
-      options.meetingPoints.find((point) => point.code === answers.meetingPoint)?.mapUrl ?? null,
+      options.meetingPoints.find((point) => point.code === meetingPointsOf(answers)[0])?.mapUrl ??
+      null,
     price: answers.price ?? null,
     saysWhoShouldNotCome: (answers.notSuitable ?? []).length > 0,
     saysWhatIsNotAllowed: (answers.notAllowed ?? []).length > 0,

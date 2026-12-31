@@ -39,7 +39,7 @@ const HYPE =
   /\b(best|amazing|unforgettable|incredible|adventurous spirit|magical experience|once in a lifetime|perfect)\b|!!|\+?\d{10,}/i;
 const EMOJI = /\p{Extended_Pictographic}/u;
 const VERBS =
-  /^(See|Take|Visit|Make|Hike|Stop|Try|Watch|Sit|Join|Ride|Swim|Eat|Have|Go|Fly|Travel|Walk|Explore|Relax|Discover|Sail|Snorkel) /;
+  /^(See|Take|Visit|Make|Hike|Stop|Try|Watch|Sit|Join|Ride|Swim|Eat|Have|Go|Fly|Travel|Walk|Explore|Relax|Discover|Sail|Snorkel|Enjoy) /;
 
 type Check = {
   id: string;
@@ -194,7 +194,8 @@ export const CHECKS: readonly Check[] = [
   check(
     "stop_what",
     "The plan",
-    3,
+    // Spec 0035: an entry ticket is one of the activities now, so its 2 points went here.
+    5,
     "What travelers do at each stop",
     "All four sites",
     (p) =>
@@ -203,15 +204,6 @@ export const CHECKS: readonly Check[] = [
         (s) => words(s.text) >= 5 && (/Here you /.test(s.text) || s.extras.length > 0),
       ),
     "What do travelers do there?",
-  ),
-  check(
-    "stop_ticket",
-    "The plan",
-    2,
-    "Whether each entry ticket is in the price",
-    "Tripadvisor, Trip.com",
-    (p) => some(stopsOf(p), (s) => Boolean(s.ticket)),
-    "Is the entry ticket in the price?",
   ),
   check(
     "adds_up",
@@ -248,13 +240,13 @@ export const CHECKS: readonly Check[] = [
     "in_basics",
     "Included",
     3,
-    "Says which transport, guide, and tickets",
+    "Says which transport and guide",
     "All four sites",
+    // Spec 0035: tickets are the agency's activities now, priced or in the price like any other.
     (p) =>
       (p.included.some((l) => /transport .+ by /i.test(l)) ||
         p.notIncluded.some((l) => /^Transport to /.test(l.text))) &&
-      p.included.some((l) => /guide who speaks/i.test(l)) &&
-      some(stopsOf(p), (s) => Boolean(s.ticket)),
+      p.included.some((l) => /guide who speaks/i.test(l)),
     "What do you drive? Which languages?",
   ),
 

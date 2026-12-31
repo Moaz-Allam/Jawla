@@ -81,6 +81,23 @@ export function StandardSections({
       <Section id="pickup" title={t("gettingThere")}>
         <div className="flex flex-col gap-4 rounded-card bg-muted p-5">
           <Meeting page={page}>
+            {/* Spec 0035: with several cities, each city's meeting point has its own map link. */}
+            {!mapUrl &&
+              (page.meetingIn ?? [])
+                .filter((item) => item.mapUrl?.startsWith("https://"))
+                .map((item) => (
+                  <dd key={item.city}>
+                    <a
+                      href={item.mapUrl!}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-control text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {tPickup("mapFor", { place: item.text })}
+                      <span className="sr-only"> {tPickup("mapNewTab")}</span>
+                    </a>
+                  </dd>
+                ))}
             {mapUrl && (
               <dd>
                 <a

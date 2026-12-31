@@ -29,7 +29,7 @@ import { mediaUrl } from "@/lib/trips/media-url";
 
 const LIMITS = platform.customTrips.offerPhotos;
 
-/** An offer's photos (spec 0033 AC-10): 3 to 8, landscape, shown at once; the first is on the card. */
+/** An offer's photos (spec 0033 AC-10): 3 to 8, any shape (spec 0035), shown at once; the first is on the card. */
 export function OfferPhotos({
   requestId,
   photos,
@@ -77,12 +77,8 @@ export function OfferPhotos({
           {
             prepare: (_kind, _type, byteSize) => prepareOfferPhoto({ requestId, byteSize }),
             add: ({ path, width, height }) => addOfferPhoto({ requestId, path, width, height }),
-            refuse: ({ width, height }) =>
-              width <= height
-                ? "photo_not_landscape"
-                : width < LIMITS.minWidth
-                  ? "photo_too_small"
-                  : null,
+            // Spec 0035 (owner 2026-12-31): any shape, at least minWidth wide.
+            refuse: ({ width }) => (width < LIMITS.minWidth ? "photo_too_small" : null),
           },
           file,
         );

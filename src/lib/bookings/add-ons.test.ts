@@ -1,7 +1,14 @@
 // Spec 0034: the checkout's live total mirrors api.checkout_set_add_ons (pgTAP 207 checks the database).
 import { describe, expect, it } from "vitest";
 
-import { boughtAddOns, checkoutTotal, hasTwoPrices, offeredAddOns, paysEgyptian } from "./add-ons";
+import {
+  boughtAddOns,
+  checkoutTotal,
+  hasTwoPrices,
+  offeredAddOns,
+  paysEgyptian,
+  requiredPerTraveler,
+} from "./add-ons";
 
 const page = {
   en: [
@@ -23,6 +30,7 @@ describe("offeredAddOns", () => {
         textAr: "الغطس",
         egpPiasters: 35000,
         foreignPiasters: 70000,
+        required: false,
       },
       {
         key: "1:typed_1",
@@ -30,8 +38,17 @@ describe("offeredAddOns", () => {
         textAr: "Fishing trip",
         egpPiasters: 20000,
         foreignPiasters: 20000,
+        required: false,
       },
     ]);
+  });
+
+  it("reads which add-ons every booking has (spec 0035)", () => {
+    const [ticket] = offeredAddOns(
+      [{ key: "2:typed_1", text: "Entry ticket", egp: 100, foreignEgp: 450, required: true }],
+      [],
+    );
+    expect(ticket?.required).toBe(true);
   });
 
   it("finds nothing on a page from before spec 0034", () => {
@@ -74,6 +91,18 @@ describe("prices by nationality", () => {
 describe("checkoutTotal", () => {
   const base = { seatsPiasters: 200000, offered, promo: null };
 
+  it("always counts an activity every traveler has, ticked or not (spec 0035)", () => {
+    const required = { ...offered[1]!, required: true };
+    expect(
+      checkoutTotal({
+        ...base,
+        offered: [offered[0]!, required],
+        nationalities: ["EG"],
+        chosen: [],
+      }),
+    ).toEqual({ addOnsPiasters: 20000, discountPiasters: 0, totalPiasters: 220000 });
+  });
+
   it("charges each traveler the price for their own nationality", () => {
     expect(checkoutTotal({ ...base, nationalities: ["EG", "DE"], chosen: ["1:snorkel"] })).toEqual({
       addOnsPiasters: 105000,
@@ -109,5 +138,23 @@ describe("checkoutTotal", () => {
         promo: { percent: 10, maxDiscountPiasters: null },
       }),
     ).toEqual({ addOnsPiasters: 70000, discountPiasters: 27000, totalPiasters: 243000 });
+  });
+});
+
+describe("requiredPerTraveler (spec 0035 gap 3)", () => {
+  it("adds up only the activities every traveler has, at their lower and higher prices", () => {
+    const offered = offeredAddOns(
+      [
+        { key: "1:typed_1", text: "Entry ticket", egp: 100, foreignEgp: 500, required: true },
+        { key: "1:typed_2", text: "Boat", egp: 300, foreignEgp: 300, required: true },
+        { key: "2:camel", text: "Camel ride", egp: 900, foreignEgp: 900, required: false },
+      ],
+      null,
+    );
+    expect(requiredPerTraveler(offered)).toEqual({ low: 40000, high: 80000 });
+  });
+
+  it("is zero for a trip with nothing required, or no page", () => {
+    expect(requiredPerTraveler(offeredAddOns(null, null))).toEqual({ low: 0, high: 0 });
   });
 });

@@ -9,3 +9,17 @@ export function storedPage(value: unknown): StoredPage | null {
     ? (value as StoredPage)
     : null;
 }
+
+/**
+ * Spec 0035: where a booking's travelers meet: their own city's point on a trip that leaves from
+ * several cities, else the page's meeting line.
+ */
+export function meetingFor(
+  page: Pick<StandardPage, "meeting" | "meetingIn"> | null | undefined,
+  city: string | null,
+): string | null {
+  if (!page) return null;
+  return (
+    (city ? page.meetingIn?.find((item) => item.city === city)?.text : undefined) ?? page.meeting
+  );
+}

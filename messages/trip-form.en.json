@@ -45,6 +45,10 @@
       "boat_cabin": {
         "label": "Boat, shared cabin",
         "text": "in a shared cabin on the boat"
+      },
+      "other": {
+        "label": "Other, please specify",
+        "text": "somewhere the agency names"
       }
     },
     "languages": {
@@ -295,6 +299,14 @@
       "included": "Yes, in the price",
       "extra": "Yes, paid extra",
       "no": "Not possible"
+    },
+    "optional": {
+      "yes": "Yes, travelers choose it",
+      "no": "No, every traveler has it"
+    },
+    "samePrice": {
+      "yes": "Yes, one price for everyone",
+      "no": "No, a price for each"
     }
   },
   "text": {
@@ -382,7 +394,16 @@
     "meetingOrHotel": "{point}, or your hotel in {city}",
     "addOnPrice": "{price} per person, add it when you book",
     "priceEgyptians": "Egyptians: {price} per person",
-    "priceOthers": "Non-Egyptians: {price} per person"
+    "priceOthers": "Non-Egyptians: {price} per person",
+    "pointIn": "{point} in {city}",
+    "typedAbout": "{activity}: {about}",
+    "requiredPrice": "{price} per person, added to every booking",
+    "requiredOut": "{noun} at {place}, for every traveler",
+    "stayOther": "{nights}: {stay}",
+    "enjoyAt": "Enjoy {activity} at {place}",
+    "typedIn": "{activity} at {place}",
+    "entryTicket": "Entry ticket",
+    "entryTicketGate": "Entry ticket at the gate"
   },
   "photoAlt": {
     "cover": "Travelers at {main}",
@@ -465,7 +486,7 @@
     },
     "stops": {
       "ask": "Where do you stop, and what happens there?",
-      "why": "Add the stops in order. For each one: the way there, how long you stay, what travelers do, and the entry ticket. The page writes the sentences."
+      "why": "Add the stops in order, and answer the questions under each one. The page writes the sentences."
     },
     "shopping": {
       "ask": "Do you stop at a shop?",
@@ -554,6 +575,18 @@
     "dates": {
       "ask": "Which dates do you run this trip?",
       "why": "Optional. Each date can have its own price; leave it empty to use the trip price. The dates go on sale when the trip is live, and you can change them after."
+    },
+    "cities": {
+      "ask": "Which cities does it leave from?",
+      "why": "Tick every city travelers can start from, for example Cairo and Aswan when you book their train or flight, or meet them there. Each traveler picks one when they book, for the same price. The title starts with them: \"From Cairo or Aswan\"."
+    },
+    "stayOther": {
+      "ask": "What is the place to sleep?",
+      "why": "A short name as travelers should read it, for example \"Nubian guest house, double room\". Up to 60 characters, with no phone number, email or link."
+    },
+    "meetingPoints": {
+      "ask": "Where do you meet?",
+      "why": "One meeting point in each city. The page names each one; with one city it also shows a map link."
     }
   },
   "clashes": {
@@ -631,7 +664,7 @@
     "intro": "Travelers book what they can see. Send photos taken on your trips, never a poster or a flyer. Everything you want to say in words is already on the page.",
     "alwaysTitle": "Send",
     "always1": "Photos taken on this trip, by you or your travelers",
-    "always2": "Wide photos (landscape), at least 1280 pixels across",
+    "always2": "Photos at least 1280 pixels across, wide or upright",
     "always3": "Sharp, in color, in daylight",
     "always4": "Real people in at least 3 of them, who agreed to be shown",
     "neverTitle": "Never send",
@@ -676,7 +709,7 @@
     "cancel": "Cancel",
     "stopsLeft": "Pick a place to add it to the plan",
     "pickDestinationFirst": "Answer \"Where does the trip go?\" first. The places depend on it.",
-    "pickCityFirst": "Answer \"Which city does it leave from?\" first.",
+    "pickCityFirst": "Answer \"Which cities does it leave from?\" first.",
     "noPoints": "No meeting point in this city yet. Ask {brand} to add yours.",
     "stopTitle": "{n}. {place}",
     "stopMinutes": "How long do you stay here?",
@@ -690,7 +723,7 @@
     "ticketPrice": "Ticket price at the gate, per person",
     "stopDoing": "What do travelers do here?",
     "stopDoingHint": "Tick everything, then say if it is in the price.",
-    "activityCost": "{activity}: is it in the price?",
+    "activityCost": "{activity}: is it in the trip price?",
     "activityPrice": "{activity}: price per person",
     "doingFull": "{max} activities is the most for one place. Untick one to pick another.",
     "doingGone": "{activity} (not offered here any more)",
@@ -759,16 +792,12 @@
     "video": "Video {n}",
     "activityPriceEgyptian": "{activity}: price per person for Egyptians",
     "activityPriceForeign": "{activity}: price per person for non-Egyptians",
-    "activityPriceForeignHint": "Leave it empty if everyone pays the same.",
-    "activityAddOnHint": "Travelers can add it when they book and pay for it online.",
+    "activityAddOnHint": "Travelers pay for it online when they book.",
     "typedTitle": "An activity that is not in the list",
     "typedLabel": "Its name",
-    "typedHint": "A short name, up to 60 characters, with no phone number, email or link. {brand} checks it before the trip page shows it.",
+    "typedHint": "A short name, up to 60 characters, with no phone number, email or link.",
     "typedAdd": "Add this activity",
     "typedRemove": "Remove {activity}",
-    "typedPending": "{brand} checks it before it shows",
-    "typedApproved": "Checked by {brand}",
-    "typedDeclined": "{brand} did not accept this wording. Change it or remove it.",
     "typedInvalid": "Write 2 to 60 characters, with no phone number, email or link.",
     "typedDuplicate": "This activity is already on this stop.",
     "typedFull": "{max} typed activities is the most for one stop.",
@@ -782,7 +811,24 @@
     "datesTripPrice": "Trip price",
     "datesNone": "No dates yet. You can also add them after the trip is live.",
     "datesLive": "Your dates, and each date's price",
-    "datesFull": "{max} dates is the most you can plan here. Add more after the trip is live."
+    "datesFull": "{max} dates is the most you can plan here. Add more after the trip is live.",
+    "placeOther": "Other, please specify",
+    "placeOtherTitle": "A place that is not in the list",
+    "placeNameLabel": "The place's name",
+    "placeNameHint": "Up to 60 characters, with no phone number, email or link. Travelers read it as you write it, on the English and the Arabic page.",
+    "placeNameAdd": "Add this place",
+    "placeNameInvalid": "Write 2 to 60 characters, with no phone number, email or link.",
+    "placeUnnamed": "A place not in the list",
+    "stopDoingTyped": "Add each activity with its name and a short description. Travelers read your words as you write them, on the English and the Arabic page.",
+    "doingFromList": "{activity} (from the old list)",
+    "typedAboutLabel": "A short description",
+    "typedAboutHint": "Optional. Up to 200 characters, for example \"A one hour sail at sunset\".",
+    "typedAboutInvalid": "Write 2 to 200 characters, with no phone number, email or link.",
+    "activityOptional": "{activity}: can travelers choose whether to take it?",
+    "activitySamePrice": "{activity}: do Egyptians pay the same as everyone else?",
+    "activityRequiredHint": "Every traveler pays for it online when they book. The price shows on the trip page.",
+    "meetingPointIn": "{city}: where do you meet?",
+    "textSave": "Save"
   },
   "start": {
     "title": "New trip",

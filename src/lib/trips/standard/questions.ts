@@ -1,9 +1,10 @@
-import type { AnswerId, Answers, Stop } from "./answers";
+import { type AnswerId, type Answers, placeKey, type Stop } from "./answers";
 import {
   BRING_ALWAYS,
   LIMITS,
   MEALS,
   ON_THE_ROAD,
+  OTHER,
   type ActivityOption,
   type PhotoBox,
   type TripOptions,
@@ -17,6 +18,7 @@ import {
   timedStops,
   toClock,
 } from "./times";
+import { upgradeAnswers } from "./upgrade";
 
 // The questions of the standard trip form (spec 0031): their order, which answer makes a follow up
 // appear, and when an answer is complete. The words are in `messages/trip-form.<locale>.json` under
@@ -46,7 +48,9 @@ export type QuestionKind =
   | "meals"
   | "gearPrices"
   | "own"
-  | "dates";
+  | "dates"
+  | "text"
+  | "meetingPoints";
 export type Question = {
   id: AnswerId;
   chapter: Chapter;
@@ -65,10 +69,18 @@ export const QUESTIONS: readonly Question[] = [
   // An offer has no destination of its own: its stops say where it goes (spec 0033).
   { id: "destination", chapter: "basics", kind: "pick", when: (_, o) => !o.offer },
   { id: "date", chapter: "basics", kind: "pick", when: (_, o) => Boolean(o.offer) },
-  { id: "city", chapter: "basics", kind: "pick" },
+  // Spec 0035: a public trip may leave from several cities; an offer leaves from its request's city.
+  { id: "city", chapter: "basics", kind: "pick", when: (_, o) => Boolean(o.offer) },
+  { id: "cities", chapter: "basics", kind: "several", when: (_, o) => !o.offer },
   { id: "length", chapter: "basics", kind: "pick" },
   { id: "nights", chapter: "basics", kind: "number", when: (a) => a.length === "overnight" },
   { id: "stay", chapter: "basics", kind: "pick", when: (a) => a.length === "overnight" },
+  {
+    id: "stayOther",
+    chapter: "basics",
+    kind: "text",
+    when: (a) => a.length === "overnight" && a.stay === OTHER,
+  },
   { id: "start", chapter: "basics", kind: "time" },
   { id: "end", chapter: "basics", kind: "time" },
 
@@ -86,7 +98,18 @@ export const QUESTIONS: readonly Question[] = [
   { id: "shopping", chapter: "plan", kind: "pick" },
 
   { id: "join", chapter: "travel", kind: "pick" },
-  { id: "meetingPoint", chapter: "travel", kind: "pick", when: meets },
+  {
+    id: "meetingPoint",
+    chapter: "travel",
+    kind: "pick",
+    when: (a, o) => Boolean(o.offer) && meets(a),
+  },
+  {
+    id: "meetingPoints",
+    chapter: "travel",
+    kind: "meetingPoints",
+    when: (a, o) => !o.offer && meets(a),
+  },
   { id: "vehicle", chapter: "travel", kind: "pick" },
   { id: "ac", chapter: "travel", kind: "pick", when: hasVehicle },
   { id: "driveMinutes", chapter: "travel", kind: "duration", when: hasVehicle },
@@ -134,6 +157,15 @@ export const QUESTIONS: readonly Question[] = [
   // Spec 0034: dates and their own prices, before the trip is live. Never required; an offer has its date.
   { id: "dates", chapter: "price", kind: "dates", when: (_, o) => !o.offer },
 ];
+
+/** Spec 0035: the cities a trip leaves from: a public trip's list, or an offer's one city. */
+export function citiesOf(answers: Answers): string[] {
+  return answers.cities ?? (answers.city ? [answers.city] : []);
+}
+/** Spec 0035: the meeting points, in the order of the cities they are in. */
+export function meetingPointsOf(answers: Answers): string[] {
+  return answers.meetingPoints ?? (answers.meetingPoint ? [answers.meetingPoint] : []);
+}
 
 /** Travelers may come to the meeting point (spec 0034: alone, or as one of two ways). */
 export function meets(answers: Answers): boolean {
@@ -252,11 +284,25 @@ export function chaptersOf(options: TripOptions): Chapter[] {
  * its nights and its stops' days, a free ticket loses its price. Two forms that say the same thing are
  * equal after this, so a page is "up to date" exactly when it is.
  */
-export function withoutUnasked(answers: Answers, options: TripOptions): Answers {
+export function withoutUnasked(given: Answers, options: TripOptions): Answers {
+  // Spec 0035: a public trip's older answers, read in today's questions first.
+  const answers = options.offer ? given : upgradeAnswers(given);
   const asked = new Set<string>(askedQuestions(answers, options).map((question) => question.id));
   const kept = Object.fromEntries(
     Object.entries(answers).filter(([id, value]) => asked.has(id) && value !== undefined),
   ) as Answers;
+  const offer = Boolean(options.offer);
+  /** A priced activity's answers, without those its cost or (on an offer) the agreed price leave out. */
+  const pricedOnly = <T extends { cost?: string; samePrice?: string }>(item: T) => {
+    const extra = item.cost === "extra";
+    return without(item, {
+      egp: !extra,
+      // Owner 2026-12-30: an offer has no price by nationality, and (spec 0035) nothing optional.
+      foreignEgp: !extra || offer || item.samePrice !== "no",
+      optional: !extra || offer,
+      samePrice: !extra || offer,
+    } as Partial<Record<keyof T, boolean>>);
+  };
   const overnight = answers.length === "overnight";
   if (kept.stops) {
     // Spec 0034: an offer still asks the way from the stop before, except to the first of a day.
@@ -266,26 +312,20 @@ export function withoutUnasked(answers: Answers, options: TripOptions): Answers 
         .map((item) => item.index),
     );
     kept.stops = kept.stops.map((stop, index) => {
-      const typed = options.offer
-        ? []
-        : (stop.typed ?? []).map((item) =>
-            without(item, { egp: item.cost !== "extra", foreignEgp: item.cost !== "extra" }),
-          );
+      const typed = offer ? [] : (stop.typed ?? []).map(pricedOnly);
       return {
         ...without(stop, {
           day: !overnight,
           // Spec 0034: a public trip no longer asks the way between stops, so an old answer drops out.
-          travel: !options.offer || first.has(index),
-          ticketEgp: stop.ticket !== "extra",
+          travel: !offer || first.has(index),
+          // Spec 0035: only an offer asks the entry ticket and the main place.
+          ticket: !offer,
+          ticketEgp: !offer || stop.ticket !== "extra",
+          main: !offer,
+          placeName: offer || stop.place !== OTHER,
           typed: typed.length === 0,
         }),
-        doing: stop.doing.map((item) =>
-          without(item, {
-            egp: item.cost !== "extra",
-            // Owner 2026-12-30: an offer has no price by nationality.
-            foreignEgp: item.cost !== "extra" || Boolean(options.offer),
-          }),
-        ),
+        doing: stop.doing.map(pricedOnly),
         ...(typed.length > 0 ? { typed } : {}),
       };
     });
@@ -334,29 +374,50 @@ export function offered(options: TripOptions, live: Answers | null): TripOptions
       options.activities,
       new Set(stops.flatMap((stop) => stop.doing.map((item) => item.id))),
     ),
-    meetingPoints: keep(options.meetingPoints, new Set([live?.meetingPoint])),
+    meetingPoints: keep(options.meetingPoints, new Set(live ? meetingPointsOf(live) : [])),
   };
 }
 
 export type StopGap =
-  "minutes" | "travel" | "day" | "ticket" | "ticketEgp" | "doing" | "cost" | "egp";
+  | "placeName"
+  | "minutes"
+  | "travel"
+  | "day"
+  | "ticket"
+  | "ticketEgp"
+  | "doing"
+  | "cost"
+  | "optional"
+  | "samePrice"
+  | "egp"
+  | "foreignEgp";
 
 /**
  * What a stop still lacks: the follow ups of one place on the plan. Spec 0034: only an offer asks the
  * way from the stop before (`way`, with `first` for the first stop of its day); a public trip does not.
+ * Spec 0035: only an offer asks the entry ticket; a public trip asks of each priced activity whether
+ * it is optional and whether Egyptians pay the same, and names a place that is not in the list.
  */
 export function stopGaps(stop: Stop, answers: Answers, way?: { first: boolean }): StopGap[] {
   const gaps: StopGap[] = [];
-  const typed = stop.typed ?? [];
+  const offer = way !== undefined;
+  const typed = offer ? [] : (stop.typed ?? []);
+  if (!offer && stop.place === OTHER && stop.placeName === undefined) gaps.push("placeName");
   if (answers.length === "overnight" && stop.day === undefined) gaps.push("day");
   if (way && !way.first && stop.travel === undefined) gaps.push("travel");
   if (stop.minutes === undefined) gaps.push("minutes");
-  if (stop.ticket === undefined) gaps.push("ticket");
-  if (stop.ticket === "extra" && stop.ticketEgp === undefined) gaps.push("ticketEgp");
+  if (offer && stop.ticket === undefined) gaps.push("ticket");
+  if (offer && stop.ticket === "extra" && stop.ticketEgp === undefined) gaps.push("ticketEgp");
   if (stop.doing.length === 0 && typed.length === 0) gaps.push("doing");
   const all = [...stop.doing, ...typed];
+  const extra = all.filter((item) => item.cost === "extra");
   if (all.some((item) => item.cost === undefined)) gaps.push("cost");
-  if (all.some((item) => item.cost === "extra" && item.egp === undefined)) gaps.push("egp");
+  if (!offer && extra.some((item) => item.optional === undefined)) gaps.push("optional");
+  if (!offer && extra.some((item) => item.samePrice === undefined)) gaps.push("samePrice");
+  if (extra.some((item) => item.egp === undefined)) gaps.push("egp");
+  if (!offer && extra.some((item) => item.samePrice === "no" && item.foreignEgp === undefined)) {
+    gaps.push("foreignEgp");
+  }
   return gaps;
 }
 
@@ -374,6 +435,15 @@ export function isAnswered(question: Question, answers: Answers, options: TripOp
     }
     case "dates":
       return true;
+    case "meetingPoints": {
+      // Spec 0035: one meeting point in each city the trip leaves from.
+      const points = meetingPointsOf(answers);
+      return citiesOf(answers).every((city) =>
+        points.some(
+          (code) => options.meetingPoints.find((item) => item.code === code)?.city === city,
+        ),
+      );
+    }
     case "own":
       return ownActivities(answers, options).every(
         (item) => item.cost !== undefined && (item.cost !== "extra" || item.egp !== undefined),
@@ -492,12 +562,20 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   } else if (a.destination && !options.destinations.some((item) => item.slug === a.destination)) {
     found.push({ id: "unknownDestination", question: "destination" });
   }
-  if (meets(a) && a.meetingPoint) {
-    const point = options.meetingPoints.find((item) => item.code === a.meetingPoint);
-    if (!point || point.city !== a.city) {
-      found.push({ id: "meetingPointElsewhere", question: "meetingPoint" });
-    } else if (point.off) {
-      found.push({ id: "pointOff", question: "meetingPoint" });
+  if (meets(a)) {
+    const question = offer ? "meetingPoint" : "meetingPoints";
+    const cities = citiesOf(a);
+    const points = meetingPointsOf(a).map((code) =>
+      options.meetingPoints.find((item) => item.code === code),
+    );
+    const inCities = points.map((point) => point?.city);
+    if (
+      points.some((point) => !point || !cities.includes(point.city)) ||
+      new Set(inCities).size !== inCities.length
+    ) {
+      found.push({ id: "meetingPointElsewhere", question });
+    } else if (points.some((point) => point?.off)) {
+      found.push({ id: "pointOff", question });
     }
   }
   if (picksUp(a) && a.vehicle === "none") {
@@ -510,12 +588,16 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   let pricedFree = false;
   let off = false;
   for (const stop of stops) {
+    // Spec 0035: a public trip's place in the agency's own words is in the trip's destination.
+    const typedPlace = !offer && stop.place === OTHER;
     const place = options.places.find((item) => item.code === stop.place);
-    if (!place || !allowed.includes(place.destination)) elsewhere = true;
+    if (!typedPlace && (!place || !allowed.includes(place.destination))) elsewhere = true;
     if (place?.off) off = true;
-    const key = `${a.length === "overnight" ? (stop.day ?? 1) : 1}:${stop.place}`;
+    const key = `${a.length === "overnight" ? (stop.day ?? 1) : 1}:${placeKey(stop)}`;
     if (seen.has(key)) found.push({ id: "placeTwice", question: "stops" });
     seen.add(key);
+    // A place that is not in the lists has only activities in the agency's own words.
+    if (typedPlace && stop.doing.length > 0) wrongActivity = true;
     for (const item of stop.doing) {
       const activity = activityOf(options, item.id);
       if (!activity || (place && !place.do.includes(item.id))) wrongActivity = true;
@@ -534,7 +616,7 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   ].filter((item) => item.cost === "included");
   if (stops.length > 0 && inPrice.length === 0) {
     found.push({ id: "nothingInPrice", question: "stops" });
-  } else if (new Set(stops.map((stop) => stop.place)).size === 1 && inPrice.length < 2) {
+  } else if (new Set(stops.map(placeKey)).size === 1 && inPrice.length < 2) {
     found.push({ id: "oneStopNeedsTwoActivities", question: "stops" });
   }
   if (paidLines(a, options) > LIMITS.paidLines) {
@@ -664,7 +746,8 @@ export function isComplete(answers: Answers, options: TripOptions): boolean {
 /** The photo boxes these answers ask for (mirrored by `private.trip_photo_boxes`). */
 export function photoBoxes(answers: Answers): PhotoBox[] {
   const boxes: PhotoBox[] = ["cover", "place", "activity", "group"];
-  if (new Set((answers.stops ?? []).map((stop) => stop.place)).size > 1) boxes.push("second_place");
+  // Spec 0035: two places the agency named itself are two places (mirrored by `private.trip_photo_boxes`).
+  if (new Set((answers.stops ?? []).map(placeKey)).size > 1) boxes.push("second_place");
   if (answers.meals?.some((meal) => meal.cost === "included")) boxes.push("food");
   if (answers.length === "overnight") boxes.push("room");
   if (hasVehicle(answers)) boxes.push("vehicle");

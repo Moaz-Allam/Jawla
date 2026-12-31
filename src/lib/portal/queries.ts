@@ -182,6 +182,8 @@ export type PortalBooking = {
   addOns: { label: string; labelAr: string }[];
   joinsBy: "meeting" | "hotel" | null;
   hotelName: string | null;
+  /** Spec 0035: the city these travelers start from (a code of `lists.cities`), on a trip with several. */
+  departureCity: string | null;
 };
 
 /** Spec 0034: the add-on words the database returns; anything malformed is left out. */
@@ -241,6 +243,7 @@ export async function loadPortalBookings(
       addOns: addOnLabels(row.add_ons),
       joinsBy: row.joins_by === "meeting" || row.joins_by === "hotel" ? row.joins_by : null,
       hotelName: row.hotel_name,
+      departureCity: row.departure_city ?? null,
     })),
   };
 }

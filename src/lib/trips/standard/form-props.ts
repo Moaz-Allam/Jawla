@@ -2,7 +2,6 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TripFormProps } from "@/components/trip-form/trip-form";
 import type { AppLocale } from "@/i18n/routing";
-import { loadTypedReviews } from "./typed";
 import { cairoParts } from "@/lib/departures/time";
 import type { Database } from "@/lib/supabase/database.types";
 import type { Answers } from "./answers";
@@ -18,12 +17,10 @@ export async function tripFormProps(
   viewer: TripFormProps["viewer"],
   locale: AppLocale,
 ): Promise<{ form: TripForm; props: TripFormProps } | null> {
-  const [form, { options }, messages, typedReviews] = await Promise.all([
+  const [form, { options }, messages] = await Promise.all([
     loadTripForm(supabase, tripId),
     loadTripOptions(supabase),
     tripFormMessages(locale),
-    // Spec 0034: what Leal said of the trip's typed activities (only its own agency and admins read it).
-    loadTypedReviews(supabase, tripId),
   ]);
   if (!form) return null;
   return {
@@ -43,7 +40,6 @@ export async function tripFormProps(
       hiddenByAdmin: form.hiddenByAdmin,
       media: form.media,
       viewer,
-      typedReviews,
     },
   };
 }

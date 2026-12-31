@@ -3,7 +3,7 @@
 -- and every new date keeps the form's group and time.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(60);
+select plan(61);
 
 -- ---------------------------------------------------------------- fixtures (system context)
 insert into auth.users (id, email, aud, role) values
@@ -84,14 +84,17 @@ from public.destinations d where d.slug = 'dahab';
 insert into public.trip_drafts (trip_id, answers) values (pg_temp.trip('1962'), pg_temp.answers());
 
 -- ---------------------------------------------------------------- what a photo stands for
-select is(private.trip_photo_subject(pg_temp.answers(), 'cover'), array['place:blue_hole'], 'the cover shows the main place');
-select is(private.trip_photo_subject(pg_temp.answers(), 'place'), array['place:blue_hole'], 'so does the place photo');
-select is(private.trip_photo_subject(pg_temp.answers() #- '{stops,1,main}', 'cover'), array['place:three_pools'], 'without a main place it is the first one');
+-- Spec 0035: an offer (answers with a date) still has a main place; a public trip's first place leads.
+select is(private.trip_photo_subject(pg_temp.answers('{"date": "2027-01-10"}'), 'cover'), array['place:blue_hole'], 'the cover shows the main place');
+select is(private.trip_photo_subject(pg_temp.answers('{"date": "2027-01-10"}'), 'place'), array['place:blue_hole'], 'so does the place photo');
+select is(private.trip_photo_subject(pg_temp.answers('{"date": "2027-01-10"}') #- '{stops,1,main}', 'cover'), array['place:three_pools'], 'without a main place it is the first one');
+select is(private.trip_photo_subject(pg_temp.answers(), 'cover'), array['place:three_pools'],
+  'a public trip leads with its first place, whatever an older draft marks (spec 0035)');
 select set_eq(
-  $$ select unnest(private.trip_photo_subject(pg_temp.answers(), 'activity')) $$,
+  $$ select unnest(private.trip_photo_subject(pg_temp.answers('{"date": "2027-01-10"}'), 'activity')) $$,
   array['place:blue_hole', 'do:swim', 'do:snorkel'], 'the activity photo shows what people do there, not the photo stop'
 );
-select is(private.trip_photo_subject(pg_temp.answers(), 'second_place'), array['place:three_pools'], 'another stop is one of the others');
+select is(private.trip_photo_subject(pg_temp.answers('{"date": "2027-01-10"}'), 'second_place'), array['place:three_pools'], 'another stop is one of the others');
 select is(private.trip_photo_subject(pg_temp.answers(), 'vehicle'), array['vehicle:minibus'], 'the vehicle is the vehicle');
 select is(private.trip_photo_subject(pg_temp.answers('{"vehicle": "none"}'), 'vehicle'), '{}'::text[], 'or nothing');
 select is(private.trip_photo_subject(pg_temp.answers('{"length": "overnight", "nights": 1, "stay": "hotel3"}'), 'room'), array['stay:hotel3'], 'the room is where they sleep');
@@ -124,10 +127,10 @@ reset role;
 select pg_temp.sign_in('a1', 'aal2');
 set local role authenticated;
 update public.trip_media set review = 'approved' where trip_id = pg_temp.trip('1962') and slot <> 'cover';
-update public.trip_media set review = 'approved', approved_for = array['place:three_pools'] where trip_id = pg_temp.trip('1962') and slot = 'cover';
+update public.trip_media set review = 'approved', approved_for = array['place:blue_hole'] where trip_id = pg_temp.trip('1962') and slot = 'cover';
 select is((select approved_for from public.trip_media where trip_id = pg_temp.trip('1962') and slot = 'vehicle'), array['vehicle:minibus'],
   'an approval keeps what the photo was checked against');
-select is((select approved_for from public.trip_media where trip_id = pg_temp.trip('1962') and slot = 'cover'), array['place:three_pools'],
+select is((select approved_for from public.trip_media where trip_id = pg_temp.trip('1962') and slot = 'cover'), array['place:blue_hole'],
   'what the admin saw wins over what the plan says now');
 reset role;
 select pg_temp.sign_out();

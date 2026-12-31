@@ -32,6 +32,7 @@ import {
 } from "@/lib/portal/queries";
 import { localePath } from "@/lib/site";
 import { formatNumber } from "@/lib/trips/format";
+import { cityName } from "@/lib/trips/standard/words";
 
 type Props = { params: Promise<{ locale: AppLocale }>; searchParams: Promise<SearchParams> };
 
@@ -392,6 +393,8 @@ async function BookingsTable({ rows, locale }: { rows: PortalBooking[]; locale: 
 async function BookingExtras({ booking, locale }: { booking: PortalBooking; locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: "portal.bookings.extras" });
   const lines = booking.addOns.map((addOn) => (locale === "ar" ? addOn.labelAr : addOn.label));
+  // Spec 0035: where these travelers start from, on a trip that leaves from several cities.
+  const startsFrom = booking.departureCity ? await cityName(booking.departureCity, locale) : null;
   return (
     <span className="flex flex-col gap-0.5">
       {lines.length > 0 ? (
@@ -409,6 +412,7 @@ async function BookingExtras({ booking, locale }: { booking: PortalBooking; loca
         </span>
       )}
       {booking.joinsBy === "meeting" && <span>{t("meeting")}</span>}
+      {startsFrom && <span>{t("startsFrom", { city: startsFrom })}</span>}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { type Answers, answersSchema, type Doing, type Stop } from "@/lib/trips/standard/answers";
+import { type Answers, answersSchema, type Stop, type Typed } from "@/lib/trips/standard/answers";
 import {
   AUDIENCES,
   BOXES_WITH_PEOPLE,
@@ -18,7 +18,7 @@ import {
   NOT_SUITABLE,
   ON_THE_ROAD,
   PHOTO_RULES,
-  STAYS,
+  TRIP_STAYS,
   type TripOptions,
   VEHICLES,
   YES_NO,
@@ -61,7 +61,7 @@ type Random = ReturnType<typeof generator>;
 
 const PICKS: Partial<Record<Question["id"], readonly string[]>> = {
   length: LENGTHS,
-  stay: STAYS,
+  stay: TRIP_STAYS,
   effort: EFFORTS,
   shopping: YES_NO,
   join: JOINS,
@@ -86,6 +86,21 @@ function answer(question: Question, a: Answers, r: Random, options: TripOptions)
       return r.pick(CITIES);
     case "meetingPoint":
       return r.pick(options.meetingPoints.filter((point) => point.city === a.city))?.code;
+    // Spec 0035: one or two cities; a city with no meeting point would leave the form open.
+    case "cities": {
+      const listed = CITIES.filter((city) =>
+        options.meetingPoints.some((point) => point.city === city && !point.off),
+      );
+      return r.some(listed.length > 0 ? listed : CITIES, 1, 2);
+    }
+    case "meetingPoints":
+      return (a.cities ?? []).flatMap(
+        (city) =>
+          r.pick(options.meetingPoints.filter((point) => point.city === city && !point.off))
+            ?.code ?? [],
+      );
+    case "stayOther":
+      return "Nubian guest house, double room";
     case "start":
       return `${String(r.int(4, 9)).padStart(2, "0")}:${r.pick(["00", "15", "30"])}`;
     case "end":
@@ -120,24 +135,34 @@ function answer(question: Question, a: Answers, r: Random, options: TripOptions)
       const days = a.length === "overnight" ? (a.nights ?? 1) + 1 : 1;
       // Now and then an overnight trip goes back to its first place on another day.
       if (days > 1 && places.length % days !== 0 && r.next() < 0.4) places.push(places[0]!);
-      return places.map((place, index): Stop => {
-        const ticket = r.pick(["included", "free", "extra"] as const);
-        return {
-          place: place.code,
-          ...(index === 0 ? { main: true } : {}),
-          minutes: r.int(2, 14) * 15,
-          // The stops go round the days in turn, so the first ones start a day.
-          ...(index >= days ? { travel: r.int(0, 6) * 10 } : {}),
-          ...(a.length === "overnight" ? { day: (index % days) + 1 } : {}),
-          ticket,
-          ...(ticket === "extra" ? { ticketEgp: r.int(20, 900) } : {}),
-          doing: r.some(place.do, 1, 4).map((id): Doing => {
-            const free = options.activities.find((item) => item.code === id)?.free;
-            const cost = free || r.next() < 0.7 ? "included" : "extra";
-            return { id, cost, ...(cost === "extra" ? { egp: r.int(50, 900) } : {}) };
-          }),
-        };
-      });
+      // Spec 0035: a public trip's activities are typed by the agency, here with the list's names.
+      return places.map((place, index): Stop => ({
+        place: place.code,
+        minutes: r.int(2, 14) * 15,
+        ...(a.length === "overnight" ? { day: (index % days) + 1 } : {}),
+        doing: [],
+        typed: r.some(place.do, 1, 4).flatMap((id): Typed[] => {
+          const activity = options.activities.find((item) => item.code === id);
+          if (!activity) return [];
+          const extra = !activity.free && r.next() < 0.3;
+          const two = extra && r.next() < 0.5;
+          return [
+            {
+              text: activity.label,
+              ...(r.next() < 0.5 ? { about: `${activity.label} with the group.` } : {}),
+              cost: extra ? "extra" : "included",
+              ...(extra
+                ? {
+                    optional: r.pick(YES_NO),
+                    samePrice: two ? "no" : "yes",
+                    egp: r.int(50, 900),
+                    ...(two ? { foreignEgp: r.int(900, 2000) } : {}),
+                  }
+                : {}),
+            },
+          ];
+        }),
+      }));
     }
     case "meals":
       return MEALS.map((id) =>

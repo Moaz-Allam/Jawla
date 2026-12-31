@@ -1,13 +1,24 @@
 import type { AppLocale } from "@/i18n/routing";
 import { formatEgp, formatNumber, localeTag } from "../format";
-import type { Answers, Doing, Stop } from "./answers";
-import { ON_THE_ROAD, PHOTO_BOXES, type PhotoBox, type TripOptions } from "./lists";
-import { destinationsOf, gearNeeded, gearPrice, meets, ownActivities, picksUp } from "./questions";
+import { type Answers, type Doing, placeKey, type Stop, typedKey } from "./answers";
+import { ON_THE_ROAD, OTHER, PHOTO_BOXES, type PhotoBox, type TripOptions } from "./lists";
+import {
+  citiesOf,
+  destinationsOf,
+  gearNeeded,
+  gearPrice,
+  meetingPointsOf,
+  meets,
+  ownActivities,
+  picksUp,
+} from "./questions";
 import { endsNextDay, hasVehicle, timedStops, toClock, tripHours } from "./times";
+import { ENTRY_TICKET, ENTRY_TICKET_GATE } from "./upgrade";
 
 // The writer of the standard trip page (spec 0031): answers in, every sentence of the page out, in one
 // language. An unanswered question leaves its line out, so the same function draws the form's preview.
-// The server stores the result on the trip in English and Arabic; no agency text passes through here.
+// The server stores the result on the trip in English and Arabic. The only agency text in it is what the
+// agency typed itself (spec 0034 and 0035: an activity, its description, a place, a stay), on both pages as typed.
 
 /** `t` over `messages/trip-form.<locale>.json`. */
 export type Words = (key: string, values?: Record<string, string | number>) => string;
@@ -34,18 +45,27 @@ export type PaidLine = {
   price: string | null;
   foreign?: string | null;
   addOn?: boolean;
+  /** Spec 0035: an activity every traveler has and pays for when booking, not one they choose. */
+  required?: boolean;
 };
 
 /**
  * Spec 0034: an activity travelers can add when they book, priced per person in whole EGP. `key` names
  * it on the booking (`private.trip_add_ons` builds the same keys from the live answers).
  */
-export type AddOn = { key: string; text: string; egp: number; foreignEgp: number };
+export type AddOn = {
+  key: string;
+  text: string;
+  egp: number;
+  foreignEgp: number;
+  /** Spec 0035: every booking has it, for each traveler. */
+  required?: boolean;
+};
 
 export type StandardPage = {
   title: string;
   summary: string | null;
-  /** The city the trip leaves from. */
+  /** The city the trip leaves from (spec 0035: or the cities, "Cairo or Aswan"). */
   from: string | null;
   /** "Small group trip: up to 14 travelers" */
   people: string | null;
@@ -65,6 +85,11 @@ export type StandardPage = {
   notSuitable: string[];
   know: string[];
   meeting: string | null;
+  /**
+   * Spec 0035: on a trip that leaves from several cities, where each city's travelers meet (its point,
+   * or their hotel), with its map link: a booking's email and page show its own city's.
+   */
+  meetingIn?: { city: string; text: string; mapUrl: string | null }[];
   returns: string | null;
   transport: string | null;
   photos: Record<PhotoBox, string>;
@@ -87,13 +112,23 @@ export function compose(
   const ar = locale === "ar";
   const list = new Intl.ListFormat(localeTag(locale), { style: "long", type: "conjunction" });
   const join = (words: string[]) => list.format(words);
+  const orList = new Intl.ListFormat(localeTag(locale), { style: "long", type: "disjunction" });
+  const either = (words: string[]) => orList.format(words);
   const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const egp = (value: number) => formatEgp(value * 100, locale);
   const counted = (key: string, count: number) =>
     t(`text.${key}`, { count, n: formatNumber(count, locale) });
   const length = (minutes: number, alone = false) => minutesText(t, locale, minutes, alone);
 
+  // Spec 0035: a place the agency named itself reads as typed, wherever the page names it.
+  const typedPlace = (stop: Stop | undefined) =>
+    stop?.placeName
+      ? { code: OTHER, label: stop.placeName, line: stop.placeName, see: stop.placeName }
+      : null;
   const placeOf = (code: string | undefined) => {
+    if (code === OTHER && !options.offer) {
+      return typedPlace((a.stops ?? []).find((stop) => stop.place === OTHER));
+    }
     const found = options.places.find((item) => item.code === code);
     return found
       ? {
@@ -118,19 +153,33 @@ export function compose(
 
   const overnight = a.length === "overnight";
   const nights = overnight ? (a.nights ?? null) : null;
-  const city = a.city ? t(`lists.cities.${a.city}`) : null;
+  const cityCodes = citiesOf(a);
+  const city =
+    cityCodes.length > 0 ? either(cityCodes.map((code) => t(`lists.cities.${code}`))) : null;
   const nameOf = (slug: string) => {
     const row = options.destinations.find((item) => item.slug === slug);
     return row ? [ar ? (row.nameAr ?? row.name) : row.name] : [];
   };
-  const isHome = (slug: string) => a.city?.replaceAll("_", "-") === slug;
+  // Spec 0035: a trip from several cities is "local" to none of them, so each city's travelers read
+  // where it goes.
+  const isHome = (slug: string) =>
+    cityCodes.length === 1 && cityCodes[0]!.replaceAll("_", "-") === slug;
   const slugs = destinationsOf(a, options);
   const names = slugs.flatMap(nameOf);
   const destination = names.length > 0 ? join(names) : null;
   // "From Dahab: ..." on a Dahab trip never says "to Dahab" again.
   const local = slugs.length === 1 && isHome(slugs[0]!);
-  const pointRow = options.meetingPoints.find((item) => item.code === a.meetingPoint);
-  const point = meets(a) && pointRow ? (ar ? pointRow.labelAr : pointRow.label) : null;
+  const pointRows = meetingPointsOf(a).flatMap(
+    (code) => options.meetingPoints.find((item) => item.code === code) ?? [],
+  );
+  // Spec 0035: with several cities, each has its meeting point ("the Nile Ritz in Cairo, or ...").
+  const pointLabel = (row: (typeof pointRows)[number]) => {
+    const name = ar ? row.labelAr : row.label;
+    return cityCodes.length > 1
+      ? t("text.pointIn", { point: name, city: t(`lists.cities.${row.city}`) })
+      : name;
+  };
+  const point = meets(a) && pointRows.length > 0 ? either(pointRows.map(pointLabel)) : null;
   const both = a.join === "both";
   const hotel = picksUp(a);
   // Spec 0034: a public trip's priced activities are added and paid when booking; an offer's on the day.
@@ -143,7 +192,10 @@ export function compose(
   // The stops in the order they happen, with their clock.
   // Spec 0034: only an offer still has the way between stops, so only an offer's stops have a clock.
   const stops = timedStops(a, Boolean(options.offer)).flatMap((item) => {
-    const place = placeOf(item.stop.place);
+    const place =
+      item.stop.place === OTHER && !options.offer
+        ? typedPlace(item.stop)
+        : placeOf(item.stop.place);
     return place ? [{ ...item, place }] : [];
   });
   // The drive goes to the first stop: on an offer with several places, that one is named.
@@ -152,6 +204,19 @@ export function compose(
     : a.destination;
   const driveTo = firstSlug ? (nameOf(firstSlug)[0] ?? null) : null;
   const own = ownActivities(a, options);
+  // Spec 0035: an entry ticket carried over from an older draft is named in each page's language.
+  const ticketWords: Record<string, string> = {
+    [typedKey(ENTRY_TICKET)]: t("text.entryTicket"),
+    [typedKey(ENTRY_TICKET_GATE)]: t("text.entryTicketGate"),
+  };
+  /** The agency's own activities at a stop (spec 0034): a public trip's only. */
+  const typedOf = (stop: Stop) =>
+    options.offer
+      ? []
+      : (stop.typed ?? []).map((item) => {
+          const named = ticketWords[typedKey(item.text)];
+          return named ? { ...item, text: named } : item;
+        });
   const dayOf = new Map(stops.map((item) => [item.stop, item.day]));
   const doing = stops.flatMap(({ stop, place }) =>
     stop.doing.flatMap((item) => {
@@ -168,18 +233,22 @@ export function compose(
       ? t("text.onDay", { place: label, day: formatNumber(dayOf.get(stop) ?? 1, locale) })
       : label;
   const others = (stop: Stop) =>
-    stops.map((item) => item.stop).filter((item) => item !== stop && item.place === stop.place);
+    stops
+      .map((item) => item.stop)
+      .filter((item) => item !== stop && placeKey(item) === placeKey(stop));
   const againOf = (stop: Stop, id: string): Doing[] =>
     others(stop).flatMap((item) => item.doing.filter((other) => other.id === id));
   const meals = (a.meals ?? []).filter((meal) => meal.cost === "included");
   const mealWord = (id: string) => t(`lists.meals.${id}.word`);
 
   // ---------------------------------------------------------------- title and summary
+  // Spec 0035: an offer still says which place it is mainly about; a public trip's plan order leads.
+  const mainFirst = (stop: Stop) => Number(Boolean(options.offer) && (stop.main ?? false));
   const leads = [...stops]
-    .sort((x, y) => Number(y.stop.main ?? false) - Number(x.stop.main ?? false))
+    .sort((x, y) => mainFirst(y.stop) - mainFirst(x.stop))
     .filter(
       (item, index, all) =>
-        all.findIndex((other) => other.stop.place === item.stop.place) === index,
+        all.findIndex((other) => placeKey(other.stop) === placeKey(item.stop)) === index,
     )
     .slice(0, 2);
   // The big moment of the main place, else of the next place on the plan.
@@ -269,6 +338,14 @@ export function compose(
   }
   for (const entry of inPrice) if (entry.activity.headline) add(doLine(entry));
   for (const entry of inPrice) if (highlights.length < 2) add(doLine(entry));
+  // Spec 0035: a public trip's activities are the agency's own words; they fill the highlights up to 3.
+  for (const { stop, place } of stops) {
+    for (const item of typedOf(stop)) {
+      if (item.cost === "included" && highlights.length < 3) {
+        add(t("text.enjoyAt", { activity: item.text, place: place.label }));
+      }
+    }
+  }
   const served = meals.find((meal) => placeOf(meal.at));
   if (served) {
     add(
@@ -291,19 +368,26 @@ export function compose(
     extras: [],
     ...over,
   });
-  const typedOf = (stop: Stop) => (options.offer ? [] : (stop.typed ?? []));
   /**
    * A priced activity's line: one price, or Egyptians' and non-Egyptians' (spec 0034). `step`: in the
    * plan; else in "Not included".
    */
   const priced = (
     text: string,
-    item: { egp?: number; foreignEgp?: number },
+    item: { egp?: number; foreignEgp?: number; optional?: string },
     where: "step" | "out",
   ): PaidLine => {
     if (item.egp === undefined) return { text, price: null };
     const two = item.foreignEgp !== undefined && item.foreignEgp !== item.egp;
-    const single = online ? "addOnPrice" : where === "step" ? "extraPrice" : "perPerson";
+    // Spec 0035: an activity that is not optional is part of every booking.
+    const required = online && item.optional === "no";
+    const single = required
+      ? "requiredPrice"
+      : online
+        ? "addOnPrice"
+        : where === "step"
+          ? "extraPrice"
+          : "perPerson";
     return {
       text,
       price: two
@@ -311,6 +395,7 @@ export function compose(
         : t(`text.${single}`, { price: egp(item.egp) }),
       ...(two ? { foreign: t("text.priceOthers", { price: egp(item.foreignEgp!) }) } : {}),
       ...(online ? { addOn: true } : {}),
+      ...(required ? { required: true } : {}),
     };
   };
   const leaves = point ?? (hotel ? "hotel" : null);
@@ -336,8 +421,12 @@ export function compose(
   for (const { stop, place, day, arrive } of stops) {
     const here = inPrice.filter((entry) => entry.stop === stop);
     const actions = here.map((entry) => (ar ? entry.activity.noun : entry.activity.verb));
-    // The agency's own words, as typed and approved (spec 0034), on both pages.
+    // The agency's own words, as typed (spec 0034), on both pages.
     for (const item of typedOf(stop)) if (item.cost === "included") actions.push(item.text);
+    // Spec 0035: what the agency says each of its activities is, as typed.
+    const about = typedOf(stop)
+      .filter((item) => item.about)
+      .map((item) => t("text.typedAbout", { activity: item.text, about: item.about! }));
     if (!overnight) {
       for (const meal of meals.filter((item) => item.at === stop.place)) {
         const line = t("text.have", { meal: t(`lists.meals.${meal.id}.having`) });
@@ -352,10 +441,12 @@ export function compose(
         time: arrive === null ? null : toClock(arrive),
         duration: stop.minutes === undefined ? null : length(stop.minutes, true),
         title: place.label,
-        text:
+        text: [
           actions.length > 0
             ? t("text.stop", { line, actions: join(actions) })
             : t("text.stopOnly", { line }),
+          ...about,
+        ].join(" "),
         ticket:
           stop.ticket === undefined
             ? null
@@ -433,9 +524,17 @@ export function compose(
   }
   if (languageNames.length > 0) included.push(t("text.guide", { languages: join(languageNames) }));
   if (overnight && nights !== null && a.stay) {
-    included.push(
-      t("text.stay", { nights: counted("nights", nights), stay: t(`lists.stays.${a.stay}.text`) }),
-    );
+    // Spec 0035: a stay the agency named itself reads as typed.
+    if (a.stay !== OTHER) {
+      included.push(
+        t("text.stay", {
+          nights: counted("nights", nights),
+          stay: t(`lists.stays.${a.stay}.text`),
+        }),
+      );
+    } else if (a.stayOther) {
+      included.push(t("text.stayOther", { nights: counted("nights", nights), stay: a.stayOther }));
+    }
   }
   for (const meal of meals) {
     if (!meal.style) continue;
@@ -468,6 +567,14 @@ export function compose(
     // The same thing at the same place on another day is said once.
     if (!included.includes(line)) included.push(line);
   }
+  // Spec 0035: the agency's own activities in the price, as typed.
+  for (const { stop, place } of stops) {
+    for (const item of typedOf(stop)) {
+      if (item.cost !== "included") continue;
+      const line = t("text.typedIn", { activity: item.text, place: place.label });
+      if (!included.includes(line)) included.push(line);
+    }
+  }
   // The traveler's own words, as typed, on both pages.
   for (const item of own) if (item.cost === "included") included.push(item.text);
   if (a.photography === "yes") included.push(t("text.photographer"));
@@ -483,9 +590,12 @@ export function compose(
       out(upper(t("text.gearOut", { gear })), gearPrice(a, activity.code));
     }
   }
+  // Spec 0035: an activity every traveler has is not one "if you want it".
+  const outKey = (item: { optional?: string }) =>
+    online && item.optional === "no" ? "requiredOut" : "extraOut";
   const addOns: AddOn[] = [];
   for (const entry of extra) {
-    const text = t("text.extraOut", {
+    const text = t(`text.${outKey(entry.item)}`, {
       noun: upper(entry.activity.noun),
       place: onDay(entry.stop, entry.place.label, againOf(entry.stop, entry.item.id).length > 0),
     });
@@ -497,7 +607,7 @@ export function compose(
   for (const { stop, place } of stops) {
     for (const [n, item] of typedOf(stop).entries()) {
       if (item.cost !== "extra") continue;
-      const text = t("text.extraOut", { noun: item.text, place: place.label });
+      const text = t(`text.${outKey(item)}`, { noun: item.text, place: place.label });
       notIncluded.push(priced(text, item, "out"));
       if (online && item.egp !== undefined) {
         addOns.push(addOnOf(addOnKey(stop, a, `typed_${n + 1}`), text, item));
@@ -546,6 +656,20 @@ export function compose(
       both && point && city
         ? t("text.meetingOrHotel", { point, city })
         : (point ?? (hotel && city ? t("text.hotelPickup", { city }) : null)),
+    ...(cityCodes.length > 1 && a.join
+      ? {
+          meetingIn: cityCodes.flatMap((code) => {
+            const name = t(`lists.cities.${code}`);
+            const row = meets(a) ? pointRows.find((item) => item.city === code) : undefined;
+            const here = row ? (ar ? row.labelAr : row.label) : null;
+            const text =
+              both && here
+                ? t("text.meetingOrHotel", { point: here, city: name })
+                : (here ?? (hotel ? t("text.hotelPickup", { city: name }) : null));
+            return text ? [{ city: code, text, mapUrl: row?.mapUrl || null }] : [];
+          }),
+        }
+      : {}),
     returns: a.join ? t(`text.${both ? "backBoth" : hotel ? "backHotel" : "backMeeting"}`) : null,
     transport,
     ...(online ? { addOns } : {}),
@@ -581,8 +705,18 @@ export function addOnKey(stop: Stop, answers: Answers, id: string): string {
   return `${(answers.stops ?? []).indexOf(stop) + 1}:${id}`;
 }
 
-function addOnOf(key: string, text: string, item: { egp?: number; foreignEgp?: number }): AddOn {
-  return { key, text, egp: item.egp!, foreignEgp: item.foreignEgp ?? item.egp! };
+function addOnOf(
+  key: string,
+  text: string,
+  item: { egp?: number; foreignEgp?: number; optional?: string },
+): AddOn {
+  return {
+    key,
+    text,
+    egp: item.egp!,
+    foreignEgp: item.foreignEgp ?? item.egp!,
+    ...(item.optional === "no" ? { required: true } : {}),
+  };
 }
 
 /** The first text that fits, from the fullest to the shortest. */

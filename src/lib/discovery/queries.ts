@@ -5,6 +5,7 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { buildWithoutDatabase } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/public";
 import { type PriceRange, shownPrice } from "@/lib/departures/prices";
+import { offeredAddOns, requiredPerTraveler } from "@/lib/bookings/add-ons";
 import { hasMandatoryCosts } from "@/lib/trips/content";
 import type { ExtraCost } from "@/lib/trips/schemas";
 import { type NextDeparture, nextByTrip } from "./cards";
@@ -17,7 +18,7 @@ import { type ListingTrip, type PhotoCredit, photoCredit } from "./listing";
 const VISIBLE_TRIP_COLUMNS = `
   id, slug, title, title_ar, summary, summary_ar, price_per_person_piasters, child_price_per_person_piasters,
   duration_hours, duration_days, duration_nights, extra_costs, is_featured, first_published_at,
-  updated_at,
+  updated_at, add_ons:page->en->addOns,
   agency:agencies!inner(id, slug, name, name_ar, logo_path, tagline, office_area, verified_at),
   destination:destinations!inner(id, slug, name, name_ar, image_path),
   cover:trip_media(storage_path, caption)
@@ -36,6 +37,8 @@ type VisibleTripRow = {
   duration_days: number | null;
   duration_nights: number | null;
   extra_costs: ExtraCost[];
+  /** Spec 0035: a standard trip's add-ons as its live page offers them (null for other trips). */
+  add_ons: unknown;
   is_featured: boolean;
   first_published_at: string | null;
   updated_at: string;
@@ -66,6 +69,10 @@ function toListingTrip(
 ): ListingTrip {
   const cover = row.cover[0] ?? null;
   const shown = shownPrice(row.price_per_person_piasters ?? 0, range);
+  // Spec 0035 gap 3 (owner, 2026-12-31): the shown price counts the activities every traveler pays
+  // for, at their lower price, and reads "From" when some travelers pay more for them. Search
+  // filters and sorts by this same price.
+  const required = requiredPerTraveler(offeredAddOns(row.add_ons, null));
   return {
     id: row.id,
     slug: row.slug,
@@ -73,9 +80,12 @@ function toListingTrip(
     titleAr: row.title_ar,
     summary: row.summary,
     summaryAr: row.summary_ar,
-    pricePiasters: shown.piasters,
-    priceFrom: shown.from,
-    childPricePiasters: row.child_price_per_person_piasters,
+    pricePiasters: shown.piasters + required.low,
+    priceFrom: shown.from || required.high > required.low,
+    childPricePiasters:
+      row.child_price_per_person_piasters === null
+        ? null
+        : row.child_price_per_person_piasters + required.low,
     durationHours: row.duration_hours === null ? null : Number(row.duration_hours),
     durationDays: row.duration_days,
     durationNights: row.duration_nights,

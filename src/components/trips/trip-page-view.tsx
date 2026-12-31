@@ -179,6 +179,9 @@ export async function TripPageView({
   const notIncluded = inclusionsWith(trip, "not_included");
   const costs = sortExtraCosts(trip.extra_costs);
   const feesLine = hasMandatoryCosts(trip.extra_costs);
+  // Spec 0035: activities every traveler has are paid with the booking; the price block says so, so the
+  // price shown is never less than what every booking pays (rule 2).
+  const requiredLine = standard?.addOns?.some((addOn) => addOn.required) ?? false;
   // Spec 0004 AC-8: with a child price the adult price reads "per adult" and the child line follows.
   // Shared with the comparison page (spec 0008 AC-5).
   // Spec 0024 AC-6: the lowest open date's prices, with "From" while open dates' prices differ;
@@ -233,6 +236,14 @@ export async function TripPageView({
           className="inline-flex min-h-11 w-fit items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           {t("price.mandatoryFees")}
+        </a>
+      )}
+      {requiredLine && (
+        <a
+          href="#extra-costs"
+          className="inline-flex min-h-11 w-fit items-center text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {t("price.requiredAddOns")}
         </a>
       )}
     </div>
@@ -833,6 +844,14 @@ export async function TripPageView({
                       className="relative w-fit text-small font-semibold text-primary underline underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       {t("price.mandatoryFees")}
+                    </a>
+                  )}
+                  {requiredLine && (
+                    <a
+                      href="#extra-costs"
+                      className="relative w-fit text-small font-semibold text-primary underline underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {t("price.requiredAddOns")}
                     </a>
                   )}
                 </>

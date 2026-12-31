@@ -4,6 +4,7 @@ import { type Answers, answersSchema } from "@/lib/trips/standard/answers";
 import type { TripOptions } from "@/lib/trips/standard/lists";
 import optionsFixture from "@/lib/trips/standard/options.fixture.json";
 import { isComplete } from "@/lib/trips/standard/questions";
+import { upgradeAnswers } from "@/lib/trips/standard/upgrade";
 import { tripWords } from "@/lib/trips/standard/words";
 import { CHECKS, type GradedPage, type GradedPhoto, gradePage, stopsOf, TOTAL } from "./grade";
 import { gradedPage } from "./graded-page";
@@ -19,7 +20,8 @@ const trip = (name: string): Trip => {
   const file = JSON.parse(
     readFileSync(new URL(`./trips/${name}.json`, import.meta.url), "utf8"),
   ) as Trip;
-  return { ...file, answers: answersSchema.parse(file.answers ?? {}) };
+  // Spec 0035: the trips on file were written before; they open as the form reads them now.
+  return { ...file, answers: upgradeAnswers(answersSchema.parse(file.answers ?? {})) };
 };
 const example = trip("example-complete");
 const page = () => structuredClone(gradedPage(example.answers, example.photos, options, words));
@@ -41,7 +43,6 @@ const BREAK: Record<string, (p: GradedPage) => void> = {
     stopsOf(p)[1]!.text = "Wadi El Rayan";
     stopsOf(p)[1]!.extras = [];
   },
-  stop_ticket: (p) => (stopsOf(p)[1]!.ticket = null),
   adds_up: (p) => (p.days[0]!.used = 900),
   in_count: (p) => (p.included = p.included.slice(0, 2)),
   in_sentences: (p) => p.included.push("Meals"),

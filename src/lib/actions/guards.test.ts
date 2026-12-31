@@ -202,7 +202,6 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "renameDestination",
       "requestTripOption",
       "reviewTripMedia",
-      "reviewTypedActivity",
       "saveAgencyVerification",
       "saveMyPlaces",
       "saveOfferDraft",
