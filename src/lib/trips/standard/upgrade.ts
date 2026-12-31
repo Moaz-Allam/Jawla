@@ -7,6 +7,7 @@ import { LIMITS } from "./lists";
 
 /** The words of an entry ticket that an older public trip asked as its own question. */
 export const ENTRY_TICKET = "Entry ticket";
+export const ENTRY_TICKET_GATE = "Entry ticket at the gate";
 
 /**
  * A public trip's answers, older ones read in today's questions:
@@ -38,16 +39,14 @@ function upgradeStop(stop: Stop): Stop {
   delete rest.ticket;
   delete rest.ticketEgp;
   let typed: Typed[] = (rest.typed ?? []).map(upgradePrice);
-  if (
-    ticket === "extra" &&
-    ticketEgp !== undefined &&
-    typed.length < LIMITS.typed &&
-    !typed.some((item) => typedKey(item.text) === typedKey(ENTRY_TICKET))
-  ) {
-    typed = [
-      ...typed,
-      { text: ENTRY_TICKET, cost: "extra", optional: "no", samePrice: "yes", egp: ticketEgp },
-    ];
+  // Before spec 0035 a stop had at most 3 typed activities, so the ticket always fits; where the
+  // agency had typed an "Entry ticket" already, the gate ticket keeps a name of its own.
+  if (ticket === "extra" && ticketEgp !== undefined && typed.length < LIMITS.typed) {
+    const taken = (text: string) => typed.some((item) => typedKey(item.text) === typedKey(text));
+    const text = taken(ENTRY_TICKET) ? ENTRY_TICKET_GATE : ENTRY_TICKET;
+    if (!taken(text)) {
+      typed = [...typed, { text, cost: "extra", optional: "no", samePrice: "yes", egp: ticketEgp }];
+    }
   }
   return {
     ...rest,

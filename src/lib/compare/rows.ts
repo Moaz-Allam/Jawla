@@ -10,7 +10,7 @@ import type { Rating } from "@/lib/reviews/queries";
 import { ADULT_AGE, audienceList } from "@/lib/trips/audience";
 import { galleryOrder, groupItinerary, inclusionsWith } from "@/lib/trips/content";
 import { CANCELLATION_RULES, costName, extraCostMessage, priceView } from "@/lib/trips/display";
-import { durationMessage, formatNumber } from "@/lib/trips/format";
+import { durationMessage, formatEgp, formatNumber } from "@/lib/trips/format";
 import type { ExtraCost, ItineraryStep } from "@/lib/trips/schemas";
 import type { PhotoBox } from "@/lib/trips/standard/lists";
 import type { StoredPage } from "@/lib/trips/standard/page";
@@ -222,18 +222,35 @@ export function buildCompareRows(
       label: t("compare.rows.fees"),
       cells: trips.map((trip) => {
         const mandatory = trip.extra_costs.filter((cost) => cost.mandatory);
-        if (mandatory.length === 0) return text(t("compare.none"));
+        // Spec 0035: activities every traveler has are paid with the booking, so they count too.
+        const required = (trip.page?.[locale]?.addOns ?? []).filter((addOn) => addOn.required);
+        if (mandatory.length === 0 && required.length === 0) return text(t("compare.none"));
+        const requiredLines = required.flatMap((addOn) => [
+          { text: addOn.text, content: true },
+          {
+            text:
+              addOn.foreignEgp === addOn.egp
+                ? t("compare.requiredOne", { price: formatEgp(addOn.egp * 100, locale) })
+                : t("compare.requiredTwo", {
+                    price: formatEgp(addOn.egp * 100, locale),
+                    foreign: formatEgp(addOn.foreignEgp * 100, locale),
+                  }),
+          },
+        ]);
         return {
           type: "lines",
-          lines: mandatory.flatMap((cost) => {
-            const message = extraCostMessage(cost, locale);
-            const amount =
-              message.key === "extraCosts.varies"
-                ? t(`trip.${message.key}`)
-                : t(`trip.${message.key}`, message.values);
-            const name = costName(cost, locale);
-            return [{ text: name.children, content: name.lang === "en" }, { text: amount }];
-          }),
+          lines: [
+            ...requiredLines,
+            ...mandatory.flatMap((cost) => {
+              const message = extraCostMessage(cost, locale);
+              const amount =
+                message.key === "extraCosts.varies"
+                  ? t(`trip.${message.key}`)
+                  : t(`trip.${message.key}`, message.values);
+              const name = costName(cost, locale);
+              return [{ text: name.children, content: name.lang === "en" }, { text: amount }];
+            }),
+          ],
         };
       }),
     },

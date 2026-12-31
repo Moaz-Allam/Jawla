@@ -348,6 +348,13 @@ export function OwnTextInput({
   const id = useId();
   const [draft, setDraft] = useState(value ?? "");
   const [error, setError] = useState(false);
+  // A new value from outside (another stop moved into this place, a reload) replaces what is typed.
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setDraft(value ?? "");
+    setError(false);
+  }
   const commit = () => {
     const text = typedText(draft);
     if (text === (value ?? "")) return setError(false);
@@ -378,7 +385,10 @@ export function OwnTextInput({
         dir="auto"
         value={draft}
         maxLength={range.max}
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-describedby={
+          [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") ||
+          undefined
+        }
         aria-invalid={error}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
@@ -391,7 +401,7 @@ export function OwnTextInput({
         className="min-h-11 min-w-0 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       />
       {error && (
-        <p className="text-small font-semibold text-danger" role="alert">
+        <p id={`${id}-error`} className="text-small font-semibold text-danger" role="alert">
           {invalid}
         </p>
       )}

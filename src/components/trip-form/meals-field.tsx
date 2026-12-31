@@ -1,7 +1,7 @@
 "use client";
 
 import type { Meal } from "@/lib/trips/standard/answers";
-import { COSTS, LIMITS, MEAL_STYLES, MEALS, ON_THE_ROAD } from "@/lib/trips/standard/lists";
+import { COSTS, LIMITS, MEAL_STYLES, MEALS, ON_THE_ROAD, OTHER } from "@/lib/trips/standard/lists";
 import { useLabel, useTripForm } from "./context";
 import { NumberInput, PickOne, questionClass } from "./controls";
 
@@ -11,7 +11,11 @@ export function MealsField() {
   const label = useLabel();
   const meals = answers.meals ?? [];
   const overnight = answers.length === "overnight";
-  const places = [...new Set((answers.stops ?? []).map((stop) => stop.place))];
+  // Spec 0035: a place the agency named itself has no code of its own, so a meal is not placed there;
+  // "On the way" or a listed place says where it is.
+  const places = [
+    ...new Set((answers.stops ?? []).map((stop) => stop.place).filter((place) => place !== OTHER)),
+  ];
 
   const save = (id: Meal["id"], next: Partial<Meal>) => {
     const before: Meal = meals.find((meal) => meal.id === id) ?? { id, cost: "extra" };

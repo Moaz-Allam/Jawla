@@ -584,7 +584,7 @@
     },
     "meetingPoints": {
       "ask": "Where do you meet?",
-      "why": "One meeting point in each city. The page shows each one with a map link."
+      "why": "One meeting point in each city. The page names each one; with one city it also shows a map link."
     }
   },
   "clashes": {

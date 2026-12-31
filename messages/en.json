@@ -3406,7 +3406,9 @@
       "clear": "Clear",
       "addOne": "Add one more trip to compare",
       "replaced": "Replaced {old} with {added}. You can compare up to {maxText} trips."
-    }
+    },
+    "requiredOne": "{price} per person, paid when booking",
+    "requiredTwo": "Egyptians {price}, others {foreign} per person, paid when booking"
   },
   "destinations": {
     "metaTitle": "Destinations in Egypt | {brand}",

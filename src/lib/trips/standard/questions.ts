@@ -746,7 +746,8 @@ export function isComplete(answers: Answers, options: TripOptions): boolean {
 /** The photo boxes these answers ask for (mirrored by `private.trip_photo_boxes`). */
 export function photoBoxes(answers: Answers): PhotoBox[] {
   const boxes: PhotoBox[] = ["cover", "place", "activity", "group"];
-  if (new Set((answers.stops ?? []).map((stop) => stop.place)).size > 1) boxes.push("second_place");
+  // Spec 0035: two places the agency named itself are two places (mirrored by `private.trip_photo_boxes`).
+  if (new Set((answers.stops ?? []).map(placeKey)).size > 1) boxes.push("second_place");
   if (answers.meals?.some((meal) => meal.cost === "included")) boxes.push("food");
   if (answers.length === "overnight") boxes.push("room");
   if (hasVehicle(answers)) boxes.push("vehicle");

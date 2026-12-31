@@ -343,28 +343,28 @@ function StopCard({
       )}
       {stop.doing.map((item) => {
         const activity = options.activities.find((other) => other.code === item.id);
-        // An activity from the list an older draft has: it keeps its questions and can be removed.
+        // An activity from the list an older draft has: it keeps its questions and can be removed,
+        // even one the list no longer has.
         const old = !offer;
-        if (!activity || (activity.free && !old)) return null;
-        const title = old
-          ? w("form.doingFromList", { activity: label(activity) })
-          : label(activity);
+        if (!old && (!activity || activity.free)) return null;
+        const named = activity ? label(activity) : item.id;
+        const title = w("form.doingFromList", { activity: named });
         return (
           <div key={item.id} className="flex flex-col gap-4 border-s-2 border-primary/30 ps-4">
             {old && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-body font-semibold text-ink">{title}</p>
                 <RemoveButton
-                  label={w("form.typedRemove", { activity: label(activity) })}
+                  label={w("form.typedRemove", { activity: named })}
                   onClick={() =>
                     onChange({ ...stop, doing: stop.doing.filter((x) => x.id !== item.id) })
                   }
                 />
               </div>
             )}
-            {!activity.free && (
+            {activity && !activity.free && (
               <PriceQuestions
-                name={label(activity)}
+                name={named}
                 item={item}
                 onChange={(next) => price(item.id, { ...next, id: item.id })}
               />

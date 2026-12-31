@@ -1,5 +1,5 @@
 import { slugify } from "@/lib/admin/schemas";
-import type { Answers, Stop } from "./answers";
+import { type Answers, placeKey, type Stop } from "./answers";
 import type { StandardPage, Words } from "./compose";
 import type { TripOptions } from "./lists";
 import {
@@ -32,8 +32,11 @@ export function deriveFields(
   const overnight = a.length === "overnight";
   const stops = plannedStops(a).map((item) => item.stop);
   const activity = (code: string) => options.activities.find((item) => item.code === code);
-  // Spec 0035: with several cities, the map shows the first city's meeting point.
-  const point = options.meetingPoints.find((item) => item.code === meetingPointsOf(a)[0]);
+  // Spec 0035: the page keeps one map link, so it has one only when there is one meeting point; a
+  // link to one city's point would send the other city's travelers to the wrong place.
+  const points = meetingPointsOf(a);
+  const point =
+    points.length === 1 ? options.meetingPoints.find((item) => item.code === points[0]) : undefined;
   const gear = gearNeeded(a, options);
   const childPays = a.children === "less" && a.childPrice !== undefined;
 
@@ -64,7 +67,7 @@ export function deriveFields(
   const placeName = (stop: Stop, locale: "en" | "ar", t: Words) => {
     const row = options.places.find((item) => item.code === stop.place);
     const label = (locale === "ar" ? row?.labelAr : row?.label) ?? stop.placeName ?? stop.place;
-    return stops.some((other) => other !== stop && other.place === stop.place)
+    return stops.some((other) => other !== stop && placeKey(other) === placeKey(stop))
       ? t("text.onDay", { place: label, day: String(stop.day ?? 1) })
       : label;
   };

@@ -61,6 +61,32 @@ describe("what a photo stands for", () => {
     expect(photoSubject(EXAMPLE, "food")).toEqual(["destination:dahab"]);
   });
 
+  it("is the agency's own words for a place, a stay and activities it named (spec 0035)", () => {
+    const typed: Answers = {
+      destination: "aswan",
+      length: "overnight",
+      nights: 1,
+      stay: "other",
+      stayOther: "Nubian house",
+      stops: [
+        {
+          place: "other",
+          placeName: "Philae Temple",
+          doing: [],
+          typed: [{ text: "Felucca ride", cost: "included" }],
+        },
+        { place: "other", placeName: "Kalabsha Temple", doing: [] },
+      ],
+    };
+    expect(photoSubject(typed, "cover")).toEqual(["place:other:philae temple"]);
+    expect(photoSubject(typed, "activity")).toEqual([
+      "place:other:philae temple",
+      "typed:felucca ride",
+    ]);
+    expect(photoSubject(typed, "second_place")).toEqual(["place:other:kalabsha temple"]);
+    expect(photoSubject(typed, "room")).toEqual(["stay:other:nubian house"]);
+  });
+
   it("is the destination for a video, and nothing before there is a plan", () => {
     expect(photoSubject(EXAMPLE, null)).toEqual(["destination:dahab"]);
     expect(photoSubject({}, "cover")).toEqual([]);

@@ -24,7 +24,7 @@ import { cardBrand } from "@/lib/tourists/card-label";
 import { loadCheckoutAccount } from "@/lib/tourists/details";
 import { loadSavedCards } from "@/lib/tourists/saved-cards";
 import { formatEgp } from "@/lib/trips/format";
-import { tripWords } from "@/lib/trips/standard/words";
+import { cityName } from "@/lib/trips/standard/words";
 
 type Props = {
   params: Promise<{ locale: string; reference: string }>;
@@ -140,11 +140,9 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   const newestCard = savedCards?.[0];
 
   // Spec 0035: the cities a trip leaves from, in the trip form's words for them.
-  const cityWords = booking.trip.cities.length > 0 ? await tripWords(locale) : null;
-  const cities = (cityWords ? booking.trip.cities : []).map((code) => ({
-    code,
-    name: cityWords!(`lists.cities.${code}`),
-  }));
+  const cities = await Promise.all(
+    booking.trip.cities.map(async (code) => ({ code, name: await cityName(code, locale) })),
+  );
   return (
     <>
       <PublicHeader locale={locale} variant="checkout" />

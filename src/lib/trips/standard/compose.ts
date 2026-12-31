@@ -154,7 +154,10 @@ export function compose(
     const row = options.destinations.find((item) => item.slug === slug);
     return row ? [ar ? (row.nameAr ?? row.name) : row.name] : [];
   };
-  const isHome = (slug: string) => cityCodes.some((code) => code.replaceAll("_", "-") === slug);
+  // Spec 0035: a trip from several cities is "local" to none of them, so each city's travelers read
+  // where it goes.
+  const isHome = (slug: string) =>
+    cityCodes.length === 1 && cityCodes[0]!.replaceAll("_", "-") === slug;
   const slugs = destinationsOf(a, options);
   const names = slugs.flatMap(nameOf);
   const destination = names.length > 0 ? join(names) : null;

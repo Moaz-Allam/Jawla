@@ -36,6 +36,11 @@ export default async function AdminPhotosPage() {
   const subjectWords = (subject: string[]): string => {
     const name = (part: string): string | undefined => {
       const [kind, code = ""] = part.split(":");
+      // Spec 0035: the agency's own words (a place, a stay, an activity) stand for themselves.
+      if (kind === "typed") return part.slice("typed:".length);
+      if ((kind === "place" || kind === "stay") && code === "other") {
+        return part.slice(`${kind}:other:`.length);
+      }
       if (kind === "place") return options.places.find((item) => item.code === code)?.label;
       if (kind === "do") return options.activities.find((item) => item.code === code)?.label;
       if (kind === "vehicle") return w(`lists.vehicles.${code}.label`);

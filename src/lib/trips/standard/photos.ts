@@ -1,5 +1,5 @@
-import type { Answers } from "./answers";
-import { PHOTO_RULES, type PhotoBox, type RejectReason } from "./lists";
+import { type Answers, placeKey, typedKey } from "./answers";
+import { OTHER, PHOTO_RULES, type PhotoBox, type RejectReason } from "./lists";
 import { photoBoxes } from "./questions";
 import { hasVehicle } from "./times";
 
@@ -35,8 +35,10 @@ export function photoSubject(answers: Answers, slot: PhotoBox | null): string[] 
   // Spec 0035: only an offer (the answers with a date) still says which place the trip is mainly
   // about; a public trip's first place leads, even where an older draft still marks another one.
   const marked = answers.date === undefined ? undefined : stops.find((stop) => stop.main);
-  const main = (marked ?? stops[0])?.place;
-  const mine = stops.filter((stop) => stop.place === main);
+  const first = marked ?? stops[0];
+  // A place the agency named itself stands for its name (`placeKey`), so renaming it asks for a new photo.
+  const main = first ? placeKey(first) : undefined;
+  const mine = stops.filter((stop) => placeKey(stop) === main);
   const here = answers.destination ? [`destination:${answers.destination}`] : [];
   const once = (items: string[]) => [...new Set(items)];
   switch (slot) {
@@ -50,13 +52,23 @@ export function photoSubject(answers: Answers, slot: PhotoBox | null): string[] 
           .flatMap((stop) => stop.doing.map((item) => item.id))
           .filter((id) => !NOT_SHOWN.includes(id))
           .map((id) => `do:${id}`),
+        // Spec 0035: the activities the agency typed there, by their words.
+        ...mine.flatMap((stop) => (stop.typed ?? []).map((item) => `typed:${typedKey(item.text)}`)),
       ]);
     case "second_place":
-      return once(stops.filter((stop) => stop.place !== main).map((stop) => `place:${stop.place}`));
+      return once(
+        stops.filter((stop) => placeKey(stop) !== main).map((stop) => `place:${placeKey(stop)}`),
+      );
     case "vehicle":
       return hasVehicle(answers) ? [`vehicle:${answers.vehicle}`] : [];
     case "room":
-      return answers.length === "overnight" && answers.stay ? [`stay:${answers.stay}`] : [];
+      if (answers.length !== "overnight" || !answers.stay) return [];
+      // Spec 0035: a stay the agency named itself stands for its name.
+      return [
+        answers.stay === OTHER
+          ? `stay:other:${typedKey(answers.stayOther ?? "")}`
+          : `stay:${answers.stay}`,
+      ];
     case "food":
       return answers.meals?.some((meal) => meal.cost === "included") ? here : [];
     // The group, the extra photos, and the videos.

@@ -3,7 +3,7 @@
 -- check by Leal but the contact rule; photos of any shape. Rule 2: the database prices and decides.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(35);
 
 -- ---------------------------------------------------------------- fixtures (no guards)
 set local session_replication_role = replica;
@@ -147,12 +147,19 @@ select throws_ok(
   'P0001', 'immutable_column', 'a new booking starts with no city'
 );
 
--- ---------------------------------------------------------------- the agency's own words
-select ok(not exists (select 1 from pg_class where relname = 'trip_typed_activities'), 'Leal no longer checks typed words');
--- Off sale, so the rest of the publishing rules stay out of the way.
+insert into ids values ('off', pg_temp.hold('f0000000-0000-4000-8000-000000002082', 1, 'r2-off'));
+select pg_temp.details((select id from ids where name = 'off'), 'EG', 'EG');
 set local session_replication_role = replica;
 update public.trips set status = 'unpublished' where slug = 'round-two-one';
 set local session_replication_role = origin;
+select throws_ok(
+  $$ select api.checkout_start_payment((select id from ids where name = 'off'), 'fake', 3, 10, 3) $$,
+  'P0001', 'required_add_ons_missing', 'a trip taken off sale during the hold cannot be paid without them'
+);
+
+-- ---------------------------------------------------------------- the agency's own words
+select ok(not exists (select 1 from pg_class where relname = 'trip_typed_activities'), 'Leal no longer checks typed words');
+-- Off sale (above), so the rest of the publishing rules stay out of the way.
 select is(
   (select count(*)::integer from private.answers_own_texts(pg_temp.answers('["aswan"]') || '{"stayOther": "Nubian house"}')), 5,
   'the guard reads every text the agency wrote: a place, two activities, a description and a stay'
@@ -182,6 +189,25 @@ select ok(
   (select pg_get_constraintdef(c.oid) from pg_constraint c where c.conname = 'custom_offer_media_size')
     !~ 'width - 1',
   'an offer''s photo may be taller than it is wide'
+);
+
+-- ---------------------------------------------------------------- photos of the agency's own words
+select is(private.trip_photo_subject(pg_temp.answers('["aswan"]'), 'cover'), array['place:other:philae temple'],
+  'a place the agency named stands for its name');
+select set_eq(
+  $$ select unnest(private.trip_photo_subject(pg_temp.answers('["aswan"]'), 'activity')) $$,
+  array['place:other:philae temple', 'typed:entry ticket', 'typed:felucca ride'],
+  'the activity photo shows the activities typed there'
+);
+select is(
+  private.trip_photo_subject(pg_temp.answers('["aswan"]') || '{"length": "overnight", "stay": "other", "stayOther": "Nubian house"}', 'room'),
+  array['stay:other:nubian house'], 'a stay the agency named stands for its name'
+);
+select ok(
+  'second_place' = any (private.trip_photo_boxes(jsonb_build_object('stops', jsonb_build_array(
+    jsonb_build_object('place', 'other', 'placeName', 'Philae Temple'),
+    jsonb_build_object('place', 'other', 'placeName', 'Kalabsha Temple'))))),
+  'two places the agency named are two places'
 );
 
 -- ---------------------------------------------------------------- what the agency sees

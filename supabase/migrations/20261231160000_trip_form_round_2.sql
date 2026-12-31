@@ -331,6 +331,9 @@ begin
   end if;
   if old.status = 'CHECKOUT_HOLD' and new.status = 'PAYMENT_PENDING' then
     select t.* into v_trip from public.trips t where t.id = new.trip_id;
+    -- Read as live: a trip taken off sale during the hold still has the activities every traveler
+    -- has, so the hold cannot pay without them (the checkout then offers none, and payment stops here).
+    v_trip.status := 'published';
     if cardinality(private.trip_cities(v_trip)) > 1
       and (new.departure_city is null or not (new.departure_city = any (private.trip_cities(v_trip)))) then
       raise exception using message = 'city_choice_required', detail = 'Choose the city you start from.';
@@ -432,6 +435,32 @@ $$;
 
 -- ============================================================================ what a photo shows
 -- As in standard_trips_review_fixes (mirrored by `photoSubject`), and a public trip's first place leads.
+-- A stop's place as `placeKey` says it: a place the agency named itself is that name.
+create function private.stop_place_key(s jsonb)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when s ->> 'place' = 'other' then 'other:' || lower(coalesce(s ->> 'placeName', '')) else s ->> 'place' end
+$$;
+
+-- As in standard_trips, and two places the agency named itself are two places (mirrored by `photoBoxes`).
+create or replace function private.trip_photo_boxes(a jsonb)
+returns text[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array['cover', 'place', 'activity', 'group']
+    || case when jsonb_typeof(a -> 'stops') = 'array'
+         and (select count(distinct private.stop_place_key(s)) from jsonb_array_elements(a -> 'stops') s) > 1
+       then array['second_place'] else '{}'::text[] end
+    || case when jsonb_path_exists(a, '$.meals[*] ? (@.cost == "included")') then array['food'] else '{}'::text[] end
+    || case when a ->> 'vehicle' <> 'none' then array['vehicle'] else '{}'::text[] end
+    || case when a ->> 'length' = 'overnight' then array['room'] else '{}'::text[] end;
+$$;
+
 create or replace function private.trip_photo_subject(a jsonb, p_slot text)
 returns text[]
 language sql
@@ -441,9 +470,11 @@ as $$
   with stops as (
     -- Spec 0035: only an offer (the answers with a date) still marks the place it is mainly about; a
     -- public trip's first place leads, even where an older draft still marks another one.
-    select s ->> 'place' as place, s -> 'doing' as doing, s ->> 'place' = coalesce(
-        case when a ? 'date' then jsonb_path_query_first(a, '$.stops[*] ? (@.main == true).place') #>> '{}' end,
-        a #>> '{stops,0,place}') as main
+    -- A place the agency named itself stands for its name (`placeKey`).
+    select private.stop_place_key(s) as place, s -> 'doing' as doing, s -> 'typed' as typed,
+      private.stop_place_key(s) = private.stop_place_key(coalesce(
+        case when a ? 'date' then jsonb_path_query_first(a, '$.stops[*] ? (@.main == true)') end,
+        a -> 'stops' -> 0)) as main
     from jsonb_array_elements(case when jsonb_typeof(a -> 'stops') = 'array' then a -> 'stops' else '[]' end) s
     where s ->> 'place' is not null
   )
@@ -455,12 +486,19 @@ as $$
       -- A photo stop or free time is not what the activity photo shows.
       select 'do:' || (d ->> 'id') from stops
       cross join lateral jsonb_array_elements(case when jsonb_typeof(doing) = 'array' then doing else '[]' end) d
-      where main and d ->> 'id' not in ('photo_stop', 'free_time'))
+      where main and d ->> 'id' not in ('photo_stop', 'free_time')
+      union
+      -- Spec 0035: the activities the agency typed there, by their words.
+      select 'typed:' || lower(t ->> 'text') from stops
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(typed) = 'array' then typed else '[]' end) t
+      where main)
     when p_slot = 'second_place' then array(select distinct 'place:' || place from stops where not main)
     when p_slot = 'vehicle' then
       case when a ->> 'vehicle' <> 'none' then array['vehicle:' || (a ->> 'vehicle')] else '{}'::text[] end
     when p_slot = 'room' then
-      case when a ->> 'length' = 'overnight' and a ->> 'stay' is not null then array['stay:' || (a ->> 'stay')] else '{}'::text[] end
+      case when a ->> 'length' = 'overnight' and a ->> 'stay' is not null then array['stay:' || case
+        when a ->> 'stay' = 'other' then 'other:' || lower(coalesce(a ->> 'stayOther', ''))
+        else a ->> 'stay' end] else '{}'::text[] end
     when p_slot = 'food' and not coalesce(jsonb_path_exists(a, '$.meals[*] ? (@.cost == "included")'), false) then '{}'::text[]
     -- The group, the food, the extra photos, and the videos.
     else array_remove(array['destination:' || (a ->> 'destination')], null)
@@ -617,6 +655,7 @@ $$;
 -- ============================================================================ grants
 revoke all on function
   private.trip_cities(public.trips), private.answers_own_texts(jsonb), private.guard_trip_own_words(),
+  private.stop_place_key(jsonb),
   private.trip_add_ons(public.trips), private.guard_booking_departure(),
   api.checkout_set_add_ons(uuid, text[], text, text, text)
   from public, anon, authenticated, service_role;
