@@ -242,6 +242,48 @@ html:has(dialog.lock-scroll:modal) {
   }
 }
 
+/*
+ * The trip helper's chat (spec 0038, owner 2026-12-31: "like any chatbot"): messages come in, the bot's
+ * words follow one another, and three dots say it is thinking. Everything is in the page from the start.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .chat-in {
+    animation: chat-in 220ms var(--ease-standard) var(--after, 0ms) both;
+  }
+  .chat-word {
+    animation: chat-word 240ms linear var(--after, 0ms) both;
+  }
+  .chat-dot {
+    animation: chat-dot 1.2s ease-in-out var(--after, 0ms) infinite;
+  }
+}
+
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes chat-word {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes chat-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
 @keyframes header-in {
   from {
     transform: translateY(-100%);

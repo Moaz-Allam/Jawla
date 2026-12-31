@@ -69,6 +69,7 @@ describe("readTripText", () => {
       tripId: TRIP,
       found: 1,
       unclear: 0,
+      missed: null,
       neurons: 180,
     });
   });
@@ -118,9 +119,22 @@ describe("readTripText", () => {
     expect(await readTripText({ tripId: TRIP, text })).toMatchObject({ ok: true });
   });
 
+  it("reads only the half that failed when it is tried again", async () => {
+    expect(await readTripText({ tripId: TRIP, text, only: "answers" })).toMatchObject({
+      ok: true,
+      data: { missed: null },
+    });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls[0]![0]).toMatchObject({ name: "answers" });
+    expect(await readTripText({ tripId: TRIP, text, only: "all" })).toMatchObject({ ok: false });
+  });
+
   it("shows one half when the other failed, and says why when both did", async () => {
     ask.mockResolvedValueOnce({ ok: false, reason: "failed" });
-    expect(await readTripText({ tripId: TRIP, text })).toMatchObject({ ok: true });
+    expect(await readTripText({ tripId: TRIP, text })).toMatchObject({
+      ok: true,
+      data: { missed: "answers" },
+    });
     ask.mockResolvedValue({ ok: false, reason: "used_up" });
     expect(await readTripText({ tripId: TRIP, text })).toEqual({
       ok: false,

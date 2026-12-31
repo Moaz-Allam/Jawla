@@ -28,6 +28,9 @@ import { MediaManager } from "../../media-manager";
 import { StatusPanel } from "./status-panel";
 import { TripEditor } from "./trip-editor";
 
+// The trip helper waits up to 50 seconds for the AI, in a server action of this page (spec 0038).
+export const maxDuration = 60;
+
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ form?: string | string[] }>;

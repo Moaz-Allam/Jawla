@@ -285,14 +285,15 @@ commission rate at time of booking.
 - **A chat beside the nine steps.** `TripChat` is a view of `FormFrame` that only `TripForm` gives it, on a trip that
   was never published, while `TRIP_HELPER` lets this login see it. Its state lives in the page; its answers go
   through the form's own `set`, so both ways write one draft. Offers (spec 0033) have no helper.
-- **The AI proposes, the code decides.** `readTripText` checks the login, the trip, the length, and the day's limits
+- **The AI reads, the code decides.** `readTripText` checks the login, the trip, the length, and the day's limits
   (`platform.tripHelperLimit`), takes contacts out of the text, and asks the door twice at once (short answers; the plan).
   `clean.ts` keeps an answer only when its code is in the form's lists, its quoted words are in the text, and those words
-  can mean it. The action saves nothing, and logs counts only.
-- **The agency confirms.** `merge.ts` says what a proposal would do to the draft: nothing, fill something empty, or change
-  an answer (both are shown). Every price is confirmed by itself.
+  can mean it (`means.ts`, a word list for each code: a new code in `lists.ts` needs its words there). The action saves nothing, and logs counts only.
+- **It fills in at once** (owner, 2026-12-31). `fill` in `merge.ts` puts in what only adds. What would change a given
+  answer is asked with both shown. Nothing is approved one by one: the agency checks the trip on the check page.
 - **The form asks.** `next.ts` takes the next question from `openQuestions` and `shownClashes`, never from the AI, so
-  the chat works the same when the AI is off, slow, or used up.
+  the chat works the same when the AI is off, slow, or used up. `gaps.ts` asks what a plan lacks one thing at a time, and
+  `typed.ts` reads short typed answers without the AI.
 
 ## Departures and live seats (position 03, spec 0004 slice 03)
 

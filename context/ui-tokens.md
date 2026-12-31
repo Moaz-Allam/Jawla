@@ -77,7 +77,8 @@ Marks only: labels and values use `ink` and `ink-muted`.
 
 **Color utilities:** `primary`, `secondary`, `accent`, `sand`, `bg`, `surface`, `ink` (= token `text`),
 `ink-muted` (= `text-muted`), `success`, `danger` → e.g. `bg-primary`, `text-ink-muted`.
-Motion stays minimal (brief §28: no excessive animation).
+Motion stays minimal (brief §28: no excessive animation). One staff exception (owner, 2026-12-31, spec 0038): the
+trip helper's chat (`chat-in`, `chat-word`, `chat-dot` in `globals.css`), which is still under reduced motion.
 
 ## Brand
 

@@ -1266,6 +1266,10 @@ in `project-overview.md` §6).*
   tests, freeze lifted for it; replaces the same day's "buttons only"). An agency pastes its trip in one message; Workers
   AI proposes answers with the words they came from; the agency confirms, prices one by one; then the form's rules ask for
   the rest. No migration. Off until `TRIP_HELPER` is set (S21). Not verified: the real model on the form after spec 0035.
+- **2026-12-31:** Spec 0038 merged (PR #100) and live for admins. The owner tried it and changed it the same day: answers go
+  into the form at once with no approvals, the preview at the end is the check, and it looks and moves like any chat. Built on
+  `claude/trip-chat-ui`. It also fixes the guide language and the stop that the try missed. The stop is not verified on
+  the real model.
 
 ## Blockers
 
