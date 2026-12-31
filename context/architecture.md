@@ -485,6 +485,12 @@ commission rate at time of booking.
   password? Continue with code" and "Don't have an account? Sign up" open the same code steps, and a
   right code is followed by an optional password step (`SetPasswordStep`, which posts to
   `saveTouristPassword`, so the server rules above decide). Settings' `confirm` mode skips that step.
+- **Continue with Google** (spec 0037): `src/lib/auth/google.ts` (the one door for the Google OAuth
+  client) and `/api/auth/google/start` and `/callback`. Our server runs the code flow (PKCE, state,
+  nonce in a signed ten minute cookie), takes only the verified email, and signs in that email's
+  tourist account like spec 0020's link (`prepareTouristSignIn`, server `verifyOtp`), so Supabase sign
+  ups stay off and staff emails get nothing. No button without `GOOGLE_OAUTH_CLIENT_ID` and
+  `GOOGLE_OAUTH_CLIENT_SECRET`.
 - **Saved cards** (migration `saved_cards`, off unless `SAVED_CARDS` is `on`, or `live` with a live key;
   `savedCardsEnabled()` in `src/lib/payments/index.ts`): the provider keeps the card and offers it on its
   own page; `public.saved_cards` (no grants) holds its reference, type, last 4, and expiry. `payBooking`

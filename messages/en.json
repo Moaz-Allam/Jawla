@@ -3601,7 +3601,9 @@
       "errors": {
         "invalid_credentials": "That email and password don't match, or the account has no password yet. Try again, or continue with a code.",
         "locked": "{count, plural, one {Too many wrong passwords. Password sign in opens again in {minutes} minute. You can still continue with a code.} other {Too many wrong passwords. Password sign in opens again in {minutes} minutes. You can still continue with a code.}}"
-      }
+      },
+      "continueWithGoogle": "Continue with Google",
+      "or": "or"
     }
   },
   "signIn": {
@@ -3613,7 +3615,8 @@
       "signed_out_everywhere": "You're signed out on all devices.",
       "account_deleted": "Your account was deleted.",
       "password_saved": "Your password is saved. Sign in to continue.",
-      "password_removed": "Your password is removed. Sign in with a code from your email."
+      "password_removed": "Your password is removed. Sign in with a code from your email.",
+      "google_failed": "We couldn't sign you in with Google. Try again, or continue with a code."
     }
   },
   "touristAccount": {

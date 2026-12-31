@@ -70,6 +70,8 @@ export const platform = {
    * `bookingLinkHours` (spec 0020, owner 2026-12-10): how long the confirmation email's "Sign in and
    * save my details" button works after the email is sent (once only). Whole hours, 1 to 24.
    */
+  /** Spec 0037: "Continue with Google" starts per address (no email is sent, so no email cap). */
+  googleSignIn: { attempts: 10, windowMinutes: 10 },
   touristSignIn: {
     request: { ip: 5, email: 3, windowMinutes: 10 },
     cap: { hour: 20, day: 30, warnAt: 15 },
