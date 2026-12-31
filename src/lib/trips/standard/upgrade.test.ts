@@ -35,6 +35,15 @@ describe("an older public trip", () => {
     expect(pottery).not.toHaveProperty("foreignEgp");
   });
 
+  it("leaves today's unanswered questions open (spec 0038)", () => {
+    const typed = [
+      { text: "Entry ticket", cost: "extra" as const },
+      { text: "Camel ride", cost: "extra" as const, samePrice: "yes" as const, egp: 200 },
+    ];
+    const next = upgradeAnswers({ stops: [{ place: "blue_hole", doing: [], typed }] });
+    expect(next.stops![0]!.typed).toEqual(typed);
+  });
+
   it("turns an entry ticket paid at the gate into an activity every traveler has", () => {
     const stops = raw.stops!.map((stop, index) =>
       index === 0 ? { ...stop, ticket: "extra" as const, ticketEgp: 120 } : stop,

@@ -55,15 +55,21 @@ function upgradeStop(stop: Stop): Stop {
   };
 }
 
-/** Before spec 0035 every priced activity was one travelers chose, and an empty second price meant one. */
+/**
+ * Before spec 0035 every priced activity was one travelers chose, and an empty second price meant one.
+ * Only an item with a price and neither answer is that old: today's form and the trip helper (spec
+ * 0038) ask who pays a price before they keep it, and what is not answered yet stays a question.
+ */
 function upgradePrice<T extends Doing | Typed>(item: T): T {
-  if (item.cost !== "extra") return item;
-  const next = { ...item };
-  next.optional ??= "yes";
-  if (next.samePrice === undefined && next.egp !== undefined) {
-    const same = next.foreignEgp === undefined || next.foreignEgp === next.egp;
-    next.samePrice = same ? "yes" : "no";
-    if (same) delete next.foreignEgp;
-  }
+  const old =
+    item.cost === "extra" &&
+    item.egp !== undefined &&
+    item.optional === undefined &&
+    item.samePrice === undefined;
+  if (!old) return item;
+  const next: T = { ...item, optional: "yes" };
+  const same = next.foreignEgp === undefined || next.foreignEgp === next.egp;
+  next.samePrice = same ? "yes" : "no";
+  if (same) delete next.foreignEgp;
   return next;
 }

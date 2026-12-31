@@ -56,6 +56,7 @@ const authActions = await import("@/lib/auth/actions");
 const tripActions = await import("@/lib/trips/actions");
 const mediaActions = await import("@/lib/trips/media-actions");
 const formActions = await import("@/lib/trips/standard/actions");
+const helperActions = await import("@/lib/trips/helper/actions");
 const optionActions = await import("@/lib/trips/standard/option-actions");
 const departureActions = await import("@/lib/departures/actions");
 const contentActions = await import("@/lib/content/actions");
@@ -79,6 +80,7 @@ const admin = [
   ...exported(tripActions),
   ...exported(mediaActions),
   ...exported(formActions),
+  ...exported(helperActions),
   ...exported(optionActions),
   ...exported(departureActions),
   ...exported(contentActions),
@@ -104,6 +106,8 @@ const SELF_MEDIA_BY_ID = [
   "saveTripDraft",
   "submitTripForm",
   "requestTripOption",
+  // Spec 0038: the trip helper reads a text for one trip.
+  "readTripText",
   "updateTrip",
   "setTripStatus",
   "deleteTrip",
@@ -194,6 +198,7 @@ describe("every staff server action checks the database first (AC-18)", () => {
       "prepareMediaUpload",
       "prepareOfferPhoto",
       "prepareVerificationDocument",
+      "readTripText",
       "recordTwoStepSetup",
       "removeCustomOffer",
       "removeCustomRequest",

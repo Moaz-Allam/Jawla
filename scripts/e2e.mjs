@@ -59,6 +59,9 @@ const env = {
   PAYMENT_PROVIDER: "fake",
   // Spec 0029: saved cards are off by default; the journeys run them against the fake provider only.
   SAVED_CARDS: "on",
+  // Spec 0038: the trip helper on, with the fake AI only: no test ever calls a model.
+  TRIP_HELPER: "on",
+  AI_PROVIDER: "fake",
   EMAIL_PROVIDER: "outbox",
   EMAIL_OUTBOX_DIR: ".outbox",
   LOCAL_APP_ORIGIN: `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`,

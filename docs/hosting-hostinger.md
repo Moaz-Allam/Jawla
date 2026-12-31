@@ -45,6 +45,8 @@ after 15 minutes; Node 18, 20, 22, 24. Hostinger applies `output: "standalone"` 
    - Email: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`, `OPS_EMAIL`
    - Secrets that must equal Vercel's: `APP_HMAC_SECRET` (a new value breaks every booking link sent
      so far), `CRON_SECRET` (must equal Supabase Vault `reconcile_secret`)
+   - Trip helper (spec 0038), only when it is tried: `TRIP_HELPER` (`admin`, later `on`), `WORKERS_AI_ACCOUNT_ID`,
+     `WORKERS_AI_TOKEN`
    - Turnstile: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
    - Analytics and errors: `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`,
      `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`

@@ -26,6 +26,8 @@ const xpaySyntax = settingSyntax(
   "src/lib/payments/",
 );
 const resendSyntax = settingSyntax(["RESEND_API_KEY"], "src/lib/email/");
+// Spec 0038: the AI key and its account are read only in the AI door.
+const aiSyntax = settingSyntax(["WORKERS_AI_TOKEN", "WORKERS_AI_ACCOUNT_ID"], "src/lib/ai/");
 // Spec 0018: the IndexNow key is public by protocol, but read from env in one module (owner).
 const indexNowSyntax = settingSyntax(["INDEXNOW_KEY"], "src/lib/seo/indexnow.ts");
 // Spec 0027: the R2 keys are read only in the storage door, where the bucket is only in its
@@ -57,20 +59,27 @@ const rawHtmlSyntax = [
 ].map((selector) => ({ selector, message: rawHtmlMessage }));
 // Flat config replaces `no-restricted-syntax` in each later block, so every door block below spreads
 // these back in (security review 0018).
-const everywhereSyntax = [...rawHtmlSyntax, ...indexNowSyntax, ...r2Syntax, ...googleSyntax];
+const everywhereSyntax = [
+  ...rawHtmlSyntax,
+  ...indexNowSyntax,
+  ...r2Syntax,
+  ...aiSyntax,
+  ...googleSyntax,
+];
 
-// Door internals: anything under payments/ or email/ except the door itself (index).
-const doorInternals = String.raw`(^|/)(payments|email)/(?!index$)[^/]+$`;
+// Door internals: anything under payments/, email/, or ai/ except the door itself (index).
+const doorInternals = String.raw`(^|/)(payments|email|ai)/(?!index$)[^/]+$`;
 const doorImportSyntax = {
   selector: `ImportExpression[source.value=/${doorInternals.replaceAll("/", "\\/")}/]`,
-  message: "Import payments/email only from their door ('@/lib/payments', '@/lib/email') (rule 4).",
+  message:
+    "Import payments/email/ai only from their door ('@/lib/payments', '@/lib/email', '@/lib/ai') (rule 4).",
 };
 
 const doorImportPatterns = [
   {
     regex: doorInternals,
     message:
-      "Import payments/email only from their door ('@/lib/payments', '@/lib/email') (rule 4).",
+      "Import payments/email/ai only from their door ('@/lib/payments', '@/lib/email', '@/lib/ai') (rule 4).",
   },
 ];
 const supabaseClientPath = {
@@ -90,6 +99,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...indexNowSyntax,
         ...r2Syntax,
         ...googleSyntax,
@@ -111,6 +121,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...indexNowSyntax,
         ...r2Syntax,
         ...rawHtmlSyntax,
@@ -127,6 +138,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...r2Syntax,
         ...rawHtmlSyntax,
         ...googleSyntax,
@@ -143,6 +155,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...indexNowSyntax,
         ...r2Syntax,
         ...googleSyntax,
@@ -183,6 +196,23 @@ export default defineConfig([
       "no-restricted-syntax": ["error", ...secretKeySyntax, ...xpaySyntax, ...everywhereSyntax],
     },
   },
+  // The AI door (spec 0038).
+  {
+    files: ["src/lib/ai/**"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [supabaseClientPath] }],
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...indexNowSyntax,
+        ...r2Syntax,
+        ...rawHtmlSyntax,
+        ...googleSyntax,
+      ],
+    },
+  },
   // The storage door (spec 0027) reads the R2 keys, its location module the bucket's place; their
   // test names both. Every other door rule stays.
   {
@@ -193,6 +223,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...indexNowSyntax,
         ...r2LocationSyntax,
         ...rawHtmlSyntax,
@@ -209,6 +240,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...indexNowSyntax,
         ...r2KeySyntax,
         ...rawHtmlSyntax,
@@ -225,6 +257,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...indexNowSyntax,
         ...rawHtmlSyntax,
         ...googleSyntax,
@@ -270,6 +303,7 @@ export default defineConfig([
         ...secretKeySyntax,
         ...xpaySyntax,
         ...resendSyntax,
+        ...aiSyntax,
         ...rawHtmlSyntax,
         ...indexNowSyntax,
         ...googleSyntax,

@@ -72,7 +72,7 @@ Refer to them by number everywhere else.
 4. **One door per risky system.** Payment provider → `src/lib/payments/` (provider behind an adapter
    interface); Supabase service-role key → `src/lib/supabase/admin.ts` (server-only); email provider
    → `src/lib/email/`; media storage keys (Cloudflare R2, spec 0027) → `src/lib/storage/r2.ts`
-   (server-only). No second import path; enforced by lint. *Why:* the payment/legal structure is
+   (server-only); AI model → `src/lib/ai/` (spec 0038). No second import path; enforced by lint. *Why:* the payment/legal structure is
    still being validated (brief §16), so the provider must be swappable.
 5. **Booking, payment, refund, and settlement are separate records with separate states.** Only the
    state sets in the brief exist; adding a state needs a spec. *Why:* brief §16–20.
