@@ -891,7 +891,6 @@
     "goOn": "Go on without it",
     "pasteMore": "Paste more text",
     "log": "The chat so far",
-    "you": "You",
     "pasted": "You pasted this",
     "found": "{count, plural, one {I found {n} answer in your text. Check it: nothing is saved before you say yes.} other {I found {n} answers in your text. Check them: nothing is saved before you say yes.}}",
     "foundNothing": "I found nothing new in this text that I can use.",
@@ -943,6 +942,9 @@
     "optional": {
       "yes": "optional",
       "no": "required"
-    }
+    },
+    "unfit": "These words do not fit your answers so far, so I left them out: “{words}”",
+    "priceWho": "Does everyone pay this, Egyptians too? If not, press Change.",
+    "priceEveryone": "Yes, everyone pays this"
   }
 }

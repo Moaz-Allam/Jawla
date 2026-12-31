@@ -7,7 +7,7 @@ import fixture from "@/lib/trips/standard/options.fixture.json";
 import example from "../../../../scripts/trip-grader/trips/example-complete.json";
 import { fieldsFor, helperRequests } from "./ask";
 import { cleanReading } from "./clean";
-import { applied, joined, standingOf } from "./merge";
+import { applied, joined, standingOf, outlook } from "./merge";
 import { leftToAsk, nextToAsk } from "./next";
 import { tripHelperFor } from "./settings";
 import { holdsNumber, holdsTime, isQuoted, minutesIn, sourceOf, withoutContacts } from "./text";
@@ -44,6 +44,11 @@ describe("contact details never leave the server (AC-11)", () => {
     ["Arabic digits", "كلمنا ٠١٠٠١٢٣٤٥٦٧ النهارده", "٤٥٦٧"],
     ["Persian digits", "Call ۰۱۰۰۱۲۳۴۵۶۷ today", "۴۵"],
     ["a spelled address", "niletours (at) mail (dot) com today", "niletours"],
+    ["a number over several lines", "Call 0100\n123\n4567 today", "4567"],
+    ["a number with commas", "Call ٠١٠٠، ١٢٣، ٤٥٦٧ today", "٤٥٦٧"],
+    ["a landline", "tel 2345 6789", "6789"],
+    ["a travel address", "Visit niletours.travel today", "niletours"],
+    ["an account", "insta: nile_tours", "nile_tours"],
     ["a number with hidden characters", "Call 0100\u200b123\u200b4567 today", "4567"],
   ])("takes out %s", (_label, text, secret) => {
     expect(withoutContacts(text)).not.toContain(secret);
@@ -54,6 +59,17 @@ describe("contact details never leave the server (AC-11)", () => {
     expect(withoutContacts(text)).toBe(
       "8:00 AM to 5:00 PM\n1,500 EGP per person, child 750 EGP\nCall […]",
     );
+  });
+
+  it("reads the longest text at once, whatever is in it", () => {
+    const nasty = ["س", "a.", "a@", "0 ", "1,", "a-", "01", "$1", "(", "ساعه ", "1.", "+1"];
+    for (const piece of nasty) {
+      const text = piece.repeat(6000 / piece.length).slice(0, 6000);
+      const started = performance.now();
+      sourceOf(withoutContacts(text));
+      read(text, { answers: { price: { q: text.slice(0, 200), v: 15 } } });
+      expect(performance.now() - started, piece).toBeLessThan(500);
+    }
   });
 
   it("cannot be used to close the text early", () => {
@@ -113,12 +129,48 @@ describe("reading words", () => {
     ["8.30am", "08:00", false],
     ["الساعة ٥ مساءً", "17:00", true],
     ["الساعة ٥ مساءً", "05:00", false],
+    ["We leave Dahab early", "03:15", false],
+    ["at eight in the morning", "08:00", true],
+    ["at eight in the morning", "09:00", false],
+    ["الساعة الثامنة والنصف صباحًا", "08:30", true],
+    ["الساعة الثامنة والنصف صباحًا", "08:00", false],
   ])("%s is %s: %s", (words, clock, expected) => {
     expect(holdsTime(words, clock)).toBe(expected);
   });
 });
 
 describe("only what the text says is proposed (AC-10)", () => {
+  it.each([
+    ["Price is 50USD per person", "Price is 50USD per person"],
+    ["Price: 50 USD per person", "Price: 50"],
+    ["Price $ 50 per person", "50 per person"],
+    ["Price 50 AED each", "Price 50 AED each"],
+    ["السعر 50 درهم للفرد", "السعر 50"],
+  ])("refuses a price in other money: %s", (text, q) => {
+    expect(read(text, { answers: { price: { q, v: 50 } } }).facts).toEqual([]);
+  });
+
+  it("keeps the price in pounds beside one in other money", () => {
+    const text = "1,500 EGP per person, or 30 USD";
+    const { facts } = read(text, { answers: { price: { q: "1,500 EGP per person", v: 1500 } } });
+    expect(facts).toEqual(["price=1500"]);
+  });
+
+  it("does not give an activity the price of another", () => {
+    const text = "At the Blue Hole: camel ride on the beach before lunch. Diving 900 EGP.";
+    const { facts } = read(text, {
+      plan: {
+        stops: {
+          blue_hole: {
+            q: "At the Blue Hole",
+            do: [{ name: "camel ride", q: "Diving 900 EGP", cost: "extra", egp: 900 }],
+          },
+        },
+      },
+    });
+    expect(facts.filter((fact) => fact.startsWith("price"))).toEqual([]);
+  });
+
   it("keeps an answer with its words", () => {
     const text = "We leave Dahab at 8:00 AM. 1,500 EGP per person.";
     const { proposals, facts } = read(text, {
@@ -421,13 +473,44 @@ describe("a proposal against the draft (AC-3, AC-6)", () => {
     expect(standingOf({ ...price, egp: 350 }, priced, options)).toBe("change");
   });
 
-  it("keeps two prices, and asks again when one replaces them", () => {
+  it("keeps two prices, and one that everyone pays in their place", () => {
     const planned = accept(DAHAB, stop);
     const pair = accept(planned, { ...price, foreignEgp: 500 });
     expect(pair.stops![0]!.typed![0]).toMatchObject({ egp: 300, samePrice: "no", foreignEgp: 500 });
     const one = accept(pair, price).stops![0]!.typed![0]!;
-    expect(one.samePrice).toBeUndefined();
+    expect(one.samePrice).toBe("yes");
     expect(one.foreignEgp).toBeUndefined();
+  });
+
+  it("forgets the price of an activity that is now in the trip price", () => {
+    const priced = accept(accept(DAHAB, stop), price);
+    const included = accept(priced, {
+      kind: "stop",
+      key: "stop:blue_hole",
+      stop: {
+        place: "blue_hole",
+        doing: [],
+        typed: [{ text: "Camel ride", cost: "included" }],
+      },
+      said: ["x"],
+    });
+    expect(included.stops![0]!.typed![0]).toEqual({ text: "Camel ride", cost: "included" });
+  });
+
+  it("does not put a stop on a trip that now goes elsewhere", () => {
+    expect(standingOf(stop, { destination: "luxor" }, options)).toBe("none");
+  });
+
+  it("counts what will be shown, and names what does not fit", () => {
+    const point: Proposal = {
+      kind: "answer",
+      key: "meetingPoints",
+      id: "meetingPoints",
+      given: { meetingPoints: ["gobus_tahrir"] },
+      said: ["from Tahrir"],
+    };
+    const draft: Answers = { ...DAHAB, cities: ["dahab"], join: "meeting" };
+    expect(outlook([point, stop, price], draft, options)).toEqual({ shown: 2, unfit: [point] });
   });
 
   it("adds to a stop the agency already described", () => {

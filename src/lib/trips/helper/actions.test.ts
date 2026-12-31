@@ -102,6 +102,7 @@ describe("readTripText", () => {
     ["too short", "hi"],
     ["only spaces", " ".repeat(200)],
     ["too long", "a".repeat(6001)],
+    ["long once it is written out", "\uFDFA".repeat(6000)],
     ["not text", { a: 1 }],
   ])("refuses a text that is %s", async (_label, value) => {
     expect(await readTripText({ tripId: TRIP, text: value })).toEqual({

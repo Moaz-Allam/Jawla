@@ -47,7 +47,9 @@ const wholeIn = (value: unknown, range: { min: number; max: number }): value is 
   Number.isInteger(value) && (value as number) >= range.min && (value as number) <= range.max;
 
 // These read text after `plain` or `folded`: lower case, one form of each Arabic letter.
-const FOREIGN_MONEY = /[$€£]|\busd\b|\beur\b|\bgbp\b|dollar|euro|pound sterling|دولار|يورو|ريال/;
+const FOREIGN =
+  "(?:[$€£]|(?<!\\p{L})(?:usd|eur|gbp|aed|sar|dollars?|euros?|pounds? sterling)(?!\\p{L})|دولار|يورو|ريال|درهم|استرليني)";
+const FOREIGN_MONEY = new RegExp(FOREIGN, "u");
 const RANGE = /\d{2,7} ?(?:-|–|—|\bto\b|الي) ?\d{2,7}/;
 const WHOLE_GROUP =
   /(?:per|for the|a) (?:whole )?(?:car|group|couple|boat|vehicle|family|bus)\b|للمجموعه|للعربيه|للسياره|للمركب|للاسره|للعائله/;
@@ -98,13 +100,20 @@ const STYLE_WORDS: Record<string, RegExp> = {
 };
 
 /** Naming a price in pounds, whole, in these words, for one person. */
-function isPrice(value: unknown, quote: string): value is number {
+function isPrice(value: unknown, quote: string, source: Source): value is number {
   const words = folded(quote);
+  // "50 USD" in the text, although the AI copied only "price: 50".
+  const amount = `${Number(value)}(?:\\.0+)?`;
+  const foreign = new RegExp(
+    `${FOREIGN} ?${amount}(?![\\d.]*\\d)|(?<![\\d.])${amount} ?${FOREIGN}`,
+    "u",
+  );
   return (
     wholeIn(value, LIMITS.egp) &&
     holdsNumber(quote, value) &&
     /\d/.test(plain(quote)) &&
     !FOREIGN_MONEY.test(words) &&
+    !foreign.test(source.folded) &&
     !RANGE.test(words) &&
     !WHOLE_GROUP.test(words)
   );
@@ -152,7 +161,7 @@ function valueOf(
         ? value
         : null;
     case "price":
-      return isPrice(value, quote) ? value : null;
+      return isPrice(value, quote, source) ? value : null;
     case "words":
       return typeof value === "string" ? ownWords(value, LIMITS.ownName, source) : null;
     case "several":
@@ -397,14 +406,20 @@ function activitiesOf(list: unknown, place: string, source: Source, saysIncluded
     if (!text || !isQuoted(quote, source)) continue;
     if (typed.some((other) => typedKey(other.text) === typedKey(text))) continue;
     const said = plain(quote);
+    // The price beside another activity's name is not this one's.
+    const at = positionOf(quote, source);
+    const beside = ` ${source.plain.slice(Math.max(0, at - 25), at)} ${said} `;
+    const near = plain(text)
+      .split(" ")
+      .some((word) => word.length > 2 && beside.includes(word));
+    const priced = (value: unknown): value is number => near && isPrice(value, quote, source);
     const pair =
-      isPrice(item.egp, quote) &&
-      isPrice(item.foreignEgp, quote) &&
+      priced(item.egp) &&
+      priced(item.foreignEgp) &&
       item.egp !== item.foreignEgp &&
       NATIONALITY.test(said);
     // One price for two groups of people, with only one of them read: the agency is asked.
-    const egp =
-      pair || (isPrice(item.egp, quote) && !NATIONALITY.test(said)) ? (item.egp as number) : null;
+    const egp = pair || (priced(item.egp) && !NATIONALITY.test(said)) ? (item.egp as number) : null;
     // Its own price means it is not in the trip price.
     const extra =
       egp !== null || (item.cost === "extra" && (NOT_INCLUDED.test(said) || CHOICE.test(said)));

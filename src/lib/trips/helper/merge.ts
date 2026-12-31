@@ -6,7 +6,7 @@ import {
   type Typed,
   typedKey,
 } from "@/lib/trips/standard/answers";
-import { sameAnswers } from "@/lib/trips/standard/edit";
+import { applyAnswer, sameAnswers } from "@/lib/trips/standard/edit";
 import { LIMITS, type TripOptions } from "@/lib/trips/standard/lists";
 import { QUESTIONS } from "@/lib/trips/standard/questions";
 import type { Proposal } from "./types";
@@ -68,8 +68,17 @@ function mergedStop(before: Stop, said: Stop): Stop {
   const typed: Typed[] = [...(before.typed ?? [])];
   for (const item of said.typed ?? []) {
     const at = typed.findIndex((other) => typedKey(other.text) === typedKey(item.text));
-    if (at >= 0) typed[at] = { ...typed[at], ...item, text: typed[at]!.text };
-    else if (typed.length < LIMITS.typed) typed.push(item);
+    if (at >= 0) {
+      const next: Typed = { ...typed[at], ...item, text: typed[at]!.text };
+      if (next.cost !== "extra") {
+        // Its old price would come back unseen if a later text said "extra" again.
+        delete next.optional;
+        delete next.samePrice;
+        delete next.egp;
+        delete next.foreignEgp;
+      }
+      typed[at] = next;
+    } else if (typed.length < LIMITS.typed) typed.push(item);
   }
   return {
     ...before,
@@ -86,6 +95,9 @@ export function applied(
   options: TripOptions,
 ): Applied | null {
   if (proposal.kind === "stop") {
+    // The trip may have gone to another destination since the text was read.
+    const place = options.places.find((item) => item.code === proposal.stop.place);
+    if (place && place.destination !== answers.destination) return null;
     const stops = answers.stops ?? [];
     const at = stopAt(stops, proposal.stop);
     if (at < 0) {
@@ -111,10 +123,10 @@ export function applied(
                 if (at !== target.activity) return item;
                 const next: Typed = { ...item, cost: "extra", egp };
                 delete next.foreignEgp;
-                if (foreignEgp !== undefined) return { ...next, samePrice: "no", foreignEgp };
-                // One price said where two were kept: whether everyone pays it is asked again.
-                if (item.samePrice === "no") delete next.samePrice;
-                return next;
+                // One price: the chat asks in so many words whether everyone pays it.
+                return foreignEgp === undefined
+                  ? { ...next, samePrice: "yes" }
+                  : { ...next, samePrice: "no", foreignEgp };
               }),
             },
       ),
@@ -205,6 +217,29 @@ export function standingOf(proposal: Proposal, answers: Answers, options: TripOp
       return before?.egp === undefined && before?.cost !== "included" ? "new" : "change";
     }
   }
+}
+
+/**
+ * What a reading leads to when each of its answers is accepted in turn: how many will be shown, and
+ * which do not fit the draft (a meeting point in a city the trip does not leave from).
+ */
+export function outlook(
+  proposals: readonly Proposal[],
+  answers: Answers,
+  options: TripOptions,
+): { shown: number; unfit: Proposal[] } {
+  let now = answers;
+  let shown = 0;
+  const unfit: Proposal[] = [];
+  for (const proposal of proposals) {
+    const standing = standingOf(proposal, now, options);
+    if (standing === "none") unfit.push(proposal);
+    if (standing !== "new" && standing !== "change") continue;
+    shown += 1;
+    const { id, value } = applied(proposal, now, options)!;
+    now = applyAnswer(now, id, value as never, options);
+  }
+  return { shown, unfit };
 }
 
 /** A later text speaks for the same thing: its proposal takes the older one's place. */

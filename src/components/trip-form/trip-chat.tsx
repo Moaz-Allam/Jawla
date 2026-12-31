@@ -2,6 +2,7 @@
 
 import {
   type Dispatch,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   type SetStateAction,
@@ -16,14 +17,22 @@ import { CheckIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { readTripText } from "@/lib/trips/helper/actions";
 import { HELPER_TEXT } from "@/lib/trips/helper/limits";
-import { applied, joined, priceTarget, questionOf, standingOf } from "@/lib/trips/helper/merge";
+import {
+  applied,
+  joined,
+  outlook,
+  priceTarget,
+  questionOf,
+  standingOf,
+} from "@/lib/trips/helper/merge";
 import { leftToAsk, nextToAsk } from "@/lib/trips/helper/next";
 import { isMoney, type Proposal } from "@/lib/trips/helper/types";
 import { formatNumber } from "@/lib/trips/format";
-import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
+import type { AnswerId, Answers, Typed } from "@/lib/trips/standard/answers";
 import { applyAnswer } from "@/lib/trips/standard/edit";
-import { LIMITS } from "@/lib/trips/standard/lists";
+import { LIMITS, YES_NO } from "@/lib/trips/standard/lists";
 import {
+  askedQuestions,
   QUESTIONS,
   shownClashes,
   suggestedBring,
@@ -32,7 +41,7 @@ import {
 import { useAnswerText } from "./answer-text";
 import { useClashText } from "./check-page";
 import { TripFormProvider, useTripForm } from "./context";
-import { NumberInput } from "./controls";
+import { NumberInput, PickOne } from "./controls";
 import type { View } from "./form-frame";
 import { QuestionCard } from "./question-card";
 
@@ -42,7 +51,7 @@ import { QuestionCard } from "./question-card";
 
 type Said =
   | { is: "pasted"; text: string }
-  | { is: "read"; found: number; unclear: AnswerId[] }
+  | { is: "read"; found: number; unclear: AnswerId[]; unfit: string[] }
   | { is: "kept" | "leftOut"; items: { title: string; text: string }[] }
   /** `text` is read from the draft, so a later change shows here too. */
   | { is: "answered" | "skipped"; id: AnswerId };
@@ -57,6 +66,10 @@ export type Talk = {
   reading: boolean;
   /** Why the last text could not be read. */
   failure: string | null;
+  /** The question on the screen. It stays there, whatever is typed, until Next or Skip. */
+  asked: AnswerId | null;
+  /** To ask although the draft may have an answer: the text gave two, or it was only begun. */
+  again: AnswerId[];
   /** The question asked last, and those skipped in this round. */
   last: AnswerId | null;
   skipped: AnswerId[];
@@ -71,6 +84,8 @@ export const startTalk = (): Talk => ({
   text: "",
   reading: false,
   failure: null,
+  asked: null,
+  again: [],
   last: null,
   skipped: [],
   round: 0,
@@ -110,16 +125,31 @@ export function TripChat({
     .filter(({ proposal, standing }) => standing === "new" && !isMoney(proposal))
     .map(({ proposal }) => proposal);
   const alone = live.find(({ standing }) => standing === "change") ?? live[0];
-  const next = nextToAsk(answers, options, talk.last, new Set(talk.skipped));
+  // What was found is shown between two questions, never in the middle of one.
+  const askable = new Set(askedQuestions(answers, options).map((question) => question.id));
+  const pinned = talk.asked !== null && askable.has(talk.asked) ? talk.asked : null;
+  const asking =
+    pinned ??
+    (live.length > 0
+      ? null
+      : (talk.again.find((id) => askable.has(id)) ??
+        nextToAsk(answers, options, talk.last, new Set(talk.skipped))?.id ??
+        null));
   const stage = talk.reading
     ? "reading"
     : talk.pasting
       ? "paste"
-      : together.length > 0
-        ? "check"
-        : alone
-          ? `one-${alone.proposal.key}`
-          : `ask-${talk.round}`;
+      : asking !== null
+        ? `ask-${asking}-${talk.round}`
+        : together.length > 0
+          ? "check"
+          : alone
+            ? `one-${alone.proposal.key}`
+            : `end-${talk.round}`;
+  const busy = talk.reading || talk.pasting;
+  useEffect(() => {
+    if (!busy && asking !== talk.asked) setTalk((before) => ({ ...before, asked: asking }));
+  }, [asking, busy, setTalk, talk.asked]);
 
   // Each new message takes the focus, so a keyboard and a screen reader go on from it.
   useEffect(() => {
@@ -141,13 +171,25 @@ export function TripChat({
       return;
     }
     const { proposals, unclear } = result.data;
-    const found = proposals.filter((item) => standingOf(item, answers, options) !== "same").length;
+    const { shown, unfit } = outlook(proposals, answers, options);
     update((before) => ({
       reading: false,
       pasting: false,
       text: "",
       waiting: joined(before.waiting, proposals),
-      log: [...before.log, { is: "pasted", text }, { is: "read", found, unclear }],
+      asked: null,
+      again: [
+        ...new Set([
+          ...(before.asked !== null && answers[before.asked] !== undefined ? [before.asked] : []),
+          ...before.again,
+          ...unclear,
+        ]),
+      ],
+      log: [
+        ...before.log,
+        { is: "pasted", text },
+        { is: "read", found: shown, unclear, unfit: unfit.map((item) => item.said.join(" … ")) },
+      ],
     }));
   };
 
@@ -188,7 +230,8 @@ export function TripChat({
   const goOn = () => update(() => ({ pasting: false, failure: null }));
 
   return (
-    <div className="flex flex-col gap-5">
+    // The agency's own words stand all over the chat, in names of buttons too: analytics leaves it alone.
+    <div className="ph-no-capture flex flex-col gap-5">
       <Log said={talk.log} />
 
       {talk.reading ? (
@@ -204,6 +247,22 @@ export function TripChat({
           onText={(text) => setTalk((before) => ({ ...before, text }))}
           onRead={() => void read()}
           onSkip={goOn}
+        />
+      ) : asking !== null ? (
+        <AskOne
+          key={`${asking}-${talk.round}`}
+          title={active}
+          id={asking}
+          onDone={(is) =>
+            update((before) => ({
+              asked: null,
+              again: before.again.filter((id) => id !== asking),
+              last: asking,
+              round: before.round + 1,
+              skipped: is === "skipped" ? [...before.skipped, asking] : before.skipped,
+              log: [...before.log, { is, id: asking }],
+            }))
+          }
         />
       ) : together.length > 0 ? (
         <CheckTogether
@@ -223,27 +282,13 @@ export function TripChat({
           onCorrect={(changed) => correct(alone.proposal, changed)}
           onLeaveOut={() => leaveOut(alone.proposal)}
         />
-      ) : next ? (
-        <AskOne
-          key={talk.round}
-          title={active}
-          first={next.id}
-          onDone={(id, is) =>
-            update((before) => ({
-              last: id,
-              round: before.round + 1,
-              skipped: is === "skipped" ? [...before.skipped, id] : before.skipped,
-              log: [...before.log, { is, id }],
-            }))
-          }
-        />
       ) : (
         <End
           title={active}
           photoGaps={photoGaps}
           onGo={onGo}
           onAskAgain={() =>
-            update((before) => ({ skipped: [], last: null, round: before.round + 1 }))
+            update((before) => ({ skipped: [], asked: null, last: null, round: before.round + 1 }))
           }
         />
       )}
@@ -304,6 +349,13 @@ function Log({ said }: { said: readonly Said[] }) {
                     ? w("helper.found", { count: item.found, n: formatNumber(item.found, locale) })
                     : w("helper.foundNothing")}
                 </p>
+                {item.unfit.length > 0 && (
+                  <p className="ph-no-capture">
+                    {w("helper.unfit", {
+                      words: item.unfit.map((words) => `\u2068${words}\u2069`).join(" … "),
+                    })}
+                  </p>
+                )}
                 {item.unclear.length > 0 && (
                   <p>
                     {w("helper.unclear", {
@@ -477,12 +529,13 @@ function CheckTogether({
   const list = useRef<HTMLUListElement>(null);
   const decided = useRef<number | null>(null);
   // One decided: the next one takes its place, and the focus.
+  const keys = proposals.map((proposal) => proposal.key).join(" ");
   useEffect(() => {
-    if (decided.current === null) return;
+    if (decided.current === null || editing !== null) return;
     const items = list.current?.children;
     (items?.[Math.min(decided.current, items.length - 1)] as HTMLElement | undefined)?.focus();
     decided.current = null;
-  }, [proposals.length]);
+  }, [keys, editing]);
   return (
     <div className={card}>
       <h3 ref={title} tabIndex={-1} className={titleClass}>
@@ -504,6 +557,8 @@ function CheckTogether({
             <Found
               proposal={proposal}
               editing={editing === proposal.key}
+              // A change starts from a copy of the answers: nothing else is saved until it ends.
+              locked={editing !== null}
               onEdit={(open) => setEditing(open ? proposal.key : null)}
               onAccept={() => onAccept([proposal])}
               onCorrect={(changed) => {
@@ -527,6 +582,7 @@ function CheckTogether({
 function Found({
   proposal,
   editing,
+  locked,
   onEdit,
   onAccept,
   onCorrect,
@@ -534,6 +590,7 @@ function Found({
 }: {
   proposal: Proposal;
   editing: boolean;
+  locked: boolean;
   onEdit: (open: boolean) => void;
   onAccept: () => void;
   onCorrect: (changed: Answers) => void;
@@ -553,11 +610,11 @@ function Found({
         <bdi>{proposalText(proposal, after)}</bdi>
       </p>
       <Quotes said={proposal.said} />
-      <div className="flex flex-wrap gap-2">
+      <div className={locked ? "hidden" : "flex flex-wrap gap-2"}>
         <Button
           variant="secondary"
           aria-label={w("helper.rightItem", { question })}
-          onClick={onAccept}
+          onClick={once(onAccept)}
         >
           {w("helper.right")}
         </Button>
@@ -580,6 +637,11 @@ function Found({
   );
 }
 
+/** The second click of a double click never confirms whatever took the first one's place. */
+const once = (act: () => void) => (event: MouseEvent) => {
+  if (event.detail <= 1) act();
+};
+
 /** A price, or an answer that would replace the agency's own: each gets its own message. */
 function CheckOne({
   title,
@@ -600,6 +662,13 @@ function CheckOne({
   const { proposalText, proposalTitle } = useAnswerText();
   const after = useWith(proposal);
   const [editing, setEditing] = useState(false);
+  // One price for an activity: whether Egyptians pay it too is asked with it, never assumed.
+  const target = proposal.kind === "activityPrice" ? priceTarget(proposal, answers) : null;
+  const before = target ? answers.stops?.[target.stop]?.typed?.[target.activity] : undefined;
+  const askWho =
+    proposal.kind === "activityPrice" &&
+    proposal.foreignEgp === undefined &&
+    before?.samePrice !== "yes";
   const text = "text-body font-bold break-words whitespace-pre-line text-ink";
   return (
     <div className={card}>
@@ -607,7 +676,14 @@ function CheckOne({
         {w(change ? "helper.conflict" : "helper.checkPrice")}
       </h3>
       {editing ? (
-        <Correct proposal={proposal} onSave={onCorrect} onCancel={() => setEditing(false)} />
+        <Correct
+          proposal={proposal}
+          onSave={onCorrect}
+          onCancel={() => {
+            setEditing(false);
+            title.current?.focus({ preventScroll: true });
+          }}
+        />
       ) : (
         <>
           <div className="flex flex-col gap-3">
@@ -628,11 +704,12 @@ function CheckOne({
               <p className={text}>{proposalText(proposal, after)}</p>
             )}
             <Quotes said={proposal.said} />
+            {askWho && <p className="text-body text-ink">{w("helper.priceWho")}</p>}
           </div>
           <div className="flex flex-wrap gap-3">
             {change && <Button onClick={onLeaveOut}>{w("helper.keepMine")}</Button>}
-            <Button variant={change ? "secondary" : "primary"} onClick={onAccept}>
-              {w(change ? "helper.takeNew" : "helper.priceRight")}
+            <Button variant={change ? "secondary" : "primary"} onClick={once(onAccept)}>
+              {w(askWho ? "helper.priceEveryone" : change ? "helper.takeNew" : "helper.priceRight")}
             </Button>
             <Button variant="secondary" onClick={() => setEditing(true)}>
               {w("helper.change")}
@@ -674,7 +751,7 @@ function Correct({
 
   const target = proposal.kind === "activityPrice" ? priceTarget(proposal, copy) : null;
   const priced = target ? copy.stops?.[target.stop]?.typed?.[target.activity] : undefined;
-  const setPrice = (key: "egp" | "foreignEgp", price: number | undefined) =>
+  const setPriced = (patch: Partial<Typed>) =>
     set(
       "stops",
       (copy.stops ?? []).map((stop, index) =>
@@ -684,8 +761,11 @@ function Correct({
               ...stop,
               typed: (stop.typed ?? []).map((item, at) => {
                 if (at !== target.activity) return item;
-                const next = { ...item, [key]: price };
-                if (price === undefined) delete next[key];
+                const next: Typed = { ...item, ...patch };
+                if (next.egp === undefined) delete next.egp;
+                if (next.foreignEgp === undefined || next.samePrice !== "no") {
+                  delete next.foreignEgp;
+                }
                 return next;
               }),
             },
@@ -700,6 +780,13 @@ function Correct({
     <div ref={box} tabIndex={-1} className="flex flex-col gap-4 outline-none">
       {target && priced ? (
         <>
+          <PickOne
+            small
+            label={w("form.activitySamePrice", { activity: priced.text })}
+            choices={YES_NO.map((value) => ({ value, label: w(`lists.samePrice.${value}`) }))}
+            value={priced.samePrice}
+            onChange={(value) => setPriced({ samePrice: value as "yes" | "no" })}
+          />
           <NumberInput
             label={
               priced.samePrice === "no"
@@ -709,7 +796,7 @@ function Correct({
             unit={w("form.unitEgp")}
             value={priced.egp}
             range={LIMITS.egp}
-            onChange={(price) => setPrice("egp", price)}
+            onChange={(egp) => setPriced({ egp })}
           />
           {priced.samePrice === "no" && (
             <NumberInput
@@ -717,7 +804,7 @@ function Correct({
               unit={w("form.unitEgp")}
               value={priced.foreignEgp}
               range={LIMITS.egp}
-              onChange={(price) => setPrice("foreignEgp", price)}
+              onChange={(foreignEgp) => setPriced({ foreignEgp })}
             />
           )}
         </>
@@ -743,17 +830,15 @@ function Correct({
 
 function AskOne({
   title,
-  first,
+  id,
   onDone,
 }: {
   title: Title;
-  first: AnswerId;
-  onDone: (id: AnswerId, is: "answered" | "skipped") => void;
+  id: AnswerId;
+  onDone: (is: "answered" | "skipped") => void;
 }) {
   const { answers, set, options, w, locale } = useTripForm();
   const clashText = useClashText();
-  // The question stays while it is being answered; Next goes on.
-  const [id] = useState(first);
   const [tried, setTried] = useState(false);
   const question = QUESTIONS.find((item) => item.id === id)!;
   const left = leftToAsk(answers, options);
@@ -790,11 +875,11 @@ function AskOne({
         <Notice tone="error">{w("helper.answerFirst")}</Notice>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button onClick={() => (done ? onDone(id, "answered") : setTried(true))}>
+        <Button onClick={() => (done ? onDone("answered") : setTried(true))}>
           {w("helper.next")}
         </Button>
         {!done && (
-          <Button variant="secondary" onClick={() => onDone(id, "skipped")}>
+          <Button variant="secondary" onClick={() => onDone("skipped")}>
             {w("helper.skip")}
           </Button>
         )}

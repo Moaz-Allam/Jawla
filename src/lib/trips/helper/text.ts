@@ -11,14 +11,31 @@ import type {
 const DIGIT = "[0-9\u0660-\u0669\u06F0-\u06F9]";
 /** Where something was taken out. It holds no letter, so it can never pass as a quote. */
 const GONE = "[…]";
-const EMAIL = /[^\s@<>()،,;:]+@[^\s@<>()،,;]+/g;
+// EMAIL and DOMAIN start only where a word starts, so a long run without spaces is read once and not
+// once for each of its letters (security review 0038).
+const EMAIL = /(?<![^\s@<>()،,;:])[^\s@<>()،,;:]+@[^\s@<>()،,;]+/g;
 const LINK = /(?:https?:\/\/|www\.)\S+/gi;
 const DOMAIN =
-  /[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|net|org|info|eg|me|link|site|online|app|io|co)\b(?:\/\S*)?/giu;
+  /(?<![\p{L}\p{N}.-])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|net|org|info|biz|eg|ae|sa|me|ly|ee|tv|ai|bio|link|site|online|world|travel|tours|agency|app|io|co)\b(?:\/\S*)?/giu;
 const HANDLE = /(^|[^\p{L}\p{N}_.])@[\p{L}\p{N}_.]{2,}/gu;
+/** "insta: nile_tours" */
+const ACCOUNT =
+  /(?:insta(?:gram)?|facebook|\bfb|telegram|tiktok|snapchat|انستا(?:جرام|غرام)?|فيسبوك|فيس بوك|تليجرام|تيك توك) ?[:=] ?[^\s,،;]+/giu;
 const PHONE = new RegExp(
   `\\+?\\(?${DIGIT}(?:[^\\S\\n]?[.()/\\u2010-\\u2015-]?[^\\S\\n]?${DIGIT}){8,}`,
   "g",
+);
+/** Between the groups of a number that starts like one: also a comma, or a new line. */
+const APART = "[\\s,،.()/\\u2010-\\u2015-]{0,3}";
+/** An Egyptian mobile, or a number with its country code. */
+const PHONE_APART = new RegExp(
+  `(?<!${DIGIT})(?:[0\u0660\u06F0]${APART}[1\u0661\u06F1]${APART}[0125\u0660-\u0662\u0665\u06F0-\u06F2\u06F5](?:${APART}${DIGIT}){8}|\\+${DIGIT}(?:${APART}${DIGIT}){8,})`,
+  "g",
+);
+/** A short number is a phone number only beside a word that says so. */
+const LANDLINE = new RegExp(
+  `(?<!\\p{L})(tel(?:ephone)?|phone|call|whats ?app|mobile|تليفون|تلفون|هاتف|موبايل|واتس(?:اب)?|اتصل(?:وا)?(?: ب)?)[ :.]{0,3}${DIGIT}(?:[ -]?${DIGIT}){4,}`,
+  "giu",
 );
 
 /**
@@ -32,7 +49,10 @@ export function withoutContacts(text: string): string {
     .replace(LINK, GONE)
     .replace(DOMAIN, GONE)
     .replace(HANDLE, `$1${GONE}`)
+    .replace(ACCOUNT, GONE)
+    .replace(PHONE_APART, GONE)
     .replace(PHONE, GONE)
+    .replace(LANDLINE, `$1 ${GONE}`)
     .split("\n")
     .map((line) => (containsContact(line) ? GONE : line))
     .join("\n");
@@ -62,8 +82,12 @@ export function plain(text: string): string {
     .trim();
 }
 
-export type Source = { text: string; plain: string };
-export const sourceOf = (text: string): Source => ({ text, plain: plain(text) });
+export type Source = { text: string; folded: string; plain: string };
+export const sourceOf = (text: string): Source => ({
+  text,
+  folded: folded(text),
+  plain: plain(text),
+});
 
 /** The quote's words stand in the text, whole and in this order. */
 export function isQuoted(quote: string, source: Source): boolean {
@@ -143,7 +167,23 @@ export function minutesIn(quote: string): number[] | null {
   return [...found];
 }
 
-/** False when the words name another hour, or the other half of the day. */
+/** Hours in words, 1 to 12, after `folded`. */
+const HOURS = [
+  /\bone\b|الواحده/,
+  /\btwo\b|الثانيه(?! عشر)|الساعه (?:اتنين|اثنين)/,
+  /\bthree\b|الثالثه|الساعه (?:ثلاث|تلات)/,
+  /\bfour\b|الرابعه|الساعه اربع/,
+  /\bfive\b|الخامسه|الساعه خمس/,
+  /\bsix\b|السادسه|الساعه ست/,
+  /\bseven\b|السابعه|الساعه سبع/,
+  /\beight\b|الثامنه|الساعه (?:ثماني|تماني)/,
+  /\bnine\b|التاسعه|الساعه تسع/,
+  /\bten\b|العاشره|الساعه عشر/,
+  /\beleven\b|الحاديه عشر|الساعه (?:حداشر|احدي عشر)/,
+  /\btwelve\b|الثانيه عشر|الساعه (?:اتناشر|اثني عشر|اثنا عشر)/,
+];
+
+/** The words name this hour, and not the other half of the day. */
 export function holdsTime(quote: string, clock: string): boolean {
   const words = folded(quote);
   const [hour, minute] = clock.split(":").map(Number) as [number, number];
@@ -154,6 +194,10 @@ export function holdsTime(quote: string, clock: string): boolean {
     );
     // "Half past eight" beside a digit is rare: without the same digits the agency is asked.
     if (!same) return false;
+  } else {
+    const named = HOURS[(hour + 11) % 12]!.test(words);
+    const half = /half past|النصف|ونص(?!\p{L})/u.test(words);
+    if (!named || minute !== (half ? 30 : 0) || /quarter|ربع|ثلث/.test(words)) return false;
   }
   const morning = /\d ?a\.?m\b|صباح|الصبح|فجر/.test(words);
   const later = /\d ?p\.?m\b|مساء|عصر|العصر|المغرب/.test(words);

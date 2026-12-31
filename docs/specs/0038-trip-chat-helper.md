@@ -98,11 +98,16 @@ price must be in its own quote, prices in another currency are refused, "in the 
 the text, a child price needs a word for children. A typed activity's or place's name must be in the text
 too. At the end every proposed answer passes `answersSchema`.
 
+**Who pays a price**: with one price for an activity, the chat asks whether Egyptians pay it too; it is never assumed.
+What a draft leaves unanswered about a priced activity stays a question after a reload (`upgrade.ts`: only an item from
+before spec 0035, a price with neither answer, gets the old meaning).
+
 **Merging** (`merge.ts`): a proposal equal to the draft is dropped. One that only adds is offered as it is.
 One that would change a given answer is marked as a conflict, with both shown. Accepting goes through the
 form's own `set`, so follow up answers that lose their meaning are cleared as in the form.
 
-**The next question** (`next.ts`): the first open question after the current one in the form's order, then
+**The next question** (`next.ts`): a question stays on the screen until Next or Skip, whatever is typed, and what was
+found in a text is shown only between two questions. Next comes the first open question after the current one in the form's order, then
 from the start, then clashes, leaving out the ones passed in this round.
 
 **The screen** (`src/components/trip-form/trip-chat.tsx`): a new view of `FormFrame`, given only by
@@ -156,3 +161,11 @@ or its free amount can shrink; then the chat goes on as questions only.
 
 - [ ] The owner tries it with `TRIP_HELPER=admin` before any agency sees it.
 - [ ] After the first real agencies: compare what was proposed with what they kept.
+
+## Reviews (2026-12-31, fresh agents, reported in chat)
+
+Slice review: the last question vanished at its first valid keystroke, an open change could overwrite an answer saved
+beside it, and a reload answered "optional" and "same price" by itself. Security review: a long text without spaces could
+hold the server for half a minute, prices in dollars passed as pounds in some spellings, a time could be proposed from words
+without one, and some contacts got through. All fixed, with tests. Left as it is: a choice such as "easy" needs only some words
+from the text as its source, so the agency's check of each answer is what catches a wrong one.

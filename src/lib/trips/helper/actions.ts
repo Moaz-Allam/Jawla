@@ -4,6 +4,7 @@ import { z } from "zod";
 import { platform } from "@/config/platform";
 import { type ActionResult, fail, ok } from "@/lib/actions/result";
 import { aiReady, askForJson } from "@/lib/ai";
+import { contactRuleText } from "@/lib/agencies/contact";
 import { requireListingEditor } from "@/lib/auth/session";
 import { consumeRateLimit } from "@/lib/bookings/rate-limit";
 import { logger } from "@/lib/observability/logger";
@@ -32,7 +33,10 @@ export async function readTripText(input: unknown): Promise<ActionResult<Reading
   const admin = guard.staff.role === "admin";
   if (!tripHelperFor(admin ? "admin" : "agency")) return fail("helper_off");
   const parsed = inputSchema.safeParse(input);
-  if (!parsed.success) return fail("helper_text");
+  // One character can stand for eighteen, so the length counts again on the text as it will be read.
+  if (!parsed.success || contactRuleText(parsed.data.text).length > HELPER_TEXT.max) {
+    return fail("helper_text");
+  }
 
   // Row level security: an agency's own session finds only its own trips.
   const [form, { options }] = await Promise.all([
