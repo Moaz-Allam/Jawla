@@ -16,8 +16,12 @@ Book on 01012345678 or trips@example.com`;
 
 const press = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" }).click();
-/** The bot's turn: its question, with the buttons and boxes that answer it. */
-const turn = (page: Page, name: string | RegExp) => page.getByRole("group", { name });
+/**
+ * The bot's turn: its question, with the buttons and boxes that answer it. The form's own control in it
+ * may be a group (a fieldset) of the same name.
+ */
+const turn = (page: Page, name: string | RegExp) =>
+  page.getByRole("group", { name, exact: typeof name === "string" }).and(page.locator("div"));
 const fits = async (page: Page) => expect(await overflowX(page)).toBeLessThanOrEqual(0);
 
 test("an agency pastes its trip, the form fills in, and the chat asks for the rest (spec 0038)", async ({
@@ -85,7 +89,7 @@ test("an agency pastes its trip, the form fills in, and the chat asks for the re
   let paid = false;
   await expect(turn(page, /^Who is it good for/)).toBeVisible();
   for (let asked = 0; asked < 40 && !(await end.isVisible()); asked++) {
-    const open = page.getByRole("group", { name: /\S/ }).filter({
+    const open = turn(page, /\S/).filter({
       has: page.getByRole("button", { name: /^(Skip for now|Done)$/ }),
     });
     await expect(open.or(end).first()).toBeVisible();
@@ -100,7 +104,7 @@ test("an agency pastes its trip, the form fills in, and the chat asks for the re
     // The packing list comes filled in from the plan, so it has nothing to skip.
     const skip = page.getByRole("button", { name: "Skip for now", exact: true });
     await ((await skip.isVisible()) ? skip.click() : press(page, "Done"));
-    await expect(page.getByRole("group", { name: name!, exact: true })).toBeHidden();
+    await expect(turn(page, name!)).toBeHidden();
   }
   await expect(end).toBeFocused();
   expect(paid).toBe(true);
