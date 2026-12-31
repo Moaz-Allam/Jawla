@@ -2027,7 +2027,6 @@
     "reviewYourTrip": "قيّم رحلتك",
     "passwordSignIn": {
       "label": "كلمة المرور",
-      "hint": "لم تضف كلمة مرور بعد؟ تابع برمز من الأسفل.",
       "forgot": "نسيت كلمة المرور؟",
       "continueWithCode": "تابع برمز",
       "noAccount": "ليس لديك حساب؟",

@@ -3569,7 +3569,6 @@
     "reviewYourTrip": "Review your trip",
     "passwordSignIn": {
       "label": "Password",
-      "hint": "Never added a password? Continue with a code below.",
       "forgot": "Forgot password?",
       "continueWithCode": "Continue with code",
       "noAccount": "Don't have an account?",

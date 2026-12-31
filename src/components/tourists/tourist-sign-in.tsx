@@ -378,7 +378,6 @@ export function TouristSignIn({
             <PasswordField
               name="password"
               label={t("passwordSignIn.label")}
-              hint={t("passwordSignIn.hint")}
               autoComplete="current-password"
               maxLength={200}
               required
@@ -387,6 +386,9 @@ export function TouristSignIn({
               onChange={(event) => setPassword(event.target.value)}
               error={error?.code === "invalid_credentials" ? errorText(error) : undefined}
             />
+            {promptLine(t("passwordSignIn.forgot"), t("passwordSignIn.continueWithCode"), () =>
+              switchTo("reset"),
+            )}
             <Button
               type="submit"
               pending={pending}
@@ -397,9 +399,6 @@ export function TouristSignIn({
             </Button>
           </form>
           <div className="flex flex-col gap-1">
-            {promptLine(t("passwordSignIn.forgot"), t("passwordSignIn.continueWithCode"), () =>
-              switchTo("reset"),
-            )}
             {promptLine(t("passwordSignIn.noAccount"), t("passwordSignIn.signUp"), () =>
               switchTo("signup"),
             )}
