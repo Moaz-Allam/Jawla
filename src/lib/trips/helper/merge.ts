@@ -229,6 +229,31 @@ function keepsAll(before: unknown, after: unknown): boolean {
   return before === after;
 }
 
+/**
+ * The agency takes the new answer. An activity that was in the price gets its cost first, and the price
+ * waits (`later`) until the form knows who chooses it or who pays it.
+ */
+export function taken(
+  proposal: Proposal,
+  answers: Answers,
+  options: TripOptions,
+): { change: Applied; later: boolean } | null {
+  const change = applied(proposal, answers, options);
+  if (!change || proposal.kind !== "activityPrice") return change && { change, later: false };
+  const { stop, activity } = priceTarget(proposal, answers)!;
+  const stops = change.value as Stop[];
+  const item = stops[stop]!.typed![activity]!;
+  if (item.optional || item.samePrice) return { change, later: false };
+  const bare: Typed = { ...item };
+  delete bare.egp;
+  const value = stops.map((other, index) =>
+    index === stop
+      ? { ...other, typed: other.typed!.map((it, at) => (at === activity ? bare : it)) }
+      : other,
+  );
+  return { change: { id: "stops", value }, later: true };
+}
+
 export type Filled = {
   /** The draft with everything in it that only adds. */
   answers: Answers;

@@ -43,7 +43,7 @@ test("an agency pastes its trip, the form fills in, and the chat asks for the re
   // In the form at once, with nothing to approve. What the AI made up (a diving activity, a German
   // guide) is nowhere.
   const chat = page.getByRole("log", { name: "The chat so far" });
-  await expect(chat.getByText("Done. I put 9 answers in your form:")).toBeVisible();
+  await expect(chat.getByText("Done. I put 8 answers in your form:")).toBeVisible();
   await expect(chat.getByText("1,500 EGP", { exact: true })).toBeVisible();
   await expect(chat.getByText(/Snorkeling \(In the price\) · Camel ride/)).toBeVisible();
   await expect(page.getByText(/Diving|German/)).toHaveCount(0);
@@ -52,10 +52,11 @@ test("an agency pastes its trip, the form fills in, and the chat asks for the re
   // The first question is typed into the chat like any message.
   await expect(turn(page, /^How many travelers does the trip need/)).toBeVisible();
   await box.fill("whatever");
-  await box.press("Enter");
+  await press(page, "Send");
   await expect(chat.getByText(/^I did not get that/)).toBeVisible();
   await box.fill("4");
-  await box.press("Enter");
+  await press(page, "Send");
+  await expect(box).toBeFocused();
   await expect(chat.getByText("4 travelers", { exact: true })).toBeVisible();
 
   // The next one has the form's own box, and it waits for an answer.

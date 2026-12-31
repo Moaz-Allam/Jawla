@@ -5,11 +5,14 @@ import type { TripOptions } from "@/lib/trips/standard/lists";
 import { openQuestions } from "@/lib/trips/standard/questions";
 import { upgradeAnswers } from "@/lib/trips/standard/upgrade";
 import fixture from "@/lib/trips/standard/options.fixture.json";
+import ar from "../../../../messages/trip-form.ar.json";
+import en from "../../../../messages/trip-form.en.json";
 import example from "../../../../scripts/trip-grader/trips/example-complete.json";
 import { fieldsFor, helperRequests } from "./ask";
 import { cleanReading } from "./clean";
 import { gapKey, needsWholePlan, planGaps, withGap } from "./gaps";
-import { applied, fill, joined, standingOf } from "./merge";
+import { meansCode } from "./means";
+import { applied, fill, joined, standingOf, taken } from "./merge";
 import { leftToAsk, nextToAsk } from "./next";
 import { tripHelperFor } from "./settings";
 import {
@@ -17,6 +20,7 @@ import {
   holdsTime,
   isQuoted,
   minutesIn,
+  plain,
   positionOf,
   sourceOf,
   withoutContacts,
@@ -235,14 +239,134 @@ describe("only what the text says is proposed (AC-10)", () => {
   });
 
   it("asks when the text gives two prices", () => {
-    const text = "Egyptians 900 EGP, foreigners 1800 EGP";
+    const text = "Fridays: price 1800 EGP. Other days: price 900 EGP";
     const reading = read(text, {
       answers: {
-        price: { q: "Egyptians 900 EGP", v: 900, q2: "foreigners 1800 EGP", v2: 1800 },
+        price: { q: "price 900 EGP", v: 900, q2: "price 1800 EGP", v2: 1800 },
       },
     });
     expect(reading.facts).toEqual([]);
     expect(reading.unclear).toEqual(["price"]);
+  });
+
+  it.each([
+    ["Price in USD: 50", "50"],
+    ["Price 50 (USD)", "50"],
+    ["Price 50 US dollars", "Price 50"],
+    ["Price 50 US$", "Price 50"],
+    ["All prices are in USD. Price 50 each", "Price 50 each"],
+    ["Price 50 dinars", "Price 50"],
+    ["السعر 50 دينار", "السعر 50"],
+  ])("never takes other money for pounds: %s", (text, q) => {
+    expect(read(text, { answers: { price: { q, v: 50 } } }).facts).toEqual([]);
+  });
+
+  it.each([
+    ["Price 500 EGP for Egyptians, 1500 EGP for foreigners", "Price 500 EGP"],
+    ["السعر 500 جنيه للمصريين و 1500 جنيه للأجانب", "السعر 500 جنيه"],
+  ])("does not make one nationality's price everyone's: %s", (text, q) => {
+    const reading = read(text, { answers: { price: { q, v: 500 } } });
+    expect(reading.facts).toEqual([]);
+    expect(reading.unclear).toEqual(["price"]);
+  });
+
+  it("knows Egyptian pounds from Egyptians", () => {
+    const answers = (q: string) => ({ answers: { price: { q, v: 500 } } });
+    expect(read("Price 500 Egyptian pounds", answers("Price 500")).facts).toEqual(["price=500"]);
+    expect(read("السعر 500 جنيه مصري للفرد", answers("500 جنيه مصري")).facts).toEqual([
+      "price=500",
+    ]);
+  });
+
+  it.each([
+    ["Camel ride 200 EGP", "Camel ride 200 EGP", 200],
+    ["Deposit 200 EGP per person", "Deposit 200 EGP per person", 200],
+    ["Entry ticket price 200 EGP", "Entry ticket price 200 EGP", 200],
+  ])("does not take another amount for the trip's price: %s", (text, q, v) => {
+    expect(read(text, { answers: { price: { q, v } } }).facts).toEqual([]);
+  });
+
+  it("does not take an activity's price for the trip's", () => {
+    const text = "At the Blue Hole: camel ride 200 EGP per person";
+    const { facts } = read(text, {
+      answers: { price: { q: "200 EGP per person", v: 200 } },
+      plan: {
+        stops: {
+          blue_hole: { q: "Blue Hole", do: [{ name: "camel ride", q: text.slice(18), egp: 200 }] },
+        },
+      },
+    });
+    expect(facts).toEqual(["stop:blue_hole", "price:blue_hole:camel ride=200"]);
+  });
+
+  it("does not back a listed answer with any word that is there", () => {
+    const q = "a";
+    const { facts } = read("A day in Siwa with a guide. Swim in the lake.", {
+      answers: {
+        length: { q, v: "overnight" },
+        stay: { q, v: "hotel5" },
+        effort: { q, v: "easy" },
+        ac: { q, v: "yes" },
+        shopping: { q, v: "no" },
+        drinks: { q, v: "water_tea" },
+        join: { q, v: "hotel" },
+        vehicle: { q, v: "bus" },
+        audience: { families: q },
+        notSuitable: { non_swimmers: "Swim in the lake" },
+        notAllowed: { alcohol: q },
+        bring: { towel: q },
+      },
+    });
+    expect(facts).toEqual([]);
+  });
+
+  it.each<[string, string, unknown, string]>([
+    ["effort", "Easy walk", { q: "Easy walk", v: "easy" }, "easy"],
+    ["effort", "This is not easy", { q: "not easy", v: "easy" }, ""],
+    ["stay", "Night at a 4 star hotel", { q: "4 star hotel", v: "hotel4" }, "hotel4"],
+    ["stay", "Night at a 4 star hotel", { q: "4 star hotel", v: "hotel5" }, ""],
+    [
+      "stay",
+      "ليلة في مخيم بخيمة مشتركة",
+      { q: "مخيم بخيمة مشتركة", v: "camp_shared" },
+      "camp_shared",
+    ],
+    ["ac", "air-conditioned minibus", { q: "air-conditioned minibus", v: "yes" }, "yes"],
+    ["ac", "باص غير مكيف", { q: "باص غير مكيف", v: "yes" }, ""],
+    ["ac", "باص غير مكيف", { q: "باص غير مكيف", v: "no" }, "no"],
+    ["vehicle", "by minibus", { q: "by minibus", v: "minibus" }, "minibus"],
+    ["vehicle", "by minibus", { q: "by minibus", v: "bus" }, ""],
+    ["vehicle", "سيارة دفع رباعي", { q: "سيارة دفع رباعي", v: "four_by_four" }, "four_by_four"],
+    ["join", "Hotel pickup in Dahab", { q: "Hotel pickup", v: "hotel" }, "hotel"],
+    ["join", "Lunch at a hotel", { q: "at a hotel", v: "hotel" }, ""],
+    ["shopping", "No shopping stops", { q: "No shopping stops", v: "no" }, "no"],
+    ["shopping", "No shopping stops", { q: "No shopping stops", v: "yes" }, ""],
+    ["drinks", "Water and tea are included", { q: "Water and tea", v: "water_tea" }, "water_tea"],
+    ["drinks", "Bring water", { q: "Bring water", v: "water" }, ""],
+    ["length", "Full day trip", { q: "Full day trip", v: "day" }, "day"],
+    ["notSuitable", "Not suitable for pregnant women", { pregnant: "pregnant women" }, "pregnant"],
+    [
+      "notAllowed",
+      "ممنوع التدخين والكحول",
+      { smoking: "التدخين", alcohol: "الكحول" },
+      "alcohol,smoking",
+    ],
+    ["notAllowed", "Snorkel over coral reefs", { touching_coral: "coral reefs" }, ""],
+    [
+      "bring",
+      "Bring a hat and sunscreen",
+      { hat: "hat", sunscreen: "sunscreen" },
+      "id,hat,sunscreen",
+    ],
+    ["groupMax", "Up to 12 travelers", { q: "Up to 12 travelers", v: 12 }, "12"],
+    ["groupMax", "Building 12", { q: "Building 12", v: 12 }, ""],
+    ["minAge", "Ages 6 and up", { q: "Ages 6", v: 6 }, "6"],
+  ])("%s: “%s”", (id, text, given, expected) => {
+    const { proposals } = read(text, { answers: { [id]: given } });
+    const found = proposals.find((item) => item.key === id);
+    const value = found?.kind === "answer" ? found.given[id as "bring"] : undefined;
+    const list = Array.isArray(value) ? value : value === undefined ? [] : [value];
+    expect(list.map(String).sort()).toEqual(expected ? expected.split(",").sort() : []);
   });
 
   it("sees two prices the AI did not report", () => {
@@ -309,6 +433,64 @@ describe("only what the text says is proposed (AC-10)", () => {
   });
 });
 
+describe("every listed answer has words that mean it", () => {
+  // The form's own label for it, in both languages. A new code in `lists.ts` fails here until
+  // `means.ts` knows its words.
+  const lists: Record<string, string> = {
+    length: "lengths",
+    stay: "stays",
+    effort: "efforts",
+    vehicle: "vehicles",
+    drinks: "drinks",
+    shopping: "shopping",
+    join: "joins",
+    audience: "audiences",
+    notSuitable: "notSuitable",
+    bring: "bring",
+    notAllowed: "notAllowed",
+  };
+  // Said only in other words than the label's.
+  const OTHER_WORDS = ["join.both"];
+  const fields = fieldsFor(options);
+  const cases = Object.entries(lists).flatMap(([id, list]) => {
+    const field = fields[id as keyof Answers];
+    const codes = field && "codes" in field ? field.codes : [];
+    return codes
+      .filter((code) => !OTHER_WORDS.includes(`${id}.${code}`))
+      .flatMap((code) =>
+        [en, ar].map((messages) => {
+          const item = (messages.lists as unknown as Record<string, Record<string, unknown>>)[
+            list
+          ]![code];
+          const label = typeof item === "string" ? item : (item as { label: string }).label;
+          // "The trip stops at a shop. You never have to buy anything."
+          return [id, code, plain(label.split(".")[0]!)] as const;
+        }),
+      );
+  });
+  it.each(cases)("%s %s: %s", (id, code, words) => {
+    const keptOut = id === "notSuitable" || id === "notAllowed" ? "not allowed " : "";
+    expect(meansCode(id as keyof Answers, code, { words, around: keptOut + words })).toBe(true);
+  });
+  it.each([
+    ["ac", "yes"],
+    ["ac", "no"],
+    ["photography", "yes"],
+    ["photography", "no"],
+    ["children", "same"],
+    ["children", "less"],
+    ["join", "both"],
+  ])("%s %s", (id, code) => {
+    const words = {
+      ac: code === "yes" ? "with ac" : "no ac",
+      photography: code === "yes" ? "with a photographer" : "no photographer",
+      children: code === "same" ? "children pay the same" : "children pay less",
+      join: "meet at the station or hotel pickup",
+    }[id]!;
+    expect(meansCode(id as keyof Answers, code, { words, around: words })).toBe(true);
+  });
+});
+
 describe("the plan, with its activities typed (spec 0035)", () => {
   const text =
     "Two hours at the Blue Hole. Snorkeling is included. Camel ride is optional, 300 EGP. " +
@@ -368,6 +550,15 @@ describe("the plan, with its activities typed (spec 0035)", () => {
     const { facts, proposals } = read("Swim at the Blue Hole", { plan: wrong });
     expect(facts).toEqual(["stop:blue_hole"]);
     expect(proposals[0]!.said).toEqual(["Blue Hole"]);
+  });
+
+  it("leaves out a place the trip skips", () => {
+    const plan = {
+      stops: { blue_hole: { q: "made up", do: [] } },
+      other: [{ name: "Cold Lagoon", q: "made up", do: [] }],
+    };
+    expect(read("We do not visit the Blue Hole or Cold Lagoon", { plan }).facts).toEqual([]);
+    expect(read("لا نزور Blue Hole", { plan }).facts).toEqual([]);
   });
 
   it("asks when only one of two nationality prices was read", () => {
@@ -526,6 +717,20 @@ describe("a proposal against the draft (AC-3, AC-6)", () => {
       optional: "yes",
       egp: 300,
     });
+  });
+
+  it("keeps a taken price waiting too, when the activity was in the trip's price", () => {
+    const included: Answers = {
+      ...DAHAB,
+      stops: [{ place: "blue_hole", doing: [], typed: [{ text: "Camel ride", cost: "included" }] }],
+    };
+    expect(standingOf(price, included, options)).toBe("change");
+    const { change, later } = taken(price, included, options)!;
+    expect(later).toBe(true);
+    const next = applyAnswer(included, change.id, change.value as never, options);
+    expect(next.stops![0]!.typed![0]).toEqual({ text: "Camel ride", cost: "extra" });
+    expect(standingOf(price, next, options)).toBe("later");
+    expect(taken(price, accept(DAHAB, stop), options)!.later).toBe(false);
   });
 
   it("keeps two prices, and asks again who pays when a text gives one", () => {
@@ -754,6 +959,13 @@ describe("a short typed answer (AC-4)", () => {
     ["ساعتين", 120],
     ["1 hour or 2 hours", null],
     ["90", null],
+    ["about 2 hours", 120],
+    ["an hour and a half", 90],
+    ["ساعة ونصف", 90],
+    ["2-3 hours", null],
+    ["30 to 45 minutes", null],
+    ["not 2 hours", null],
+    ["Day 2 we visit Ras Abu Galum for 3 hours. Lunch is included. 2000 EGP.", null],
   ])("length %s: %s", (text, value) => {
     expect(typedMinutes(text, { min: 10, max: 900 })).toBe(value);
   });

@@ -20,6 +20,7 @@ import {
   type TripOptions,
 } from "@/lib/trips/standard/lists";
 import { type Field, fieldsFor } from "./ask";
+import { meansCode, meansNumber, type Said } from "./means";
 import {
   folded,
   holdsNumber,
@@ -48,8 +49,9 @@ const wholeIn = (value: unknown, range: { min: number; max: number }): value is 
 
 // These read text after `plain` or `folded`: lower case, one form of each Arabic letter.
 const FOREIGN =
-  "(?:[$€£]|(?<!\\p{L})(?:usd|eur|gbp|aed|sar|dollars?|euros?|pounds? sterling)(?!\\p{L})|دولار|يورو|ريال|درهم|استرليني)";
+  "(?:(?:us ?)?[$€£]|(?<!\\p{L})(?:(?:us |american )?dollars?|usd|eur|gbp|aed|sar|kwd|qar|bhd|omr|jod|rub|chf|cad|aud|euros?|pounds? sterling|(?:british )pounds?|dinars?|dirhams?|riyals?|rubles?|roubles?)(?!\\p{L})|دولار|يورو|ريال|درهم|دينار|روبل|استرليني)";
 const FOREIGN_MONEY = new RegExp(FOREIGN, "u");
+const POUNDS = "(?:egp|egyptian pounds?|l ?e|جنيه|جنيها|ج م)";
 const RANGE = /\d{2,7} ?(?:-|–|—|\bto\b|الي) ?\d{2,7}/;
 const WHOLE_GROUP =
   /(?:per|for the|a) (?:whole )?(?:car|group|couple|boat|vehicle|family|bus)\b|للمجموعه|للعربيه|للسياره|للمركب|للاسره|للعائله/;
@@ -59,7 +61,17 @@ const NOT_INCLUDED =
   /not includ|exclud|excluding|extra|on you|غير شامل|غير مشمول|مش شامل|لا يشمل|مش داخل|علي حساب/;
 const CHOICE = /optional|if you (?:want|like|wish)|اختيار|لمن يرغب|حسب الرغبه|لو حابب/;
 const MUST = /required|mandatory|obligatory|\bmust\b|compulsory|اجباري|الزامي|ضروري|لازم/;
-const NATIONALITY = /egyptian|foreign|مصري|اجنبي|اجانب/;
+/** Not "Egyptian pounds". */
+const NATIONALITY =
+  /egyptian(?! pound)|foreign|non resident|expat|tourists? pay|(?<!جنيها? (?:ال)?)مصري|اجنبي|اجانب/;
+/** What costs money on a trip besides the trip. */
+const OTHER_COST =
+  /deposit|ticket|entry|entrance|\bfees?\b|rent|optional|extra|supplement|surcharge|\btips?\b|عربون|مقدم|تذكر|تذاكر|رسوم|ايجار|تاجير|اختياري|اضافي|زياده|بقشيش/;
+const TRIP_PRICE =
+  /price|cost|per person|\bpp\b|\beach\b|adult|person|trip|tour|child|kid|سعر|تكلف|للفرد|الفرد|للشخص|الشخص|بالغ|كبار|الرحله|طفل|اطفال/;
+/** Said of a place the trip leaves out. */
+const LEFT_OUT =
+  /(?:not|never|don t|won t|without|no|skip|except) (?:\S+ ){0,2}$|(?:not|never|don t|won t|without) (?:visit|stop|go|includ)|(?<!\p{L})(?:لا|لن|مش|بدون|دون|من غير|ما عدا|ماعدا|باستثناء) (?:\S+ ){0,2}$/u;
 const CHILD = /child|kid|under|below|طفل|اطفال|عيال|اولاد|ولاد|صغير|تحت|اقل من/;
 /** "Under 12" ends at 11. */
 const UNDER = /\bunder\b|\bbelow\b|تحت|اقل من|دون/;
@@ -99,6 +111,16 @@ const STYLE_WORDS: Record<string, RegExp> = {
   box: /box|packed|بوكس|علبه/,
 };
 
+/** The quote with the words of the text beside it. */
+function saidBy(quote: string, source: Source, beside = 40): Said {
+  const words = plain(quote);
+  const at = positionOf(quote, source);
+  return {
+    words,
+    around: source.plain.slice(Math.max(0, at - beside), at + words.length + beside),
+  };
+}
+
 /** Naming a price in pounds, whole, in these words, for one person. */
 function isPrice(value: unknown, quote: string, source: Source): value is number {
   const words = folded(quote);
@@ -114,6 +136,12 @@ function isPrice(value: unknown, quote: string, source: Source): value is number
     /\d/.test(plain(quote)) &&
     !FOREIGN_MONEY.test(words) &&
     !foreign.test(source.folded) &&
+    // Other money anywhere in the text: a price counts only when its own amount says pounds.
+    (!FOREIGN_MONEY.test(source.folded) ||
+      new RegExp(
+        `(?<![\\d.])${amount} ?${POUNDS}(?!\\p{L})|(?<!\\p{L})${POUNDS} ?${amount}(?![\\d.]*\\d)`,
+        "u",
+      ).test(source.plain)) &&
     !RANGE.test(words) &&
     !WHOLE_GROUP.test(words)
   );
@@ -128,29 +156,37 @@ function valueOf(
   source: Source,
 ): string | number | null {
   if (!isQuoted(quote, source)) return null;
-  const words = plain(quote);
+  const said = saidBy(quote, source);
+  const { words } = said;
   if (id === "childPrice" || id === "childMaxAge" || id === "children") {
     // The word for child may stand just before or after the copied words.
-    const at = positionOf(quote, source);
-    const around = source.plain.slice(Math.max(0, at - 25), at + words.length + 25);
-    if (!CHILD.test(around)) return null;
+    if (!CHILD.test(saidBy(quote, source, 25).around)) return null;
   }
   switch (field.kind) {
     case "pick":
       if (typeof value !== "string" || !field.codes.includes(value)) return null;
-      return id === "photography" && !/photograph|مصور/.test(words) ? null : value;
+      // Drinks are asked as part of the price.
+      if (id === "drinks" && value !== "none") {
+        if (!INCLUDED.test(source.plain) || NOT_INCLUDED.test(words)) return null;
+      }
+      return meansCode(id, value, said) ? value : null;
     case "number": {
       if (typeof value !== "number") return null;
       // The AI may have counted "under 12" down to 11 already, or not.
       const under = id === "childMaxAge" && UNDER.test(words);
       const number = under && holdsNumber(quote, value) ? value - 1 : value;
-      return wholeIn(number, field.range) && holdsNumber(quote, under ? number + 1 : number)
+      return wholeIn(number, field.range) &&
+        holdsNumber(quote, under ? number + 1 : number) &&
+        meansNumber(id, said)
         ? number
         : null;
     }
     case "minutes": {
       const lengths = minutesIn(quote);
-      return wholeIn(value, field.range) && lengths !== null && lengths.includes(value)
+      return wholeIn(value, field.range) &&
+        lengths !== null &&
+        lengths.includes(value) &&
+        meansNumber(id, said)
         ? value
         : null;
     }
@@ -161,7 +197,11 @@ function valueOf(
         ? value
         : null;
     case "price":
-      return isPrice(value, quote, source) ? value : null;
+      return isPrice(value, quote, source) &&
+        TRIP_PRICE.test(said.around) &&
+        !OTHER_COST.test(words)
+        ? value
+        : null;
     case "words":
       return typeof value === "string" ? ownWords(value, LIMITS.ownName, source) : null;
     case "several":
@@ -177,8 +217,20 @@ function ownWords(value: string, range: { min: number; max: number }, source: So
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** "We do not visit the lagoon": its name is there, and the trip does not go. */
+const leftOut = (quote: string, source: Source) => {
+  const at = positionOf(quote, source);
+  return LEFT_OUT.test(source.plain.slice(Math.max(0, at - 30), at)) || LEFT_OUT.test(plain(quote));
+};
+
 /** One word of a list with several answers. */
-function saysCode(id: AnswerId, code: string, quote: string, options: TripOptions): boolean {
+function saysCode(
+  id: AnswerId,
+  code: string,
+  quote: string,
+  source: Source,
+  options: TripOptions,
+): boolean {
   const words = plain(quote);
   if (id === "cities") return CITY_WORDS[code]?.test(words) ?? false;
   if (id === "languages") return LANGUAGE_WORDS[code]?.test(words) ?? false;
@@ -186,7 +238,8 @@ function saysCode(id: AnswerId, code: string, quote: string, options: TripOption
     const point = options.meetingPoints.find((item) => item.code === code);
     return point !== undefined && namesPlace(point, quote, options.destinations);
   }
-  return true;
+  // "Not suitable for" may stand well before the last of a list.
+  return meansCode(id, code, saidBy(quote, source, 120));
 }
 
 export function cleanReading(
@@ -208,7 +261,7 @@ export function cleanReading(
       const codes = entries(item).flatMap(([code, words]) =>
         field.codes.includes(code) &&
         isQuoted(wordsOf(words), source) &&
-        saysCode(id, code, wordsOf(words), options)
+        saysCode(id, code, wordsOf(words), source, options)
           ? [{ code, words: wordsOf(words) }]
           : [],
       );
@@ -232,7 +285,10 @@ export function cleanReading(
         continue;
       }
     }
-    if (first !== null) found.set(id, { value: first, said: [said] });
+    if (first === null) continue;
+    // The trip has one price for everyone: one for Egyptians and one for foreigners is the agency's call.
+    if (field.kind === "price" && NATIONALITY.test(saidBy(said, source).around)) unclear.add(id);
+    else found.set(id, { value: first, said: [said] });
   }
 
   // Two different prices for one person: neither is proposed.
@@ -300,8 +356,20 @@ export function cleanReading(
     }
   }
   const length = (found.get("length")?.value ?? draft.length) as Answers["length"];
-  proposals.push(...planOf(replies.plan, source, options, draft.destination, length));
-  return { proposals, unclear: [...unclear], missed: null };
+  const plan = planOf(replies.plan, source, options, draft.destination, length);
+  // The amount of an activity, in the same words, is not the price of the trip.
+  const price = found.get("price");
+  const taken = plan.some(
+    (item) =>
+      item.kind === "activityPrice" &&
+      [item.egp, item.foreignEgp].includes(price?.value as number) &&
+      item.said.some((words) => plain(words).includes(plain(price?.said[0] ?? ""))),
+  );
+  return {
+    proposals: [...proposals.filter(({ key }) => !(taken && key === "price")), ...plan],
+    unclear: [...unclear],
+    missed: null,
+  };
 }
 
 // ------------------------------------------------------------------------------ the plan
@@ -329,9 +397,9 @@ function planOf(
     if (seen.has(key)) return;
     const { typed, words, prices } = activitiesOf(item.do, key, source, saysIncluded);
     const quotes = [...new Set([said, ...words])].filter((quote) => isQuoted(quote, source));
-    // The AI copied its words wrongly, but the place's own name is there.
+    // The AI copied its words wrongly, but the listed place's own name is there.
     if (quotes.length === 0) quotes.push(...names.filter((name) => isQuoted(name, source)));
-    if (quotes.length === 0) return;
+    if (quotes.length === 0 || quotes.every((quote) => leftOut(quote, source))) return;
     const minutes = isObject(item.minutes) ? item.minutes : {};
     const stay = wordsOf(minutes.q);
     const long =
@@ -378,7 +446,7 @@ function planOf(
         options.destinations.some((to) =>
           [to.name, to.nameAr].some((label) => label && plain(label) === plain(name)),
         ));
-    if (name && !known) add(item, { place: OTHER, placeName: name }, wordsOf(item.q), [name]);
+    if (name && !known) add(item, { place: OTHER, placeName: name }, wordsOf(item.q), []);
   }
 
   // By day, then in the text's own order; a stop without its day goes last.

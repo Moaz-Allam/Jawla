@@ -288,7 +288,7 @@ commission rate at time of booking.
 - **The AI reads, the code decides.** `readTripText` checks the login, the trip, the length, and the day's limits
   (`platform.tripHelperLimit`), takes contacts out of the text, and asks the door twice at once (short answers; the plan).
   `clean.ts` keeps an answer only when its code is in the form's lists, its quoted words are in the text, and those words
-  can mean it. The action saves nothing, and logs counts only.
+  can mean it (`means.ts`, a word list for each code: a new code in `lists.ts` needs its words there). The action saves nothing, and logs counts only.
 - **It fills in at once** (owner, 2026-12-31). `fill` in `merge.ts` puts in what only adds. What would change a given
   answer is asked with both shown. Nothing is approved one by one: the agency checks the trip on the check page.
 - **The form asks.** `next.ts` takes the next question from `openQuestions` and `shownClashes`, never from the AI, so

@@ -893,6 +893,7 @@
     "tooShort": "Write a little more, at least {min} characters, so I can find something in it.",
     "tooLong": "This is {n} characters. Send it in parts of at most {max}.",
     "notUnderstood": "I did not get that. Use the buttons and boxes here, or write a little more.",
+    "pickOne": "Choose one of the two answers here first.",
     "reading": "Reading your text…",
     "readingLong": "Still reading. A long text can take up to a minute.",
     "thinking": "Thinking…",
@@ -900,6 +901,7 @@
     "filled": "{count, plural, one {Done. I put {n} answer in your form:} other {Done. I put {n} answers in your form:}}",
     "showAll": "Show all {n}",
     "foundNothing": "I found nothing new in this that I can use.",
+    "later": "I keep the price of this until you say who chooses it or who pays it: {activities}",
     "unfit": "These words do not fit your answers so far, so I left them out: “{words}”",
     "unclear": "Your text gives more than one answer to these, so I will ask you: {questions}",
     "missed": {

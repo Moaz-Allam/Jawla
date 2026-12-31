@@ -25,7 +25,7 @@ import {
   withGap,
 } from "@/lib/trips/helper/gaps";
 import { HELPER_TEXT } from "@/lib/trips/helper/limits";
-import { applied, fill, joined, standingOf } from "@/lib/trips/helper/merge";
+import { applied, fill, joined, standingOf, taken } from "@/lib/trips/helper/merge";
 import { leftToAsk, nextToAsk } from "@/lib/trips/helper/next";
 import {
   typedChoice,
@@ -144,6 +144,8 @@ export function TripChat({
   const [live, setLive] = useState(false);
   /** The last move came from the text box, so the focus stays in it. */
   const typing = useRef(false);
+  /** Says the next question after a typed message. It is always there, or a screen reader misses it. */
+  const voice = useRef<HTMLParagraphElement>(null);
 
   const update = (change: (before: Talk) => Partial<Talk>) => {
     setLive(true);
@@ -195,6 +197,8 @@ export function TripChat({
   const { got } = talk;
   useEffect(() => {
     // Here and not where the text is sent: the agency may have changed the draft in the meantime.
+    // Not while the plan's own card is being filled in: a new message would move it away.
+    if (!got && pinned?.id === "stops" && !pinned.gap) return;
     const ready = got
       ? fill(joined(talk.waiting, got.reading.proposals), answers, options)
       : fill(talk.waiting, answers, options);
@@ -202,7 +206,15 @@ export function TripChat({
     for (const { change } of ready.done) set(change.id, change.value as never);
     const filled = listed(ready.done, ready.answers);
     const { unclear = [], missed = null } = got?.reading ?? {};
+    const later = ready.waiting.flatMap((item) =>
+      item.kind === "activityPrice" && standingOf(item, ready.answers, options) === "later"
+        ? [item.activity]
+        : [],
+    );
     const notes = [
+      ...(got && later.length > 0
+        ? [w("helper.later", { activities: later.map(isolated).join(" · ") })]
+        : []),
       ...(got && ready.unfit.length > 0
         ? [
             w("helper.unfit", {
@@ -220,7 +232,7 @@ export function TripChat({
       text:
         filled.length > 0
           ? w("helper.filled", { count: filled.length, n: number(filled.length) })
-          : got && ready.waiting.length > 0
+          : got && ready.waiting.length > later.length
             ? w("helper.differs")
             : (notes.shift() ?? w("helper.foundNothing")),
       ...(filled.length > 0 ? { filled } : {}),
@@ -239,6 +251,11 @@ export function TripChat({
         waiting,
         missed: missed ? { text: got.text, part: missed } : null,
         asked: null,
+        // A price waits for them, so they are worth asking once more.
+        skipped:
+          later.length > 0
+            ? before.skipped.filter((key) => !/:(?:optional|samePrice)$/.test(key))
+            : before.skipped,
         again: [
           ...new Set([
             // Its answer was only begun, so it is asked again.
@@ -301,10 +318,11 @@ export function TripChat({
     const after = change
       ? applyAnswer(answers, change.id, change.value as never, options)
       : answers;
-    if (take && change) set(change.id, change.value as never);
+    const now = take ? taken(proposal, answers, options) : null;
+    if (now) set(now.change.id, now.change.value as never);
     const text = proposalText(proposal, take ? after : answers) || w("helper.empty");
     update((before) => ({
-      waiting: before.waiting.filter((item) => item !== proposal),
+      waiting: now?.later ? before.waiting : before.waiting.filter((item) => item !== proposal),
       lines: [
         ...before.lines,
         {
@@ -355,8 +373,9 @@ export function TripChat({
     const { code } = result;
     update((before) => ({
       sent: null,
-      // Nobody writes it twice.
-      text: before.text || text,
+      // Nobody writes it twice. The half that failed again keeps its button.
+      text: before.text || (only ? "" : text),
+      missed: only ? { text, part: only } : null,
       lines: [
         ...before.lines,
         {
@@ -388,7 +407,9 @@ export function TripChat({
         text:
           talk.begun && asking
             ? w("helper.notUnderstood")
-            : w("helper.tooShort", { min: number(HELPER_TEXT.min) }),
+            : talk.begun && conflict
+              ? w("helper.pickOne")
+              : w("helper.tooShort", { min: number(HELPER_TEXT.min) }),
       },
     );
   };
@@ -483,6 +504,7 @@ export function TripChat({
             label={label}
             live={live}
             typing={typing}
+            voice={voice}
             wait={live && stage !== "hello"}
           >
             {stage === "hello" ? (
@@ -530,6 +552,7 @@ export function TripChat({
         )}
       </div>
 
+      <p ref={voice} aria-live="polite" className="sr-only" />
       <Composer
         text={talk.text}
         busy={busy}
@@ -836,6 +859,7 @@ function Turn({
   label: string;
   live: boolean;
   typing: RefObject<boolean>;
+  voice: RefObject<HTMLParagraphElement | null>;
   children: ReactNode;
 }) {
   const [here, setHere] = useState(!wait);
@@ -856,19 +880,20 @@ function Shown({
   label,
   live,
   typing,
+  voice,
   children,
 }: {
   label: string;
   live: boolean;
   typing: RefObject<boolean>;
+  voice: RefObject<HTMLParagraphElement | null>;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const voice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     reveal(box.current, live);
     if (!live) return;
-    if (typing.current) voice.current?.append(label);
+    if (typing.current) voice.current?.replaceChildren(label);
     else box.current?.focus({ preventScroll: true });
     // Once, when it comes: the label may change while the question is being answered.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -881,7 +906,6 @@ function Shown({
       tabIndex={-1}
       className="flex flex-col gap-3 outline-none"
     >
-      <p ref={voice} aria-live="polite" className="sr-only" />
       {children}
     </div>
   );
@@ -1178,12 +1202,15 @@ function Composer({
 }) {
   const { w, locale } = useTripForm();
   const id = useId();
+  const box = useRef<HTMLTextAreaElement>(null);
   const length = text.trim().length;
   const tooLong = length > HELPER_TEXT.max;
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        // The button is off once the box is empty, and would drop the focus.
+        box.current?.focus({ preventScroll: true });
         onSend();
       }}
       className="flex flex-col gap-1.5 border-t border-ink-muted/20 bg-surface px-3 pt-3 pb-2.5 md:px-4"
@@ -1201,6 +1228,7 @@ function Composer({
           {w("helper.box")}
         </label>
         <textarea
+          ref={box}
           id={id}
           dir="auto"
           rows={Math.min(6, text.split("\n").length)}

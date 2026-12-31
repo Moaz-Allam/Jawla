@@ -115,6 +115,12 @@ price must be in its own quote, prices in another currency are refused, "in the 
 the text, a child price needs a word for children. A typed activity's or place's name must be in the text
 too. At the end every proposed answer passes `answersSchema`.
 
+**Which words can mean which answer** (`means.ts`, added with the owner change): with no approval left, a listed answer
+counts only when its own words say it ("4 star" for a 4 star hotel, never "a"). "Not" turns it around. A number needs a
+word for what it counts. When the text names other money anywhere, a price counts only with pounds beside its own amount.
+A price for Egyptians beside one for foreigners is asked. A deposit, a ticket, or an activity's amount is not the trip's
+price. A place after "we do not visit" is left out. The cost is a few more questions when a text says it another way.
+
 **Who pays a price**: with one price for an activity, the chat asks whether Egyptians pay it too; it is never assumed.
 What a draft leaves unanswered about a priced activity stays a question after a reload (`upgrade.ts`: only an item from
 before spec 0035, a price with neither answer, gets the old meaning).
@@ -192,4 +198,14 @@ Slice review: the last question vanished at its first valid keystroke, an open c
 beside it, and a reload answered "optional" and "same price" by itself. Security review: a long text without spaces could
 hold the server for half a minute, prices in dollars passed as pounds in some spellings, a time could be proposed from words
 without one, and some contacts got through. All fixed, with tests. Left as it is: a choice such as "easy" needs only some words
-from the text as its source, so the agency's check of each answer is what catches a wrong one.
+from the text as its source, so the agency's check of each answer is what catches a wrong one. *Closed by the second
+round below, when that check went away.*
+
+## Reviews of the owner change (2026-12-31, fresh agents, reported in chat)
+
+Security review: without approvals the reading rules were too loose (dollars as pounds in some spellings, one
+nationality's price for everyone, listed answers backed by any word). Slice review: a text pasted while a length was asked
+was taken for the answer, a price the agency took over "in the price" could be saved before anyone said who pays it, a
+failed second reading lost its button, and Send lost the focus. All fixed, with tests. Left as it is: while a text is being
+read (at most 50 seconds), answers saved in the steps wait for it, because Next.js runs a page's actions one after another.
+Leaving the page in that time asks first.

@@ -1,5 +1,5 @@
 import { plainDigits } from "@/lib/digits";
-import { folded, minutesIn } from "./text";
+import { folded, minutesIn, plain } from "./text";
 
 // A short answer typed into the chat (spec 0038 AC-4): "12", "5 PM", "yes". Our own code reads it, so it
 // costs nothing. It must be the whole answer and mean one thing; anything else is not guessed.
@@ -35,12 +35,23 @@ export function typedTime(text: string): string | null {
   return hour > 12 || (digits.length === 2 && hour < 10) ? clock(hour) : null;
 }
 
+/** What a length of time is made of. A pasted text that also names one is not an answer. */
+const LENGTH =
+  /(?<!\p{L})(?:hours?|hrs?|h|minutes?|mins?|m|an?|and|half|quarter|one|two|three|four|about|around|ساعه|ساعات|ساعتين|ساعتان|دقيقه|دقائق|دقايق|و|ونصف|ونص|نصف|نص|وربع|ربع|حوالي|تقريبا)(?!\p{L})|\d+(?:\.\d+)?/gu;
+
 export function typedMinutes(text: string, range: Range): number | null {
+  const said = plain(plainDigits(text));
+  // "2-3 hours" is two lengths.
+  if (said.replace(LENGTH, "").trim() !== "" || /\d \d/.test(said)) return null;
   const [first, second, ...more] = minutesIn(text) ?? [];
   if (first === undefined || more.length > 0) return null;
-  // "1 hour 30 minutes" is read as 90, and its 30 once more.
-  if (second !== undefined && (first <= 60 || first % 60 !== second)) return null;
-  return first >= range.min && first <= range.max ? first : null;
+  let value = first;
+  if (second !== undefined) {
+    // "An hour and a half" is read as 60 and 90, "1 hour 30 minutes" as 90 and its 30 once more.
+    if (second - first === 30 || second - first === 15) value = second;
+    else if (first <= 60 || first % 60 !== second) return null;
+  }
+  return value >= range.min && value <= range.max ? value : null;
 }
 
 const YES = /^(?:yes|yeah|yep|y|نعم|ايوه|ايوا|اه|اجل)$/;

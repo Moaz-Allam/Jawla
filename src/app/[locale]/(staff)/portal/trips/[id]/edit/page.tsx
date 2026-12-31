@@ -21,6 +21,9 @@ import { getTripForEditor } from "@/lib/trips/queries";
 import { tripIdSchema } from "@/lib/trips/schemas";
 import { comingTimes, standardDates, tripFormProps } from "@/lib/trips/standard/form-props";
 
+// The trip helper waits up to 50 seconds for the AI, in a server action of this page (spec 0038).
+export const maxDuration = 60;
+
 type Props = { params: Promise<{ locale: AppLocale; id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
