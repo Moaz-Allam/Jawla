@@ -112,7 +112,7 @@ test("an agency pastes its trip, confirms what was read, and is asked for the re
   await expect(page.getByRole("heading", { level: 2, name: "Photos" })).toBeVisible();
 
   // The steps hold the same draft, also after a reload.
-  await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved\. / })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: /^The trip/ }).click();
   await expect(page.getByLabel("What time do you leave?")).toHaveValue("08:00");
