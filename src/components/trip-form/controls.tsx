@@ -99,13 +99,17 @@ export function PickSeveral({
 
 function Legend({ label, hint, small }: { label: ReactNode; hint?: ReactNode; small: boolean }) {
   return (
-    <legend className="mb-3 flex flex-col gap-1 p-0">
+    <legend data-ask={small ? undefined : ""} className="mb-3 flex flex-col gap-1 p-0">
       <span className={small ? "text-small font-semibold text-ink" : questionClass}>{label}</span>
       {hint && <span className="text-small text-ink-muted">{hint}</span>}
     </legend>
   );
 }
 
+/**
+ * How a question is asked above its control. The wrapper with `data-ask` holds the ask and its hint: the
+ * trip helper (spec 0038) says both in its own message and keeps these for screen readers only.
+ */
 export const questionClass = "text-body font-bold text-ink md:text-h3";
 
 /** A whole number. An answer outside the range is not kept, and the range is said. */
@@ -151,7 +155,7 @@ export function NumberInput({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
+      <div data-ask={small ? undefined : ""} className="flex flex-col gap-1">
         <label htmlFor={id} className={small ? "text-small font-semibold text-ink" : questionClass}>
           {label}
         </label>
@@ -304,7 +308,7 @@ export function TimeInput({
   const id = useId();
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
+      <div data-ask="" className="flex flex-col gap-1">
         <label htmlFor={id} className={questionClass}>
           {label}
         </label>
@@ -371,14 +375,16 @@ export function OwnTextInput({
   };
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={small ? "text-small font-semibold text-ink" : questionClass}>
-        {label}
-      </label>
-      {hint && (
-        <p id={`${id}-hint`} className="text-small text-ink-muted">
-          {hint}
-        </p>
-      )}
+      <div data-ask={small ? undefined : ""} className="flex flex-col gap-2">
+        <label htmlFor={id} className={small ? "text-small font-semibold text-ink" : questionClass}>
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-small text-ink-muted">
+            {hint}
+          </p>
+        )}
+      </div>
       <input
         id={id}
         type="text"

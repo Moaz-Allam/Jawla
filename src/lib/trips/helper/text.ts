@@ -89,15 +89,29 @@ export const sourceOf = (text: string): Source => ({
   plain: plain(text),
 });
 
-/** The quote's words stand in the text, whole and in this order. */
-export function isQuoted(quote: string, source: Source): boolean {
+/** Arabic writes "and", "to", "with" onto the next word: "والإنجليزية" holds "الإنجليزية". */
+const JOINED = ["", "و", "ف", "ب", "ل", "ك", "وب", "ول", "وك"];
+
+/** Where the quote's words stand in the text, whole and in this order; -1 when they do not. */
+function placeIn(quote: string, source: Source): number {
   const words = plain(quote);
-  return /[\p{L}\p{N}]/u.test(words) && ` ${source.plain} `.includes(` ${words} `);
+  if (!/[\p{L}\p{N}]/u.test(words)) return -1;
+  const text = ` ${source.plain} `;
+  if (!/^[\u0600-\u06FF]{3}/.test(words)) return text.indexOf(` ${words} `);
+  for (const letters of JOINED) {
+    const at = text.indexOf(` ${letters}${words} `);
+    if (at >= 0) return at + letters.length;
+  }
+  // "ل" before "ال" is written "لل": "للأطفال" holds "الأطفال".
+  return words.startsWith("ال") ? text.indexOf(` لل${words.slice(2)} `) : -1;
 }
+
+/** The quote's words stand in the text, whole and in this order. */
+export const isQuoted = (quote: string, source: Source): boolean => placeIn(quote, source) >= 0;
 
 /** Where the quote stands, to keep the text's own order; after everything when it does not. */
 export function positionOf(quote: string, source: Source): number {
-  const at = ` ${source.plain} `.indexOf(` ${plain(quote)} `);
+  const at = placeIn(quote, source);
   return at < 0 ? source.plain.length : at;
 }
 

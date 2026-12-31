@@ -16,16 +16,18 @@ import { cleanReading } from "./clean";
 import { HELPER_TEXT } from "./limits";
 import { tripHelperFor } from "./settings";
 import { withoutContacts } from "./text";
-import type { Reading } from "./types";
+import { type Part, PARTS, type Reading } from "./types";
 
 const inputSchema = z.strictObject({
   tripId: tripIdSchema,
   text: z.string().trim().min(HELPER_TEXT.min).max(HELPER_TEXT.max),
+  /** Only the half that failed the first time. */
+  only: z.enum(PARTS).optional(),
 });
 
 /**
  * Reads a pasted text and answers with proposals (spec 0038 AC-9 to AC-12). It saves nothing: the
- * agency confirms each answer in the form. The text and the AI's words are never stored or logged.
+ * chat puts them in the form, which saves as it always does. The text and the AI's words are never stored or logged.
  */
 export async function readTripText(input: unknown): Promise<ActionResult<Reading>> {
   const guard = await requireListingEditor();
@@ -55,26 +57,40 @@ export async function readTripText(input: unknown): Promise<ActionResult<Reading
   if (!all.ok) return fail("helper_used_up");
 
   const text = withoutContacts(parsed.data.text);
+  const { only } = parsed.data;
+  const requests = helperRequests(text, options, form.answers.destination);
   const replies = await Promise.all(
-    helperRequests(text, options, form.answers.destination).map(askForJson),
+    PARTS.flatMap((part, index) =>
+      only && only !== part
+        ? []
+        : [askForJson(requests[index]!).then((reply) => ({ part, reply }))],
+    ),
   );
-  const [answers, plan] = replies;
-  const neurons = replies.reduce((sum, reply) => sum + (reply.ok ? reply.neurons : 0), 0);
-  // One half is worth showing: the chat asks for the rest.
-  if (!answers?.ok && !plan?.ok) {
-    const reasons = replies.map((reply) => (reply.ok ? "" : reply.reason));
-    return fail(reasons.includes("used_up") ? "helper_used_up" : "helper_failed");
+  const neurons = replies.reduce((sum, { reply }) => sum + (reply.ok ? reply.neurons : 0), 0);
+  const failed = replies.filter(({ reply }) => !reply.ok);
+  // One half is worth showing: the chat says the other is missing, and asks for the rest.
+  if (failed.length === replies.length) {
+    const usedUp = failed.some(({ reply }) => !reply.ok && reply.reason === "used_up");
+    return fail(usedUp ? "helper_used_up" : "helper_failed");
   }
-  const reading = cleanReading(
-    { answers: answers?.ok ? answers.value : {}, plan: plan?.ok ? plan.value : {} },
-    text,
-    options,
-    form.answers,
-  );
+  const valueOf = (part: Part) => {
+    const found = replies.find((item) => item.part === part);
+    return found?.reply.ok ? found.reply.value : {};
+  };
+  const reading: Reading = {
+    ...cleanReading(
+      { answers: valueOf("answers"), plan: valueOf("plan") },
+      text,
+      options,
+      form.answers,
+    ),
+    missed: failed[0]?.part ?? null,
+  };
   logger.info("trip_helper.read", {
     tripId: form.id,
     found: reading.proposals.length,
     unclear: reading.unclear.length,
+    missed: reading.missed,
     neurons,
   });
   return ok(reading);

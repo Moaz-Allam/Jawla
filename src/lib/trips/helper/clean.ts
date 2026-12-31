@@ -301,7 +301,7 @@ export function cleanReading(
   }
   const length = (found.get("length")?.value ?? draft.length) as Answers["length"];
   proposals.push(...planOf(replies.plan, source, options, draft.destination, length));
-  return { proposals, unclear: [...unclear] };
+  return { proposals, unclear: [...unclear], missed: null };
 }
 
 // ------------------------------------------------------------------------------ the plan
@@ -323,11 +323,14 @@ function planOf(
     item: Record<string, unknown>,
     named: Pick<Stop, "place" | "placeName">,
     said: string,
+    names: readonly string[],
   ) => {
     const key = placeKey(named);
     if (seen.has(key)) return;
     const { typed, words, prices } = activitiesOf(item.do, key, source, saysIncluded);
     const quotes = [...new Set([said, ...words])].filter((quote) => isQuoted(quote, source));
+    // The AI copied its words wrongly, but the place's own name is there.
+    if (quotes.length === 0) quotes.push(...names.filter((name) => isQuoted(name, source)));
     if (quotes.length === 0) return;
     const minutes = isObject(item.minutes) ? item.minutes : {};
     const stay = wordsOf(minutes.q);
@@ -363,7 +366,7 @@ function planOf(
     if (!place || !isObject(item)) continue;
     // The text itself must name the place. The AI's words for it may be another part of the text.
     if (!namesPlace(place, source.plain, options.destinations)) continue;
-    add(item, { place: code }, wordsOf(item.q));
+    add(item, { place: code }, wordsOf(item.q), [place.label, place.labelAr]);
   }
   for (const item of Array.isArray(plan.other) ? plan.other : []) {
     if (!isObject(item) || typeof item.name !== "string") continue;
@@ -375,7 +378,7 @@ function planOf(
         options.destinations.some((to) =>
           [to.name, to.nameAr].some((label) => label && plain(label) === plain(name)),
         ));
-    if (name && !known) add(item, { place: OTHER, placeName: name }, wordsOf(item.q));
+    if (name && !known) add(item, { place: OTHER, placeName: name }, wordsOf(item.q), [name]);
   }
 
   // By day, then in the text's own order; a stop without its day goes last.

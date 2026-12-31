@@ -11,16 +11,10 @@ import { LIMITS, type TripOptions } from "@/lib/trips/standard/lists";
 import { QUESTIONS } from "@/lib/trips/standard/questions";
 import type { Proposal } from "./types";
 
-// What a proposal does to the draft (spec 0038 AC-2, AC-6). Nothing here writes: the chat shows the
-// result first, and an accepted one goes through the form's own `set`.
+// What a proposal does to the draft (spec 0038 AC-2, AC-6). Nothing here writes: the chat puts what
+// only adds into the form with its own `set`, and asks about what would change a given answer.
 
 export type Applied = { id: AnswerId; value: Answers[AnswerId] };
-
-/** The question a proposal belongs to. */
-export function questionOf(proposal: Proposal): AnswerId {
-  if (proposal.kind === "answer") return proposal.id;
-  return proposal.kind === "meal" ? "meals" : "stops";
-}
 
 /** Follow ups, with the answers that decide whether they are asked. */
 const DECIDED_BY: Partial<Record<AnswerId, readonly AnswerId[]>> = {
@@ -122,11 +116,11 @@ export function applied(
               typed: (stop.typed ?? []).map((item, at) => {
                 if (at !== target.activity) return item;
                 const next: Typed = { ...item, cost: "extra", egp };
+                if (foreignEgp !== undefined) return { ...next, samePrice: "no", foreignEgp };
                 delete next.foreignEgp;
-                // One price: the chat asks in so many words whether everyone pays it.
-                return foreignEgp === undefined
-                  ? { ...next, samePrice: "yes" }
-                  : { ...next, samePrice: "no", foreignEgp };
+                // One price does not say who pays it: the form asks (rule 2).
+                if (next.samePrice === "no") delete next.samePrice;
+                return next;
               }),
             },
       ),
@@ -174,7 +168,7 @@ export function applied(
 }
 
 type PriceProposal = Extract<Proposal, { kind: "activityPrice" }>;
-/** Where on the plan the priced activity is, once the agency confirmed it. */
+/** Where on the plan the priced activity is. */
 export function priceTarget(
   proposal: PriceProposal,
   answers: Answers,
@@ -192,9 +186,14 @@ export function priceTarget(
 export type Standing =
   /** Nothing to apply it to: its stop, its city, or the question it hangs on is not there. */
   | "none"
+  /**
+   * A price whose activity does not say yet whether it is optional or who pays it. A saved price with
+   * neither is read as one from before spec 0035, so it waits for one of the two answers.
+   */
+  | "later"
   /** The draft says it already. */
   | "same"
-  /** Fills something empty. */
+  /** Only adds: everything the agency gave stays as it is. */
   | "new"
   /** Changes something the agency already gave: both are shown, and the agency picks. */
   | "change";
@@ -202,44 +201,62 @@ export type Standing =
 export function standingOf(proposal: Proposal, answers: Answers, options: TripOptions): Standing {
   const next = applied(proposal, answers, options);
   if (!next) return "none";
-  const { id, value } = next;
-  if (sameAnswers({ [id]: value } as Answers, { [id]: answers[id] } as Answers)) return "same";
-  switch (proposal.kind) {
-    case "answer":
-      return answers[id] === undefined ? "new" : "change";
-    case "stop":
-      return stopAt(answers.stops ?? [], proposal.stop) < 0 ? "new" : "change";
-    case "meal":
-      return answers.meals?.some((meal) => meal.id === proposal.meal.id) ? "change" : "new";
-    case "activityPrice": {
-      const target = priceTarget(proposal, answers)!;
-      const before = answers.stops?.[target.stop]?.typed?.[target.activity];
-      return before?.egp === undefined && before?.cost !== "included" ? "new" : "change";
-    }
+  const after = applyAnswer(answers, next.id, next.value as never, options);
+  if (sameAnswers(after, answers)) return "same";
+  if (proposal.kind === "activityPrice" && proposal.foreignEgp === undefined) {
+    const { stop, activity } = priceTarget(proposal, answers)!;
+    const item = answers.stops![stop]!.typed![activity]!;
+    if (item.cost !== "included" && !item.optional && !item.samePrice) return "later";
   }
+  return keepsAll(answers, after) ? "new" : "change";
 }
 
-/**
- * What a reading leads to when each of its answers is accepted in turn: how many will be shown, and
- * which do not fit the draft (a meeting point in a city the trip does not leave from).
- */
-export function outlook(
+/** Every answer in `before` still stands in `after`, word for word; more may have come. */
+function keepsAll(before: unknown, after: unknown): boolean {
+  if (Array.isArray(before)) {
+    if (!Array.isArray(after)) return false;
+    return before.every((item, index) =>
+      typeof item === "object" ? keepsAll(item, after[index]) : after.includes(item),
+    );
+  }
+  if (typeof before === "object" && before !== null) {
+    if (typeof after !== "object" || after === null) return false;
+    return Object.entries(before).every(
+      ([key, item]) =>
+        item === undefined || keepsAll(item, (after as Record<string, unknown>)[key]),
+    );
+  }
+  return before === after;
+}
+
+export type Filled = {
+  /** The draft with everything in it that only adds. */
+  answers: Answers;
+  /** Those, each with the answers as they were right after it. */
+  done: { proposal: Proposal; change: Applied; after: Answers }[];
+  /** Would change a given answer, or waits for another one: the chat keeps them. */
+  waiting: Proposal[];
+  /** Nothing they apply to (a meeting point in a city the trip does not leave from). */
+  unfit: Proposal[];
+};
+
+/** Puts what was read into the draft (AC-2). The order counts: a price follows its activity. */
+export function fill(
   proposals: readonly Proposal[],
   answers: Answers,
   options: TripOptions,
-): { shown: number; unfit: Proposal[] } {
-  let now = answers;
-  let shown = 0;
-  const unfit: Proposal[] = [];
+): Filled {
+  const filled: Filled = { answers, done: [], waiting: [], unfit: [] };
   for (const proposal of proposals) {
-    const standing = standingOf(proposal, now, options);
-    if (standing === "none") unfit.push(proposal);
-    if (standing !== "new" && standing !== "change") continue;
-    shown += 1;
-    const { id, value } = applied(proposal, now, options)!;
-    now = applyAnswer(now, id, value as never, options);
+    const standing = standingOf(proposal, filled.answers, options);
+    if (standing === "none") filled.unfit.push(proposal);
+    if (standing === "change" || standing === "later") filled.waiting.push(proposal);
+    if (standing !== "new") continue;
+    const change = applied(proposal, filled.answers, options)!;
+    filled.answers = applyAnswer(filled.answers, change.id, change.value as never, options);
+    filled.done.push({ proposal, change, after: filled.answers });
   }
-  return { shown, unfit };
+  return filled;
 }
 
 /** A later text speaks for the same thing: its proposal takes the older one's place. */

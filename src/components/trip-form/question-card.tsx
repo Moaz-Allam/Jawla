@@ -93,9 +93,28 @@ export const NUMBERS: Partial<
 /** Questions whose reason is another one when the form writes an offer (`offer.why`). */
 const OFFER_WHY: readonly AnswerId[] = ["start", "minAge", "children"];
 
+/** What a question asks, and why. */
+export function useQuestionText() {
+  const { answers, options, w, locale } = useTripForm();
+  return (id: AnswerId) => ({
+    ask: w(`questions.${id}.ask`),
+    why:
+      id === "gear"
+        ? w("questions.gear.why", {
+            gear: new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
+              gearNeeded(answers, options).map(
+                (item) => (locale === "ar" ? item.gearAr : item.gear) ?? "",
+              ),
+            ),
+          })
+        : w(options.offer && OFFER_WHY.includes(id) ? `offer.why.${id}` : `questions.${id}.why`),
+  });
+}
+
 export function QuestionCard({ question }: { question: Question }) {
   const { answers, set, options, w, locale } = useTripForm();
   const label = useLabel();
+  const questionText = useQuestionText();
   const { id } = question;
   // An answer of any question, saved under the question's own id.
   const save = (value: unknown) => set(id, value as Answers[typeof id]);
@@ -107,17 +126,7 @@ export function QuestionCard({ question }: { question: Question }) {
   if (question.kind === "dates") return <DatesField />;
   if (question.kind === "meetingPoints") return <MeetingPointsField />;
 
-  const ask = w(`questions.${id}.ask`);
-  const why =
-    id === "gear"
-      ? w("questions.gear.why", {
-          gear: new Intl.ListFormat(localeTag(locale), { type: "conjunction" }).format(
-            gearNeeded(answers, options).map(
-              (item) => (locale === "ar" ? item.gearAr : item.gear) ?? "",
-            ),
-          ),
-        })
-      : w(options.offer && OFFER_WHY.includes(id) ? `offer.why.${id}` : `questions.${id}.why`);
+  const { ask, why } = questionText(id);
   const value = answers[id];
 
   if (question.kind === "text") {
@@ -291,7 +300,7 @@ function MeetingPointsField() {
     ]);
   return (
     <section aria-labelledby="question-meetingPoints" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
+      <div data-ask="" className="flex flex-col gap-1">
         <h3 id="question-meetingPoints" className={questionClass}>
           {w("questions.meetingPoints.ask")}
         </h3>
@@ -341,7 +350,7 @@ function GearPricesField() {
     );
   return (
     <section aria-labelledby="question-gearPrices" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
+      <div data-ask="" className="flex flex-col gap-1">
         <h3 id="question-gearPrices" className={questionClass}>
           {w("questions.gearPrices.ask")}
         </h3>

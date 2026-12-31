@@ -13,8 +13,9 @@ const THINKING_TOKENS = 700;
 const USED_UP = 3036;
 const NO_CAPACITY = 3040;
 
-const ONE_TRY_MS = 25_000;
-const ALL_TRIES_MS = 40_000;
+/** The plan of a long text is a long reply: at 25 seconds it was often cut off (owner's try, 2026-12-31). */
+const ONE_TRY_MS = 45_000;
+const ALL_TRIES_MS = 50_000;
 /** With less than this left, a second try would only make the person wait. */
 const WORTH_TRYING_MS = 8_000;
 

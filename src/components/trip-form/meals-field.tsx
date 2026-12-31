@@ -31,7 +31,7 @@ export function MealsField() {
 
   return (
     <section aria-labelledby="question-meals" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
+      <div data-ask="" className="flex flex-col gap-1">
         <h3 id="question-meals" className={questionClass}>
           {w("questions.meals.ask")}
         </h3>

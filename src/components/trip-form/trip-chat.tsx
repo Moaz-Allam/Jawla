@@ -1,8 +1,8 @@
 "use client";
 
 import {
+  type CSSProperties,
   type Dispatch,
-  type MouseEvent,
   type ReactNode,
   type RefObject,
   type SetStateAction,
@@ -13,26 +13,40 @@ import {
 } from "react";
 import { useActionError } from "@/app/[locale]/(staff)/admin/use-action-error";
 import { Button } from "@/components/ui/button";
-import { CheckIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, ChatIcon, CheckIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { readTripText } from "@/lib/trips/helper/actions";
-import { HELPER_TEXT } from "@/lib/trips/helper/limits";
 import {
-  applied,
-  joined,
-  outlook,
-  priceTarget,
-  questionOf,
-  standingOf,
-} from "@/lib/trips/helper/merge";
+  type Gap,
+  gapItem,
+  gapKey,
+  needsWholePlan,
+  planGaps,
+  withGap,
+} from "@/lib/trips/helper/gaps";
+import { HELPER_TEXT } from "@/lib/trips/helper/limits";
+import { applied, fill, joined, standingOf } from "@/lib/trips/helper/merge";
 import { leftToAsk, nextToAsk } from "@/lib/trips/helper/next";
-import { isMoney, type Proposal } from "@/lib/trips/helper/types";
+import {
+  typedChoice,
+  typedChoices,
+  typedMinutes,
+  typedNumber,
+  typedTime,
+} from "@/lib/trips/helper/typed";
+import type { Part, Proposal, Reading } from "@/lib/trips/helper/types";
 import { formatNumber } from "@/lib/trips/format";
-import type { AnswerId, Answers, Typed } from "@/lib/trips/standard/answers";
-import { applyAnswer } from "@/lib/trips/standard/edit";
-import { LIMITS, YES_NO } from "@/lib/trips/standard/lists";
+import {
+  type AnswerId,
+  type Answers,
+  answersSchema,
+  typedText,
+} from "@/lib/trips/standard/answers";
+import { applyAnswer, toggled } from "@/lib/trips/standard/edit";
+import { COSTS, JOINS, LIMITS, YES_NO } from "@/lib/trips/standard/lists";
 import {
   askedQuestions,
+  isAnswered,
   QUESTIONS,
   shownClashes,
   suggestedBring,
@@ -40,371 +54,492 @@ import {
 } from "@/lib/trips/standard/questions";
 import { useAnswerText } from "./answer-text";
 import { useClashText } from "./check-page";
-import { TripFormProvider, useTripForm } from "./context";
-import { NumberInput, PickOne } from "./controls";
-import type { View } from "./form-frame";
-import { QuestionCard } from "./question-card";
+import { useLabel, useTripForm } from "./context";
+import { type Choice, DurationInput, NumberInput } from "./controls";
+import type { HelperProps } from "./form-frame";
+import { LISTS, NUMBERS, QuestionCard, useQuestionText } from "./question-card";
 
-// The trip helper (spec 0038): the agency pastes its trip, checks what was read, and is asked for the
-// rest, one question at a time. Every answer goes through the form's own `set`, so the chat and the
-// nine steps share one draft. The form's rules choose the questions; nothing here sends the trip.
+// The trip helper (spec 0038), a chat like any other: the agency writes or pastes, the bot thinks, puts
+// what it read into the form at once, and asks for the rest, one thing at a time. Every answer goes
+// through the form's own `set`, so the chat and the nine steps share one draft. The form's rules choose
+// the questions; nothing here sends the trip. The agency reads everything on the check page at the end.
 
-type Said =
-  | { is: "pasted"; text: string }
-  | { is: "read"; found: number; unclear: AnswerId[]; unfit: string[] }
-  | { is: "kept" | "leftOut"; items: { title: string; text: string }[] }
-  /** `text` is read from the draft, so a later change shows here too. */
-  | { is: "answered" | "skipped"; id: AnswerId };
+/** One message, as it was said. */
+type Line = {
+  by: "bot" | "me";
+  text: string;
+  /** What was put into the form. */
+  filled?: { title: string; text: string }[];
+  /** Said under the message. */
+  notes?: string[];
+  bad?: true;
+  /** Offers to read the half of the last text that failed. */
+  again?: true;
+  /** It was on the screen already, as the question that is now answered. */
+  still?: true;
+};
 
 export type Talk = {
-  log: Said[];
-  /** Found in a text, not decided yet. */
+  lines: Line[];
+  /** The greeting is over: the chat asks. */
+  begun: boolean;
+  /** Read, but it would change a given answer or needs another one first. */
   waiting: Proposal[];
-  /** The text box is open. */
-  pasting: boolean;
+  /** What is typed in the box. */
   text: string;
-  reading: boolean;
-  /** Why the last text could not be read. */
-  failure: string | null;
-  /** The question on the screen. It stays there, whatever is typed, until Next or Skip. */
-  asked: AnswerId | null;
+  /** The text being read now. */
+  sent: string | null;
+  /** The last reading, until it is in the form. */
+  got: { text: string; reading: Reading } | null;
+  /** The half of the last text that could not be read. */
+  missed: { text: string; part: Part } | null;
+  /** The question on the screen (`Ask.key`). It stays, whatever is typed, until it is answered. */
+  asked: string | null;
   /** To ask although the draft may have an answer: the text gave two, or it was only begun. */
   again: AnswerId[];
-  /** The question asked last, and those skipped in this round. */
+  /** The question asked last, and what was skipped in this round. */
   last: AnswerId | null;
-  skipped: AnswerId[];
-  /** Counts the questions, so the next one starts fresh. */
-  round: number;
+  skipped: string[];
 };
 
 export const startTalk = (): Talk => ({
-  log: [],
+  lines: [],
+  begun: false,
   waiting: [],
-  pasting: true,
   text: "",
-  reading: false,
-  failure: null,
+  sent: null,
+  got: null,
+  missed: null,
   asked: null,
   again: [],
   last: null,
   skipped: [],
-  round: 0,
 });
 
-const card = "flex flex-col gap-5 rounded-card bg-surface p-5 shadow-card md:p-6";
-const titleClass = "scroll-mt-6 text-h3 font-bold text-ink outline-none";
+/** One question of the form, or one thing its plan still lacks. */
+type Ask = { key: string; id: AnswerId; gap?: Gap };
+
+const isolated = (words: string) => `\u2068${words}\u2069`;
 
 export function TripChat({
   tripId,
   talk,
   setTalk,
+  heading,
   photoGaps,
   onGo,
 }: {
   tripId: string;
   talk: Talk;
   setTalk: Dispatch<SetStateAction<Talk>>;
-  photoGaps: string[];
-  onGo: (view: View) => void;
-}) {
-  const { answers, set, options, w } = useTripForm();
-  const { proposalText, proposalTitle } = useAnswerText();
-  const active = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
+} & HelperProps) {
+  const { answers, set, options, w, locale } = useTripForm();
+  const { answerText, proposalText, proposalTitle } = useAnswerText();
+  const askText = useAskText();
+  const choicesOf = useChoices();
+  const message = useActionError();
+  const number = (value: number) => formatNumber(value, locale);
+  // What was said before the chat was opened again does not move a second time.
+  const [old] = useState(talk.lines.length);
+  const [live, setLive] = useState(false);
+  /** The last move came from the text box, so the focus stays in it. */
+  const typing = useRef(false);
+
   const update = (change: (before: Talk) => Partial<Talk>) => {
-    moved.current = true;
+    setLive(true);
     setTalk((before) => ({ ...before, ...change(before) }));
   };
+  const say = (...lines: Line[]) => update((before) => ({ lines: [...before.lines, ...lines] }));
 
-  // What still counts, against the draft as it is now: the agency may have been in the steps.
-  const live = talk.waiting.flatMap((proposal) => {
-    const standing = standingOf(proposal, answers, options);
-    return standing === "new" || standing === "change" ? [{ proposal, standing }] : [];
+  // ---------------------------------------------------------------- what to ask
+
+  const asks = asksOf(answers, options);
+  const pinned = asks.known.find(({ key }) => key === talk.asked);
+  // Against the draft as it is now: the agency may have been in the steps.
+  const conflict = talk.waiting.find((item) => standingOf(item, answers, options) === "change");
+  const asking = pinned ?? (conflict ? null : asks.next(talk));
+  const stage = !talk.begun
+    ? "hello"
+    : asking
+      ? asking.key
+      : conflict
+        ? `one-${conflict.key}`
+        : "end";
+  const askingKey = asking?.key ?? null;
+  useEffect(() => {
+    if (talk.begun && talk.sent === null && talk.got === null && talk.asked !== askingKey) {
+      setTalk((before) => ({ ...before, asked: askingKey }));
+    }
+  }, [askingKey, setTalk, talk.asked, talk.begun, talk.got, talk.sent]);
+
+  // ---------------------------------------------------------------- what was read goes in the form
+
+  const listed = (done: ReturnType<typeof fill>["done"], after: Answers) => {
+    // A priced activity shows its price with its stop when both came in together.
+    const stops = new Set(
+      done.flatMap(({ proposal }) => (proposal.kind === "stop" ? [proposal.key] : [])),
+    );
+    // Prices and the plan first: they matter most, and a long list is cut.
+    const weight = ({ change }: (typeof done)[number]) =>
+      change.id === "price" || change.id === "childPrice" ? 0 : change.id === "stops" ? 1 : 2;
+    return [...done]
+      .sort((a, b) => weight(a) - weight(b))
+      .filter(
+        ({ proposal }) => proposal.kind !== "activityPrice" || !stops.has(`stop:${proposal.place}`),
+      )
+      .map(({ proposal }) => ({
+        title: proposalTitle(proposal, after),
+        text: proposalText(proposal, after),
+      }));
+  };
+  const { got } = talk;
+  useEffect(() => {
+    // Here and not where the text is sent: the agency may have changed the draft in the meantime.
+    const ready = got
+      ? fill(joined(talk.waiting, got.reading.proposals), answers, options)
+      : fill(talk.waiting, answers, options);
+    if (!got && ready.done.length === 0) return;
+    for (const { change } of ready.done) set(change.id, change.value as never);
+    const filled = listed(ready.done, ready.answers);
+    const { unclear = [], missed = null } = got?.reading ?? {};
+    const notes = [
+      ...(got && ready.unfit.length > 0
+        ? [
+            w("helper.unfit", {
+              words: ready.unfit.map(({ said }) => isolated(said.join(" … "))).join(" … "),
+            }),
+          ]
+        : []),
+      ...(unclear.length > 0
+        ? [w("helper.unclear", { questions: unclear.map((id) => askText({ id }).ask).join(" ") })]
+        : []),
+      ...(missed ? [w(`helper.missed.${missed}`)] : []),
+    ];
+    const line: Line = {
+      by: "bot",
+      text:
+        filled.length > 0
+          ? w("helper.filled", { count: filled.length, n: number(filled.length) })
+          : got && ready.waiting.length > 0
+            ? w("helper.differs")
+            : (notes.shift() ?? w("helper.foundNothing")),
+      ...(filled.length > 0 ? { filled } : {}),
+      ...(notes.length > 0 ? { notes } : {}),
+      ...(missed ? { again: true as const } : {}),
+    };
+    setTalk((before) => {
+      // Run twice by React in development: the second time there is nothing left to do.
+      if (before.got !== got || before.waiting !== talk.waiting) return before;
+      const waiting = ready.waiting;
+      if (!got) return { ...before, waiting, lines: [...before.lines, line] };
+      const open = QUESTIONS.find(({ id }) => id === before.asked);
+      return {
+        ...before,
+        got: null,
+        waiting,
+        missed: missed ? { text: got.text, part: missed } : null,
+        asked: null,
+        again: [
+          ...new Set([
+            // Its answer was only begun, so it is asked again.
+            ...(open && answers[open.id] !== undefined ? [open.id] : []),
+            ...before.again,
+            ...unclear,
+          ]),
+        ],
+        lines: [...before.lines, { by: "me", text: got.text }, line],
+      };
+    });
   });
-  const together = live
-    .filter(({ proposal, standing }) => standing === "new" && !isMoney(proposal))
-    .map(({ proposal }) => proposal);
-  const alone = live.find(({ standing }) => standing === "change") ?? live[0];
-  // What was found is shown between two questions, never in the middle of one.
-  const askable = new Set(askedQuestions(answers, options).map((question) => question.id));
-  const pinned = talk.asked !== null && askable.has(talk.asked) ? talk.asked : null;
-  const asking =
-    pinned ??
-    (live.length > 0
-      ? null
-      : (talk.again.find((id) => askable.has(id)) ??
-        nextToAsk(answers, options, talk.last, new Set(talk.skipped))?.id ??
-        null));
-  const stage = talk.reading
-    ? "reading"
-    : talk.pasting
-      ? "paste"
-      : asking !== null
-        ? `ask-${asking}-${talk.round}`
-        : together.length > 0
-          ? "check"
-          : alone
-            ? `one-${alone.proposal.key}`
-            : `end-${talk.round}`;
-  const busy = talk.reading || talk.pasting;
-  useEffect(() => {
-    if (!busy && asking !== talk.asked) setTalk((before) => ({ ...before, asked: asking }));
-  }, [asking, busy, setTalk, talk.asked]);
 
-  // Each new message takes the focus, so a keyboard and a screen reader go on from it.
-  useEffect(() => {
-    if (!moved.current) return;
-    active.current?.focus({ preventScroll: true });
-    active.current?.scrollIntoView({ block: "nearest" });
-  }, [stage]);
+  // ---------------------------------------------------------------- answering
 
-  const read = async () => {
-    const text = talk.text.trim();
-    update(() => ({ reading: true, failure: null }));
-    const result = await readTripText({ tripId, text }).catch(() => ({
+  /** One answer from a button, a box, or a short message: it is saved, and the chat goes on. */
+  const answer = (ask: Ask, value: unknown): void => {
+    const saved = ask.gap ? withGap(answers, ask.gap, value as string | number) : value;
+    set(ask.id, saved as never);
+    finish(ask, applyAnswer(answers, ask.id, saved as never, options));
+  };
+  /** The question is over, unless what was answered does not fit the rest of the trip. */
+  const finish = (ask: Ask, now: Answers): void => {
+    if (clashesOf(ask.id, now, options).length > 0 && !ask.gap) return;
+    const text = ask.gap ? gapText(ask.gap, now) : answerText(ask.id, now);
+    update((before) => ({
+      asked: null,
+      last: ask.id,
+      again: before.again.filter((id) => id !== ask.id),
+      lines: [
+        ...before.lines,
+        { by: "bot", text: askText(ask, answers).ask, still: true },
+        { by: "me", text: text || w("form.done") },
+      ],
+    }));
+  };
+  const gapText = (gap: Gap, now: Answers): string => {
+    const stop = now.stops?.[gap.stop];
+    const value = "list" in gap ? gapItem(now, gap)?.[gap.is] : stop?.[gap.is];
+    const label = choicesOf({ id: "stops", gap }).find((item) => item.value === String(value));
+    if (label) return label.label;
+    if (typeof value !== "number") return "";
+    if (gap.is === "minutes") return answerText("driveMinutes", { driveMinutes: value });
+    return answerText("price", { price: value });
+  };
+  const skip = (ask: Ask) =>
+    update((before) => ({
+      asked: null,
+      last: ask.id,
+      again: before.again.filter((id) => id !== ask.id),
+      skipped: [...before.skipped, ask.key],
+      lines: [
+        ...before.lines,
+        { by: "bot", text: askText(ask).ask, still: true },
+        { by: "me", text: w("helper.skip") },
+      ],
+    }));
+  const settle = (proposal: Proposal, take: boolean) => {
+    const change = applied(proposal, answers, options);
+    const after = change
+      ? applyAnswer(answers, change.id, change.value as never, options)
+      : answers;
+    if (take && change) set(change.id, change.value as never);
+    const text = proposalText(proposal, take ? after : answers) || w("helper.empty");
+    update((before) => ({
+      waiting: before.waiting.filter((item) => item !== proposal),
+      lines: [
+        ...before.lines,
+        {
+          by: "bot",
+          text: w("helper.conflict", { question: proposalTitle(proposal, after) }),
+          still: true,
+        },
+        { by: "me", text },
+      ],
+    }));
+  };
+
+  /** A short message that answers the question on the screen, read by our own code. */
+  const typedAnswer = (ask: Ask, text: string): unknown => {
+    const kind = kindOf(ask);
+    if (kind.is === "number") return typedNumber(text, kind.range);
+    if (kind.is === "minutes") return typedMinutes(text, kind.range);
+    if (kind.is === "time") return typedTime(text);
+    if (kind.is === "text") {
+      const own = typedText(text);
+      return answersSchema.safeParse({ [ask.id]: own }).success ? own : null;
+    }
+    const choices = choicesOf(ask);
+    if (kind.is === "pick") {
+      const value = typedChoice(text, choices);
+      return value !== null && ask.gap?.is === "day" ? Number(value) : value;
+    }
+    if (kind.is === "several") {
+      const found = typedChoices(text, choices);
+      const before = (answers[ask.id] as readonly string[] | undefined) ?? [];
+      return (
+        found?.reduce<readonly string[]>(
+          (list, item) => (list.includes(item) ? list : toggled(ask.id, list, item)),
+          before,
+        ) ?? null
+      );
+    }
+    return null;
+  };
+
+  const read = async (text: string, only?: Part) => {
+    update(() => ({ sent: text, text: "", missed: null, begun: true }));
+    const result = await readTripText({ tripId, text, ...(only ? { only } : {}) }).catch(() => ({
       ok: false as const,
       code: "helper_failed",
     }));
-    if (!result.ok) {
-      // The text stays in the box: nobody writes it twice.
-      update(() => ({ reading: false, pasting: true, failure: result.code }));
-      return;
-    }
-    const { proposals, unclear } = result.data;
-    const { shown, unfit } = outlook(proposals, answers, options);
+    if (result.ok) return update(() => ({ sent: null, got: { text, reading: result.data } }));
+    const { code } = result;
     update((before) => ({
-      reading: false,
-      pasting: false,
-      text: "",
-      waiting: joined(before.waiting, proposals),
-      asked: null,
-      again: [
-        ...new Set([
-          ...(before.asked !== null && answers[before.asked] !== undefined ? [before.asked] : []),
-          ...before.again,
-          ...unclear,
-        ]),
-      ],
-      log: [
-        ...before.log,
-        { is: "pasted", text },
-        { is: "read", found: shown, unclear, unfit: unfit.map((item) => item.said.join(" … ")) },
+      sent: null,
+      // Nobody writes it twice.
+      text: before.text || text,
+      lines: [
+        ...before.lines,
+        {
+          by: "bot",
+          bad: true,
+          text: OWN_ERRORS.has(code) ? w(`helper.errors.${code}`) : message(code),
+        },
       ],
     }));
   };
 
-  const decide = (done: readonly Proposal[], log: Said[]) => {
-    const keys = new Set(done.map((proposal) => proposal.key));
-    update((before) => ({
-      waiting: before.waiting.filter((proposal) => !keys.has(proposal.key)),
-      log: [...before.log, ...log],
-    }));
-  };
-  const accept = (proposals: readonly Proposal[]) => {
-    let now = answers;
-    const items: { title: string; text: string }[] = [];
-    for (const proposal of proposals) {
-      const change = applied(proposal, now, options);
-      if (!change) continue;
-      set(change.id, change.value as never);
-      now = applyAnswer(now, change.id, change.value as never, options);
-      items.push({ title: proposalTitle(proposal, now), text: proposalText(proposal, now) });
+  const send = () => {
+    const text = talk.text.trim();
+    if (!text || text.length > HELPER_TEXT.max || talk.sent !== null) return;
+    typing.current = true;
+    if (talk.begun && asking) {
+      const value = typedAnswer(asking, text);
+      if (value !== null) {
+        setTalk((before) => ({ ...before, text: "" }));
+        return answer(asking, value);
+      }
     }
-    decide(proposals, items.length > 0 ? [{ is: "kept", items }] : []);
-  };
-  const leaveOut = (proposal: Proposal) =>
-    decide(
-      [proposal],
-      [{ is: "leftOut", items: [{ title: proposalTitle(proposal, answers), text: "" }] }],
-    );
-  /** The agency's own version, given in the form's control. */
-  const correct = (proposal: Proposal, changed: Answers) => {
-    const id = questionOf(proposal);
-    set(id, changed[id] as never);
-    const text = proposalText(proposal, changed);
-    decide(
-      [proposal],
-      [{ is: "kept", items: [{ title: proposalTitle(proposal, changed), text }] }],
+    if (text.length >= HELPER_TEXT.min) return void read(text);
+    setTalk((before) => ({ ...before, text: "" }));
+    say(
+      { by: "me", text },
+      {
+        by: "bot",
+        text:
+          talk.begun && asking
+            ? w("helper.notUnderstood")
+            : w("helper.tooShort", { min: number(HELPER_TEXT.min) }),
+      },
     );
   };
-  const goOn = () => update(() => ({ pasting: false, failure: null }));
+  /** A button in the chat: the next question takes the focus. */
+  const press = (act: () => void) => () => {
+    typing.current = false;
+    act();
+  };
 
+  // ---------------------------------------------------------------- the screen
+
+  const left = leftToAsk(answers, options).length;
+  const busy = talk.sent !== null || got !== null;
+  const label =
+    stage === "hello"
+      ? w("helper.hello")
+      : asking
+        ? askText(asking).ask
+        : conflict
+          ? w("helper.conflict", { question: proposalTitle(conflict, answers) })
+          : left > 0
+            ? w("helper.stillOpen", { count: left, n: number(left) })
+            : w("helper.allAnswered");
   return (
     // The agency's own words stand all over the chat, in names of buttons too: analytics leaves it alone.
-    <div className="ph-no-capture flex flex-col gap-5">
-      <Log said={talk.log} />
-
-      {talk.reading ? (
-        <div className={card}>
-          <h3 ref={active} tabIndex={-1} className="text-body font-semibold text-ink outline-none">
-            {w("helper.reading")}
-          </h3>
-        </div>
-      ) : talk.pasting ? (
-        <PasteBox
-          title={active}
-          talk={talk}
-          onText={(text) => setTalk((before) => ({ ...before, text }))}
-          onRead={() => void read()}
-          onSkip={goOn}
-        />
-      ) : asking !== null ? (
-        <AskOne
-          key={`${asking}-${talk.round}`}
-          title={active}
-          id={asking}
-          onDone={(is) =>
-            update((before) => ({
-              asked: null,
-              again: before.again.filter((id) => id !== asking),
-              last: asking,
-              round: before.round + 1,
-              skipped: is === "skipped" ? [...before.skipped, asking] : before.skipped,
-              log: [...before.log, { is, id: asking }],
-            }))
-          }
-        />
-      ) : together.length > 0 ? (
-        <CheckTogether
-          title={active}
-          proposals={together}
-          onAccept={accept}
-          onCorrect={correct}
-          onLeaveOut={leaveOut}
-        />
-      ) : alone ? (
-        <CheckOne
-          key={alone.proposal.key}
-          title={active}
-          proposal={alone.proposal}
-          change={alone.standing === "change"}
-          onAccept={() => accept([alone.proposal])}
-          onCorrect={(changed) => correct(alone.proposal, changed)}
-          onLeaveOut={() => leaveOut(alone.proposal)}
-        />
-      ) : (
-        <End
-          title={active}
-          photoGaps={photoGaps}
-          onGo={onGo}
-          onAskAgain={() =>
-            update((before) => ({ skipped: [], asked: null, last: null, round: before.round + 1 }))
-          }
-        />
-      )}
-
-      {!talk.reading && !talk.pasting && (
-        <div>
-          <Button
-            variant="secondary"
-            onClick={() => update(() => ({ pasting: true, failure: null }))}
+    <section
+      aria-labelledby="trip-chat"
+      className="ph-no-capture flex h-[calc(100dvh-1.5rem)] max-h-[52rem] min-h-[30rem] flex-col overflow-hidden rounded-card bg-surface shadow-card"
+    >
+      <header className="flex items-center gap-3 border-b border-ink-muted/20 px-4 py-3 md:px-5">
+        <Avatar />
+        <div className="min-w-0 flex-1">
+          <h2
+            ref={heading}
+            id="trip-chat"
+            tabIndex={-1}
+            className="scroll-mt-3 text-body font-bold text-ink outline-none"
           >
-            {w("helper.pasteMore")}
-          </Button>
+            {w("helper.name")}
+          </h2>
+          <p className="text-small text-ink-muted">
+            {left > 0
+              ? w("helper.openLeft", { count: left, n: number(left) })
+              : w("helper.allAnswered")}
+          </p>
         </div>
-      )}
-    </div>
-  );
-}
+        <Button variant="secondary" className="shrink-0" onClick={() => onGo("check")}>
+          {w("helper.preview")}
+        </Button>
+      </header>
 
-// ------------------------------------------------------------------------------ what was said
-
-function Log({ said }: { said: readonly Said[] }) {
-  const { answers, w, locale } = useTripForm();
-  const { answerText } = useAnswerText();
-  const mine = "ms-auto bg-primary/10";
-  const theirs = "me-auto bg-surface shadow-card";
-  return (
-    <div role="log" aria-label={w("helper.log")} className={said.length === 0 ? "sr-only" : ""}>
-      <ol className="flex flex-col gap-3">
-        {said.map((item, index) => {
-          const bubble = (from: string, children: ReactNode) => (
-            <li
+      <div
+        data-chat-area=""
+        className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-bg px-4 py-5 md:px-5"
+      >
+        <div role="log" aria-label={w("helper.log")} className="flex flex-col gap-4">
+          <Bubble by="bot" moves={talk.lines.length === 0} text={w("helper.hello")}>
+            <p className="mt-2">{w("helper.helloEnd")}</p>
+          </Bubble>
+          {talk.lines.map((line, index) => (
+            <Bubble
               key={index}
-              className={`flex max-w-[92%] flex-col gap-1 rounded-card px-4 py-3 text-body text-ink ${from}`}
+              by={line.by}
+              text={line.text}
+              bad={line.bad}
+              moves={index >= old && !line.still}
             >
-              {children}
-            </li>
-          );
-          if (item.is === "pasted") {
-            return bubble(
-              mine,
-              <>
-                <p className="text-small font-semibold text-ink-muted">{w("helper.pasted")}</p>
-                <p
-                  dir="auto"
-                  className="ph-no-capture line-clamp-6 break-words whitespace-pre-line"
-                >
-                  {item.text}
+              {line.filled && <Filled items={line.filled} />}
+              {line.notes?.map((note) => (
+                <p key={note} className="mt-3">
+                  {note}
                 </p>
-              </>,
-            );
-          }
-          if (item.is === "read") {
-            return bubble(
-              theirs,
-              <>
-                <p>
-                  {item.found > 0
-                    ? w("helper.found", { count: item.found, n: formatNumber(item.found, locale) })
-                    : w("helper.foundNothing")}
-                </p>
-                {item.unfit.length > 0 && (
-                  <p className="ph-no-capture">
-                    {w("helper.unfit", {
-                      words: item.unfit.map((words) => `\u2068${words}\u2069`).join(" … "),
-                    })}
-                  </p>
-                )}
-                {item.unclear.length > 0 && (
-                  <p>
-                    {w("helper.unclear", {
-                      questions: item.unclear.map((id) => w(`questions.${id}.ask`)).join(" "),
-                    })}
-                  </p>
-                )}
-              </>,
-            );
-          }
-          const asked = "id" in item;
-          const items = asked
-            ? [{ title: w(`questions.${item.id}.ask`), text: answerText(item.id, answers) }]
-            : item.items;
-          const done = item.is === "answered" || item.is === "kept";
-          return bubble(
-            mine,
-            <>
-              {items.map(({ title, text }, at) => (
-                <div key={at}>
-                  <p className="text-small text-ink-muted">{title}</p>
-                  {text !== "" && (
-                    <p className="font-semibold break-words whitespace-pre-line">
-                      <bdi>{text}</bdi>
-                    </p>
-                  )}
-                </div>
               ))}
-              <p
-                className={`flex items-center gap-1.5 text-small font-semibold ${done ? "text-success" : "text-ink-muted"}`}
-              >
-                {done && <CheckIcon className="size-4" />}
-                {w(
-                  done
-                    ? "helper.kept"
-                    : item.is === "skipped"
-                      ? "helper.skipped"
-                      : "helper.leftOut",
+              {line.again && talk.missed && !busy && index === lastAgain(talk.lines) && (
+                <Button
+                  variant="secondary"
+                  className="mt-3"
+                  onClick={press(() => void read(talk.missed!.text, talk.missed!.part))}
+                >
+                  {w("helper.readAgain")}
+                </Button>
+              )}
+            </Bubble>
+          ))}
+          {talk.sent !== null && <Bubble by="me" moves text={talk.sent} />}
+          {busy && <Thinking reading />}
+        </div>
+
+        {!busy && (
+          <Turn
+            key={`${stage}-${talk.lines.length}`}
+            label={label}
+            live={live}
+            typing={typing}
+            wait={live && stage !== "hello"}
+          >
+            {stage === "hello" ? (
+              <Chips
+                choices={[{ value: "ask", label: w("helper.justAsk") }]}
+                onPick={press(() =>
+                  update((before) => ({
+                    begun: true,
+                    lines: [...before.lines, { by: "me", text: w("helper.justAsk") }],
+                  })),
                 )}
-              </p>
-            </>,
-          );
-        })}
-      </ol>
-    </div>
+              />
+            ) : asking ? (
+              <AskOne
+                ask={asking}
+                moves={live}
+                onAnswer={(value) => press(() => answer(asking, value))()}
+                onDone={press(() => finish(asking, answers))}
+                onSkip={press(() => skip(asking))}
+              />
+            ) : conflict ? (
+              <Conflict
+                proposal={conflict}
+                text={label}
+                moves={live}
+                onSettle={(take) => press(() => settle(conflict, take))()}
+              />
+            ) : (
+              <End
+                text={label}
+                moves={live}
+                photoGaps={photoGaps}
+                onGo={onGo}
+                onAskAgain={press(() =>
+                  update((before) => ({
+                    skipped: [],
+                    asked: null,
+                    last: null,
+                    lines: [...before.lines, { by: "me", text: w("helper.askAgain") }],
+                  })),
+                )}
+              />
+            )}
+          </Turn>
+        )}
+      </div>
+
+      <Composer
+        text={talk.text}
+        busy={busy}
+        asking={talk.begun && asking !== null}
+        onText={(text) => setTalk((before) => ({ ...before, text }))}
+        onSend={send}
+      />
+    </section>
   );
 }
-
-// ------------------------------------------------------------------------------ the text box
 
 const OWN_ERRORS = new Set([
   "helper_off",
@@ -414,438 +549,400 @@ const OWN_ERRORS = new Set([
   "helper_text",
   "helper_live",
 ]);
+const lastAgain = (lines: readonly Line[]) => lines.findLastIndex((line) => line.again);
 
-type Title = RefObject<HTMLHeadingElement | null>;
+// ------------------------------------------------------------------------------ which question
 
-function PasteBox({
-  title,
-  talk,
-  onText,
-  onRead,
-  onSkip,
-}: {
-  title: Title;
-  talk: Talk;
-  onText: (text: string) => void;
-  onRead: () => void;
-  onSkip: () => void;
-}) {
-  const { w, locale } = useTripForm();
-  const message = useActionError();
-  const id = useId();
-  const [tried, setTried] = useState(false);
-  const length = talk.text.trim().length;
-  const number = (value: number) => formatNumber(value, locale);
-  const wrong =
-    length > HELPER_TEXT.max
-      ? w("helper.tooLong", { max: number(HELPER_TEXT.max) })
-      : tried && length < HELPER_TEXT.min
-        ? w("helper.tooShort", { min: number(HELPER_TEXT.min) })
-        : null;
-  const { failure } = talk;
+type Options = ReturnType<typeof useTripForm>["options"];
+
+const clashesOf = (id: AnswerId, answers: Answers, options: Options) =>
+  shownClashes(withoutUnasked(answers, options), options).filter((clash) => clash.question === id);
+
+function asksOf(answers: Answers, options: Options) {
+  const asked = askedQuestions(answers, options);
+  const gaps = needsWholePlan(answers) ? [] : planGaps(answers, options);
+  const gapAsks = gaps.map((gap): Ask => ({ key: gapKey(gap), id: "stops", gap }));
+  const known: Ask[] = [...asked.map(({ id }): Ask => ({ key: id, id })), ...gapAsks];
+  return {
+    known,
+    next: ({ again, last, skipped }: Talk): Ask | null => {
+      const openGap = gapAsks.find(({ key }) => !skipped.includes(key));
+      const passed = new Set(asked.map(({ id }) => id).filter((id) => skipped.includes(id)));
+      // The plan is passed once each thing it lacks is.
+      if (gapAsks.length > 0 && !openGap) passed.add("stops");
+      const twice = again.find((id) => asked.some((question) => question.id === id));
+      // The plan is finished before the next question, wherever it was begun.
+      const id =
+        twice ??
+        (last === "stops" && openGap && !passed.has("stops")
+          ? "stops"
+          : nextToAsk(answers, options, last, passed)?.id);
+      if (!id) return null;
+      return id === "stops" && openGap ? openGap : { key: id, id };
+    },
+  };
+}
+
+type Range = { min: number; max: number };
+type Kind =
+  | { is: "pick" | "several" | "time" | "text" | "card" }
+  | { is: "number" | "minutes"; range: Range };
+
+/** How a question is answered: `pick` with buttons, `card` with the form's own control only. */
+function kindOf({ id, gap }: Ask): Kind {
+  if (gap) {
+    if (gap.is === "minutes") return { is: "minutes", range: LIMITS.stopMinutes };
+    if (gap.is === "egp" || gap.is === "foreignEgp") return { is: "number", range: LIMITS.egp };
+    return { is: "pick" };
+  }
+  const { kind } = QUESTIONS.find((question) => question.id === id)!;
+  if (NUMBERS[id]) return { is: "number", range: NUMBERS[id].range };
+  if (kind === "duration") return { is: "minutes", range: LIMITS.driveMinutes };
+  if (kind === "time" || kind === "text") return { is: kind };
+  if (kind === "several" && LISTS[id]) return { is: "several" };
+  return { is: kind === "pick" && (id === "join" || LISTS[id]) ? "pick" : "card" };
+}
+
+/** What the bot says when it asks this. */
+function useAskText() {
+  const { answers, options, w } = useTripForm();
+  const label = useLabel();
+  const { proposalTitle } = useAnswerText();
+  const questionText = useQuestionText();
   return (
-    <div className={card}>
-      {failure && (
-        <Notice tone="error">
-          {OWN_ERRORS.has(failure) ? w(`helper.errors.${failure}`) : message(failure)}
-        </Notice>
-      )}
-      <div className="flex flex-col gap-2">
-        <h3 ref={title} tabIndex={-1} className={titleClass}>
-          <label htmlFor={id}>{w("helper.box")}</label>
-        </h3>
-        <p id={`${id}-hint`} className="text-small text-ink-muted">
-          {w("helper.boxHint")}
+    { id, gap }: Pick<Ask, "id" | "gap">,
+    at: Answers = answers,
+  ): { ask: string; why: string } => {
+    if (!gap) return questionText(id);
+    const stop = at.stops?.[gap.stop];
+    const place = stop ? proposalTitle({ kind: "stop", key: "", said: [], stop }, at) : "";
+    if (!("list" in gap)) {
+      return { ask: w(`helper.gaps.${gap.is}`, { place: isolated(place) }), why: "" };
+    }
+    const item = gapItem(at, gap);
+    const name =
+      item && "text" in item
+        ? item.text
+        : label(options.activities.find(({ code }) => item && "id" in item && code === item.id));
+    const activity = isolated(name);
+    const two = item?.samePrice === "no";
+    const ask = {
+      cost: "form.activityCost",
+      optional: "form.activityOptional",
+      samePrice: "form.activitySamePrice",
+      egp: two ? "form.activityPriceEgyptian" : "form.activityPrice",
+      foreignEgp: "form.activityPriceForeign",
+    }[gap.is];
+    return {
+      ask: w(ask, { activity }),
+      why: gap.is === "optional" ? w("form.activityAddOnHint") : "",
+    };
+  };
+}
+
+/** The buttons that answer a question, in the form's own words. */
+function useChoices() {
+  const { answers, w, locale } = useTripForm();
+  return ({ id, gap }: Pick<Ask, "id" | "gap">): Choice[] => {
+    const list = (values: readonly string[], words: (value: string) => string) =>
+      values.map((value) => ({ value, label: w(words(value)) }));
+    if (gap?.is === "day") {
+      return Array.from({ length: (answers.nights ?? 1) + 1 }, (_, day) => ({
+        value: String(day + 1),
+        label: w("form.dayN", { n: formatNumber(day + 1, locale) }),
+      }));
+    }
+    if (gap?.is === "cost") return list(COSTS, (value) => `lists.costs.${value}`);
+    if (gap?.is === "optional" || gap?.is === "samePrice") {
+      return list(YES_NO, (value) => `lists.${gap.is}.${value}`);
+    }
+    if (gap) return [];
+    if (id === "join") return list(JOINS, (value) => `lists.joins.${value}`);
+    const own = LISTS[id];
+    return own ? list(own.ids, own.words) : [];
+  };
+}
+
+// ------------------------------------------------------------------------------ what is said
+
+const Avatar = () => (
+  <span
+    aria-hidden="true"
+    className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-surface"
+  >
+    <ChatIcon className="size-5" />
+  </span>
+);
+
+/** Shows the newest message: its start, or the end of the chat when all of it fits. */
+function reveal(element: HTMLElement | null, smooth: boolean) {
+  const area = element?.closest<HTMLElement>("[data-chat-area]");
+  if (!element || !area) return;
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  area.scrollTo({ top: element.offsetTop - 16, behavior: smooth && !calm ? "smooth" : "instant" });
+}
+
+const WORD_MS = 30;
+/** However long the text, it is all there after a second. */
+const ALL_WORDS_MS = 900;
+const pace = (text: string) =>
+  Math.min(WORD_MS, ALL_WORDS_MS / Math.max(1, text.split(/\s+/).length));
+
+/** The text comes in word by word. All of it is in the page from the start, for a screen reader. */
+function Words({ text, moves }: { text: string; moves: boolean }) {
+  if (!moves) return text;
+  const step = pace(text);
+  return text.split(/(\s+)/).map((word, index) =>
+    index % 2 === 1 ? (
+      word
+    ) : (
+      <span
+        key={index}
+        className="chat-word"
+        style={{ "--after": `${Math.round((index / 2) * step)}ms` } as CSSProperties}
+      >
+        {word}
+      </span>
+    ),
+  );
+}
+
+/** Comes in once the words before it are there. */
+const afterWords = (text: string) =>
+  ({ "--after": `${Math.round(text.split(/\s+/).length * pace(text))}ms` }) as CSSProperties;
+
+function Bubble({
+  by,
+  text,
+  moves = false,
+  bad = false,
+  children,
+}: {
+  by: "bot" | "me";
+  text: string;
+  moves?: boolean;
+  bad?: boolean;
+  children?: ReactNode;
+}) {
+  const { w } = useTripForm();
+  if (by === "me") {
+    return (
+      <div
+        className={`ms-auto max-w-[85%] rounded-2xl rounded-ee-md bg-primary px-4 py-2.5 text-body text-surface ${moves ? "chat-in" : ""}`}
+      >
+        <span className="sr-only">{w("helper.you")}: </span>
+        <p dir="auto" className="line-clamp-[12] break-words whitespace-pre-line">
+          {text}
         </p>
-        <textarea
-          id={id}
-          dir="auto"
-          rows={10}
-          value={talk.text}
-          onChange={(event) => onText(event.target.value)}
-          aria-invalid={wrong !== null}
-          aria-describedby={`${id}-hint ${id}-length${wrong ? ` ${id}-wrong` : ""}`}
-          className="ph-no-capture min-h-48 w-full rounded-field border border-ink-muted bg-surface px-3 py-2 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-invalid:border-danger"
-        />
-        <p id={`${id}-length`} className="text-small text-ink-muted">
-          {w("helper.length", { n: number(length), max: number(HELPER_TEXT.max) })}
-        </p>
-        {wrong && (
-          <p id={`${id}-wrong`} role="alert" className="text-small font-semibold text-danger">
-            {wrong}
-          </p>
-        )}
       </div>
-      <div className="flex flex-wrap gap-3">
-        <Button
-          onClick={() => {
-            setTried(true);
-            if (length >= HELPER_TEXT.min && length <= HELPER_TEXT.max) onRead();
-          }}
-        >
-          {w("helper.read")}
-        </Button>
-        <Button variant="secondary" onClick={onSkip}>
-          {w(talk.log.length === 0 && !failure ? "helper.justAsk" : "helper.goOn")}
-        </Button>
+    );
+  }
+  return (
+    <div className="flex items-start gap-2.5">
+      <Avatar />
+      <div
+        className={`min-w-0 max-w-[85%] rounded-2xl rounded-ss-md border bg-surface px-4 py-2.5 text-body break-words ${bad ? "border-danger/40 text-danger" : "border-ink-muted/15 text-ink"} ${moves ? "chat-in" : ""}`}
+      >
+        <p className="whitespace-pre-line">
+          <Words text={text} moves={moves} />
+        </p>
+        {children && (
+          <div className={moves ? "chat-in" : ""} style={moves ? afterWords(text) : undefined}>
+            {children}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// ------------------------------------------------------------------------------ checking answers
-
-/** The answers with this proposal in them, for showing it and for changing it. */
-function useWith(proposal: Proposal): Answers {
-  const { answers, options } = useTripForm();
-  const change = applied(proposal, answers, options);
-  return change ? applyAnswer(answers, change.id, change.value as never, options) : answers;
-}
-
-function Quotes({ said }: { said: readonly string[] }) {
+/** Three dots while the bot reads, and for a moment before it asks. */
+function Thinking({ reading = false }: { reading?: boolean }) {
   const { w } = useTripForm();
+  const box = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    reveal(box.current, true);
+    if (!reading) return;
+    const timer = setTimeout(() => setLong(true), 8000);
+    return () => clearTimeout(timer);
+  }, [reading]);
   return (
-    <p className="ph-no-capture text-small break-words text-ink-muted">
-      {w("helper.fromText", { words: said.map((words) => `\u2068${words}\u2069`).join(" … ") })}
-    </p>
+    <div ref={box} className="chat-in flex items-start gap-2.5">
+      <Avatar />
+      <div className="flex min-h-11 items-center gap-3 rounded-2xl rounded-ss-md border border-ink-muted/15 bg-surface px-4 py-2.5 text-small text-ink-muted">
+        <span aria-hidden="true" className="flex gap-1">
+          {[0, 1, 2].map((dot) => (
+            <span
+              key={dot}
+              className="chat-dot size-2 rounded-full bg-primary"
+              style={{ "--after": `${dot * 160}ms` } as CSSProperties}
+            />
+          ))}
+        </span>
+        <span className={reading ? "" : "sr-only"}>
+          {w(long ? "helper.readingLong" : reading ? "helper.reading" : "helper.thinking")}
+        </span>
+      </div>
+    </div>
   );
 }
 
-function CheckTogether({
-  title,
-  proposals,
-  onAccept,
-  onCorrect,
-  onLeaveOut,
-}: {
-  title: Title;
-  proposals: readonly Proposal[];
-  onAccept: (proposals: readonly Proposal[]) => void;
-  onCorrect: (proposal: Proposal, changed: Answers) => void;
-  onLeaveOut: (proposal: Proposal) => void;
-}) {
+const FEW = 6;
+/** What was put into the form, short enough to see the next question under it. */
+function Filled({ items }: { items: { title: string; text: string }[] }) {
   const { w, locale } = useTripForm();
-  const [editing, setEditing] = useState<string | null>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const decided = useRef<number | null>(null);
-  // One decided: the next one takes its place, and the focus.
-  const keys = proposals.map((proposal) => proposal.key).join(" ");
-  useEffect(() => {
-    if (decided.current === null || editing !== null) return;
-    const items = list.current?.children;
-    (items?.[Math.min(decided.current, items.length - 1)] as HTMLElement | undefined)?.focus();
-    decided.current = null;
-  }, [keys, editing]);
+  const [all, setAll] = useState(items.length <= FEW + 1);
   return (
-    <div className={card}>
-      <h3 ref={title} tabIndex={-1} className={titleClass}>
-        {w("helper.checkAll", {
-          count: proposals.length,
-          n: formatNumber(proposals.length, locale),
-        })}
-      </h3>
-      <ul ref={list} className="flex flex-col divide-y divide-ink-muted/20">
-        {proposals.map((proposal, index) => (
-          <li
-            key={proposal.key}
-            tabIndex={-1}
-            onClickCapture={() => {
-              decided.current = index;
-            }}
-            className="py-4 outline-none first:pt-0 last:pb-0"
-          >
-            <Found
-              proposal={proposal}
-              editing={editing === proposal.key}
-              // A change starts from a copy of the answers: nothing else is saved until it ends.
-              locked={editing !== null}
-              onEdit={(open) => setEditing(open ? proposal.key : null)}
-              onAccept={() => onAccept([proposal])}
-              onCorrect={(changed) => {
-                setEditing(null);
-                onCorrect(proposal, changed);
-              }}
-              onLeaveOut={() => onLeaveOut(proposal)}
-            />
+    <div className="mt-3 flex flex-col gap-3">
+      <ul className="flex flex-col gap-2.5">
+        {(all ? items : items.slice(0, FEW)).map(({ title, text }, index) => (
+          <li key={index} className="flex gap-2">
+            <CheckIcon className="mt-0.5 size-5 text-success" />
+            <div className="min-w-0">
+              <p className="text-small text-ink-muted">{title}</p>
+              {text && (
+                <p className="font-semibold whitespace-pre-line">
+                  <bdi>{text}</bdi>
+                </p>
+              )}
+            </div>
           </li>
         ))}
       </ul>
-      {proposals.length > 1 && editing === null && (
-        <div>
-          <Button onClick={() => onAccept(proposals)}>{w("helper.allRight")}</Button>
-        </div>
+      {!all && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="inline-flex min-h-11 items-center self-start rounded-control text-small font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {w("helper.showAll", { n: formatNumber(items.length, locale) })}
+        </button>
       )}
     </div>
   );
 }
 
-function Found({
-  proposal,
-  editing,
-  locked,
-  onEdit,
-  onAccept,
-  onCorrect,
-  onLeaveOut,
+// ------------------------------------------------------------------------------ the bot's turn
+
+/** How long the bot "thinks" before it asks. */
+const THINK_MS = 600;
+
+function Turn({
+  wait,
+  ...shown
 }: {
-  proposal: Proposal;
-  editing: boolean;
-  locked: boolean;
-  onEdit: (open: boolean) => void;
-  onAccept: () => void;
-  onCorrect: (changed: Answers) => void;
-  onLeaveOut: () => void;
+  wait: boolean;
+  label: string;
+  live: boolean;
+  typing: RefObject<boolean>;
+  children: ReactNode;
 }) {
-  const { w } = useTripForm();
-  const { proposalText, proposalTitle } = useAnswerText();
-  const after = useWith(proposal);
-  const question = proposalTitle(proposal, after);
-  if (editing) {
-    return <Correct proposal={proposal} onSave={onCorrect} onCancel={() => onEdit(false)} />;
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-small text-ink-muted">{question}</p>
-      <p className="text-body font-bold break-words whitespace-pre-line text-ink">
-        <bdi>{proposalText(proposal, after)}</bdi>
-      </p>
-      <Quotes said={proposal.said} />
-      <div className={locked ? "hidden" : "flex flex-wrap gap-2"}>
-        <Button
-          variant="secondary"
-          aria-label={w("helper.rightItem", { question })}
-          onClick={once(onAccept)}
-        >
-          {w("helper.right")}
-        </Button>
-        <Button
-          variant="secondary"
-          aria-label={w("helper.changeItem", { question })}
-          onClick={() => onEdit(true)}
-        >
-          {w("helper.change")}
-        </Button>
-        <Button
-          variant="secondary"
-          aria-label={w("helper.leaveOutItem", { question })}
-          onClick={onLeaveOut}
-        >
-          {w("helper.leaveOut")}
-        </Button>
-      </div>
-    </div>
-  );
+  const [here, setHere] = useState(!wait);
+  useEffect(() => {
+    if (here) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setHere(true), calm ? 0 : THINK_MS);
+    return () => clearTimeout(timer);
+  }, [here]);
+  return here ? <Shown {...shown} /> : <Thinking />;
 }
 
-/** The second click of a double click never confirms whatever took the first one's place. */
-const once = (act: () => void) => (event: MouseEvent) => {
-  if (event.detail <= 1) act();
-};
-
-/** A price, or an answer that would replace the agency's own: each gets its own message. */
-function CheckOne({
-  title,
-  proposal,
-  change,
-  onAccept,
-  onCorrect,
-  onLeaveOut,
+/**
+ * Each new question takes the focus, so a keyboard and a screen reader go on from it. After a typed
+ * message the focus stays in the box, and the question is announced instead.
+ */
+function Shown({
+  label,
+  live,
+  typing,
+  children,
 }: {
-  title: Title;
-  proposal: Proposal;
-  change: boolean;
-  onAccept: () => void;
-  onCorrect: (changed: Answers) => void;
-  onLeaveOut: () => void;
+  label: string;
+  live: boolean;
+  typing: RefObject<boolean>;
+  children: ReactNode;
 }) {
-  const { answers, w } = useTripForm();
-  const { proposalText, proposalTitle } = useAnswerText();
-  const after = useWith(proposal);
-  const [editing, setEditing] = useState(false);
-  // One price for an activity: whether Egyptians pay it too is asked with it, never assumed.
-  const target = proposal.kind === "activityPrice" ? priceTarget(proposal, answers) : null;
-  const before = target ? answers.stops?.[target.stop]?.typed?.[target.activity] : undefined;
-  const askWho =
-    proposal.kind === "activityPrice" &&
-    proposal.foreignEgp === undefined &&
-    before?.samePrice !== "yes";
-  const text = "text-body font-bold break-words whitespace-pre-line text-ink";
-  return (
-    <div className={card}>
-      <h3 ref={title} tabIndex={-1} className={titleClass}>
-        {w(change ? "helper.conflict" : "helper.checkPrice")}
-      </h3>
-      {editing ? (
-        <Correct
-          proposal={proposal}
-          onSave={onCorrect}
-          onCancel={() => {
-            setEditing(false);
-            title.current?.focus({ preventScroll: true });
-          }}
-        />
-      ) : (
-        <>
-          <div className="flex flex-col gap-3">
-            <p className="text-body text-ink">{proposalTitle(proposal, after)}</p>
-            {change ? (
-              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(["now", "said"] as const).map((side) => (
-                  <div key={side} className="flex flex-col gap-1 rounded-control bg-bg p-3">
-                    <dt className="text-small text-ink-muted">{w(`helper.${side}`)}</dt>
-                    <dd className={text}>
-                      {proposalText(proposal, side === "now" ? answers : after) ||
-                        w("helper.empty")}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className={text}>{proposalText(proposal, after)}</p>
-            )}
-            <Quotes said={proposal.said} />
-            {askWho && <p className="text-body text-ink">{w("helper.priceWho")}</p>}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {change && <Button onClick={onLeaveOut}>{w("helper.keepMine")}</Button>}
-            <Button variant={change ? "secondary" : "primary"} onClick={once(onAccept)}>
-              {w(askWho ? "helper.priceEveryone" : change ? "helper.takeNew" : "helper.priceRight")}
-            </Button>
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              {w("helper.change")}
-            </Button>
-            {!change && (
-              <Button variant="secondary" onClick={onLeaveOut}>
-                {w("helper.leaveOut")}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** The form's own control over a copy of the answers: the draft hears of it only on Save. */
-function Correct({
-  proposal,
-  onSave,
-  onCancel,
-}: {
-  proposal: Proposal;
-  onSave: (changed: Answers) => void;
-  onCancel: () => void;
-}) {
-  const form = useTripForm();
-  const { options, w } = form;
-  const { proposalTitle } = useAnswerText();
-  const [copy, setCopy] = useState(useWith(proposal));
-  const latest = useRef(copy);
   const box = useRef<HTMLDivElement>(null);
-  const id = questionOf(proposal);
-  const set: typeof form.set = (key, value) => {
-    latest.current = applyAnswer(latest.current, key, value, options);
-    setCopy(latest.current);
-  };
-  useEffect(() => box.current?.focus({ preventScroll: true }), []);
-
-  const target = proposal.kind === "activityPrice" ? priceTarget(proposal, copy) : null;
-  const priced = target ? copy.stops?.[target.stop]?.typed?.[target.activity] : undefined;
-  const setPriced = (patch: Partial<Typed>) =>
-    set(
-      "stops",
-      (copy.stops ?? []).map((stop, index) =>
-        index !== target?.stop
-          ? stop
-          : {
-              ...stop,
-              typed: (stop.typed ?? []).map((item, at) => {
-                if (at !== target.activity) return item;
-                const next: Typed = { ...item, ...patch };
-                if (next.egp === undefined) delete next.egp;
-                if (next.foreignEgp === undefined || next.samePrice !== "no") {
-                  delete next.foreignEgp;
-                }
-                return next;
-              }),
-            },
-      ),
-    );
-  const ready =
-    proposal.kind === "activityPrice"
-      ? priced?.egp !== undefined && (priced.samePrice !== "no" || priced.foreignEgp !== undefined)
-      : copy[id] !== undefined;
-  const question = QUESTIONS.find((item) => item.id === id)!;
+  const voice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    reveal(box.current, live);
+    if (!live) return;
+    if (typing.current) voice.current?.append(label);
+    else box.current?.focus({ preventScroll: true });
+    // Once, when it comes: the label may change while the question is being answered.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
-    <div ref={box} tabIndex={-1} className="flex flex-col gap-4 outline-none">
-      {target && priced ? (
-        <>
-          <PickOne
-            small
-            label={w("form.activitySamePrice", { activity: priced.text })}
-            choices={YES_NO.map((value) => ({ value, label: w(`lists.samePrice.${value}`) }))}
-            value={priced.samePrice}
-            onChange={(value) => setPriced({ samePrice: value as "yes" | "no" })}
-          />
-          <NumberInput
-            label={
-              priced.samePrice === "no"
-                ? w("form.activityPriceEgyptian", { activity: priced.text })
-                : proposalTitle(proposal, copy)
-            }
-            unit={w("form.unitEgp")}
-            value={priced.egp}
-            range={LIMITS.egp}
-            onChange={(egp) => setPriced({ egp })}
-          />
-          {priced.samePrice === "no" && (
-            <NumberInput
-              label={w("form.activityPriceForeign", { activity: priced.text })}
-              unit={w("form.unitEgp")}
-              value={priced.foreignEgp}
-              range={LIMITS.egp}
-              onChange={(foreignEgp) => setPriced({ foreignEgp })}
-            />
-          )}
-        </>
-      ) : (
-        <TripFormProvider value={{ ...form, answers: copy, set }}>
-          <QuestionCard question={question} />
-        </TripFormProvider>
-      )}
-      <Quotes said={proposal.said} />
-      <div className="flex flex-wrap gap-3">
-        <Button disabled={!ready} onClick={() => onSave(latest.current)}>
-          {w("helper.save")}
-        </Button>
-        <Button variant="secondary" onClick={onCancel}>
-          {w("form.cancel")}
-        </Button>
-      </div>
+    <div
+      ref={box}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      className="flex flex-col gap-3 outline-none"
+    >
+      <p ref={voice} aria-live="polite" className="sr-only" />
+      {children}
     </div>
   );
 }
 
-// ------------------------------------------------------------------------------ the questions
+const chip =
+  "inline-flex min-h-11 items-center rounded-full border border-primary bg-surface px-4 py-2 text-start text-body font-semibold text-primary transition-colors hover:bg-primary hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/10";
+
+function Chips({
+  choices,
+  value,
+  onPick,
+}: {
+  choices: Choice[];
+  value?: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {choices.map((choice) => (
+        <button
+          key={choice.value}
+          type="button"
+          aria-pressed={value === choice.value || undefined}
+          onClick={() => onPick(choice.value)}
+          className={chip}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function AskOne({
-  title,
-  id,
+  ask,
+  moves,
+  onAnswer,
   onDone,
+  onSkip,
 }: {
-  title: Title;
-  id: AnswerId;
-  onDone: (is: "answered" | "skipped") => void;
+  ask: Ask;
+  moves: boolean;
+  onAnswer: (value: unknown) => void;
+  onDone: () => void;
+  onSkip: () => void;
 }) {
-  const { answers, set, options, w, locale } = useTripForm();
+  const { answers, set, options, w } = useTripForm();
   const clashText = useClashText();
+  const text = useAskText()(ask);
+  const choices = useChoices()(ask);
   const [tried, setTried] = useState(false);
+  const { id, gap } = ask;
+  const kind = kindOf(ask);
   const question = QUESTIONS.find((item) => item.id === id)!;
-  const left = leftToAsk(answers, options);
-  const done = !left.some((item) => item.id === id);
-  const wrong = shownClashes(withoutUnasked(answers, options), options).filter(
-    (clash) => clash.question === id,
-  );
+  const wrong = gap ? [] : clashesOf(id, answers, options);
+  // What the plan still lacks after its own card is asked one thing at a time.
+  const ready =
+    id === "stops" && !options.offer
+      ? !needsWholePlan(answers)
+      : isAnswered(question, answers, options);
 
   // The packing list starts with what the plan needs, ticked, as in its step.
   const filled = useRef(false);
@@ -856,95 +953,284 @@ function AskOne({
   }, [answers, id, options, set]);
 
   return (
-    <div className={card}>
-      <h3 ref={title} tabIndex={-1} className="text-small font-bold text-primary outline-none">
-        {w("helper.ask")}
-        {left.length > 0 && (
-          <span className="ms-2 font-semibold text-ink-muted">
-            {w("helper.openLeft", { count: left.length, n: formatNumber(left.length, locale) })}
-          </span>
+    <>
+      <Bubble by="bot" text={text.ask} moves={moves}>
+        {text.why && <p className="mt-1 text-small text-ink-muted">{text.why}</p>}
+      </Bubble>
+      <div
+        className={`flex flex-col gap-3 md:ps-11.5 ${moves ? "chat-in" : ""}`}
+        style={moves ? afterWords(text.ask) : undefined}
+      >
+        {kind.is === "pick" ? (
+          <Chips
+            choices={choices}
+            value={gap ? undefined : (answers[id] as string | undefined)}
+            onPick={(value) => onAnswer(gap?.is === "day" ? Number(value) : value)}
+          />
+        ) : gap ? (
+          <GapBox key={ask.key} gap={gap} label={text.ask} onAnswer={onAnswer} />
+        ) : (
+          <div className="rounded-card border border-ink-muted/15 bg-surface p-4 [&_[data-ask]]:sr-only">
+            <QuestionCard question={question} />
+          </div>
         )}
-      </h3>
-      <QuestionCard question={question} />
-      {wrong.map((clash, at) => (
-        <Notice key={`${clash.id}-${at}`} tone="error">
-          {clashText(clash)}
-        </Notice>
-      ))}
-      {tried && !done && wrong.length === 0 && (
-        <Notice tone="error">{w("helper.answerFirst")}</Notice>
-      )}
-      <div className="flex flex-wrap gap-3">
-        <Button onClick={() => (done ? onDone("answered") : setTried(true))}>
-          {w("helper.next")}
-        </Button>
-        {!done && (
-          <Button variant="secondary" onClick={() => onDone("skipped")}>
-            {w("helper.skip")}
-          </Button>
+        {wrong.map((clash, at) => (
+          <Notice key={`${clash.id}-${at}`} tone="error">
+            {clashText(clash)}
+          </Notice>
+        ))}
+        {tried && !ready && wrong.length === 0 && (
+          <Notice tone="error">{w("helper.answerFirst")}</Notice>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {kind.is !== "pick" && !gap && (
+            <Button
+              onClick={() => {
+                setTried(true);
+                if (ready) onDone();
+              }}
+            >
+              {w("helper.done")}
+            </Button>
+          )}
+          {(gap || kind.is === "pick" || !ready || wrong.length > 0) && (
+            <button
+              type="button"
+              onClick={onSkip}
+              className="inline-flex min-h-11 items-center rounded-control px-2 text-small font-semibold text-ink-muted underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {w("helper.skip")}
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** One number the plan lacks: it goes into the plan on Done, so the question stays while it is typed. */
+function GapBox({
+  gap,
+  label,
+  onAnswer,
+}: {
+  gap: Gap;
+  label: string;
+  onAnswer: (value: number) => void;
+}) {
+  const { w } = useTripForm();
+  const [value, setValue] = useState<number>();
+  const [tried, setTried] = useState(false);
+  return (
+    <>
+      <div className="rounded-card border border-ink-muted/15 bg-surface p-4 [&_[data-ask]]:sr-only">
+        {gap.is === "minutes" ? (
+          <DurationInput
+            label={label}
+            value={value}
+            range={LIMITS.stopMinutes}
+            onChange={setValue}
+          />
+        ) : (
+          <NumberInput
+            label={label}
+            unit={w("form.unitEgp")}
+            value={value}
+            range={LIMITS.egp}
+            onChange={setValue}
+          />
         )}
       </div>
-    </div>
+      {tried && value === undefined && <Notice tone="error">{w("helper.answerFirst")}</Notice>}
+      <div>
+        <Button
+          onClick={() => {
+            setTried(true);
+            if (value !== undefined) onAnswer(value);
+          }}
+        >
+          {w("helper.done")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** The text disagrees with an answer already given: both are shown, and the agency picks. */
+function Conflict({
+  proposal,
+  text,
+  moves,
+  onSettle,
+}: {
+  proposal: Proposal;
+  text: string;
+  moves: boolean;
+  onSettle: (take: boolean) => void;
+}) {
+  const { answers, options, w } = useTripForm();
+  const { proposalText } = useAnswerText();
+  const change = applied(proposal, answers, options);
+  const after = change ? applyAnswer(answers, change.id, change.value as never, options) : answers;
+  return (
+    <>
+      <Bubble by="bot" text={text} moves={moves} />
+      <div
+        className={`grid grid-cols-1 gap-2 sm:grid-cols-2 md:ps-11.5 ${moves ? "chat-in" : ""}`}
+        style={moves ? afterWords(text) : undefined}
+      >
+        {[false, true].map((take) => (
+          <button
+            key={String(take)}
+            type="button"
+            onClick={() => onSettle(take)}
+            className="flex min-h-11 flex-col gap-1 rounded-card border border-primary bg-surface p-3.5 text-start text-ink transition-colors hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span className="text-small font-semibold text-primary">
+              {w(take ? "helper.takeNew" : "helper.keepMine")}
+            </span>
+            <span className="text-body font-bold break-words whitespace-pre-line">
+              <bdi>{proposalText(proposal, take ? after : answers) || w("helper.empty")}</bdi>
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
 function End({
-  title,
+  text,
+  moves,
   photoGaps,
   onGo,
   onAskAgain,
 }: {
-  title: Title;
+  text: string;
+  moves: boolean;
   photoGaps: string[];
-  onGo: (view: View) => void;
+  onGo: HelperProps["onGo"];
   onAskAgain: () => void;
 }) {
   const { answers, options, w, locale } = useTripForm();
   const left = leftToAsk(answers, options);
   const open = left.length > 0;
   return (
-    <div className={card}>
-      <h3 ref={title} tabIndex={-1} className={titleClass}>
-        {open
-          ? w("helper.stillOpen", { count: left.length, n: formatNumber(left.length, locale) })
-          : w("helper.allAnswered")}
-      </h3>
-      {open && (
-        <>
-          <ul className="list-disc ps-5 text-body text-ink">
-            {left.map((question) => (
-              <li key={question.id}>{w(`questions.${question.id}.ask`)}</li>
+    <>
+      <Bubble by="bot" text={text} moves={moves}>
+        {open && (
+          <ul className="mt-2 list-disc ps-5">
+            {left.slice(0, left.length > 5 ? 4 : 5).map(({ id }) => (
+              <li key={id}>{w(`questions.${id}.ask`)}</li>
             ))}
+            {left.length > 5 && (
+              <li>{w("helper.more", { n: formatNumber(left.length - 4, locale) })}</li>
+            )}
           </ul>
-          <div>
-            <Button onClick={onAskAgain}>{w("helper.askAgain")}</Button>
-          </div>
-        </>
-      )}
-      <p className="max-w-prose text-body text-ink">{w("helper.end")}</p>
-      {photoGaps.length > 0 ? (
-        <Notice tone="info">
-          {photoGaps.map((gap) => (
-            <p key={gap}>{gap}</p>
-          ))}
-        </Notice>
-      ) : (
-        <p className="text-body font-semibold text-success">{w("helper.photosReady")}</p>
-      )}
-      <div className="flex flex-wrap gap-3">
+        )}
+        <p className="mt-3">{w("helper.end")}</p>
+        {photoGaps.length > 0 ? (
+          photoGaps.map((gap) => (
+            <p key={gap} className="mt-3 font-semibold">
+              {gap}
+            </p>
+          ))
+        ) : (
+          <p className="mt-3 font-semibold text-success">{w("helper.photosReady")}</p>
+        )}
+      </Bubble>
+      <div
+        className={`flex flex-wrap gap-3 md:ps-11.5 ${moves ? "chat-in" : ""}`}
+        style={moves ? afterWords(text) : undefined}
+      >
+        {open && <Button onClick={onAskAgain}>{w("helper.askAgain")}</Button>}
         <Button
-          variant={photoGaps.length > 0 && !open ? "primary" : "secondary"}
+          variant={!open && photoGaps.length > 0 ? "primary" : "secondary"}
           onClick={() => onGo("photos")}
         >
           {w("helper.toPhotos")}
         </Button>
         <Button
-          variant={photoGaps.length === 0 && !open ? "primary" : "secondary"}
+          variant={!open && photoGaps.length === 0 ? "primary" : "secondary"}
           onClick={() => onGo("check")}
         >
-          {w("form.toCheck")}
+          {w("helper.toPreview")}
         </Button>
       </div>
-    </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------------------ the text box
+
+function Composer({
+  text,
+  busy,
+  asking,
+  onText,
+  onSend,
+}: {
+  text: string;
+  busy: boolean;
+  asking: boolean;
+  onText: (text: string) => void;
+  onSend: () => void;
+}) {
+  const { w, locale } = useTripForm();
+  const id = useId();
+  const length = text.trim().length;
+  const tooLong = length > HELPER_TEXT.max;
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend();
+      }}
+      className="flex flex-col gap-1.5 border-t border-ink-muted/20 bg-surface px-3 pt-3 pb-2.5 md:px-4"
+    >
+      {tooLong && (
+        <p id={`${id}-wrong`} role="alert" className="text-small font-semibold text-danger">
+          {w("helper.tooLong", {
+            n: formatNumber(length, locale),
+            max: formatNumber(HELPER_TEXT.max, locale),
+          })}
+        </p>
+      )}
+      <div className="flex items-end gap-2 rounded-3xl border border-ink-muted bg-surface p-1.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-primary has-aria-invalid:border-danger">
+        <label htmlFor={id} className="sr-only">
+          {w("helper.box")}
+        </label>
+        <textarea
+          id={id}
+          dir="auto"
+          rows={Math.min(6, text.split("\n").length)}
+          value={text}
+          readOnly={busy}
+          placeholder={w(asking ? "helper.boxAsk" : "helper.boxStart")}
+          aria-invalid={tooLong || undefined}
+          aria-describedby={`${id}-hint${tooLong ? ` ${id}-wrong` : ""}`}
+          onChange={(event) => onText(event.target.value)}
+          onKeyDown={(event) => {
+            // As in any chat: Enter sends, Shift and Enter starts a line. A phone has its own button.
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            if (window.matchMedia("(pointer: coarse)").matches) return;
+            event.preventDefault();
+            onSend();
+          }}
+          className="field-sizing-content max-h-44 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-body text-ink outline-none placeholder:text-ink-muted"
+        />
+        <button
+          type="submit"
+          aria-label={w("helper.send")}
+          disabled={busy || length === 0 || tooLong}
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-surface transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+        >
+          <ArrowUpIcon />
+        </button>
+      </div>
+      <p id={`${id}-hint`} className="px-2 text-small text-ink-muted">
+        {w("helper.boxHint")}
+      </p>
+    </form>
   );
 }

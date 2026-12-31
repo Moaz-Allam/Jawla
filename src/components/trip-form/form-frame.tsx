@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useActionError } from "@/app/[locale]/(staff)/admin/use-action-error";
 import { Button } from "@/components/ui/button";
 import { ChatIcon, CheckIcon } from "@/components/ui/icons";
@@ -139,25 +139,14 @@ export function FormFrame<Version extends string | number>({
           {status(form)}
           <SaveLine state={state} onRetry={() => void save()} />
           {view === "chat" ? (
-            <>
-              <div className="flex flex-col gap-2">
-                <h2
-                  ref={heading}
-                  tabIndex={-1}
-                  className="scroll-mt-6 text-h2 font-bold text-ink outline-none md:text-h2-lg"
-                >
-                  {w("helper.title")}
-                </h2>
-                <p className="max-w-prose text-body text-ink-muted">{w("helper.intro")}</p>
-              </div>
-              {helper && (
-                <HelperView
-                  draw={helper}
-                  photoGaps={photoGaps(withoutUnasked(answers, options), w)}
-                  onGo={go}
-                />
-              )}
-            </>
+            helper && (
+              <HelperView
+                draw={helper}
+                heading={heading}
+                photoGaps={photoGaps(withoutUnasked(answers, options), w)}
+                onGo={go}
+              />
+            )
           ) : view === "check" ? (
             <>
               <div className="flex flex-col gap-2">
@@ -289,7 +278,12 @@ function Steps({
   );
 }
 
-type HelperProps = { photoGaps: string[]; onGo: (view: View) => void };
+export type HelperProps = {
+  /** Takes the focus when the chat opens, like the heading of a step. */
+  heading: RefObject<HTMLHeadingElement | null>;
+  photoGaps: string[];
+  onGo: (view: View) => void;
+};
 const HelperView = ({ draw, ...chat }: HelperProps & { draw: (chat: HelperProps) => ReactNode }) =>
   draw(chat);
 
