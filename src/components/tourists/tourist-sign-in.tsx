@@ -67,11 +67,14 @@ export function TouristSignIn({
   siteKey,
   next,
   confirm,
+  google = false,
 }: {
   locale: AppLocale;
   siteKey: string | null;
   next: string;
   confirm?: { email: string };
+  /** Spec 0037: "Continue with Google" shows only when the server has the Google settings. */
+  google?: boolean;
 }) {
   const t = useTranslations("myBookings");
   const tp = useTranslations("touristAccount.settings.password");
@@ -273,8 +276,28 @@ export function TouristSignIn({
     </p>
   );
 
+  // Spec 0037: a plain link, so the server sets the flow cookie and sends the browser to Google.
+  const googleHref = `/api/auth/google/start?${new URLSearchParams({ locale, next }).toString()}`;
+  const googleChoice =
+    google && !confirm && (step.name === "password" || step.purpose === "signup") ? (
+      <div className="flex flex-col gap-4">
+        <a
+          href={googleHref}
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-control border border-ink/15 bg-surface px-5 text-body font-semibold text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          {t("passwordSignIn.continueWithGoogle")}
+        </a>
+        <p className="flex items-center gap-3 text-small text-ink-muted" aria-hidden="true">
+          <span className="h-px flex-1 bg-ink/15" />
+          {t("passwordSignIn.or")}
+          <span className="h-px flex-1 bg-ink/15" />
+        </p>
+      </div>
+    ) : null;
+
   return (
     <div className="flex flex-col gap-5">
+      {step.name !== "code" && googleChoice}
       {step.name === "email" && confirm ? (
         <Button
           type="button"

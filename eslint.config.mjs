@@ -39,6 +39,11 @@ const r2LocationSyntax = settingSyntax(
   "src/lib/storage/r2-location.ts",
 );
 const r2Syntax = [...r2KeySyntax, ...r2LocationSyntax];
+// Spec 0037: the Google OAuth client is read only in its door.
+const googleSyntax = settingSyntax(
+  ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
+  "src/lib/auth/google.ts",
+);
 // Rule 11 (spec 0018): raw HTML only in the JSON-LD component, which escapes every `<`. The JSX
 // attribute, the same key in an object (spread props, createElement), and DOM HTML writes.
 const rawHtmlMessage =
@@ -52,7 +57,7 @@ const rawHtmlSyntax = [
 ].map((selector) => ({ selector, message: rawHtmlMessage }));
 // Flat config replaces `no-restricted-syntax` in each later block, so every door block below spreads
 // these back in (security review 0018).
-const everywhereSyntax = [...rawHtmlSyntax, ...indexNowSyntax, ...r2Syntax];
+const everywhereSyntax = [...rawHtmlSyntax, ...indexNowSyntax, ...r2Syntax, ...googleSyntax];
 
 // Door internals: anything under payments/ or email/ except the door itself (index).
 const doorInternals = String.raw`(^|/)(payments|email)/(?!index$)[^/]+$`;
@@ -87,12 +92,29 @@ export default defineConfig([
         ...resendSyntax,
         ...indexNowSyntax,
         ...r2Syntax,
+        ...googleSyntax,
         ...rawHtmlSyntax,
         doorImportSyntax,
       ],
       "no-restricted-imports": [
         "error",
         { patterns: doorImportPatterns, paths: [supabaseClientPath] },
+      ],
+    },
+  },
+  // The Google door (spec 0037) and its test read the Google OAuth client settings.
+  {
+    files: ["src/lib/auth/google.ts", "src/lib/auth/google.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...secretKeySyntax,
+        ...xpaySyntax,
+        ...resendSyntax,
+        ...indexNowSyntax,
+        ...r2Syntax,
+        ...rawHtmlSyntax,
+        doorImportSyntax,
       ],
     },
   },
@@ -107,6 +129,7 @@ export default defineConfig([
         ...resendSyntax,
         ...r2Syntax,
         ...rawHtmlSyntax,
+        ...googleSyntax,
         doorImportSyntax,
       ],
     },
@@ -122,6 +145,7 @@ export default defineConfig([
         ...resendSyntax,
         ...indexNowSyntax,
         ...r2Syntax,
+        ...googleSyntax,
         doorImportSyntax,
       ],
     },
@@ -172,6 +196,7 @@ export default defineConfig([
         ...indexNowSyntax,
         ...r2LocationSyntax,
         ...rawHtmlSyntax,
+        ...googleSyntax,
         doorImportSyntax,
       ],
     },
@@ -187,6 +212,7 @@ export default defineConfig([
         ...indexNowSyntax,
         ...r2KeySyntax,
         ...rawHtmlSyntax,
+        ...googleSyntax,
         doorImportSyntax,
       ],
     },
@@ -201,6 +227,7 @@ export default defineConfig([
         ...resendSyntax,
         ...indexNowSyntax,
         ...rawHtmlSyntax,
+        ...googleSyntax,
         doorImportSyntax,
       ],
     },
@@ -245,6 +272,7 @@ export default defineConfig([
         ...resendSyntax,
         ...rawHtmlSyntax,
         ...indexNowSyntax,
+        ...googleSyntax,
         doorImportSyntax,
       ],
       "no-restricted-imports": ["error", { patterns: doorImportPatterns }],

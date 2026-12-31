@@ -11,6 +11,7 @@ import { Notice } from "@/components/ui/notice";
 import { brand } from "@/config/brand";
 import { Link, redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { googleSignInEnabled } from "@/lib/auth/google";
 import { turnstileSiteKey } from "@/lib/bookings/turnstile";
 import { afterSignInPath } from "@/lib/tourists/paths";
 import { getTouristSession } from "@/lib/tourists/queries";
@@ -33,6 +34,8 @@ const NOTICES = [
   "password_saved",
   "password_removed",
 ] as const;
+/** Spec 0037: a Google sign in that did not finish comes back with this. */
+const ERROR_NOTICES = ["google_failed"] as const;
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -64,6 +67,7 @@ export default async function SignInPage({ params, searchParams }: Props) {
   const t = await getTranslations({ locale, namespace: "signIn" });
   const menu = await getTranslations({ locale, namespace: "touristAccount.menu" });
   const notice = NOTICES.find((value) => value === first(query.notice));
+  const errorNotice = ERROR_NOTICES.find((value) => value === first(query.notice));
 
   return (
     <>
@@ -76,8 +80,14 @@ export default async function SignInPage({ params, searchParams }: Props) {
           <p className="text-body text-ink-muted">{t("intro")}</p>
         </div>
         {notice && <Notice tone="success">{t(`notices.${notice}`)}</Notice>}
+        {errorNotice && <Notice tone="error">{t(`notices.${errorNotice}`)}</Notice>}
         <section className="flex flex-col gap-5 rounded-card bg-muted p-5 md:p-8">
-          <TouristSignIn locale={locale} siteKey={turnstileSiteKey()} next={next} />
+          <TouristSignIn
+            locale={locale}
+            siteKey={turnstileSiteKey()}
+            next={next}
+            google={googleSignInEnabled()}
+          />
           <p className="text-small text-ink-muted">
             {t.rich("privacy", {
               link: (chunks) => (
