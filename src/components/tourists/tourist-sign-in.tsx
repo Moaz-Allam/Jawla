@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -317,8 +318,16 @@ export function TouristSignIn({
       <div className="flex flex-col gap-4">
         <a
           href={googleHref}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-control border border-ink/15 bg-surface px-5 text-body font-semibold text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-3 rounded-control border border-ink/15 bg-surface px-5 text-body font-semibold text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
+          <Image
+            src="/images/brand/google-g.png"
+            alt=""
+            width={20}
+            height={20}
+            unoptimized
+            className="size-5 shrink-0"
+          />
           {t("passwordSignIn.continueWithGoogle")}
         </a>
         <p className="flex items-center gap-3 text-small text-ink-muted" aria-hidden="true">
