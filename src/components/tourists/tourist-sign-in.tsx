@@ -261,7 +261,12 @@ export function TouristSignIn({
   const promptLine = (prompt: string, label: string, onClick: () => void) => (
     <p className="flex flex-wrap items-center gap-x-1.5 text-small text-ink-muted">
       <span>{prompt}</span>
-      <button type="button" disabled={!hydrated || pending} onClick={onClick} className={textButton}>
+      <button
+        type="button"
+        disabled={!hydrated || pending}
+        onClick={onClick}
+        className={textButton}
+      >
         {label}
       </button>
     </p>
@@ -297,7 +302,11 @@ export function TouristSignIn({
             {t("sendCode")}
           </Button>
           {promptLine(
-            t(step.purpose === "signup" ? "passwordSignIn.haveAccount" : "passwordSignIn.remembered"),
+            t(
+              step.purpose === "signup"
+                ? "passwordSignIn.haveAccount"
+                : "passwordSignIn.remembered",
+            ),
             t("passwordSignIn.backToPassword"),
             () => switchTo("password"),
           )}
