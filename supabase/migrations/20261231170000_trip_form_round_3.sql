@@ -125,6 +125,13 @@ as $$
                 a.amount = (b.item ->> 'amount')::integer and a.currency = b.item ->> 'currency'
                 and a.foreign_amount = (b.item ->> 'foreign_amount')::integer
                 and a.foreign_currency = b.item ->> 'foreign_currency'
+                -- A price in pounds is its own piasters; one in dollars or euros is whole pounds in range.
+                and case when a.currency = 'EGP' then a.amount * 100 = (b.item ->> 'egp_piasters')::integer
+                  else (b.item ->> 'egp_piasters')::integer between 100 and 100000000
+                    and (b.item ->> 'egp_piasters')::integer % 100 = 0 end
+                and case when a.foreign_currency = 'EGP' then a.foreign_amount * 100 = (b.item ->> 'foreign_piasters')::integer
+                  else (b.item ->> 'foreign_piasters')::integer between 100 and 100000000
+                    and (b.item ->> 'foreign_piasters')::integer % 100 = 0 end
               else
                 a.currency = 'EGP' and a.foreign_currency = 'EGP'
                 and a.amount * 100 = (b.item ->> 'egp_piasters')::integer
