@@ -4,7 +4,7 @@ import { useLocale } from "next-intl";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useActionError } from "@/app/[locale]/(staff)/admin/use-action-error";
 import { Button } from "@/components/ui/button";
-import { CheckIcon } from "@/components/ui/icons";
+import { ChatIcon, CheckIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { useHydrated } from "@/components/ui/use-hydrated";
 import { brand } from "@/config/brand";
@@ -35,7 +35,8 @@ import { type SaveDraft, type SaveState, useDraft } from "./use-draft";
 // and the page's own sentences under it, then one page to check. A public trip (`TripForm`) and an offer
 // for a custom trip request (`OfferForm`, spec 0033) bring their own photos step, saving, and last button.
 
-type View = Chapter | "check";
+/** `chat`: the trip helper (spec 0038), only on a form that has one. */
+export type View = Chapter | "check" | "chat";
 type PhotosDone = (asked: Answers) => boolean;
 
 /** What the last page needs to publish or send. */
@@ -63,6 +64,7 @@ export function FormFrame<Version extends string | number>({
   status,
   finish,
   datesPanel,
+  helper,
 }: {
   /** Spec 0034: the live trip's dates box, shown in the Pricing step. */
   datesPanel?: ReactNode;
@@ -86,6 +88,8 @@ export function FormFrame<Version extends string | number>({
   photoStrip: ReactNode;
   status: (form: FormState<Version>) => ReactNode;
   finish: (form: FormState<Version>) => ReactNode;
+  /** Spec 0038: the trip helper, shown in place of a step; an offer has none. */
+  helper?: (chat: HelperProps) => ReactNode;
 }) {
   const locale = useLocale() as AppLocale;
   const w = useMemo<Words>(() => {
@@ -129,9 +133,32 @@ export function FormFrame<Version extends string | number>({
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
         <Steps view={view} photosDone={photosDone} disabled={uploading} onGo={go} />
         <div className="flex min-w-0 flex-col gap-6">
+          {helper && view !== "chat" && (
+            <HelperCard disabled={uploading} onOpen={() => go("chat")} />
+          )}
           {status(form)}
           <SaveLine state={state} onRetry={() => void save()} />
-          {view === "check" ? (
+          {view === "chat" ? (
+            <>
+              <div className="flex flex-col gap-2">
+                <h2
+                  ref={heading}
+                  tabIndex={-1}
+                  className="scroll-mt-6 text-h2 font-bold text-ink outline-none md:text-h2-lg"
+                >
+                  {w("helper.title")}
+                </h2>
+                <p className="max-w-prose text-body text-ink-muted">{w("helper.intro")}</p>
+              </div>
+              {helper && (
+                <HelperView
+                  draw={helper}
+                  photoGaps={photoGaps(withoutUnasked(answers, options), w)}
+                  onGo={go}
+                />
+              )}
+            </>
+          ) : view === "check" ? (
             <>
               <div className="flex flex-col gap-2">
                 <h2
@@ -259,6 +286,31 @@ function Steps({
         })}
       </ol>
     </nav>
+  );
+}
+
+type HelperProps = { photoGaps: string[]; onGo: (view: View) => void };
+const HelperView = ({ draw, ...chat }: HelperProps & { draw: (chat: HelperProps) => ReactNode }) =>
+  draw(chat);
+
+/** Spec 0038: the way into the trip helper, above every step. */
+function HelperCard({ disabled, onOpen }: { disabled: boolean; onOpen: () => void }) {
+  const { w } = useTripForm();
+  const ready = useHydrated();
+  return (
+    <section
+      aria-labelledby="helper-card"
+      className="flex flex-col items-start gap-3 rounded-card border border-primary/40 bg-primary/5 p-5 md:p-6"
+    >
+      <h2 id="helper-card" className="flex items-center gap-2 text-h3 font-bold text-primary">
+        <ChatIcon className="size-6 shrink-0" />
+        {w("helper.title")}
+      </h2>
+      <p className="max-w-prose text-body text-ink">{w("helper.card")}</p>
+      <Button disabled={!ready || disabled} onClick={onOpen}>
+        {w("helper.open")}
+      </Button>
+    </section>
   );
 }
 

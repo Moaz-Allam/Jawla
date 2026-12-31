@@ -54,29 +54,30 @@ import { StopsField } from "./stops-field";
 // `questions.<id>`, the choices from `lists`.
 
 /** Each fixed list: its ids and where the words are (`label`: the word sits beside longer texts). */
-const LISTS: Partial<Record<AnswerId, { ids: readonly string[]; words: (id: string) => string }>> =
-  {
-    city: { ids: CITIES, words: (id) => `lists.cities.${id}` },
-    cities: { ids: CITIES, words: (id) => `lists.cities.${id}` },
-    length: { ids: LENGTHS, words: (id) => `lists.lengths.${id}` },
-    stay: { ids: TRIP_STAYS, words: (id) => `lists.stays.${id}.label` },
-    languages: { ids: LANGUAGES, words: (id) => `lists.languages.${id}` },
-    effort: { ids: EFFORTS, words: (id) => `lists.efforts.${id}.label` },
-    audience: { ids: AUDIENCES, words: (id) => `lists.audiences.${id}` },
-    notSuitable: { ids: NOT_SUITABLE, words: (id) => `lists.notSuitable.${id}` },
-    shopping: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
-    vehicle: { ids: VEHICLES, words: (id) => `lists.vehicles.${id}.label` },
-    ac: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
-    drinks: { ids: DRINKS, words: (id) => `lists.drinks.${id}.label` },
-    gear: { ids: GEAR, words: (id) => `lists.gear.${id}` },
-    photography: { ids: YES_NO, words: (id) => `lists.photography.${id}` },
-    bring: { ids: BRING, words: (id) => `lists.bring.${id}.label` },
-    notAllowed: { ids: NOT_ALLOWED, words: (id) => `lists.notAllowed.${id}` },
-    priceBasis: { ids: PRICE_BASES, words: (id) => `lists.priceBases.${id}` },
-    children: { ids: CHILDREN, words: (id) => `lists.children.${id}` },
-  };
+export const LISTS: Partial<
+  Record<AnswerId, { ids: readonly string[]; words: (id: string) => string }>
+> = {
+  city: { ids: CITIES, words: (id) => `lists.cities.${id}` },
+  cities: { ids: CITIES, words: (id) => `lists.cities.${id}` },
+  length: { ids: LENGTHS, words: (id) => `lists.lengths.${id}` },
+  stay: { ids: TRIP_STAYS, words: (id) => `lists.stays.${id}.label` },
+  languages: { ids: LANGUAGES, words: (id) => `lists.languages.${id}` },
+  effort: { ids: EFFORTS, words: (id) => `lists.efforts.${id}.label` },
+  audience: { ids: AUDIENCES, words: (id) => `lists.audiences.${id}` },
+  notSuitable: { ids: NOT_SUITABLE, words: (id) => `lists.notSuitable.${id}` },
+  shopping: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
+  vehicle: { ids: VEHICLES, words: (id) => `lists.vehicles.${id}.label` },
+  ac: { ids: YES_NO, words: (id) => `lists.yesNo.${id}` },
+  drinks: { ids: DRINKS, words: (id) => `lists.drinks.${id}.label` },
+  gear: { ids: GEAR, words: (id) => `lists.gear.${id}` },
+  photography: { ids: YES_NO, words: (id) => `lists.photography.${id}` },
+  bring: { ids: BRING, words: (id) => `lists.bring.${id}.label` },
+  notAllowed: { ids: NOT_ALLOWED, words: (id) => `lists.notAllowed.${id}` },
+  priceBasis: { ids: PRICE_BASES, words: (id) => `lists.priceBases.${id}` },
+  children: { ids: CHILDREN, words: (id) => `lists.children.${id}` },
+};
 
-const NUMBERS: Partial<
+export const NUMBERS: Partial<
   Record<AnswerId, { range: { min: number; max: number }; unit: string; step?: number }>
 > = {
   nights: { range: LIMITS.nights, unit: "form.unitNights", step: 1 },

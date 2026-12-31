@@ -21,6 +21,7 @@ import { useTripForm } from "./context";
 import { FormFrame, type FormState } from "./form-frame";
 import { PhotoStrip } from "./photo-strip";
 import { PhotosChapter } from "./photos-chapter";
+import { startTalk, TripChat } from "./trip-chat";
 
 // The standard trip form (spec 0031): nine short steps of follow up questions with closed answers, then
 // one page to check and publish. Shared by the agency portal and Admin. Every answer saves by itself.
@@ -48,11 +49,15 @@ export type TripFormProps = {
   viewer: "agency" | "admin";
   /** Spec 0034: the live trip's dates box, drawn in the Pricing step. */
   datesPanel?: ReactNode;
+  /** Spec 0038: "Paste your trip and we fill it in". */
+  helper: boolean;
 };
 
 export function TripForm(props: TripFormProps) {
   const { tripId, messages, options, media, viewer } = props;
   const locale = useLocale() as AppLocale;
+  // Kept here, so the chat goes on where it was after a look at the steps.
+  const [talk, setTalk] = useState(startTalk);
   return (
     <FormFrame
       tripId={tripId}
@@ -88,6 +93,11 @@ export function TripForm(props: TripFormProps) {
       status={(form) => <StatusLines {...props} {...form} />}
       finish={(form) => <Publish {...props} {...form} />}
       datesPanel={props.datesPanel}
+      helper={
+        props.helper
+          ? (chat) => <TripChat tripId={tripId} talk={talk} setTalk={setTalk} {...chat} />
+          : undefined
+      }
     />
   );
 }

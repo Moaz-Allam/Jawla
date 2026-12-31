@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TripFormProps } from "@/components/trip-form/trip-form";
 import type { AppLocale } from "@/i18n/routing";
 import { cairoParts } from "@/lib/departures/time";
+import { tripHelperFor } from "@/lib/trips/helper/settings";
 import type { Database } from "@/lib/supabase/database.types";
 import type { Answers } from "./answers";
 import type { TripOptions } from "./lists";
@@ -39,6 +40,8 @@ export async function tripFormProps(
       heldBack: form.heldBack,
       hiddenByAdmin: form.hiddenByAdmin,
       media: form.media,
+      // Spec 0038: only on a trip that was never live, and only while the switch lets this login see it.
+      helper: form.status === "draft" && tripHelperFor(viewer),
       viewer,
     },
   };

@@ -188,7 +188,7 @@ Set at position 00 (2026-09-27):
 - Idempotency keys: payment id for XPay sessions, refund id for XPay refunds,
   `<booking id>:<kind>` for booking emails. Mark an email sent only after the provider accepted it.
 - Provider and email settings are read only inside their doors (`XPAY_*` in `src/lib/payments/`,
-  `RESEND_API_KEY` in `src/lib/email/`; lint enforced). Payments, Turnstile, `APP_HMAC_SECRET`, and
+  `RESEND_API_KEY` in `src/lib/email/`, `WORKERS_AI_*` in `src/lib/ai/`; lint enforced). Payments, Turnstile, `APP_HMAC_SECRET`, and
   `CRON_SECRET` fail closed on deployments; email degrades (skipped with a warning).
 - URLs given out (return, cancel, booking link, admin link) come from `src/lib/bookings/links.ts`,
   built on `appOrigin()`; `LOCAL_APP_ORIGIN` only off deployments. XPay's `{CHECKOUT_SESSION_ID}`

@@ -45,6 +45,7 @@ is stored in English only (Q20, owner 2026-10-07); Arabic pages show it as is. O
 | Supabase service role | `src/lib/supabase/admin.ts` | Position 00 |
 | Email provider | `src/lib/email/` | Resend REST API through `fetch` (no SDK) with `Idempotency-Key`; `outbox` mode (JSON files under `.outbox/`) on local machines and CI only (spec 0004 slice 05) |
 | Media storage (Cloudflare R2) | `src/lib/storage/r2.ts` (server-only: the token's keys, SigV4 signing, HEAD, DELETE) and `src/lib/storage/r2-location.ts` (account, bucket, local endpoint; read by `next.config.ts` for the CSP) | Spec 0027. Lint allows `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` only in `r2.ts` and the location names only in `r2-location.ts`; the scripts' own signer (`scripts/lib/r2.mjs`) is the one documented exception |
+| AI model (Cloudflare Workers AI) | `src/lib/ai/` (server-only: `askForJson`, `aiReady`) | Spec 0038. `fetch` only; a fake on local machines and CI, refused on deployments. It never logs a prompt or a reply |
 
 **Other services:** Sentry (errors, EU), PostHog (US cloud; analytics events + masked session replay via `posthog-js` through a `/ingest` proxy; server logs via OpenTelemetry from `instrumentation.ts`), Cloudflare
 Turnstile (bot check on start-checkout), uptime monitor.
@@ -278,6 +279,20 @@ commission rate at time of booking.
   opens the form, prefilled by `load.ts`. Unlimited seats stay possible only on them.
 - **Readers of `trips.page`:** the trip page (`StandardSections`), comparison (group size row), the booking page,
   and the confirmation email (what to bring).
+
+## Trip helper (spec 0038)
+
+- **A chat beside the nine steps.** `TripChat` is a view of `FormFrame` that only `TripForm` gives it, on a trip that
+  was never published, while `TRIP_HELPER` lets this login see it. Its state lives in the page; its answers go
+  through the form's own `set`, so both ways write one draft. Offers (spec 0033) have no helper.
+- **The AI proposes, the code decides.** `readTripText` checks the login, the trip, the length, and the day's limits
+  (`platform.tripHelperLimit`), takes contacts out of the text, and asks the door twice at once (short answers; the plan).
+  `clean.ts` keeps an answer only when its code is in the form's lists, its quoted words are in the text, and those words
+  can mean it. The action saves nothing, and logs counts only.
+- **The agency confirms.** `merge.ts` says what a proposal would do to the draft: nothing, fill something empty, or change
+  an answer (both are shown). Every price is confirmed by itself.
+- **The form asks.** `next.ts` takes the next question from `openQuestions` and `shownClashes`, never from the AI, so
+  the chat works the same when the AI is off, slow, or used up.
 
 ## Departures and live seats (position 03, spec 0004 slice 03)
 

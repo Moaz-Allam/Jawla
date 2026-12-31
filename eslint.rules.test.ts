@@ -64,6 +64,35 @@ describe("provider settings stay in their door (spec 0004 security model)", () =
   });
 });
 
+describe("the AI door (spec 0038)", () => {
+  // Built from parts: the bare names are themselves guarded literals.
+  it.each(["TOKEN", "ACCOUNT_ID"].map((part) => `WORKERS_AI_${part}`))(
+    "%s only in src/lib/ai/",
+    async (name) => {
+      const code = `export const k = process.env.${name};\n`;
+      for (const file of [
+        "src/lib/trips/helper/actions.ts",
+        "src/lib/payments/index.ts",
+        "src/lib/email/index.ts",
+        "src/lib/supabase/admin.ts",
+        "src/lib/storage/r2.ts",
+        "src/lib/seo/indexnow.ts",
+        "scripts/e2e.mjs",
+      ]) {
+        expect(await ruleIds(code, file), file).toContain(SYNTAX);
+      }
+      expect(await ruleIds(code, "src/lib/ai/index.ts")).not.toContain(SYNTAX);
+    },
+  );
+
+  it("keeps its internals inside, and the other doors' keys out", async () => {
+    const inside = 'import { askFake } from "@/lib/ai/fake";\nvoid askFake;\n';
+    expect(await ruleIds(inside, "src/lib/trips/helper/actions.ts")).toContain(IMPORTS);
+    const other = "export const k = process.env.RESEND_API_KEY;\n";
+    expect(await ruleIds(other, "src/lib/ai/index.ts")).toContain(SYNTAX);
+  });
+});
+
 describe("payment and email doors", () => {
   it.each([
     ["alias import", 'import { x } from "@/lib/payments/fake";\nvoid x;\n'],

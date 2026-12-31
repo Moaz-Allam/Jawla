@@ -1262,6 +1262,10 @@ in `project-overview.md` §6).*
   at checkout with each traveler priced by their own nationality, both ways to join with a hotel pickup, date prices in
   the Pricing step on drafts, Terms v1.5 section 10.2. Built on `claude/trip-form-activity-prices`, migration
   `20261231140000_trip_form_add_ons` (PR #95), merged after slice D with its `guard_bookings` change ported.
+- **2026-12-31:** Spec 0038 (trip chat helper) built on `claude/trip-chat-helper` (owner: build at once, no more model
+  tests, freeze lifted for it; replaces the same day's "buttons only"). An agency pastes its trip in one message; Workers
+  AI proposes answers with the words they came from; the agency confirms, prices one by one; then the form's rules ask for
+  the rest. No migration. Off until `TRIP_HELPER` is set (S21). Not verified: the real model on the form after spec 0035.
 
 ## Blockers
 
@@ -1529,6 +1533,7 @@ Public values (Supabase URL/anon key, Sentry DSN, PostHog key, Turnstile site ke
 | S17 | **Done 2026-12-29:** the Framer template's photos are replaced with the owner's Sinai photos (`src/config/brand-photos.ts`) and removed from `public/design/framer/`; only its small drawings (arrow, search, map, doodle) remain | — | 0013 |
 
 | S18 | **Position 14 (spec 0012), cloud Auth settings.** Steps 1 to 6 reported done by the owner 2026-12-06 (6 after the merge, with a real sign in on leal.world); 7 waits for the first 00:41 UTC run. Before the merge (the migration goes live with it):<br>1. Authentication, Email provider on, with "Confirm email" on and "Secure email change" on.<br>2. "Allow new users to sign up" off, anonymous sign-ins off, no OAuth or SSO providers.<br>3. Email OTP length 8 and OTP expiry 600 seconds. Without this, every code request fails quietly.<br>4. Token verification limit left at its default; Site URL `https://leal.world`.<br>5. Resend: click and open tracking still off (S6), and the plan quota checked (the AC-9b cap fits the free plan's 100 a day).<br><br>**After the merge:**<br>6. "Require current password" on.<br>7. After the first 00:41 UTC run, check `cron.job_run_details` shows `purge-unconfirmed-tourists` succeeded. | Claude checks the dashboard values with you before the merge and runs the e2e suite on GitHub Actions | 14 merge |
+| S21 | **Trip helper (spec 0038).** 1. Cloudflare account on Workers **Free**: API token with only Account, Workers AI, Read and Edit. 2. `WORKERS_AI_ACCOUNT_ID`, `WORKERS_AI_TOKEN`, and `TRIP_HELPER=admin` in Vercel (Production) and Hostinger, then redeploy. 3. Try it on a draft trip in Admin. 4. `TRIP_HELPER=on` for agencies | An agency starts from the text it has | After the merge, when the owner wants it |
 
 Not needed for the pilot: Google Cloud Console (no Google login, no Maps), Stripe, Google Analytics.
 

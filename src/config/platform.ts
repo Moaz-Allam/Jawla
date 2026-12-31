@@ -53,6 +53,14 @@ export const platform = {
     address: { attempts: 10, windowMinutes: 10 },
     wrongPerBooking: { attempts: 5, windowMinutes: 10 },
   },
+  /**
+   * Spec 0038 (trip helper): texts the AI reads in a UTC day, for one agency and for all of them. The
+   * total keeps us near Cloudflare's free amount, which starts again at the same hour.
+   */
+  tripHelperLimit: {
+    agency: { attempts: 10, windowMinutes: 24 * 60 },
+    everyone: { attempts: 40, windowMinutes: 24 * 60 },
+  },
   /** Failed booking link checks per network address (AC-28). */
   bookingLinkFailureLimit: { attempts: 30, windowMinutes: 10 },
   /**
