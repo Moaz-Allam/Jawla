@@ -189,7 +189,7 @@ describe("the page", () => {
       const report = ([key, text]: [string, string]) => wrong.push({ key, text, answers: form });
       [...english, ...arabic]
         // Spec 0034: an add-on's key is a code, not words.
-        .filter(([key]) => !/^addOns\.\d+\.key$/.test(key))
+        .filter(([key]) => !/^addOns\.\d+\.key$|^meetingIn\.\d+\.(city|mapUrl)$/.test(key))
         .filter(
           ([, text]) => !/\S/.test(text) || /[{}]|undefined|null|NaN|text\.|lists\./.test(text),
         )
@@ -205,7 +205,7 @@ describe("the page", () => {
           .sort((x, y) => y.length - x.length)
           .reduce((rest, word) => rest.split(word).join(""), text);
       arabic
-        .filter(([key]) => !/^addOns\.\d+\.key$/.test(key))
+        .filter(([key]) => !/^addOns\.\d+\.key$|^meetingIn\.\d+\.(city|mapUrl)$/.test(key))
         .filter(([, text]) => /[A-Za-z]{2,}/.test(withoutOwn(text).replace(/EGP|x4|4x4/g, "")))
         .forEach(report);
       if (new Set(pages.en.included).size !== pages.en.included.length) {

@@ -6,6 +6,7 @@ import { type Answers, answersSchema } from "./answers";
 import { compose } from "./compose";
 import type { TripOptions } from "./lists";
 import optionsFixture from "./options.fixture.json";
+import { meetingFor } from "./page";
 import { clashes, isComplete, withoutUnasked } from "./questions";
 import { ENTRY_TICKET, upgradeAnswers } from "./upgrade";
 import { wordsOver } from "./words";
@@ -82,6 +83,10 @@ describe("a trip in today's questions", () => {
       "Go Bus station, Tahrir Square in Cairo or Giza Metro station in Giza",
     );
     expect(compose(answers, options, "ar", words.ar).from).toBe("القاهرة أو الجيزة");
+    // A booking's email and page show its own city's meeting point.
+    expect(meetingFor(page, "giza")).toBe("Giza Metro station");
+    expect(meetingFor(page, null)).toBe(page.meeting);
+    expect(page.meetingIn!.map((item) => item.city)).toEqual(["cairo", "giza"]);
   });
 
   it("names a place and a stay in the agency's own words, on both pages", () => {
@@ -122,7 +127,9 @@ describe("a trip in today's questions", () => {
       const step = page.plan.find((item) => item.title === "Philae Temple")!;
       expect(step.text).toContain("Sound and light show: An hour of light on the temple.");
       expect(page.included.join(" ")).toContain("Nubian guest house");
-      const ticket = page.addOns!.find((item) => item.text.startsWith("Entry ticket"))!;
+      const ticket = page.addOns!.find((item) => item.required)!;
+      // Spec 0035: an entry ticket is named in the page's language.
+      expect(ticket.text).toMatch(locale === "ar" ? /^تذكرة الدخول/ : /^Entry ticket/);
       expect(ticket).toMatchObject({ egp: 100, foreignEgp: 450, required: true });
     }
     expect(compose(answers, options, "en", words.en).notIncluded).toContainEqual(

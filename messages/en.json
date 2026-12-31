@@ -2843,7 +2843,8 @@
       "transportTo": "Getting there",
       "transportAt": "Transportation inside {place}",
       "map": "Open in Google Maps",
-      "mapNewTab": "(opens in a new tab)"
+      "mapNewTab": "(opens in a new tab)",
+      "mapFor": "Map: {place}"
     },
     "cancellation": {
       "free": "Free cancellation until {hours} hours before departure.",

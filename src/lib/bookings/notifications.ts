@@ -17,6 +17,7 @@ import { raiseAlert } from "@/lib/observability/alerts";
 import { logger } from "@/lib/observability/logger";
 import { platform } from "@/config/platform";
 import { appOrigin, localePath } from "@/lib/site";
+import { meetingFor } from "@/lib/trips/standard/page";
 import { cityName } from "@/lib/trips/standard/words";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bookingLinkHours, bookingSignInUrl } from "@/lib/tourists/booking-link";
@@ -215,7 +216,8 @@ export async function sendBookingEmails(
         ),
         hotelPickup: row.joins_by === "hotel" ? row.hotel_name : null,
         startsFrom,
-        pickupArea: page?.meeting ?? row.trip.pickup_area,
+        // Spec 0035: the meeting point of the city these travelers start from.
+        pickupArea: meetingFor(page, row.departure_city ?? null) ?? row.trip.pickup_area,
         pickupInstructions: row.trip.pickup_instructions,
         itinerary: page
           ? page.plan.map((step) => ({

@@ -941,7 +941,8 @@
       "transportTo": "الوصول إلى الوجهة",
       "transportAt": "المواصلات داخل {place}",
       "map": "افتح في خرائط Google",
-      "mapNewTab": "(يفتح في علامة تبويب جديدة)"
+      "mapNewTab": "(يفتح في علامة تبويب جديدة)",
+      "mapFor": "الخريطة: {place}"
     },
     "cancellation": {
       "free": "إلغاء مجاني حتى {hours} ساعة قبل موعد الانطلاق.",

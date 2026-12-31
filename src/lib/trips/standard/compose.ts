@@ -1,6 +1,6 @@
 import type { AppLocale } from "@/i18n/routing";
 import { formatEgp, formatNumber, localeTag } from "../format";
-import { type Answers, type Doing, placeKey, type Stop } from "./answers";
+import { type Answers, type Doing, placeKey, type Stop, typedKey } from "./answers";
 import { ON_THE_ROAD, OTHER, PHOTO_BOXES, type PhotoBox, type TripOptions } from "./lists";
 import {
   citiesOf,
@@ -13,6 +13,7 @@ import {
   picksUp,
 } from "./questions";
 import { endsNextDay, hasVehicle, timedStops, toClock, tripHours } from "./times";
+import { ENTRY_TICKET, ENTRY_TICKET_GATE } from "./upgrade";
 
 // The writer of the standard trip page (spec 0031): answers in, every sentence of the page out, in one
 // language. An unanswered question leaves its line out, so the same function draws the form's preview.
@@ -84,6 +85,11 @@ export type StandardPage = {
   notSuitable: string[];
   know: string[];
   meeting: string | null;
+  /**
+   * Spec 0035: on a trip that leaves from several cities, where each city's travelers meet (its point,
+   * or their hotel), with its map link: a booking's email and page show its own city's.
+   */
+  meetingIn?: { city: string; text: string; mapUrl: string | null }[];
   returns: string | null;
   transport: string | null;
   photos: Record<PhotoBox, string>;
@@ -198,8 +204,19 @@ export function compose(
     : a.destination;
   const driveTo = firstSlug ? (nameOf(firstSlug)[0] ?? null) : null;
   const own = ownActivities(a, options);
+  // Spec 0035: an entry ticket carried over from an older draft is named in each page's language.
+  const ticketWords: Record<string, string> = {
+    [typedKey(ENTRY_TICKET)]: t("text.entryTicket"),
+    [typedKey(ENTRY_TICKET_GATE)]: t("text.entryTicketGate"),
+  };
   /** The agency's own activities at a stop (spec 0034): a public trip's only. */
-  const typedOf = (stop: Stop) => (options.offer ? [] : (stop.typed ?? []));
+  const typedOf = (stop: Stop) =>
+    options.offer
+      ? []
+      : (stop.typed ?? []).map((item) => {
+          const named = ticketWords[typedKey(item.text)];
+          return named ? { ...item, text: named } : item;
+        });
   const dayOf = new Map(stops.map((item) => [item.stop, item.day]));
   const doing = stops.flatMap(({ stop, place }) =>
     stop.doing.flatMap((item) => {
@@ -639,6 +656,20 @@ export function compose(
       both && point && city
         ? t("text.meetingOrHotel", { point, city })
         : (point ?? (hotel && city ? t("text.hotelPickup", { city }) : null)),
+    ...(cityCodes.length > 1 && a.join
+      ? {
+          meetingIn: cityCodes.flatMap((code) => {
+            const name = t(`lists.cities.${code}`);
+            const row = meets(a) ? pointRows.find((item) => item.city === code) : undefined;
+            const here = row ? (ar ? row.labelAr : row.label) : null;
+            const text =
+              both && here
+                ? t("text.meetingOrHotel", { point: here, city: name })
+                : (here ?? (hotel ? t("text.hotelPickup", { city: name }) : null));
+            return text ? [{ city: code, text, mapUrl: row?.mapUrl || null }] : [];
+          }),
+        }
+      : {}),
     returns: a.join ? t(`text.${both ? "backBoth" : hotel ? "backHotel" : "backMeeting"}`) : null,
     transport,
     ...(online ? { addOns } : {}),
