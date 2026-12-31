@@ -20,8 +20,9 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// Sign in or create an account (spec 0016 AC-3): the spec 0012 code sign in on its own page. A code
-// creates the account on first use, so sign in and sign up are one flow. Signed in, the tourist goes
+// Sign in or create an account (spec 0016 AC-3): since spec 0036 the email and password form comes
+// first, with "Forgot password? Continue with code" and "Don't have an account? Sign up" opening the
+// spec 0012 code steps. A code creates the account on first use, so both reach the same flow. Signed in, the tourist goes
 // to `next` (a safe same-site path) or My bookings; a tourist already signed in goes there at once,
 // and any other session (staff, or a user without the mark) goes to /staff. The notices come from
 // Settings (AC-8, AC-9; the password ones, spec 0029). Never indexed; `next` is stripped from analytics addresses.

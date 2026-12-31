@@ -481,6 +481,10 @@ commission rate at time of booking.
   address limit, `is_tourist_email` (so no staff email reaches Supabase Auth from here), the lock, and one
   answer after one fixed time. The emailed code is the only way back; there is no reset email. The cloud
   setting "Require current password" stays on.
+- **Sign in page layout** (spec 0036, owner 2026-12-31): `/sign-in` opens on the password form; "Forgot
+  password? Continue with code" and "Don't have an account? Sign up" open the same code steps, and a
+  right code is followed by an optional password step (`SetPasswordStep`, which posts to
+  `saveTouristPassword`, so the server rules above decide). Settings' `confirm` mode skips that step.
 - **Saved cards** (migration `saved_cards`, off unless `SAVED_CARDS` is `on`, or `live` with a live key;
   `savedCardsEnabled()` in `src/lib/payments/index.ts`): the provider keeps the card and offers it on its
   own page; `public.saved_cards` (no grants) holds its reference, type, last 4, and expiry. `payBooking`

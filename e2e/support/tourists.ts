@@ -48,7 +48,10 @@ export const copy = {
     signOut: "Sign out",
     newCode: "Send a new code",
     otherEmail: "Use a different email",
-    usePassword: "Use a password instead",
+    continueWithCode: "Continue with code",
+    signUp: "Sign up",
+    skipPassword: "Skip for now",
+    savePassword: "Save password",
   },
   ar: {
     send: "أرسل الرمز",
@@ -58,7 +61,10 @@ export const copy = {
     signOut: "تسجيل الخروج",
     newCode: "أرسل رمزًا جديدًا",
     otherEmail: "استخدم بريدًا إلكترونيًا آخر",
-    usePassword: "استخدم كلمة المرور بدلًا من ذلك",
+    continueWithCode: "تابع برمز",
+    signUp: "أنشئ حسابًا",
+    skipPassword: "تخطَّ الآن",
+    savePassword: "احفظ كلمة المرور",
   },
 } as const;
 
@@ -71,9 +77,30 @@ export async function freshPage(
   return context.newPage();
 }
 
+/**
+ * Opens the code steps from the sign in page's password form (owner 2026-12-31): "Forgot password?
+ * Continue with code", or `signup` for "Don't have an account? Sign up". Does nothing when the code
+ * steps are already open.
+ */
+export async function openCodeSteps(
+  page: Page,
+  locale: "en" | "ar",
+  via: "continueWithCode" | "signUp" = "continueWithCode",
+) {
+  const main = page.locator("main");
+  const send = main.getByRole("button", { name: copy[locale].send, exact: true });
+  const open = main.getByRole("button", { name: copy[locale][via], exact: true });
+  await expect(send.or(open)).toBeVisible({ timeout: 20_000 });
+  if (await send.isVisible()) return;
+  await expect(open).toBeEnabled({ timeout: 20_000 });
+  await open.click();
+  await expect(send).toBeVisible();
+}
+
 /** "Send code" for `email` from the email step; waits for Turnstile, then the generic answer. */
 export async function requestCode(page: Page, email: string, locale: "en" | "ar") {
   const main = page.locator("main");
+  await openCodeSteps(page, locale);
   await main.locator('input[name="email"]').fill(email);
   const send = main.getByRole("button", { name: copy[locale].send, exact: true });
   await expect(send).toBeEnabled({ timeout: 20_000 });
@@ -87,7 +114,17 @@ export async function enterCode(page: Page, code: string, locale: "en" | "ar") {
   await main.getByRole("button", { name: copy[locale].signIn, exact: true }).click();
 }
 
-/** Spec 0029 part B: the password form on the sign in page already open. */
+/**
+ * After a right code on the sign in page: "Skip for now" on the optional password step (owner
+ * 2026-12-31), so the page goes on to its `next`.
+ */
+export async function skipPassword(page: Page, locale: "en" | "ar") {
+  const skip = page.locator("main").getByRole("button", { name: copy[locale].skipPassword });
+  await expect(skip).toBeEnabled({ timeout: 20_000 });
+  await skip.click();
+}
+
+/** Spec 0029 part B: the password form, the first view of the sign in page since 2026-12-31. */
 export async function signInWithPassword(
   page: Page,
   email: string,
@@ -96,11 +133,6 @@ export async function signInWithPassword(
 ) {
   const main = page.locator("main");
   const field = main.locator('input[name="password"]');
-  if ((await field.count()) === 0) {
-    const open = main.getByRole("button", { name: copy[locale].usePassword });
-    await expect(open).toBeEnabled({ timeout: 20_000 });
-    await open.click();
-  }
   await main.locator('input[name="email"]').fill(email);
   await field.fill(password);
   const submit = main.getByRole("button", { name: copy[locale].signIn, exact: true });
@@ -120,5 +152,6 @@ export function accountMenu(page: Page, locale: "en" | "ar") {
 export async function signInWithCode(page: Page, email: string, nth: number, locale: "en" | "ar") {
   await requestCode(page, email, locale);
   await enterCode(page, codeOf(await nthSignInEmail(email, nth)), locale);
+  await skipPassword(page, locale);
   await expect(accountMenu(page, locale)).toBeVisible({ timeout: 20_000 });
 }

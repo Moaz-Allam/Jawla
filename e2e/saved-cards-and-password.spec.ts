@@ -15,7 +15,10 @@ import {
   freshPage,
   nthSignInEmail,
   signInWithCode,
+  openCodeSteps,
+  requestCode,
   signInWithPassword,
+  skipPassword,
 } from "./support/tourists";
 import {
   addDeparture,
@@ -70,7 +73,7 @@ test.afterEach(resetSignInEmailCap);
 
 const FIRST = "a quiet morning in Dahab";
 const SECOND = "two camels by the sea";
-const WRONG = "That email and password don't match, or the account has no password.";
+const WRONG = "That email and password don't match, or the account has no password yet.";
 
 test("a tourist adds a password with a code, signs in with it, changes it, and removes it (AC-B1 to AC-B7)", async ({
   browser,
@@ -143,6 +146,79 @@ test("a tourist adds a password with a code, signs in with it, changes it, and r
   await expect(laptop.locator("#field-password-error")).toContainText(WRONG);
 });
 
+test("sign in page: the password form first, Sign up offers a password, Forgot password sets a new one (owner 2026-12-31)", async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const email = `e2e-sign-up-${unique()}@example.com`;
+  const page = await freshPage(browser);
+  await page.goto("/sign-in");
+  const main = page.locator("main");
+
+  // The first view: email and password, then the two ways to the code steps.
+  await expect(main.locator('input[name="password"]')).toBeVisible();
+  await expect(main.getByText("Forgot password?")).toBeVisible();
+  await expect(main.getByText("Don't have an account?")).toBeVisible();
+
+  // Sign up: email and code, then an optional password, saved with Settings' own rules.
+  await openCodeSteps(page, "en", "signUp");
+  await expect(main.getByRole("heading", { name: "Create an account" })).toBeVisible();
+  await requestCode(page, email, "en");
+  await enterCode(page, codeOf(await nthSignInEmail(email, 1)), "en");
+  await expect(main.getByRole("heading", { name: "Add a password (optional)" })).toBeVisible();
+  const save = main.getByRole("button", { name: "Save password" });
+  await expect(save).toBeEnabled({ timeout: 20_000 });
+  await main.locator('input[name="newPassword"]').fill("too short");
+  await main.locator('input[name="confirmPassword"]').fill("too short");
+  await save.click();
+  await expect(main.getByText("Use at least 12 characters", { exact: false })).toBeVisible();
+  await main.locator('input[name="newPassword"]').fill(FIRST);
+  await main.locator('input[name="confirmPassword"]').fill(FIRST);
+  await save.click();
+  await expectPath(page, "/bookings");
+  await expect(accountMenu(page, "en")).toBeVisible({ timeout: 20_000 });
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+
+  // The new password signs in on another device.
+  const laptop = await freshPage(browser, { width: 1280, height: 800 });
+  await laptop.goto("/sign-in");
+  await signInWithPassword(laptop, email, FIRST, "en");
+  await expectPath(laptop, "/bookings");
+  await expect(accountMenu(laptop, "en")).toBeVisible({ timeout: 20_000 });
+
+  // Forgot password: a code signs in, then a new password replaces the old one.
+  const other = await freshPage(browser);
+  await other.goto("/sign-in");
+  await openCodeSteps(other, "en", "continueWithCode");
+  await requestCode(other, email, "en");
+  await enterCode(other, codeOf(await nthSignInEmail(email, 2)), "en");
+  const reset = other.locator("main");
+  await expect(reset.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+  await reset.locator('input[name="newPassword"]').fill(SECOND);
+  await reset.locator('input[name="confirmPassword"]').fill(SECOND);
+  await reset.getByRole("button", { name: "Save password" }).click();
+  await expectPath(other, "/bookings");
+  await expect(accountMenu(other, "en")).toBeVisible({ timeout: 20_000 });
+
+  const fresh = await freshPage(browser);
+  await fresh.goto("/sign-in");
+  await signInWithPassword(fresh, email, FIRST, "en");
+  await expect(fresh.locator("#field-password-error")).toContainText(WRONG);
+  await signInWithPassword(fresh, email, SECOND, "en");
+  await expectPath(fresh, "/bookings");
+
+  // Skipping keeps the account on codes only.
+  const skipper = `e2e-skip-${unique()}@example.com`;
+  const third = await freshPage(browser);
+  await third.goto("/ar/sign-in");
+  await openCodeSteps(third, "ar", "signUp");
+  await requestCode(third, skipper, "ar");
+  await enterCode(third, codeOf(await nthSignInEmail(skipper, 1)), "ar");
+  await skipPassword(third, "ar");
+  await expectPath(third, "/ar/bookings");
+  await expect(accountMenu(third, "ar")).toBeVisible({ timeout: 20_000 });
+});
+
 test("five wrong passwords lock password sign in for that email; the code still works (AC-B2)", async ({
   browser,
 }) => {
@@ -158,12 +234,13 @@ test("five wrong passwords lock password sign in for that email; the code still 
   await signInWithPassword(page, email, "wrong password 4", "ar");
   await expect(page.getByText("محاولات خاطئة كثيرة", { exact: false })).toBeVisible();
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
-  await page.locator("main").getByRole("button", { name: "أرسل إليّ رمزًا بدلًا من ذلك" }).click();
+  await page.locator("main").getByRole("button", { name: "تابع برمز", exact: true }).click();
   await page.locator('main input[name="email"]').fill(email);
   const send = page.locator("main").getByRole("button", { name: "أرسل الرمز", exact: true });
   await expect(send).toBeEnabled({ timeout: 20_000 });
   await send.click();
   await enterCode(page, codeOf(await nthSignInEmail(email, 1)), "ar");
+  await skipPassword(page, "ar");
   await expectPath(page, "/ar/bookings");
 });
 

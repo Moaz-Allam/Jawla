@@ -20,6 +20,7 @@ import {
   normalizeTouristEmail,
   SIGN_IN_VERIFY_TYPE,
 } from "@/lib/tourists/sign-in";
+import { SetPasswordStep } from "./set-password-step";
 
 // Sign in (spec 0012 AC-2, AC-5; on `/sign-in` since spec 0016 AC-3): email and a managed Turnstile
 // check, then the 8 digit
@@ -33,8 +34,20 @@ import {
 // server (the lock, and the same answer for every email). With `confirm`, the same code steps
 // confirm the signed in account's own email in Settings before its password changes: the email is
 // fixed, nothing counts as a sign in, and the page refreshes instead of leaving.
+//
+// Sign in page layout (owner 2026-12-31): the email and password form comes first. Under it,
+// "Forgot password? Continue with code" and "Don't have an account? Sign up" both open the code steps
+// (a code still creates the account on first use, so both reach the same server action); after the
+// code, the page offers to add a password ("signup") or set a new one ("reset"), and either can be
+// skipped. Settings' `confirm` mode is unchanged: it starts at the code steps and never offers that.
 
-type Step = { name: "email" } | { name: "password" } | { name: "code"; email: string };
+/** Why the code steps were opened: a new account, or a way back in without the password. */
+type CodePurpose = "signup" | "reset";
+type Step =
+  | { name: "email"; purpose: CodePurpose }
+  | { name: "password" }
+  | { name: "code"; email: string; purpose: CodePurpose }
+  | { name: "setPassword"; email: string; purpose: CodePurpose };
 type ErrorCode =
   | "invalid_credentials"
   | "locked"
@@ -64,7 +77,9 @@ export function TouristSignIn({
   const tp = useTranslations("touristAccount.settings.password");
   const router = useRouter();
   const hydrated = useHydrated();
-  const [step, setStep] = useState<Step>({ name: "email" });
+  const [step, setStep] = useState<Step>(
+    confirm ? { name: "email", purpose: "reset" } : { name: "password" },
+  );
   const [email, setEmail] = useState(confirm?.email ?? "");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -91,12 +106,14 @@ export function TouristSignIn({
 
   /** Between the code and password forms: the typed email stays; the check runs again (its action
    * differs), so the old token goes. */
-  function switchTo(name: "email" | "password") {
+  function switchTo(name: "password" | CodePurpose) {
     setError(null);
     setPassword("");
     setToken("");
-    setStep(name === "email" ? { name: "email" } : { name: "password" });
+    setStep(name === "password" ? { name: "password" } : { name: "email", purpose: name });
   }
+
+  const purpose: CodePurpose = step.name === "password" ? "reset" : step.purpose;
 
   async function sendCode(address: string) {
     setError(null);
@@ -115,7 +132,7 @@ export function TouristSignIn({
       if (result.ok) {
         track("tourist_code_requested", { locale });
         setCode("");
-        setStep({ name: "code", email: normalized });
+        setStep({ name: "code", email: normalized, purpose });
         setSends((count) => count + 1);
       } else {
         setError({ code: result.code, minutes: result.minutes });
@@ -129,7 +146,7 @@ export function TouristSignIn({
     }
   }
 
-  async function signIn(address: string) {
+  async function signIn(address: string, purposeOfCode: CodePurpose) {
     setError(null);
     const normalized = normalizeSignInCode(code);
     if (!normalized) {
@@ -159,7 +176,8 @@ export function TouristSignIn({
         return;
       }
       track("tourist_signed_in", { method: "code" });
-      router.replace(next);
+      // The session is a fresh code sign in, which is what saving a password needs (spec 0029).
+      setStep({ name: "setPassword", email: address, purpose: purposeOfCode });
     } catch {
       setError({ code: "unavailable" });
     } finally {
@@ -212,7 +230,7 @@ export function TouristSignIn({
 
   function onSubmitCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step.name === "code") void signIn(step.email);
+    if (step.name === "code") void signIn(step.email, step.purpose);
   }
 
   const turnstileReady = Boolean(siteKey) && token !== "";
@@ -221,7 +239,7 @@ export function TouristSignIn({
       name="email"
       type="email"
       label={t("emailLabel")}
-      hint={step.name === "password" ? undefined : t("emailHint")}
+      hint={step.name === "email" && step.purpose === "reset" ? t("emailHint") : undefined}
       autoComplete={step.name === "password" ? "username" : "email"}
       inputMode="email"
       maxLength={EMAIL_MAX_LENGTH}
@@ -231,6 +249,22 @@ export function TouristSignIn({
       onChange={(event) => setEmail(event.target.value)}
       error={error?.code === "invalid_email" ? errorText(error) : undefined}
     />
+  );
+
+  if (step.name === "setPassword") {
+    return (
+      <SetPasswordStep locale={locale} email={step.email} purpose={step.purpose} next={next} />
+    );
+  }
+
+  /** A line of plain text with a text button after it ("Don't have an account? Sign up"). */
+  const promptLine = (prompt: string, label: string, onClick: () => void) => (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-small text-ink-muted">
+      <span>{prompt}</span>
+      <button type="button" disabled={!hydrated || pending} onClick={onClick} className={textButton}>
+        {label}
+      </button>
+    </p>
   );
 
   return (
@@ -247,6 +281,12 @@ export function TouristSignIn({
         </Button>
       ) : step.name === "email" ? (
         <form onSubmit={onSubmitEmail} noValidate className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-body font-semibold text-ink">
+              {t(`passwordSignIn.${step.purpose}.title`)}
+            </h2>
+            <p className="text-small text-ink-muted">{t(`passwordSignIn.${step.purpose}.intro`)}</p>
+          </div>
           {emailField}
           <Button
             type="submit"
@@ -256,52 +296,51 @@ export function TouristSignIn({
           >
             {t("sendCode")}
           </Button>
-          <button
-            type="button"
-            disabled={!hydrated || pending}
-            onClick={() => switchTo("password")}
-            className={textButton}
-          >
-            {t("passwordSignIn.usePassword")}
-          </button>
+          {promptLine(
+            t(step.purpose === "signup" ? "passwordSignIn.haveAccount" : "passwordSignIn.remembered"),
+            t("passwordSignIn.backToPassword"),
+            () => switchTo("password"),
+          )}
         </form>
       ) : step.name === "password" ? (
-        <form
-          onSubmit={onSubmitPassword}
-          noValidate
-          data-ph-mask
-          className="ph-no-capture flex flex-col gap-4"
-        >
-          {emailField}
-          <PasswordField
-            name="password"
-            label={t("passwordSignIn.label")}
-            hint={t("passwordSignIn.hint")}
-            autoComplete="current-password"
-            maxLength={200}
-            required
-            dir="ltr"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            error={error?.code === "invalid_credentials" ? errorText(error) : undefined}
-          />
-          <Button
-            type="submit"
-            pending={pending}
-            disabled={!hydrated || !turnstileReady}
-            className="w-full sm:w-fit"
+        <div className="flex flex-col gap-4">
+          <form
+            onSubmit={onSubmitPassword}
+            noValidate
+            data-ph-mask
+            className="ph-no-capture flex flex-col gap-4"
           >
-            {t("signIn")}
-          </Button>
-          <button
-            type="button"
-            disabled={!hydrated || pending}
-            onClick={() => switchTo("email")}
-            className={textButton}
-          >
-            {t("passwordSignIn.useCode")}
-          </button>
-        </form>
+            {emailField}
+            <PasswordField
+              name="password"
+              label={t("passwordSignIn.label")}
+              hint={t("passwordSignIn.hint")}
+              autoComplete="current-password"
+              maxLength={200}
+              required
+              dir="ltr"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              error={error?.code === "invalid_credentials" ? errorText(error) : undefined}
+            />
+            <Button
+              type="submit"
+              pending={pending}
+              disabled={!hydrated || !turnstileReady}
+              className="w-full sm:w-fit"
+            >
+              {t("signIn")}
+            </Button>
+          </form>
+          <div className="flex flex-col gap-1">
+            {promptLine(t("passwordSignIn.forgot"), t("passwordSignIn.continueWithCode"), () =>
+              switchTo("reset"),
+            )}
+            {promptLine(t("passwordSignIn.noAccount"), t("passwordSignIn.signUp"), () =>
+              switchTo("signup"),
+            )}
+          </div>
+        </div>
       ) : (
         <form onSubmit={onSubmitCode} noValidate className="flex flex-col gap-4">
           <Notice key={sends} tone="info">
@@ -347,7 +386,7 @@ export function TouristSignIn({
                   setError(null);
                   setCode("");
                   setEmail(step.email);
-                  setStep({ name: "email" });
+                  setStep({ name: "email", purpose: step.purpose });
                 }}
                 className={textButton}
               >
@@ -362,7 +401,7 @@ export function TouristSignIn({
         <Notice tone="error">{errorText(error)}</Notice>
       )}
 
-      {/* One widget for both steps, so "Send a new code" has a fresh token too. */}
+      {/* One widget for every step but the last, so "Send a new code" has a fresh token too. */}
       {siteKey && (
         <TurnstileWidget
           siteKey={siteKey}

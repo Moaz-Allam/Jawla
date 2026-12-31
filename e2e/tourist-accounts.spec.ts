@@ -25,6 +25,7 @@ import {
   requestCode,
   signInEmails,
   signInWithCode,
+  skipPassword,
 } from "./support/tourists";
 import {
   addDeparture,
@@ -48,6 +49,7 @@ async function signedInTourist(browser: Browser, email: string): Promise<Page> {
   await page.goto("/sign-in");
   await requestCode(page, email, "en");
   await enterCode(page, codeOf(await nthSignInEmail(email, 1)), "en");
+  await skipPassword(page, "en");
   await expectPath(page, "/bookings");
   await expect(accountMenu(page, "en")).toBeVisible({ timeout: 20_000 });
   return page;
@@ -140,6 +142,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
     "That code is wrong or has expired. Request a new one.",
   );
   await enterCode(tourist, `${code.slice(0, 4)} ${code.slice(4)}`, "en");
+  await skipPassword(tourist, "en");
 
   // AC-7: the list; the open booking is not in a My bookings state. Spec 0016 AC-2, AC-4: the
   // confirmed email is in the account menu, not on the page.
@@ -223,6 +226,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
     expect(body).not.toContain("token=");
   }
   await enterCode(requester, codeOf(emailToB), "ar");
+  await skipPassword(requester, "ar");
   await expectPath(requester, "/ar/bookings");
   await expect(accountMenu(requester, "ar")).toBeVisible({ timeout: 20_000 });
   await expect(
@@ -254,6 +258,7 @@ test("a tourist signs in with the code, sees only their own bookings, views one,
     second.replace(/\d/g, (digit) => ARABIC_DIGITS[Number(digit)]!),
     "ar",
   );
+  await skipPassword(again, "ar");
   await expectPath(again, "/ar/bookings");
   await expect(accountMenu(again, "ar")).toBeVisible({ timeout: 20_000 });
   await expect(pageAlert(again)).toHaveCount(0);
