@@ -1,12 +1,14 @@
 import { slugify } from "@/lib/admin/schemas";
 import { type Answers, placeKey, type Stop } from "./answers";
 import type { StandardPage, Words } from "./compose";
-import type { TripOptions } from "./lists";
+import { DAY_PLAN, type TripOptions } from "./lists";
 import {
   destinationsOf,
   gearNeeded,
   gearPrice,
+  citiesOf,
   meetingPointsOf,
+  ownMeetingIn,
   meets,
   ownActivities,
 } from "./questions";
@@ -35,8 +37,14 @@ export function deriveFields(
   // Spec 0035: the page keeps one map link, so it has one only when there is one meeting point; a
   // link to one city's point would send the other city's travelers to the wrong place.
   const points = meetingPointsOf(a);
-  const point =
-    points.length === 1 ? options.meetingPoints.find((item) => item.code === points[0]) : undefined;
+  // Spec 0040: or the one the agency named itself, with its own map link.
+  const cities = citiesOf(a);
+  const own = cities.length === 1 && !options.offer ? ownMeetingIn(a, cities[0]!) : undefined;
+  const point = own
+    ? { mapUrl: own.map ?? null }
+    : points.length === 1
+      ? options.meetingPoints.find((item) => item.code === points[0])
+      : undefined;
   const gear = gearNeeded(a, options);
   const childPays = a.children === "less" && a.childPrice !== undefined;
 
@@ -66,7 +74,14 @@ export function deriveFields(
   /** The place, and its day when the trip goes there on more than one. */
   const placeName = (stop: Stop, locale: "en" | "ar", t: Words) => {
     const row = options.places.find((item) => item.code === stop.place);
-    const label = (locale === "ar" ? row?.labelAr : row?.label) ?? stop.placeName ?? stop.place;
+    // Spec 0040: a day of the plan is in the trip's destination.
+    const destination = options.destinations.find((item) => item.slug === a.destination);
+    const day =
+      stop.place === DAY_PLAN && destination
+        ? ((locale === "ar" ? destination.nameAr : null) ?? destination.name)
+        : undefined;
+    const label =
+      day ?? (locale === "ar" ? row?.labelAr : row?.label) ?? stop.placeName ?? stop.place;
     return stops.some((other) => other !== stop && placeKey(other) === placeKey(stop))
       ? t("text.onDay", { place: label, day: String(stop.day ?? 1) })
       : label;
@@ -76,7 +91,8 @@ export function deriveFields(
     clip(
       [
         page.summary ?? "",
-        ...page.plan.map((step) => `${step.title}: ${step.text}`),
+        // Spec 0040: an activity with no description is its name alone.
+        ...page.plan.map((step) => (step.text ? `${step.title}: ${step.text}` : step.title)),
         [page.people ? `${page.people}.` : "", page.running ?? ""].filter(Boolean).join(" "),
       ]
         .filter(Boolean)
@@ -112,9 +128,9 @@ export function deriveFields(
         ? "included"
         : "not_included") as Included,
     incl_entry_tickets: entry,
-    itinerary: en.plan.map((step) => ({
+    itinerary: compact(en.plan).map((step) => ({
       title: clip(step.title, 100),
-      details: clip(step.text, 500),
+      ...(step.text ? { details: clip(step.text, 500) } : {}),
       ...(step.time ? { time: step.time } : {}),
       ...(step.day === null ? {} : { day: step.day }),
     })),
@@ -182,3 +198,30 @@ export function deriveFields(
 }
 
 export type DerivedFields = ReturnType<typeof deriveFields>;
+
+/**
+ * Spec 0040: a plan of days has a step for each activity, and the column holds 30. A longer plan keeps
+ * its first and last steps, and each day's activities in between as one step.
+ */
+function compact(plan: StandardPage["plan"]): StandardPage["plan"] {
+  if (plan.length <= 30) return plan;
+  const first = plan[0]!;
+  const last = plan.at(-1)!;
+  const days = new Map<number, StandardPage["plan"]>();
+  for (const step of plan.slice(1, -1)) {
+    const day = step.day ?? 1;
+    days.set(day, [...(days.get(day) ?? []), step]);
+  }
+  return [
+    first,
+    ...[...days.entries()].map(([, steps]) => ({
+      ...steps[0]!,
+      title: steps.map((step) => step.title).join(", "),
+      text: steps
+        .map((step) => step.text)
+        .filter(Boolean)
+        .join(" "),
+    })),
+    last,
+  ].slice(0, 30);
+}

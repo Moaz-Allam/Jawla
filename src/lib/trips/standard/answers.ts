@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { platform } from "@/config/platform";
 import { containsContact } from "@/lib/agencies/contact";
+import { isMapUrl } from "@/lib/trips/audience";
 import {
   AUDIENCES,
   BRING,
@@ -82,7 +83,12 @@ const doingSchema = z.strictObject({
  * description, and no check by Leal first (owner 2026-12-31).
  */
 const typedSchema = z.strictObject({
-  text: ownText(LIMITS.typedText),
+  /**
+   * Spec 0040: at most 10 words. An activity picked from Leal's list keeps its `id`, and the page names
+   * it in each language; `text` is then its English name.
+   */
+  text: ownText(LIMITS.typedText).refine((value) => wordCount(value) <= LIMITS.typedWords),
+  id: code.optional(),
   about: ownText(LIMITS.typedAbout).optional(),
   cost: z.enum(COSTS).optional(),
   ...pricing,
@@ -159,6 +165,21 @@ const tripAnswers = z.strictObject({
     .min(1)
     .max(CITIES.length)
     .refine((list) => new Set(list).size === list.length),
+  /**
+   * Spec 0040 (owner 2027-01-02): a meeting point that is not in the list ("Other, please specify"),
+   * named by the agency, with a Google Maps link if it has one. One per city at most.
+   */
+  meetingOwn: z
+    .array(
+      z.strictObject({
+        city: z.enum(CITIES),
+        name: ownText(LIMITS.ownName),
+        map: z.string().refine(isMapUrl).optional(),
+      }),
+    )
+    .min(1)
+    .max(CITIES.length)
+    .refine((list) => new Set(list.map((item) => item.city)).size === list.length),
   vehicle: z.enum(VEHICLES),
   ac: z.enum(YES_NO),
   driveMinutes: whole(LIMITS.driveMinutes),
@@ -217,6 +238,11 @@ export const offerAnswersSchema = tripAnswers
 export type Answers = z.infer<typeof offerAnswersSchema>;
 export type Typed = z.infer<typeof typedSchema>;
 export type PlannedDate = z.infer<typeof plannedDateSchema>;
+
+/** Spec 0040: the words of an activity's name. */
+export function wordCount(value: string): number {
+  return typedText(value).split(" ").filter(Boolean).length;
+}
 
 /** A typed activity as it is kept: one line, single spaces. */
 export function typedText(value: string): string {

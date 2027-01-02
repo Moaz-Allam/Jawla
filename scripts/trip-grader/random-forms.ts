@@ -16,7 +16,7 @@ import {
   MEALS,
   NOT_ALLOWED,
   NOT_SUITABLE,
-  ON_THE_ROAD,
+  DAY_PLAN,
   PHOTO_RULES,
   TRIP_STAYS,
   type TripOptions,
@@ -127,28 +127,30 @@ function answer(question: Question, a: Answers, r: Random, options: TripOptions)
     case "childMaxAge":
       return r.int(LIMITS.childMaxAge.min, LIMITS.childMaxAge.max);
     case "stops": {
-      const places = r.some(
-        options.places.filter((place) => place.destination === a.destination),
-        1,
-        6,
-      );
+      // Spec 0040: a public trip's plan is its days, each with its activities in order, picked from
+      // the list of the destination's places (with their id) or typed.
+      const here = [
+        ...new Set(
+          options.places
+            .filter((place) => place.destination === a.destination)
+            .flatMap((place) => place.do),
+        ),
+      ];
       const days = a.length === "overnight" ? (a.nights ?? 1) + 1 : 1;
-      // Now and then an overnight trip goes back to its first place on another day.
-      if (days > 1 && places.length % days !== 0 && r.next() < 0.4) places.push(places[0]!);
-      // Spec 0035: a public trip's activities are typed by the agency, here with the list's names.
-      return places.map((place, index): Stop => ({
-        place: place.code,
-        minutes: r.int(2, 14) * 15,
-        ...(a.length === "overnight" ? { day: (index % days) + 1 } : {}),
+      return Array.from({ length: days }, (_, at): Stop => ({
+        place: DAY_PLAN,
+        ...(a.length === "overnight" ? { day: at + 1 } : {}),
         doing: [],
-        typed: r.some(place.do, 1, 4).flatMap((id): Typed[] => {
+        typed: r.some(here, 1, 5).flatMap((id): Typed[] => {
           const activity = options.activities.find((item) => item.code === id);
           if (!activity) return [];
           const extra = !activity.free && r.next() < 0.3;
           const two = extra && r.next() < 0.5;
+          const listed = r.next() < 0.6;
           return [
             {
               text: activity.label,
+              ...(listed ? { id: activity.code } : {}),
               ...(r.next() < 0.5 ? { about: `${activity.label} with the group.` } : {}),
               cost: extra ? "extra" : "included",
               ...(extra
@@ -171,9 +173,8 @@ function answer(question: Question, a: Answers, r: Random, options: TripOptions)
               id,
               cost: "included",
               style: r.pick(MEAL_STYLES),
-              ...(a.length === "overnight"
-                ? { times: r.int(1, (a.nights ?? 1) + 1) }
-                : { at: r.next() < 0.2 ? ON_THE_ROAD : r.pick(a.stops ?? []).place }),
+              // Spec 0040: a public trip no longer says where a meal is.
+              ...(a.length === "overnight" ? { times: r.int(1, (a.nights ?? 1) + 1) } : {}),
             }
           : { id, cost: "extra" },
       );
@@ -192,7 +193,9 @@ function answer(question: Question, a: Answers, r: Random, options: TripOptions)
 /** One plain photo in every box the answers ask for, then extra ones up to the minimum. */
 export function goodPhotos(answers: Answers): GradedPhoto[] {
   const boxes: string[] = [...photoBoxes(answers)];
-  while (boxes.length < PHOTO_RULES.min) boxes.push("more");
+  // Spec 0040: a plan of days takes more photos on its first day.
+  const extra = boxes.includes("day_1") ? "day_1" : "more";
+  while (boxes.length < PHOTO_RULES.min) boxes.push(extra);
   return boxes.map((slot) => ({
     slot,
     width: 1600,

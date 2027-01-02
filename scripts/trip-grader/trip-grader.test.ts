@@ -21,7 +21,12 @@ const trip = (name: string): Trip => {
     readFileSync(new URL(`./trips/${name}.json`, import.meta.url), "utf8"),
   ) as Trip;
   // Spec 0035: the trips on file were written before; they open as the form reads them now.
-  return { ...file, answers: upgradeAnswers(answersSchema.parse(file.answers ?? {})) };
+  // Spec 0040: the finished one's photos are in today's boxes, the cover and the plan's days.
+  const answers = upgradeAnswers(answersSchema.parse(file.answers ?? {}));
+  if (name !== "example-complete") return { ...file, answers };
+  const photos = goodPhotos(answers);
+  while (photos.length < 10) photos.push({ ...photos.at(-1)!, slot: "day_1" });
+  return { ...file, answers, photos };
 };
 const example = trip("example-complete");
 const page = () => structuredClone(gradedPage(example.answers, example.photos, options, words));
@@ -36,24 +41,21 @@ const BREAK: Record<string, (p: GradedPage) => void> = {
   languages: (p) => (p.languages = null),
   age: (p) => (p.ages = null),
   effort: (p) => (p.effort = null),
-  highlights: (p) => (p.highlights[0] = "Sandboarding"),
+  highlights: (p) => (p.highlights[1] = p.highlights[0]!),
   stops: (p) => p.plan.pop(),
-  stop_what: (p) => {
-    stopsOf(p)[1]!.text = "Wadi El Rayan";
-    stopsOf(p)[1]!.extras = [];
-  },
+  stop_what: (p) => (stopsOf(p)[1]!.title = ""),
   adds_up: (p) => (p.days[0]!.used = 900),
   in_count: (p) => (p.included = p.included.slice(0, 2)),
   in_sentences: (p) => p.included.push("Meals"),
   in_basics: (p) => (p.included = p.included.filter((l) => !l.startsWith("Return transport"))),
-  out_count: (p) => (p.notIncluded = p.notIncluded.slice(0, 1)),
+  out_count: (p) => (p.notIncluded = []),
   out_sentences: (p) => p.notIncluded.push({ text: "Drinks", price: null }),
-  extras_priced: (p) => (stopsOf(p)[0]!.extras[0]!.price = null),
+  extras_priced: (p) =>
+    (stopsOf(p).find((step) => step.extras.length > 0)!.extras[0]!.price = null),
   no_clash: (p) => p.included.push("Accommodation in a hotel room"),
   bring: (p) => p.bring.shift(),
   not_for: (p) => (p.saysWhoShouldNotCome = false),
   not_allowed: (p) => (p.saysWhatIsNotAllowed = false),
-  know: (p) => (p.know = []),
   meet: (p) => (p.mapUrl = null),
   return: (p) => (p.returns = null),
   price: (p) => (p.price = null),
@@ -61,7 +63,9 @@ const BREAK: Record<string, (p: GradedPage) => void> = {
   photo_text: (p) => (p.photos[7]!.text = true),
   photo_people: (p) => (p.photos[0]!.people = false),
   photo_shape: (p) => (p.photos[1]!.height = 4000),
-  photo_slots: (p) => (p.photos[6]!.slot = null),
+  photo_slots: (p) => {
+    for (const photo of p.photos) if (photo.slot === "day_1") photo.slot = null;
+  },
 };
 
 describe("trip grader", () => {

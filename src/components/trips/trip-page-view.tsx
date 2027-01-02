@@ -36,7 +36,7 @@ import { CANCELLATION_RULES, costName, extraCostMessage, priceView } from "@/lib
 import { durationMessage, formatEgp } from "@/lib/trips/format";
 import { mediaUrl } from "@/lib/trips/media-url";
 import type { TripPage } from "@/lib/trips/queries";
-import type { PhotoBox } from "@/lib/trips/standard/lists";
+import { boxDay, type PhotoBox } from "@/lib/trips/standard/lists";
 import type { ExtraCost } from "@/lib/trips/schemas";
 import { BookingWidget } from "./booking-widget";
 import type { PickerDeparture } from "./departure-picker";
@@ -126,7 +126,7 @@ export async function TripPageView({
     if (!standard || !item.slot) {
       return item.caption ?? t("gallery.photoAlt", { title: text.title.text, number });
     }
-    const alt = standard.photos[item.slot];
+    const alt = standard.photos[item.slot] ?? text.title.text;
     return item.slot === "more" ? t("standard.photoMore", { alt, number: ++extraPhotos }) : alt;
   };
   const gallery: GalleryItemView[] = galleryOrder(trip.media).map((item) => ({
@@ -141,6 +141,21 @@ export async function TripPageView({
         ? photoAlt(item, item.photoNumber ?? 1)
         : t("gallery.videoLabel", { number: ++videoNumber }),
   }));
+
+  // Spec 0040: a plan of days shows each day's photos under that day too.
+  const dayPhotos: Record<number, { src: string; alt: string; width: number; height: number }[]> =
+    {};
+  for (const item of gallery) {
+    const slot = trip.media.find((media) => media.id === item.id)?.slot ?? null;
+    const day = boxDay(slot);
+    if (day === null || item.kind !== "photo") continue;
+    (dayPhotos[day] ??= []).push({
+      src: item.src,
+      alt: item.alt,
+      width: item.width,
+      height: item.height,
+    });
+  }
 
   const nextDeparture = departures[0] ?? null;
   // Owner 2026-12-21: the departure time is each date's own time (Egypt time), never typed twice.
@@ -471,6 +486,7 @@ export async function TripPageView({
                 times={timesText}
                 rates={await loadPriceRates()}
                 locale={locale}
+                dayPhotos={dayPhotos}
               />
             ) : (
               <>

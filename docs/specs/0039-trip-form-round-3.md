@@ -1,7 +1,7 @@
 # 0039. Trip form round 3: the plan by days, no length of stay, prices in dollars or euros
 
 **Date**: 2026-12-31
-**Status**: Built on `claude/trip-form-round-3`, not merged
+**Status**: Merged 2026-12-31 (PR #104), live
 **Extends**: [spec 0035](0035-trip-form-round-2.md), [spec 0034](0034-trip-form-and-add-ons.md), [spec 0038](0038-trip-chat-helper.md)
 **Migration**: `20261231170000_trip_form_round_3`
 

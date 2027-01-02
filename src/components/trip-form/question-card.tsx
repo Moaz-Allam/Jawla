@@ -1,8 +1,10 @@
 "use client";
 
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { formatTripDate } from "@/lib/departures/time";
+import { isMapUrl, MAP_URL_MAX } from "@/lib/trips/audience";
 import { localeTag } from "@/lib/trips/format";
 import type { AnswerId, Answers } from "@/lib/trips/standard/answers";
 import { toggled } from "@/lib/trips/standard/edit";
@@ -18,6 +20,7 @@ import {
   LANGUAGES,
   LENGTHS,
   LIMITS,
+  OTHER,
   NOT_ALLOWED,
   NOT_SUITABLE,
   PRICE_BASES,
@@ -291,13 +294,42 @@ function MeetingPointsField() {
   const label = useLabel();
   const cities = citiesOf(answers);
   const chosen = meetingPointsOf(answers);
+  const own = answers.meetingOwn ?? [];
   const cityOf = (code: string) => options.meetingPoints.find((item) => item.code === code)?.city;
-  const pick = (city: string, code: string) =>
-    set("meetingPoints", [
-      ...cities.flatMap((other) =>
+  // Spec 0040: "Other, please specify" is open for a city before its name is typed.
+  const [otherOpen, setOtherOpen] = useState<string[]>([]);
+  const write = (points: string[], mine: NonNullable<Answers["meetingOwn"]>) => {
+    set("meetingPoints", points.length > 0 ? points : undefined);
+    set("meetingOwn", mine.length > 0 ? mine : undefined);
+  };
+  const pick = (city: string, code: string) => {
+    if (code === OTHER) {
+      setOtherOpen((open) => [...new Set([...open, city])]);
+      return write(
+        chosen.filter((item) => cityOf(item) !== city),
+        own,
+      );
+    }
+    setOtherOpen((open) => open.filter((item) => item !== city));
+    write(
+      cities.flatMap((other) =>
         other === city ? [code] : chosen.filter((item) => cityOf(item) === other),
       ),
-    ]);
+      own.filter((item) => item.city !== city),
+    );
+  };
+  const writeOwn = (city: string, patch: { name?: string; map?: string }) => {
+    const before = own.find((item) => item.city === city);
+    const name = "name" in patch ? patch.name : before?.name;
+    const map = "map" in patch ? patch.map : before?.map;
+    const rest = own.filter((item) => item.city !== city);
+    write(
+      chosen,
+      name
+        ? [...rest, { city: city as (typeof CITIES)[number], name, ...(map ? { map } : {}) }]
+        : rest,
+    );
+  };
   return (
     <section aria-labelledby="question-meetingPoints" className="flex flex-col gap-4">
       <div data-ask="" className="flex flex-col gap-1">
@@ -308,31 +340,111 @@ function MeetingPointsField() {
       </div>
       {cities.length === 0 && <p className="text-body text-ink">{w("form.pickCityFirst")}</p>}
       {cities.map((city) => {
-        const current = chosen.find((code) => cityOf(code) === city);
+        const mine = own.find((item) => item.city === city);
+        const other = mine !== undefined || otherOpen.includes(city);
+        const current = other ? OTHER : chosen.find((code) => cityOf(code) === city);
         const points = options.meetingPoints.filter(
           (item) => item.city === city && (!item.off || item.code === current),
         );
         const name = w(`lists.cities.${city}`);
-        return points.length > 0 ? (
-          <PickOne
-            key={city}
-            small
-            label={w("form.meetingPointIn", { city: name })}
-            choices={points.map((item) => ({ value: item.code, label: label(item) }))}
-            value={current}
-            onChange={(code) => pick(city, code)}
-          />
-        ) : (
-          <div key={city} className="flex flex-col gap-1">
-            <p className="text-small font-semibold text-ink">
-              {w("form.meetingPointIn", { city: name })}
-            </p>
-            <p className="text-body text-ink">{w("form.noPoints")}</p>
+        return (
+          <div key={city} className="flex flex-col gap-3">
+            <PickOne
+              small
+              label={w("form.meetingPointIn", { city: name })}
+              choices={[
+                ...points.map((item) => ({ value: item.code, label: label(item) })),
+                { value: OTHER, label: w("form.meetingOther") },
+              ]}
+              value={current}
+              onChange={(code) => pick(city, code)}
+            />
+            {other && (
+              <div className="flex flex-col gap-3 border-s-2 border-primary/30 ps-4">
+                <OwnTextInput
+                  small
+                  label={w("form.meetingOtherName", { city: name })}
+                  hint={w("form.meetingOtherNameHint")}
+                  value={mine?.name}
+                  range={LIMITS.ownName}
+                  invalid={w("form.placeNameInvalid")}
+                  onChange={(next) => writeOwn(city, { name: next })}
+                />
+                <MapLinkInput
+                  label={w("form.meetingOtherMap")}
+                  hint={w("form.meetingOtherMapHint")}
+                  invalid={w("form.meetingOtherMapInvalid")}
+                  value={mine?.map}
+                  disabled={!mine}
+                  onChange={(map) => writeOwn(city, { map })}
+                />
+              </div>
+            )}
           </div>
         );
       })}
       <MissingItem kind="meeting_point" />
     </section>
+  );
+}
+
+/** Spec 0040: a Google Maps link, optional; any other address is refused. */
+function MapLinkInput({
+  label,
+  hint,
+  invalid,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  invalid: string;
+  value: string | undefined;
+  disabled: boolean;
+  onChange: (value: string | undefined) => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState(value ?? "");
+  const [error, setError] = useState(false);
+  const commit = () => {
+    const text = draft.trim();
+    if (text === "") {
+      setError(false);
+      return onChange(undefined);
+    }
+    const ok = isMapUrl(text);
+    setError(!ok);
+    if (ok && text !== value) onChange(text);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-small font-semibold text-ink">
+        {label}
+      </label>
+      <p id={`${id}-hint`} className="text-small text-ink-muted">
+        {hint}
+      </p>
+      <input
+        id={id}
+        type="url"
+        dir="ltr"
+        inputMode="url"
+        value={draft}
+        disabled={disabled}
+        maxLength={MAP_URL_MAX}
+        aria-describedby={`${id}-hint`}
+        aria-invalid={error}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        className="min-h-11 min-w-0 rounded-control border border-ink-muted/40 bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+      />
+      {error && (
+        <p className="text-small font-semibold text-danger" role="alert">
+          {invalid}
+        </p>
+      )}
+    </div>
   );
 }
 

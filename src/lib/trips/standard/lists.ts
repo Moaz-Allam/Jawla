@@ -28,6 +28,11 @@ export const STAYS = [
 ] as const;
 /** Spec 0035: the stay, or the stop's place, the agency names itself. */
 export const OTHER = "other";
+/**
+ * Spec 0040 (owner 2027-01-02): a public trip's plan has no places. Each day is one stop with this code,
+ * and its activities, in order, are the stop's `typed` list (a list activity keeps its `id`).
+ */
+export const DAY_PLAN = "day";
 /** Spec 0035: a trip's stays: the list, or anything else in the agency's own words (`stayOther`). */
 export const TRIP_STAYS = [...STAYS, OTHER] as const;
 export const LANGUAGES = ["en", "ar", "de", "fr", "it", "es", "ru"] as const;
@@ -107,11 +112,32 @@ export type RejectReason = (typeof REJECT_REASONS)[number];
 
 // ---------------------------------------------------------------- photos
 
-export const PHOTO_RULES = { min: 6, goal: 10, max: 15, minWidth: 1280, withPeople: 3 } as const;
+/** Spec 0040: a public trip's photos: a cover, and up to `dayMax` under each day of its plan. */
+export const PHOTO_RULES = { min: 6, goal: 10, max: 15, dayMax: 5, minWidth: 1280 } as const;
 
-/** In gallery order. `more` takes any number of extra photos and is never asked for. */
+/** The most days a trip has (14 nights), each with a box of photos (spec 0040). */
+export const DAY_BOXES = Array.from({ length: 15 }, (_, at) => `day_${at + 1}` as const);
+export type DayBox = `day_${number}`;
+/** Spec 0040: the messages key of a box (`boxes.<key>`), and its day for a day's photos. */
+export function boxWords(box: string): { key: string; values: { n: string } } {
+  const day = boxDay(box);
+  return day === null
+    ? { key: box, values: { n: "" } }
+    : { key: "day", values: { n: String(day) } };
+}
+/** The day of a day box, from 1, or null. */
+export function boxDay(box: string | null): number | null {
+  const match = /^day_(\d{1,2})$/.exec(box ?? "");
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * In gallery order. `more` takes any number of extra photos and is never asked for. Spec 0040: a
+ * public trip asks for the cover and each day's photos; the other boxes stay for pages made before.
+ */
 export const PHOTO_BOXES = [
   "cover",
+  ...DAY_BOXES,
   "place",
   "activity",
   "group",
@@ -123,7 +149,7 @@ export const PHOTO_BOXES = [
 ] as const;
 export type PhotoBox = (typeof PHOTO_BOXES)[number];
 /** The picture must show travelers. */
-export const BOXES_WITH_PEOPLE: readonly PhotoBox[] = ["cover", "activity", "group"];
+export const BOXES_WITH_PEOPLE: readonly PhotoBox[] = ["cover", "activity", "group", ...DAY_BOXES];
 
 // ---------------------------------------------------------------- limits
 
@@ -144,7 +170,7 @@ export const LIMITS = {
   egp: { min: 1, max: 1_000_000 },
   /** The longest trip has 15 days, and every day has a stop. */
   stops: 20,
-  doing: 8,
+  doing: 12,
   /** The page's extra costs list holds 15 lines. */
   paidLines: 15,
   bring: 4,
@@ -152,8 +178,10 @@ export const LIMITS = {
    * Spec 0034: activities an agency types itself, per stop, and their length. Spec 0035: on a public
    * trip every new activity is typed, so a stop takes as many as it took from the list.
    */
-  typed: 8,
+  typed: 12,
   typedText: { min: 2, max: 60 },
+  /** Spec 0040: an activity's name is at most 10 words; more goes in its description. */
+  typedWords: 10,
   /** Spec 0035: a typed activity's short description, a typed place's name, a typed stay. */
   typedAbout: { min: 2, max: 200 },
   ownName: { min: 2, max: 60 },

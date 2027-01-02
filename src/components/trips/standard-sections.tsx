@@ -5,7 +5,15 @@ import { type PriceRates, pricePiasters } from "@/lib/bookings/add-ons";
 import { formatEgp } from "@/lib/trips/format";
 import type { StandardPage } from "@/lib/trips/standard/compose";
 import { SectionHeading } from "./section-heading";
-import { Facts, Meeting, PaidLines, Plan, type PoundEstimates, Sentences } from "./standard-parts";
+import {
+  type DayPhoto,
+  Facts,
+  Meeting,
+  PaidLines,
+  Plan,
+  type PoundEstimates,
+  Sentences,
+} from "./standard-parts";
 
 // The body of a standard trip page (spec 0031), in the order travelers decide in: why go, is it for
 // me, what happens, what is paid for, what to bring, where to be. Every sentence was written from the
@@ -26,7 +34,10 @@ export function StandardSections({
   times,
   rates = {},
   locale,
+  dayPhotos = {},
 }: {
+  /** Spec 0040: each day's photos, shown under that day of the plan. */
+  dayPhotos?: Record<number, DayPhoto[]>;
   page: StandardPage;
   mapUrl: string | null;
   /** The departure times of the open dates, already written for the page's language. */
@@ -74,7 +85,7 @@ export function StandardSections({
       </Section>
 
       <Section id="plan" title={t("plan")}>
-        <Plan steps={page.plan} />
+        <Plan steps={page.plan} dayPhotos={dayPhotos} />
       </Section>
 
       <div id="details" className="scroll-mt-20 grid gap-12 md:grid-cols-2 md:gap-8">

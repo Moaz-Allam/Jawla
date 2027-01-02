@@ -5,6 +5,9 @@
 import type { StandardPage } from "@/lib/trips/standard/compose";
 import { PHOTO_RULES } from "@/lib/trips/standard/lists";
 
+/** Photos with travelers in them, the cover too (the form no longer says it; the grade still asks). */
+const PEOPLE_PHOTOS = 3;
+
 export type GradedPhoto = {
   slot: string | null;
   width: number;
@@ -38,8 +41,6 @@ const words = (text: string) => String(text).trim().split(/\s+/).filter(Boolean)
 const HYPE =
   /\b(best|amazing|unforgettable|incredible|adventurous spirit|magical experience|once in a lifetime|perfect)\b|!!|\+?\d{10,}/i;
 const EMOJI = /\p{Extended_Pictographic}/u;
-const VERBS =
-  /^(See|Take|Visit|Make|Hike|Stop|Try|Watch|Sit|Join|Ride|Swim|Eat|Have|Go|Fly|Travel|Walk|Explore|Relax|Discover|Sail|Snorkel|Enjoy) /;
 
 type Check = {
   id: string;
@@ -83,11 +84,12 @@ export const CHECKS: readonly Check[] = [
     "summary",
     "Title and summary",
     2,
-    "One or two plain sentences that name the places",
+    "One or two plain sentences that name the places or activities",
     "GetYourGuide rule",
     (p) => {
       const n = (p.summary ?? "").length;
-      return n >= 50 && n <= 260 && /trip from /.test(p.summary ?? "");
+      // Spec 0040: a plan of days names its activities, which can be short.
+      return n >= 30 && n <= 260 && /trip from /.test(p.summary ?? "");
     },
     "Written from the plan",
   ),
@@ -160,13 +162,14 @@ export const CHECKS: readonly Check[] = [
     "highlights",
     "Highlights",
     6,
-    "3 to 5 highlights that start with a verb",
+    // Spec 0040: a plan of days names its activities, as the agency wrote them, so no verb first.
+    "2 to 5 highlights, each said once",
     "GetYourGuide rule; Klook, Trip.com",
     (p) =>
-      p.highlights.length >= 3 &&
+      p.highlights.length >= 2 &&
       p.highlights.length <= 5 &&
       new Set(p.highlights).size === p.highlights.length &&
-      p.highlights.every((line) => VERBS.test(line) && words(line) >= 3),
+      p.highlights.every((line) => words(line) >= 1),
     "Written from the plan",
   ),
 
@@ -186,15 +189,12 @@ export const CHECKS: readonly Check[] = [
     "stop_what",
     "The plan",
     // Spec 0035: an entry ticket is one of the activities now, so its 2 points went here; spec 0039:
-    // and a stop's length, which a public trip no longer asks (owner 2026-12-31), its 3.
-    8,
-    "What travelers do at each stop",
+    // and a stop's length, which a public trip no longer asks (owner 2026-12-31), its 3; spec 0040:
+    // and the shop question's 2, which a public trip no longer asks (owner 2027-01-02).
+    10,
+    "What travelers do, activity by activity",
     "All four sites",
-    (p) =>
-      some(
-        stopsOf(p),
-        (s) => words(s.text) >= 5 && (/Here you /.test(s.text) || s.extras.length > 0),
-      ),
+    (p) => some(stopsOf(p), (s) => words(s.title) >= 1),
     "What do travelers do there?",
   ),
   check(
@@ -244,9 +244,9 @@ export const CHECKS: readonly Check[] = [
     "out_count",
     "Not included",
     3,
-    "At least 2 things the price leaves out",
+    "At least one thing the price leaves out",
     "All four sites",
-    (p) => p.notIncluded.length >= 2,
+    (p) => p.notIncluded.length >= 1,
     "Which meals and drinks are not in the price?",
   ),
   check(
@@ -311,16 +311,6 @@ export const CHECKS: readonly Check[] = [
     "What is not allowed?",
   ),
   check(
-    "know",
-    "Before you go",
-    2,
-    "Good to know, with shopping stops said openly",
-    "GetYourGuide, Klook, Trip.com; traveler complaints",
-    (p) => p.know.some((l) => /shop/i.test(l)),
-    "Do you stop at a shop that pays you?",
-  ),
-
-  check(
     "meet",
     "Meeting and return",
     2,
@@ -370,10 +360,10 @@ export const CHECKS: readonly Check[] = [
     "photo_people",
     "Photos",
     4,
-    `Travelers in at least ${PHOTO_RULES.withPeople}, the cover too`,
+    `Travelers in at least ${PEOPLE_PHOTOS}, the cover too`,
     "Owner request; GetYourGuide and Airbnb rule",
     (p) =>
-      p.photos.filter((photo) => photo.people).length >= PHOTO_RULES.withPeople &&
+      p.photos.filter((photo) => photo.people).length >= PEOPLE_PHOTOS &&
       Boolean(p.photos.find((photo) => photo.slot === "cover")?.people),
     "Add photos of people on the trip",
   ),
@@ -391,7 +381,7 @@ export const CHECKS: readonly Check[] = [
     "photo_slots",
     "Photos",
     4,
-    "Every box filled: place, activity, guide, food, vehicle",
+    "Every box filled: the cover, and each day of the plan",
     "GetYourGuide and Airbnb shot lists",
     (p) =>
       p.slots.length > 0 && p.slots.every((slot) => p.photos.some((photo) => photo.slot === slot)),

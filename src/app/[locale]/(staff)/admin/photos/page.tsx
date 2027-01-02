@@ -5,7 +5,7 @@ import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import { requireStaffPage } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { REJECT_REASONS, type RejectReason } from "@/lib/trips/standard/lists";
+import { boxWords, REJECT_REASONS, type RejectReason } from "@/lib/trips/standard/lists";
 import { loadTripOptions } from "@/lib/trips/standard/load";
 import { photosToCheck } from "@/lib/trips/standard/review-queries";
 import { tripWords } from "@/lib/trips/standard/words";
@@ -110,8 +110,14 @@ export default async function AdminPhotosPage() {
                     box={
                       photo.slot
                         ? {
-                            label: w(`boxes.${photo.slot}.label`),
-                            hint: w(`boxes.${photo.slot}.hint`, { brand: brand.name.en }),
+                            label: w(
+                              `boxes.${boxWords(photo.slot).key}.label`,
+                              boxWords(photo.slot).values,
+                            ),
+                            hint: w(`boxes.${boxWords(photo.slot).key}.hint`, {
+                              ...boxWords(photo.slot).values,
+                              brand: brand.name.en,
+                            }),
                           }
                         : { label: t("video"), hint: t("videoHint") }
                     }

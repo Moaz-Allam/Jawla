@@ -1,5 +1,5 @@
 import { type Answers, type Doing, type Stop, type Typed, typedKey } from "./answers";
-import { LIMITS } from "./lists";
+import { DAY_PLAN, LIMITS } from "./lists";
 
 // Spec 0035 (owner, 2026-12-31): a public trip's answers in the shape the form asks for now. Drafts and
 // live trips written before keep working: they open with the same meaning in the new questions, and
@@ -28,8 +28,44 @@ export function upgradeAnswers(answers: Answers): Answers {
     next.meetingPoints ??= [next.meetingPoint];
     delete next.meetingPoint;
   }
-  if (next.stops) next.stops = next.stops.map(upgradeStop);
+  if (next.stops) next.stops = asDays(next.stops.map(upgradeStop), next.length === "overnight");
+  // Spec 0040: a public trip no longer asks about a shop or the drinks.
+  delete next.shopping;
+  delete next.drinks;
   return next;
+}
+
+/**
+ * Spec 0040 (owner 2027-01-02): a public trip's plan has no places. The places of each day become that
+ * day's one stop, with their activities in the plan's order: listed ones, then the agency's own.
+ */
+function asDays(stops: Stop[], overnight: boolean): Stop[] {
+  if (stops.every((stop) => stop.place === DAY_PLAN)) return stops;
+  const days = [...new Set(stops.map((stop) => (overnight ? (stop.day ?? 1) : 1)))].sort(
+    (x, y) => x - y,
+  );
+  return days.map((day) => {
+    const on = stops.filter((stop) => (overnight ? (stop.day ?? 1) : 1) === day);
+    const doing: Doing[] = [];
+    const typed: Typed[] = [];
+    for (const stop of on) {
+      for (const item of stop.doing) {
+        if (!doing.some((other) => other.id === item.id) && doing.length < LIMITS.doing) {
+          doing.push(item);
+        }
+      }
+      for (const item of stop.typed ?? []) {
+        const taken = typed.some((other) => typedKey(other.text) === typedKey(item.text));
+        if (!taken && typed.length < LIMITS.typed) typed.push(item);
+      }
+    }
+    return {
+      place: DAY_PLAN,
+      ...(overnight ? { day } : {}),
+      doing,
+      ...(typed.length > 0 ? { typed } : {}),
+    };
+  });
 }
 
 function upgradeStop(stop: Stop): Stop {
