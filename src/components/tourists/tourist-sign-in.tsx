@@ -405,7 +405,7 @@ export function TouristSignIn({
               type="submit"
               pending={pending}
               disabled={!hydrated || !turnstileReady}
-              className="w-full sm:w-fit"
+              className="w-full"
             >
               {t("signIn")}
             </Button>
