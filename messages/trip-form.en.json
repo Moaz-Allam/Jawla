@@ -414,7 +414,8 @@
     "food": "The food or the camp on this trip",
     "room": "Where travelers sleep on this trip",
     "vehicle": "The vehicle used on this trip",
-    "more": "A photo from this trip"
+    "more": "A photo from this trip",
+    "day": "Day {day} of the trip"
   },
   "chapters": {
     "basics": "The trip",
@@ -587,6 +588,10 @@
     "meetingPoints": {
       "ask": "Where do you meet?",
       "why": "One meeting point in each city. The page names each one; with one city it also shows a map link."
+    },
+    "dayPlan": {
+      "ask": "What happens on each day?",
+      "why": "Add the activities of each day in the order travelers do them, and answer the questions under each one. The page writes the sentences."
     }
   },
   "clashes": {
@@ -657,6 +662,10 @@
     "more": {
       "label": "More moments",
       "hint": "Up to 7 extra pictures. Trips with 10 or more give travelers more to go on."
+    },
+    "day": {
+      "label": "Day {n} photos",
+      "hint": "What travelers do on day {n} of the plan."
     }
   },
   "photoRules": {
@@ -676,7 +685,8 @@
     "never6": "The same moment twice",
     "flyerCaption": "Not this: a flyer",
     "goodCaption": "Like this: people at the place",
-    "checked": "A person at {brand} looks at every photo before travelers see it."
+    "checked": "A person at {brand} looks at every photo before travelers see it.",
+    "only": "Photos only: no text, prices or program details written on them, like a flyer."
   },
   "form": {
     "step": "Step {n} of {total}",
@@ -836,7 +846,27 @@
     "typedUp": "Move {activity} up",
     "typedDown": "Move {activity} down",
     "meetingPointIn": "{city}: where do you meet?",
-    "textSave": "Save"
+    "textSave": "Save",
+    "theDay": "The day",
+    "dayGone": "The trip no longer has this day. Remove its activities.",
+    "dayNoActivity": "No activity on this day yet.",
+    "dayFull": "{max} activities is the most for one day.",
+    "activityN": "{n}. {activity}",
+    "describeAsk": "{activity}: do you want to add a short description?",
+    "describeHint": "Up to 200 characters, for example \"A one hour sail at sunset\".",
+    "activityAdd": "Add an activity",
+    "activityAddOn": "Add an activity to day {n}",
+    "activityAddHint": "Pick one from the list as you type, or write your own in up to {max} words.",
+    "activityWords": "Write the name in up to {max} words. Say more in its description.",
+    "meetingOther": "Other, please specify",
+    "meetingOtherName": "{city}: the meeting point's name",
+    "meetingOtherNameHint": "For example \"Cairo Tower, main gate\". No phone number, email or link.",
+    "meetingOtherMap": "Its Google Maps link",
+    "meetingOtherMapHint": "Optional. Paste the link from Google Maps, so travelers can find it.",
+    "meetingOtherMapInvalid": "Paste a link from Google Maps, starting with https://maps.app.goo.gl or https://www.google.com/maps.",
+    "dayPhotos": "Day {n} photos",
+    "theDayPhotos": "Photos of the day",
+    "dayPhotosHint": "At least 1 and up to {max}. The page shows them under this day."
   },
   "start": {
     "title": "New trip",

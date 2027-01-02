@@ -2,17 +2,18 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { removeMediaFiles } from "@/lib/media/server";
 import type { Database } from "@/lib/supabase/database.types";
+import { holdsMany } from "./lists";
 
 /**
  * Spec 0031: an approved photo takes its box over. On a live trip the old photo stays while the new
  * one shows a plan that is not on the page yet: publishing that plan removes it (`dropOldPhotos`).
- * `more` holds any number of photos, so nothing is replaced there.
+ * `more` and each day (spec 0040) hold several photos, so nothing is replaced there.
  */
 export async function takeOverBox(
   supabase: SupabaseClient<Database>,
   photo: { id: string; tripId: string; slot: string | null; onPage: boolean; live: boolean },
 ): Promise<void> {
-  if (!photo.slot || photo.slot === "more") return;
+  if (!photo.slot || holdsMany(photo.slot)) return;
   const others = supabase
     .from("trip_media")
     .delete()

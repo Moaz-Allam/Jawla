@@ -32,10 +32,19 @@ import {
   PickSeveral,
   questionClass,
 } from "./controls";
+import { DayPlanField } from "./day-plan-field";
 import { MissingItem } from "./missing-item";
 
-/** The plan: tap a place to add it, then its follow ups open under it. */
+/**
+ * The plan: tap a place to add it, then its follow ups open under it. Spec 0040: a public trip's plan
+ * is its days of activities, with no places (`DayPlanField`); an offer keeps its places.
+ */
 export function StopsField() {
+  const { options } = useTripForm();
+  return options.offer ? <PlacesField /> : <DayPlanField />;
+}
+
+function PlacesField() {
   const { answers, set, options, w, locale } = useTripForm();
   const label = useLabel();
   const minutesText = useMinutesText();
@@ -488,7 +497,7 @@ function StopCard({
   );
 }
 
-function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -517,7 +526,7 @@ type Priced = {
  * each in EGP, USD or EUR. Travelers pay for it online when they book. An offer keeps one agreed price
  * in pounds, so it asks whether it is in the price, and that price only.
  */
-function PriceQuestions<T extends Priced>({
+export function PriceQuestions<T extends Priced>({
   name,
   item,
   onChange,

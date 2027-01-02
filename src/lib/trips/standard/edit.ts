@@ -1,5 +1,5 @@
 import type { AnswerId, Answers, Stop } from "./answers";
-import { ON_THE_ROAD, OTHER, type TripOptions } from "./lists";
+import { DAY_PLAN, ON_THE_ROAD, OTHER, type TripOptions } from "./lists";
 import { QUESTIONS } from "./questions";
 import { plannedStops } from "./times";
 
@@ -24,7 +24,9 @@ export function applyAnswer<Id extends AnswerId>(
       next,
       // Spec 0035: a place in the agency's own words is in whichever destination the trip goes to.
       (next.stops ?? []).filter(
-        (stop) => here.has(stop.place) || (!options.offer && stop.place === OTHER),
+        (stop) =>
+          here.has(stop.place) ||
+          (!options.offer && (stop.place === OTHER || stop.place === DAY_PLAN)),
       ),
       options,
     );
@@ -43,6 +45,13 @@ export function applyAnswer<Id extends AnswerId>(
     });
     if (kept.length > 0) next.meetingPoints = kept;
     else delete next.meetingPoints;
+  }
+  // Spec 0040: so does a meeting point the agency named itself.
+  if (id === "cities" && next.meetingOwn) {
+    const cities: readonly string[] = next.cities ?? [];
+    const kept = next.meetingOwn.filter((item) => cities.includes(item.city));
+    if (kept.length > 0) next.meetingOwn = kept;
+    else delete next.meetingOwn;
   }
   if (id === "length") {
     const overnight = next.length === "overnight";

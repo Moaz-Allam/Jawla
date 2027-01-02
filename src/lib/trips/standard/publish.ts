@@ -10,6 +10,7 @@ import type { Database, Json } from "@/lib/supabase/database.types";
 import { compose } from "./compose";
 import { deriveFields } from "./derive";
 import { type LoadedOptions, loadTripForm, loadTripOptions, type TripForm } from "./load";
+import { holdsMany } from "./lists";
 import { photoState } from "./photos";
 import { isComplete, offered, withoutUnasked } from "./questions";
 import { tripWords } from "./words";
@@ -153,7 +154,8 @@ async function dropOldPhotos(supabase: Client, tripId: string): Promise<void> {
   const old = photos.filter(
     (row) =>
       row.slot === null ||
-      (row.slot !== "more" && row.review === "approved" && !row.on_page && shown.has(row.slot)),
+      // Spec 0040: a day's photos are several, like `more`: none replaces another.
+      (!holdsMany(row.slot) && row.review === "approved" && !row.on_page && shown.has(row.slot)),
   );
   if (old.length === 0) return;
   const { data: removed, error: failed } = await supabase

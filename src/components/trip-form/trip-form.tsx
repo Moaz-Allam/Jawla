@@ -12,7 +12,7 @@ import { formatNumber, localeTag } from "@/lib/trips/format";
 import { saveTripDraft, submitTripForm } from "@/lib/trips/standard/actions";
 import type { Answers } from "@/lib/trips/standard/answers";
 import { sameAnswers } from "@/lib/trips/standard/edit";
-import { PHOTO_RULES, type TripOptions } from "@/lib/trips/standard/lists";
+import { boxWords, PHOTO_RULES, type TripOptions } from "@/lib/trips/standard/lists";
 import type { HeldBack } from "@/lib/trips/standard/load";
 import { type FormMedia, photoState } from "@/lib/trips/standard/photos";
 import { isComplete, withoutUnasked } from "@/lib/trips/standard/questions";
@@ -71,7 +71,9 @@ export function TripForm(props: TripFormProps) {
       photoGaps={(asked, w) => {
         const photos = photoState(asked, media);
         if (photos.missing.length > 0) {
-          const boxes = photos.missing.map((box) => w(`boxes.${box}.label`));
+          const boxes = photos.missing.map((box) =>
+            w(`boxes.${boxWords(box).key}.label`, boxWords(box).values),
+          );
           return [w("form.photosMissing", { boxes: boxes.join(" · ") })];
         }
         return photos.complete

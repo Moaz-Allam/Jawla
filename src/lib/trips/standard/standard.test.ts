@@ -8,7 +8,7 @@ import { compose } from "./compose";
 import { deriveFields } from "./derive";
 import { applyAnswer, toggled } from "./edit";
 import { standardDates } from "./form-props";
-import { PHOTO_BOXES, REJECT_REASONS, type TripOptions } from "./lists";
+import { holdsMany, PHOTO_BOXES, REJECT_REASONS, type TripOptions } from "./lists";
 import { type FormMedia, isOutdated, photoState, photoSubject } from "./photos";
 import optionsFixture from "./options.fixture.json";
 import {
@@ -47,6 +47,9 @@ const words = { en: await tripWords("en"), ar: await tripWords("ar") };
 // Spec 0035: the example was written before; it opens as the form reads it now (one city in a list,
 // no main place, no entry ticket question, each priced activity optional as it was).
 const example: Answers = upgradeAnswers(answersSchema.parse(exampleFile.answers));
+// Spec 0040: a public trip's plan has no places any more; an offer keeps them, so the rules of places
+// are tested on the same trip as an offer.
+const places: Answers = answersSchema.parse(exampleFile.answers);
 const write = (answers: Answers) => ({
   en: compose(answers, options, "en", words.en),
   ar: compose(answers, options, "ar", words.ar),
@@ -78,9 +81,15 @@ describe("the words", () => {
 describe("the form's words", () => {
   it("are there for every question, step, box, and refusal", () => {
     for (const messages of [en, ar]) {
-      expect(Object.keys(messages.questions).sort()).toEqual(QUESTIONS.map((q) => q.id).sort());
+      // Spec 0040: a public trip's plan of days has its own words.
+      expect(Object.keys(messages.questions).sort()).toEqual(
+        [...QUESTIONS.map((q) => q.id), "dayPlan"].sort(),
+      );
       expect(Object.keys(messages.chapters)).toEqual([...CHAPTERS]);
-      expect(Object.keys(messages.boxes).sort()).toEqual([...PHOTO_BOXES].sort());
+      // Spec 0040: every day's photos share one box's words.
+      expect(Object.keys(messages.boxes).sort()).toEqual(
+        [...PHOTO_BOXES.filter((box) => !box.startsWith("day_")), "day"].sort(),
+      );
       expect(Object.keys(messages.lists.reject).sort()).toEqual([...REJECT_REASONS].sort());
     }
   });
@@ -105,10 +114,10 @@ const CODES =
 describe("the page", () => {
   it("reads as sentences in English", () => {
     const page = write(example).en;
-    // Spec 0035: the plan's first places lead the title; nothing is "the main place" any more.
-    expect(page.title).toBe("From Cairo: Tunis Village, Wadi El Rayan, and Hiking");
+    // Spec 0040: a plan of days has no places: the destination and its big moments lead the title.
+    expect(page.title).toBe("From Cairo: Fayoum, Hiking, and Sandboarding");
     expect(page.summary).toBe(
-      "Full day Fayoum trip from Cairo: the potters' village of Tunis and the Wadi El Rayan waterfalls, with breakfast and dinner.",
+      "Full day Fayoum trip from Cairo: Hiking, Sandboarding, and Sunset, with breakfast and dinner.",
     );
     expect(page.people).toBe("Small group trip: up to 15 travelers");
     expect(page.running).toBe(
@@ -119,28 +128,33 @@ describe("the page", () => {
       title: "Leave Cairo",
       text: "Meet your guide at Go Bus station, Tahrir Square, then drive about 2 hours to Fayoum.",
     });
+    // Spec 0040: each activity is a step of its own, in the plan's order.
     expect(page.plan[1]).toMatchObject({
       time: null,
-      // Spec 0039: a public trip no longer says how long it stays at each place.
       duration: null,
-      title: "Tunis Village",
-      // Spec 0035: a public trip no longer asks the entry ticket; it is one of the activities.
+      title: "Guided walk",
       ticket: null,
     });
+    expect(page.plan[3]).toMatchObject({
+      title: "Make your own pottery",
+      extras: [expect.objectContaining({ price: "EGP\u00a0150 per person, add it when you book" })],
+    });
+    expect(page.plan.at(-2)).toMatchObject({ title: "Horse riding", photosOfDay: 1 });
     expect(page.included).toContain("Return transport from Cairo by air conditioned minibus");
-    expect(page.included).toContain("Egyptian home style breakfast at Tunis Village");
-    expect(page.included).toContain("Sandboarding session at Magic Lake, with sandboards");
+    expect(page.included).toContain("Sandboarding session at Fayoum, with sandboards");
     // Spec 0034: a public trip's priced activity is added and paid when booking.
     expect(page.notIncluded).toContainEqual({
-      text: "Pottery making session at Tunis Village, if you want it",
+      text: "Pottery making session at Fayoum, if you want it",
       price: "EGP\u00a0150 per person, add it when you book",
       addOn: true,
       // Spec 0039: the add-on it is, so the page can show a dollar price in pounds.
       key: "1:pottery",
     });
     expect(page.addOns).toContainEqual(
-      expect.objectContaining({ text: "Pottery making session at Tunis Village, if you want it" }),
+      expect.objectContaining({ text: "Pottery making session at Fayoum, if you want it" }),
     );
+    // Spec 0040: no shop or drinks question any more.
+    expect(page.know.join(" ")).not.toMatch(/shop/i);
     expect(page.bring[0]).toBe("Your ID card or passport (the original)");
   });
 
@@ -157,7 +171,7 @@ describe("the page", () => {
         ),
       ]);
     const typed: Answers = structuredClone(example);
-    typed.stops![1]!.typed = [
+    typed.stops![0]!.typed = [
       { text: "Felucca ride", cost: "included" },
       { text: "Fishing trip", cost: "extra", egp: 200, foreignEgp: 400 },
     ];
@@ -174,13 +188,13 @@ describe("the page", () => {
     }
     expect(priced).toBeGreaterThan(0);
     expect(write(typed).en.addOns).toContainEqual(
-      expect.objectContaining({ key: "2:typed_2", egp: 200, foreignEgp: 400 }),
+      expect.objectContaining({ key: "1:typed_2", egp: 200, foreignEgp: 400 }),
     );
   });
 
   it("reads as sentences in Arabic, with Western digits", () => {
     const page = write(example).ar;
-    expect(page.title).toBe("من القاهرة: قرية تونس ووادي الريان والهايكنج");
+    expect(page.title).toBe("من القاهرة: الفيوم والهايكنج والتزلج على الرمال");
     expect(page.people).toBe("رحلة لمجموعة صغيرة: حتى 15 مسافرًا");
     expect(page.included).toContain("النقل ذهابًا وعودة من القاهرة في ميني باص مكيف");
     expect(page.plan[1]!.duration).toBeNull();
@@ -198,7 +212,10 @@ describe("the page", () => {
         // Spec 0034: an add-on's key is a code, not words.
         .filter(([key]) => !CODES.test(key))
         .filter(
-          ([, text]) => !/\S/.test(text) || /[{}]|undefined|null|NaN|text\.|lists\./.test(text),
+          // Spec 0040: an activity the agency did not describe is its name alone.
+          ([key, text]) =>
+            (!/\S/.test(text) && !/^plan\.\d+\.text$/.test(key)) ||
+            /[{}]|undefined|null|NaN|text\.|lists\./.test(text),
         )
         .forEach(report);
       // Spec 0034 and 0035: the agency's own words are on both pages as typed.
@@ -247,7 +264,9 @@ describe("the older columns", () => {
       expect(fields.pickup_area!.length).toBeLessThanOrEqual(120);
       expect(fields.itinerary.length).toBeLessThanOrEqual(30);
       expect(fields.extra_costs.length).toBeLessThanOrEqual(15);
-      for (const step of fields.itinerary) expect(step.details.length).toBeLessThanOrEqual(500);
+      for (const step of fields.itinerary) {
+        expect((step.details ?? "").length).toBeLessThanOrEqual(500);
+      }
       for (const cost of fields.extra_costs) {
         expect(cost.label.length).toBeLessThanOrEqual(100);
         expect(cost.amount_piasters).toBeGreaterThanOrEqual(100);
@@ -263,10 +282,12 @@ describe("the older columns", () => {
 
   it("say up front what a traveler must pay on the day (rule 2)", () => {
     // Spec 0035: only an offer still has an entry ticket paid at the gate.
-    const stops = example.stops!.map((stop, index) =>
-      index === 0 ? { ...stop, ticket: "extra" as const, ticketEgp: 100 } : stop,
+    const stops = places.stops!.map((stop, index) =>
+      index === 0
+        ? { ...stop, ticket: "extra" as const, ticketEgp: 100 }
+        : { ...stop, ticket: "free" as const },
     );
-    const form = { ...example, stops };
+    const form = { ...places, stops };
     const offerOptions = { ...options, offer: OFFER };
     const fields = deriveFields(
       form,
@@ -332,23 +353,29 @@ describe("the closed form", () => {
     for (const form of forms) {
       expect(withoutUnasked(form, options)).toEqual(noTravel(form));
     }
-    const [first, second] = example.stops!;
+    // Spec 0040: a day of the plan keeps its activities, and nothing a place had.
+    const [day] = example.stops!;
     const messy: Answers = {
       ...example,
       gear: "included",
       gearPrices: [{ id: "sandboard", egp: 50 }],
       stops: [
-        { ...first!, day: 2, travel: 30, ticketEgp: 40 },
-        { ...second!, doing: [{ id: "waterfalls", cost: "included", egp: 9 }] },
+        {
+          ...day!,
+          day: 2,
+          travel: 30,
+          ticketEgp: 40,
+          minutes: 60,
+          doing: [{ id: "waterfalls", cost: "included", egp: 9 }],
+        },
       ],
       meals: [{ id: "lunch", cost: "extra", style: "village", at: "tunis_village", times: 2 }],
     };
     const clean = withoutUnasked(messy, options);
     expect(clean.gearPrices).toBeUndefined();
-    const firstWithoutStay = { ...first! };
-    delete firstWithoutStay.minutes;
-    expect(clean.stops![0]).toEqual(firstWithoutStay);
-    expect(clean.stops![1]!.doing).toEqual([{ id: "waterfalls", cost: "included" }]);
+    expect(clean.stops).toEqual([
+      { place: "day", doing: [{ id: "waterfalls", cost: "included" }] },
+    ]);
     expect(clean.meals).toEqual([{ id: "lunch", cost: "extra" }]);
     expect(withoutUnasked(clean, options)).toEqual(clean);
   });
@@ -409,9 +436,8 @@ describe("the closed form", () => {
     const shown = (stops: Answers["stops"]) =>
       shownClashes({ ...example, meals: [], stops }, options).map((item) => item.id);
     expect(shown([{ ...stop!, doing: [] }])).not.toContain("nothingInPrice");
-    expect(shown([{ ...stop!, doing: [{ id: "photo_stop", cost: "included" }] }])).toContain(
-      "oneStopNeedsTwoActivities",
-    );
+    // Spec 0040: a plan of days has no places, so one activity in the price is enough.
+    expect(shown([{ ...stop!, doing: [{ id: "photo_stop", cost: "included" }] }])).toEqual([]);
     // Spec 0039: on a public trip the drive alone fills the day.
     expect(ids({ driveMinutes: 361 })).toEqual(["timeTooLong"]);
     expect(ids({ groupMin: 20 })).toEqual(["groupMinAboveMax"]);
@@ -427,20 +453,25 @@ describe("the closed form", () => {
       "meetingPointElsewhere",
     ]);
     expect(ids({ join: "hotel", vehicle: "none" })).toContain("hotelNeedsVehicle");
-    expect(ids({ destination: "dahab" })).toContain("placeElsewhere");
+
     expect(ids({ notSuitable: ["everyone", "heart"] })).toEqual(["standsAlone"]);
-    const dinner = example.meals!.map((meal) =>
+    const sunset = { id: "sunset", cost: "extra" as const, egp: 50 };
+    expect(ids({ stops: [{ ...stop!, doing: [sunset] }] })).toContain("freeActivityPriced");
+    // Spec 0040: an activity picked from the list is checked as one.
+    const typed = { text: "Watch the sunset", ...sunset };
+    expect(ids({ stops: [{ ...stop!, typed: [typed] }] })).toContain("freeActivityPriced");
+    // An offer keeps its places, and the rules about them.
+    const offer = { ...options, offer: OFFER };
+    const onOffer = (over: Answers) =>
+      clashes({ ...places, date: "2027-02-01", ...over }, offer).map((item) => item.id);
+    const dinner = places.meals!.map((meal) =>
       meal.id === "dinner" ? { ...meal, at: "lake_qarun" } : meal,
     );
-    expect(ids({ meals: dinner })).toEqual(["mealNotOnPlan"]);
-    const one = [{ ...example.stops![3]!, doing: [{ id: "sunset", cost: "included" as const }] }];
-    expect(ids({ stops: one })).toContain("oneStopNeedsTwoActivities");
-    const priced = example.stops!.map((stop, index) =>
-      index === 3 ? { ...stop, doing: [{ id: "sunset", cost: "extra" as const, egp: 50 }] } : stop,
-    );
-    expect(ids({ stops: priced })).toContain("freeActivityPriced");
-    const twice = [...example.stops!, example.stops![0]!];
-    expect(ids({ stops: twice })).toContain("placeTwice");
+    expect(onOffer({ meals: dinner })).toContain("mealNotOnPlan");
+    const one = [{ ...places.stops![3]!, doing: [{ id: "sunset", cost: "included" as const }] }];
+    expect(onOffer({ stops: one })).toContain("oneStopNeedsTwoActivities");
+    expect(onOffer({ stops: [...places.stops!, places.stops![0]!] })).toContain("placeTwice");
+    expect(onOffer({ stops: [{ place: "three_pools", doing: [] }] })).toContain("placeElsewhere");
   });
 
   it("takes no free text and no unknown field", () => {
@@ -460,7 +491,16 @@ describe("the closed form", () => {
   });
 
   it("asks for the photo boxes the trip needs", () => {
-    expect(photoBoxes(example)).toEqual([
+    // Spec 0040: a cover, then the photos of each day of the plan.
+    expect(photoBoxes(example)).toEqual(["cover", "day_1"]);
+    expect(photoBoxes({ length: "overnight", nights: 2, stops: [] })).toEqual([
+      "cover",
+      "day_1",
+      "day_2",
+      "day_3",
+    ]);
+    // A plan of places, as an offer has, keeps its boxes.
+    expect(photoBoxes(places)).toEqual([
       "cover",
       "place",
       "activity",
@@ -469,9 +509,6 @@ describe("the closed form", () => {
       "food",
       "vehicle",
     ]);
-    expect(
-      photoBoxes({ length: "overnight", stops: [example.stops![0]!], vehicle: "none" }),
-    ).toEqual(["cover", "place", "activity", "group", "room"]);
   });
 });
 
@@ -531,8 +568,9 @@ describe("one place on two days", () => {
 describe("what an admin switched off", () => {
   const off: TripOptions = {
     ...options,
-    places: options.places.map((item) =>
-      item.code === "tunis_village" ? { ...item, off: true } : item,
+    // Spec 0040: a plan of days has activities from the list, and no places.
+    activities: options.activities.map((item) =>
+      item.code === "walk" ? { ...item, off: true } : item,
     ),
     meetingPoints: options.meetingPoints.map((item) =>
       item.code === "gobus_tahrir" ? { ...item, off: true } : item,
@@ -563,21 +601,39 @@ describe("a photo is approved for a plan", () => {
   });
 
   it("and falls out of its box when the plan loses what it shows", () => {
-    // Spec 0035: the activity photo shows the plan's first place, Tunis Village, and its workshop.
-    const noSand = example.stops!.map((stop) => ({
+    // Spec 0040: a day's photos show that day; a trip with fewer days no longer has it.
+    const twoDays: Answers = {
+      ...example,
+      length: "overnight",
+      nights: 1,
+      stops: [
+        { ...example.stops![0]!, day: 1 },
+        { ...example.stops![0]!, day: 2 },
+      ],
+    };
+    const second = { ...item("day_2"), approvedFor: photoSubject(twoDays, "day_2") };
+    expect(isOutdated(twoDays, second)).toBe(false);
+    expect(isOutdated(example, second)).toBe(true);
+    // The cover shows the destination; other activities do not make it wrong.
+    const fewer = example.stops!.map((stop) => ({ ...stop, doing: stop.doing.slice(1) }));
+    expect(isOutdated({ ...example, stops: fewer }, item("cover"))).toBe(false);
+    expect(isOutdated({ ...example, stops: fewer }, item("day_1"))).toBe(false);
+    expect(isOutdated({ ...example, destination: "dahab" }, item("cover"))).toBe(true);
+    expect(isOutdated({ ...example, destination: "dahab" }, item(null, "video"))).toBe(true);
+    // More to do does not make an honest photo wrong, and neither does a price.
+    expect(isOutdated({ ...example, price: 999 }, item("day_1"))).toBe(false);
+    // An offer's plan of places keeps its boxes (spec 0035).
+    const placed = (slot: FormMedia["slot"]) => ({
+      ...item(slot),
+      approvedFor: photoSubject(places, slot),
+    });
+    const noWorkshop = places.stops!.map((stop) => ({
       ...stop,
       doing: stop.doing.filter((doing) => doing.id !== "workshop_visit"),
     }));
-    // Spec 0035: the cover shows the plan's first place.
-    const elsewhere = { ...example, stops: example.stops!.slice(1) };
-    expect(isOutdated(example, item("activity"))).toBe(false);
-    expect(isOutdated({ ...example, stops: noSand }, item("activity"))).toBe(true);
-    expect(isOutdated({ ...example, stops: noSand }, item("cover"))).toBe(false);
-    expect(isOutdated(elsewhere, item("cover"))).toBe(true);
-    expect(isOutdated({ ...example, vehicle: "car" }, item("vehicle"))).toBe(true);
-    expect(isOutdated({ ...example, destination: "dahab" }, item(null, "video"))).toBe(true);
-    // More to do does not make an honest photo wrong, and neither does a price.
-    expect(isOutdated({ ...example, price: 999 }, item("activity"))).toBe(false);
+    expect(isOutdated(places, placed("activity"))).toBe(false);
+    expect(isOutdated({ ...places, stops: noWorkshop }, placed("activity"))).toBe(true);
+    expect(isOutdated({ ...places, vehicle: "car" }, placed("vehicle"))).toBe(true);
   });
 
   it("and a photo nobody checked against a plan fills no box", () => {
@@ -593,14 +649,18 @@ describe("changing one answer", () => {
   const change = applyAnswer;
 
   it("clears what lost its meaning", () => {
+    // Spec 0040: a plan of days stays; an offer's places in another destination go.
     const moved = change(example, "destination", "dahab", options);
-    expect(moved.stops).toBeUndefined();
+    expect(moved.stops).toEqual(example.stops);
+    expect(change(places, "destination", "dahab", options).stops).toBeUndefined();
     expect(moved.meals!.every((meal) => meal.at === undefined)).toBe(true);
     expect(change(example, "cities", ["giza"], options).meetingPoints).toBeUndefined();
     expect(change(example, "cities", ["cairo", "luxor"], options).meetingPoints).toEqual([
       "gobus_tahrir",
     ]);
-    const without = change(example, "stops", example.stops!.slice(0, 3), options);
+    // An offer's meal at a place that left the plan no longer says where.
+    const offer = { ...options, offer: OFFER };
+    const without = change(places, "stops", places.stops!.slice(0, 3), offer);
     expect(without.meals!.find((meal) => meal.id === "dinner")!.at).toBeUndefined();
     expect(without.meals!.find((meal) => meal.id === "breakfast")!.at).toBe("tunis_village");
   });
@@ -628,25 +688,23 @@ describe("changing one answer", () => {
   });
 
   it("asks for the way again when another stop comes before", () => {
+    // An offer still has the way between its places.
+    const offer = { ...options, offer: OFFER };
+    const example = places;
+    const change = (answers: Answers, id: "stops", value: Answers["stops"]) =>
+      applyAnswer(answers, id, value, offer);
     const ways = (answers: Answers) => answers.stops!.map((stop) => stop.travel);
     const [one, two, three, four] = example.stops!;
-    expect(ways(change(example, "stops", [one!, two!, three!, four!], options))).toEqual(
-      ways(example),
-    );
+    expect(ways(change(example, "stops", [one!, two!, three!, four!]))).toEqual(ways(example));
     // Two and three changed places: only the way from 'three' on is new for everyone after it.
-    expect(ways(change(example, "stops", [one!, three!, two!, four!], options))).toEqual([
+    expect(ways(change(example, "stops", [one!, three!, two!, four!]))).toEqual([
       undefined,
       undefined,
       undefined,
       undefined,
     ]);
-    expect(ways(change(example, "stops", [one!, two!, three!], options))).toEqual(
-      ways(example).slice(0, 3),
-    );
-    expect(ways(change(example, "stops", [two!, three!], options))).toEqual([
-      undefined,
-      three!.travel,
-    ]);
+    expect(ways(change(example, "stops", [one!, two!, three!]))).toEqual(ways(example).slice(0, 3));
+    expect(ways(change(example, "stops", [two!, three!]))).toEqual([undefined, three!.travel]);
   });
 
   it("lets an answer that means none stand alone", () => {
@@ -678,10 +736,11 @@ describe("the photos", () => {
 
   it("can go live only when every box is approved", () => {
     expect(photoState(example, [])).toMatchObject({ missing: boxes, count: 0, complete: false });
-    const all = boxes.map((box) => photo(box));
+    // Spec 0040: the cover and at least one photo of the day, and 6 in all.
+    const all = [photo("cover"), ...Array.from({ length: 5 }, () => photo("day_1"))];
     expect(photoState(example, all)).toEqual({
       missing: [],
-      count: 7,
+      count: 6,
       complete: true,
       approved: true,
     });
@@ -692,24 +751,29 @@ describe("the photos", () => {
   });
 
   it("goes live with the approved photo while its replacement waits", () => {
-    const all = boxes.map((box) => photo(box));
+    const all = [photo("cover"), ...Array.from({ length: 5 }, () => photo("day_1"))];
     expect(photoState(example, [...all, photo("cover", "pending")])).toMatchObject({
-      count: 7,
+      count: 6,
       approved: true,
     });
   });
 
-  it("asks for extra pictures until there are 6, and ignores photos from before the form", () => {
-    const small: Answers = {
-      destination: "fayoum",
-      length: "day",
-      stops: [example.stops![0]!],
-      vehicle: "none",
-      meals: [],
-    };
-    const four = photoBoxes(small).map((box) => photo(box, "approved", small));
-    expect(photoState(small, four)).toMatchObject({ missing: [], count: 4, complete: false });
-    expect(photoState(small, [...four, photo(null), photo(null)]).complete).toBe(false);
-    expect(photoState(small, [...four, photo("more"), photo("more")]).approved).toBe(true);
+  it("counts every photo of a day, needs one on each day, and ignores photos from before the form", () => {
+    const two: Answers = { ...example, length: "overnight", nights: 1, stops: [] };
+    const some = [
+      photo("cover", "approved", two),
+      ...Array.from({ length: 5 }, () => photo("day_1", "approved", two)),
+    ];
+    expect(photoState(two, some)).toMatchObject({ missing: ["day_2"], count: 6, complete: false });
+    expect(photoState(two, [...some, photo(null), photo(null)]).complete).toBe(false);
+    expect(photoState(two, [...some, photo("day_2", "approved", two)]).approved).toBe(true);
+  });
+});
+
+describe("the photo boxes of a plan of days", () => {
+  it("lets a day and the extra box hold several photos, and every other box one", () => {
+    // Spec 0040: a new photo of a day replaces none of that day's others.
+    expect(["more", "day_1", "day_15"].every(holdsMany)).toBe(true);
+    expect(["cover", "vehicle", "day_x", "day", null].some(holdsMany)).toBe(false);
   });
 });

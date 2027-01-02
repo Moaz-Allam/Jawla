@@ -6,6 +6,7 @@ import type { TripForm } from "./load";
 import optionsFixture from "./options.fixture.json";
 import { photoSubject } from "./photos";
 import { photoBoxes } from "./questions";
+import { upgradeAnswers } from "./upgrade";
 
 // Spec 0031, the review fixes: what the server does around the database. A trip goes live from exactly
 // the answers that were checked, a refusal nobody was there to read is kept for the agency, and an
@@ -15,7 +16,8 @@ const TRIP = "c0000000-0000-4000-8000-000000000001";
 const MEDIA = "e0000000-0000-4000-8000-000000000001";
 const VERSION = "2026-12-28T10:00:00+00:00";
 const options = optionsFixture as TripOptions;
-const answers = answersSchema.parse(exampleFile.answers);
+// Spec 0040: the example as the form reads it now, a plan of days.
+const answers = upgradeAnswers(answersSchema.parse(exampleFile.answers));
 
 type Call = { table: string; op: string; values?: unknown; filters: [string, unknown][] };
 type Reply = { data?: unknown; error?: { code: string; message?: string } | null };
@@ -87,8 +89,14 @@ vi.mock("./load", () => ({
 const { reviewTripMedia, saveTripDraft, submitTripForm } = await import("./actions");
 const { publishIfReady } = await import("./publish");
 
+// Spec 0040: a box for the cover and each day; the first day takes more until there are 6.
+const slots = (() => {
+  const boxes = [...photoBoxes(answers)];
+  while (boxes.length < 6) boxes.push("day_1");
+  return boxes;
+})();
 const photos = (over: Partial<TripForm["media"][number]> = {}): TripForm["media"] =>
-  photoBoxes(answers).map((slot, index) => ({
+  slots.map((slot, index) => ({
     id: `m${index}`,
     kind: "photo",
     slot,
@@ -199,6 +207,9 @@ describe("publishIfReady", () => {
         { id: "now", slot: "cover", review: "approved", on_page: true },
         { id: "next", slot: "cover", review: "pending", on_page: false },
         { id: "extra", slot: "more", review: "approved", on_page: false },
+        // Spec 0040: a day holds several photos, so a new one replaces none.
+        { id: "day", slot: "day_1", review: "approved", on_page: true },
+        { id: "another", slot: "day_1", review: "approved", on_page: false },
       ],
     });
     queue("trip_media.delete", { data: [{ storage_path: "a.jpg" }, { storage_path: "b.jpg" }] });

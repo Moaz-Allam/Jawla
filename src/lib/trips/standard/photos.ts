@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type Answers, placeKey, typedKey } from "./answers";
-import { OTHER, PHOTO_RULES, type PhotoBox, type RejectReason } from "./lists";
-import { photoBoxes } from "./questions";
+import { boxDay, OTHER, PHOTO_RULES, type PhotoBox, type RejectReason } from "./lists";
+import { isDayPlan, photoBoxes, planDays } from "./questions";
 import { hasVehicle } from "./times";
 
 // What a trip's photos still lack (spec 0031). The form and the server ask the same function; the
@@ -33,6 +33,14 @@ const NOT_SHOWN: readonly string[] = ["photo_stop", "free_time"];
  */
 export function photoSubject(answers: Answers, slot: PhotoBox | null): string[] {
   const stops = answers.stops ?? [];
+  // Spec 0040 (owner 2027-01-02): a plan of days has a cover of its destination and each day's photos.
+  const day = boxDay(slot);
+  if (day !== null) {
+    return stops.every(isDayPlan) && day <= planDays(answers) ? [`day:${day}`] : [];
+  }
+  if (stops.every(isDayPlan) && slot === "cover") {
+    return answers.destination ? [`destination:${answers.destination}`] : [];
+  }
   // Spec 0035: only an offer (the answers with a date) still says which place the trip is mainly
   // about; a public trip's first place leads, even where an older draft still marks another one.
   const marked = answers.date === undefined ? undefined : stops.find((stop) => stop.main);
@@ -101,10 +109,15 @@ export function photoState(answers: Answers, media: readonly FormMedia[]): Photo
   const shown = (accepted: (item: FormMedia) => boolean) => {
     const photos = media.filter((item) => item.kind === "photo" && item.slot && accepted(item));
     const named = new Set<PhotoBox | null>(
-      photos.map((item) => item.slot).filter((slot) => slot !== "more"),
+      photos.map((item) => item.slot).filter((slot) => slot !== "more" && boxDay(slot) === null),
     );
-    const extra = photos.filter((item) => item.slot === "more").length;
-    return { missing: boxes.filter((box) => !named.has(box)), count: named.size + extra };
+    // Spec 0040: every photo of a day counts, as every extra photo does.
+    const extra = photos.filter((item) => item.slot === "more" || boxDay(item.slot) !== null);
+    const days = new Set(extra.map((item) => item.slot));
+    return {
+      missing: boxes.filter((box) => !named.has(box) && !days.has(box)),
+      count: named.size + extra.length,
+    };
   };
   const all = shown((item) => item.review !== "rejected" && !isOutdated(answers, item));
   const passed = shown((item) => item.review === "approved" && !isOutdated(answers, item));
@@ -114,6 +127,11 @@ export function photoState(answers: Answers, media: readonly FormMedia[]): Photo
     complete: all.missing.length === 0 && all.count >= PHOTO_RULES.min,
     approved: passed.missing.length === 0 && passed.count >= PHOTO_RULES.min,
   };
+}
+
+/** Spec 0040: a day's photos in the form, in the order they were added. */
+export function dayPhotos(media: readonly FormMedia[], box: PhotoBox): FormMedia[] {
+  return media.filter((item) => item.kind === "photo" && item.slot === box);
 }
 
 /** The picture a named box shows in the form: the newest one, which may still wait or be sent back. */
@@ -126,6 +144,6 @@ export function boxPhoto(media: readonly FormMedia[], box: PhotoBox): FormMedia 
  * agency typed for an activity, a place or a stay, as `typedKey` keeps them.
  */
 export const subjectPart = z.union([
-  z.string().regex(/^(place|do|vehicle|stay|destination):[a-z0-9_-]{1,60}$/),
+  z.string().regex(/^(place|do|vehicle|stay|destination|day):[a-z0-9_-]{1,60}$/),
   z.string().regex(/^(typed:|place:other:|stay:other:)[^\p{Cc}\p{Cf}]{1,80}$/u),
 ]);

@@ -3,6 +3,8 @@ import { formatUnits } from "@/lib/fx/convert";
 import { formatEgp, formatNumber, localeTag } from "../format";
 import { type Answers, type Doing, placeKey, type Stop, typedKey } from "./answers";
 import {
+  boxDay,
+  DAY_PLAN,
   ON_THE_ROAD,
   OTHER,
   PHOTO_BOXES,
@@ -13,11 +15,13 @@ import {
 import {
   citiesOf,
   destinationsOf,
+  isDayPlan,
   gearNeeded,
   gearPrice,
   meetingPointsOf,
   meets,
   ownActivities,
+  ownMeetingIn,
   picksUp,
 } from "./questions";
 import { endsNextDay, hasVehicle, timedStops, toClock, tripHours } from "./times";
@@ -38,6 +42,8 @@ export type PlanStep = {
   time: string | null;
   /** How long the stop is. */
   duration: string | null;
+  /** Spec 0040: the last step of a day of the plan, under which the page shows that day's photos. */
+  photosOfDay?: number;
   title: string;
   text: string;
   ticket: string | null;
@@ -144,6 +150,11 @@ export function compose(
       ? { code: OTHER, label: stop.placeName, line: stop.placeName, see: stop.placeName }
       : null;
   const placeOf = (code: string | undefined) => {
+    // Spec 0040: a day of a public trip's plan is in the trip's destination.
+    if (code === DAY_PLAN && !options.offer) {
+      const name = a.destination ? nameOf(a.destination)[0] : undefined;
+      return name ? { label: name, line: name, see: name } : null;
+    }
     if (code === OTHER && !options.offer) {
       return typedPlace((a.stops ?? []).find((stop) => stop.place === OTHER));
     }
@@ -187,9 +198,17 @@ export function compose(
   const destination = names.length > 0 ? join(names) : null;
   // "From Dahab: ..." on a Dahab trip never says "to Dahab" again.
   const local = slugs.length === 1 && isHome(slugs[0]!);
-  const pointRows = meetingPointsOf(a).flatMap(
+  const listedRows = meetingPointsOf(a).flatMap(
     (code) => options.meetingPoints.find((item) => item.code === code) ?? [],
   );
+  // Spec 0040: a meeting point the agency named itself, with its map link if it gave one, in its city.
+  const pointRows = options.offer
+    ? listedRows
+    : cityCodes.flatMap((code) => {
+        const own = ownMeetingIn(a, code);
+        if (own) return [{ label: own.name, labelAr: own.name, city: code, mapUrl: own.map ?? "" }];
+        return listedRows.filter((row) => row.city === code);
+      });
   // Spec 0035: with several cities, each has its meeting point ("the Nile Ritz in Cairo, or ...").
   const pointLabel = (row: (typeof pointRows)[number]) => {
     const name = ar ? row.labelAr : row.label;
@@ -232,9 +251,24 @@ export function compose(
     options.offer
       ? []
       : (stop.typed ?? []).map((item) => {
+          // Spec 0040: an activity picked from Leal's list is named in each page's language.
+          const listed = item.id
+            ? options.activities.find((activity) => activity.code === item.id)
+            : undefined;
+          if (listed) return { ...item, text: ar ? listed.labelAr : listed.label };
           const named = ticketWords[typedKey(item.text)];
           return named ? { ...item, text: named } : item;
         });
+  // Spec 0040 (owner 2027-01-02): a public trip's plan is days of activities, with no places.
+  const dayPlan = !options.offer && (a.stops ?? []).length > 0 && (a.stops ?? []).every(isDayPlan);
+  /** A day's activities in the plan's order: listed ones from older drafts, then the agency's own. */
+  const activitiesOf = (stop: Stop) => [
+    ...stop.doing.flatMap((item) => {
+      const found = options.activities.find((activity) => activity.code === item.id);
+      return found ? [{ ...item, text: ar ? found.labelAr : found.label, about: undefined }] : [];
+    }),
+    ...typedOf(stop),
+  ];
   const dayOf = new Map(stops.map((item) => [item.stop, item.day]));
   const doing = stops.flatMap(({ stop, place }) =>
     stop.doing.flatMap((item) => {
@@ -275,10 +309,36 @@ export function compose(
     .find(({ activity }) => activity.headline)?.activity.headline;
   const titleOf = (things: string[]) =>
     city && things.length > 0 ? t("text.title", { city, things: join(things) }) : null;
-  const leadNames = leads.map(({ place }) => place.label);
+  // Spec 0040: a plan of days names the destination and its first activities in the price.
+  // A listed activity with a headline of its own ("Sandboarding") comes first, as on a trip of places.
+  const headlineOf = (item: { id?: string }) =>
+    item.id ? (activityOf(item.id)?.headline ?? null) : null;
+  const dayThings = dayPlan
+    ? stops
+        .flatMap(({ stop }) => activitiesOf(stop))
+        .filter((item) => item.cost === "included")
+        .map((item, at) => ({
+          text: headlineOf(item) ?? item.text,
+          first: headlineOf(item) ? 0 : 1,
+          at,
+        }))
+        .sort((x, y) => x.first - y.first || x.at - y.at)
+        .map((item) => item.text)
+        .filter((text, index, all) => all.indexOf(text) === index)
+        .slice(0, 3)
+    : [];
+  // Spec 0040: a plan of days from its own destination ("From Dahab") does not name it twice.
+  const leadNames =
+    dayPlan && local && dayThings.length > 0 ? [] : leads.map(({ place }) => place.label);
   const title =
     firstWithin(
       120,
+      ...(dayPlan
+        ? [
+            titleOf([...leadNames, ...dayThings.slice(0, 2)]),
+            titleOf([...leadNames, ...dayThings.slice(0, 1)]),
+          ]
+        : []),
       titleOf([...leadNames, ...(headline ? [headline] : [])]),
       titleOf(leadNames),
       titleOf(leadNames.slice(0, 1)),
@@ -305,7 +365,7 @@ export function compose(
           duration: counted("hours", hours ?? 1),
         })
       : null;
-  const sees = leads.map(({ place }) => place.see);
+  const sees = dayPlan && dayThings.length > 0 ? dayThings : leads.map(({ place }) => place.see);
   const mainMeals = meals.filter((meal) => meal.id !== "snack").map((meal) => mealWord(meal.id));
   const summary =
     lead && sees.length > 0
@@ -350,7 +410,13 @@ export function compose(
   const add = (line: string) => {
     if (!highlights.includes(line)) highlights.push(line);
   };
-  for (const { stop, place } of stops) {
+  // Spec 0040: a plan of days has no places to see; its activities in the price lead instead.
+  for (const { stop } of dayPlan ? stops : []) {
+    for (const item of activitiesOf(stop)) {
+      if (item.cost === "included" && highlights.length < 5) add(upper(item.text));
+    }
+  }
+  for (const { stop, place } of dayPlan ? [] : stops) {
     const best = inPrice.find((entry) => entry.stop === stop && entry.activity.headline);
     add(best ? doLine(best) : t("text.see", { see: place.see }));
   }
@@ -364,12 +430,16 @@ export function compose(
       }
     }
   }
-  const served = meals.find((meal) => placeOf(meal.at));
-  if (served) {
+  // Spec 0040: a plan of days does not say where a meal is; it is in the trip's destination.
+  const served = dayPlan
+    ? meals.find((meal) => meal.id !== "snack")
+    : meals.find((meal) => placeOf(meal.at));
+  const servedAt = served ? (dayPlan ? placeOf(DAY_PLAN) : placeOf(served.at)) : null;
+  if (served && servedAt) {
     add(
       t("text.eatAt", {
         meal: t(`lists.meals.${served.id}.having`),
-        place: placeOf(served.at)!.label,
+        place: servedAt.label,
       }),
     );
   }
@@ -454,6 +524,22 @@ export function compose(
     );
   }
   for (const { stop, place, day, arrive } of stops) {
+    // Spec 0040: each activity of a day is a step of its own, with its description and its price.
+    if (dayPlan) {
+      const items = activitiesOf(stop);
+      for (const [at, item] of items.entries()) {
+        plan.push(
+          step({
+            day: overnight ? day : null,
+            title: upper(item.text),
+            text: item.about ?? "",
+            extras: item.cost === "extra" ? [priced(upper(item.text), item, "step")] : [],
+            ...(at === items.length - 1 ? { photosOfDay: overnight ? day : 1 } : {}),
+          }),
+        );
+      }
+      continue;
+    }
     const here = inPrice.filter((entry) => entry.stop === stop);
     const actions = here.map((entry) => (ar ? entry.activity.noun : entry.activity.verb));
     // The agency's own words, as typed (spec 0034), on both pages.
@@ -575,7 +661,8 @@ export function compose(
   for (const meal of meals) {
     if (!meal.style) continue;
     const line = upper(t(`lists.mealStyles.${meal.style}.text`, { meal: mealWord(meal.id) }));
-    const at = placeOf(meal.at)?.label;
+    // Spec 0040: a plan of days has its meals in the trip's destination.
+    const at = (dayPlan ? placeOf(DAY_PLAN) : placeOf(meal.at))?.label;
     included.push(
       overnight
         ? t("text.mealDays", { line, days: counted("days", meal.times ?? 1) })
@@ -710,7 +797,16 @@ export function compose(
     transport,
     ...(online ? { addOns } : {}),
     photos: Object.fromEntries(
-      PHOTO_BOXES.map((box) => [box, t(`photoAlt.${box}`, { main })]),
+      PHOTO_BOXES.map((box) => {
+        // Spec 0040: a day's photos are named by their day.
+        const day = boxDay(box);
+        return [
+          box,
+          day === null
+            ? t(`photoAlt.${box}`, { main })
+            : t("photoAlt.day", { main, day: formatNumber(day, locale) }),
+        ];
+      }),
     ) as Record<PhotoBox, string>,
   };
 }

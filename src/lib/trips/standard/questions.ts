@@ -1,6 +1,8 @@
 import { type AnswerId, type Answers, placeKey, type Stop } from "./answers";
 import {
   BRING_ALWAYS,
+  DAY_BOXES,
+  DAY_PLAN,
   LIMITS,
   MEALS,
   ON_THE_ROAD,
@@ -95,7 +97,8 @@ export const QUESTIONS: readonly Question[] = [
 
   { id: "stops", chapter: "plan", kind: "stops" },
   { id: "own", chapter: "plan", kind: "own", when: (_, o) => (o.offer?.own.length ?? 0) > 0 },
-  { id: "shopping", chapter: "plan", kind: "pick" },
+  // Spec 0040 (owner 2027-01-02): a public trip no longer asks about a shop; a shop can be an activity.
+  { id: "shopping", chapter: "plan", kind: "pick", when: (_, o) => Boolean(o.offer) },
 
   { id: "join", chapter: "travel", kind: "pick" },
   {
@@ -115,7 +118,8 @@ export const QUESTIONS: readonly Question[] = [
   { id: "driveMinutes", chapter: "travel", kind: "duration", when: hasVehicle },
 
   { id: "meals", chapter: "included", kind: "meals" },
-  { id: "drinks", chapter: "included", kind: "pick" },
+  // Spec 0040: nor which drinks are in the price.
+  { id: "drinks", chapter: "included", kind: "pick", when: (_, o) => Boolean(o.offer) },
   { id: "gear", chapter: "included", kind: "pick", when: (a, o) => gearNeeded(a, o).length > 0 },
   {
     id: "gearPrices",
@@ -166,6 +170,22 @@ export function citiesOf(answers: Answers): string[] {
 export function meetingPointsOf(answers: Answers): string[] {
   return answers.meetingPoints ?? (answers.meetingPoint ? [answers.meetingPoint] : []);
 }
+/** Spec 0040: the meeting point the agency named itself in a city, if it did. */
+export function ownMeetingIn(answers: Answers, city: string) {
+  return answers.meetingOwn?.find((item) => item.city === city);
+}
+
+/**
+ * Spec 0040 (owner 2027-01-02): a public trip's plan is its days, each one stop with no place
+ * (`DAY_PLAN`). An older draft's places are read as days by `upgradeAnswers`.
+ */
+export function isDayPlan(stop: Pick<Stop, "place">): boolean {
+  return stop.place === DAY_PLAN;
+}
+/** The number of days a trip's plan has. */
+export function planDays(answers: Answers): number {
+  return answers.length === "overnight" ? (answers.nights ?? 1) + 1 : 1;
+}
 
 /** Travelers may come to the meeting point (spec 0034: alone, or as one of two ways). */
 export function meets(answers: Answers): boolean {
@@ -193,12 +213,19 @@ const activityOf = (options: TripOptions, id: string) =>
 /** Activities in the price that need equipment, each once; two with the same equipment share it. */
 export function gearNeeded(answers: Answers, options: TripOptions): ActivityOption[] {
   const ids = (answers.stops ?? []).flatMap((stop) =>
-    stop.doing.filter((item) => item.cost === "included").map((item) => item.id),
+    [...stop.doing, ...listedTyped(stop, options)]
+      .filter((item) => item.cost === "included")
+      .map((item) => item.id!),
   );
   return [...new Set(ids)]
     .map((id) => activityOf(options, id))
     .filter((activity): activity is ActivityOption => Boolean(activity?.gear))
     .filter((activity, index, all) => all.findIndex((x) => x.gear === activity.gear) === index);
+}
+
+/** Spec 0040: a public trip's activities picked from Leal's list (the rest are in the agency's words). */
+function listedTyped(stop: Stop, options: TripOptions) {
+  return options.offer ? [] : (stop.typed ?? []).filter((item) => item.id !== undefined);
 }
 
 /** What renting this activity's equipment costs, once the agency said it. */
@@ -251,8 +278,11 @@ export function suggestedBring(
 
 /** Only what comes from the plan itself: swimwear for a swim, cash for what is paid on the day. */
 export function neededBring(answers: Answers, options: TripOptions): NonNullable<Answers["bring"]> {
-  const doing = (answers.stops ?? []).flatMap((stop) => stop.doing);
-  const fromPlan = doing.flatMap((item) => activityOf(options, item.id)?.bring ?? []);
+  const doing = (answers.stops ?? []).flatMap((stop) => [
+    ...stop.doing,
+    ...listedTyped(stop, options),
+  ]);
+  const fromPlan = doing.flatMap((item) => activityOf(options, item.id!)?.bring ?? []);
   const cash = paidLines(answers, options) > 0 ? ["cash"] : [];
   return [...new Set([...fromPlan, ...cash])] as NonNullable<Answers["bring"]>;
 }
@@ -288,6 +318,8 @@ export function withoutUnasked(given: Answers, options: TripOptions): Answers {
   // Spec 0035: a public trip's older answers, read in today's questions first.
   const answers = options.offer ? given : upgradeAnswers(given);
   const asked = new Set<string>(askedQuestions(answers, options).map((question) => question.id));
+  // Spec 0040: the meeting points question also keeps the points the agency named itself.
+  if (asked.has("meetingPoints")) asked.add("meetingOwn");
   const kept = Object.fromEntries(
     Object.entries(answers).filter(([id, value]) => asked.has(id) && value !== undefined),
   ) as Answers;
@@ -342,7 +374,12 @@ export function withoutUnasked(given: Answers, options: TripOptions): Answers {
   if (kept.meals) {
     kept.meals = kept.meals.map((meal) => {
       const out = meal.cost !== "included";
-      return without(meal, { style: out, at: out || overnight, times: out || !overnight });
+      // Spec 0040: a public trip's plan has no places, so it no longer says where a meal is.
+      return without(meal, {
+        style: out,
+        at: out || overnight || !offer,
+        times: out || !overnight,
+      });
     });
   }
   if (kept.own) {
@@ -351,6 +388,12 @@ export function withoutUnasked(given: Answers, options: TripOptions): Answers {
       .filter((item) => item.n <= asked)
       .sort((x, y) => x.n - y.n)
       .map((item) => without(item, { egp: item.cost !== "extra" }));
+  }
+  if (kept.meetingOwn) {
+    const cities = citiesOf(answers);
+    const mine = kept.meetingOwn.filter((item) => cities.includes(item.city));
+    if (mine.length > 0) kept.meetingOwn = mine;
+    else delete kept.meetingOwn;
   }
   // Spec 0034: planned dates become departures when the trip goes live; they are never part of a page.
   delete kept.dates;
@@ -381,7 +424,12 @@ export function offered(options: TripOptions, live: Answers | null): TripOptions
     places: keep(options.places, new Set(stops.map((stop) => stop.place))),
     activities: keep(
       options.activities,
-      new Set(stops.flatMap((stop) => stop.doing.map((item) => item.id))),
+      new Set(
+        stops.flatMap((stop) => [
+          ...stop.doing.map((item) => item.id),
+          ...(stop.typed ?? []).flatMap((item) => item.id ?? []),
+        ]),
+      ),
     ),
     meetingPoints: keep(options.meetingPoints, new Set(live ? meetingPointsOf(live) : [])),
   };
@@ -412,6 +460,7 @@ export function stopGaps(stop: Stop, answers: Answers, way?: { first: boolean })
   const offer = way !== undefined;
   const typed = offer ? [] : (stop.typed ?? []);
   if (!offer && stop.place === OTHER && stop.placeName === undefined) gaps.push("placeName");
+  // Spec 0040: a day of the plan is its day.
   if (answers.length === "overnight" && stop.day === undefined) gaps.push("day");
   if (way && !way.first && stop.travel === undefined) gaps.push("travel");
   // Spec 0039 (owner 2026-12-31): a public trip no longer asks how long it stays at a place; an offer,
@@ -440,6 +489,19 @@ export function isAnswered(question: Question, answers: Answers, options: TripOp
   switch (question.kind) {
     case "stops": {
       const stops = plannedStops(answers);
+      // Spec 0040: every day of a public trip's plan has at least one activity.
+      if (
+        !options.offer &&
+        !Array.from({ length: planDays(answers) }, (_, at) => at + 1).every((day) =>
+          stops.some(
+            ({ stop }) =>
+              (answers.length === "overnight" ? (stop.day ?? 1) : 1) === day &&
+              stop.doing.length + (stop.typed?.length ?? 0) > 0,
+          ),
+        )
+      ) {
+        return false;
+      }
       return (
         stops.length > 0 &&
         stops.every(
@@ -453,10 +515,13 @@ export function isAnswered(question: Question, answers: Answers, options: TripOp
     case "meetingPoints": {
       // Spec 0035: one meeting point in each city the trip leaves from.
       const points = meetingPointsOf(answers);
-      return citiesOf(answers).every((city) =>
-        points.some(
-          (code) => options.meetingPoints.find((item) => item.code === code)?.city === city,
-        ),
+      // Spec 0040: or one the agency named itself.
+      return citiesOf(answers).every(
+        (city) =>
+          ownMeetingIn(answers, city) !== undefined ||
+          points.some(
+            (code) => options.meetingPoints.find((item) => item.code === code)?.city === city,
+          ),
       );
     }
     case "own":
@@ -474,7 +539,9 @@ export function isAnswered(question: Question, answers: Answers, options: TripOp
         if (meal.cost !== "included") return true;
         return (
           meal.style !== undefined &&
-          (answers.length === "overnight" ? meal.times !== undefined : meal.at !== undefined)
+          (answers.length === "overnight"
+            ? meal.times !== undefined
+            : meal.at !== undefined || !options.offer)
         );
       });
     case "several": {
@@ -583,8 +650,12 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
     const points = meetingPointsOf(a).map((code) =>
       options.meetingPoints.find((item) => item.code === code),
     );
-    const inCities = points.map((point) => point?.city);
+    const inCities = [
+      ...points.map((point) => point?.city),
+      ...(offer ? [] : (a.meetingOwn ?? []).map((item) => item.city)),
+    ];
     if (
+      (!offer && (a.meetingOwn ?? []).some((item) => !cities.includes(item.city))) ||
       points.some((point) => !point || !cities.includes(point.city)) ||
       new Set(inCities).size !== inCities.length
     ) {
@@ -604,15 +675,23 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   let off = false;
   for (const stop of stops) {
     // Spec 0035: a public trip's place in the agency's own words is in the trip's destination.
-    const typedPlace = !offer && stop.place === OTHER;
+    const typedPlace = !offer && (stop.place === OTHER || isDayPlan(stop));
     const place = options.places.find((item) => item.code === stop.place);
     if (!typedPlace && (!place || !allowed.includes(place.destination))) elsewhere = true;
+    // Spec 0040: an activity picked from Leal's list for a day of the plan.
+    for (const item of offer ? [] : (stop.typed ?? [])) {
+      if (item.id === undefined) continue;
+      const activity = activityOf(options, item.id);
+      if (!activity) wrongActivity = true;
+      if (activity?.free && item.cost === "extra") pricedFree = true;
+      if (activity?.off) off = true;
+    }
     if (place?.off) off = true;
     const key = `${a.length === "overnight" ? (stop.day ?? 1) : 1}:${placeKey(stop)}`;
     if (seen.has(key)) found.push({ id: "placeTwice", question: "stops" });
     seen.add(key);
     // A place that is not in the lists has only activities in the agency's own words.
-    if (typedPlace && stop.doing.length > 0) wrongActivity = true;
+    if (stop.place === OTHER && !offer && stop.doing.length > 0) wrongActivity = true;
     for (const item of stop.doing) {
       const activity = activityOf(options, item.id);
       if (!activity || (place && !place.do.includes(item.id))) wrongActivity = true;
@@ -631,7 +710,12 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
   ].filter((item) => item.cost === "included");
   if (stops.length > 0 && inPrice.length === 0) {
     found.push({ id: "nothingInPrice", question: "stops" });
-  } else if (new Set(stops.map(placeKey)).size === 1 && inPrice.length < 2) {
+  } else if (
+    // Spec 0040: a plan of days has no places, so this rule is about an offer's places only.
+    !stops.every(isDayPlan) &&
+    new Set(stops.map(placeKey)).size === 1 &&
+    inPrice.length < 2
+  ) {
     found.push({ id: "oneStopNeedsTwoActivities", question: "stops" });
   }
   if (paidLines(a, options) > LIMITS.paidLines) {
@@ -690,6 +774,8 @@ export function clashes(answers: Answers, options: TripOptions): Clash[] {
         found.push({ id: "mealTooOften", question: "meals", values: { meal: meal.id } });
       }
     } else if (
+      // Spec 0040: a public trip's plan has no places, so it does not say where a meal is.
+      offer &&
       meal.at &&
       meal.at !== ON_THE_ROAD &&
       !stops.some((stop) => stop.place === meal.at)
@@ -761,6 +847,10 @@ export function isComplete(answers: Answers, options: TripOptions): boolean {
 
 /** The photo boxes these answers ask for (mirrored by `private.trip_photo_boxes`). */
 export function photoBoxes(answers: Answers): PhotoBox[] {
+  // Spec 0040 (owner 2027-01-02): a cover, then the photos of each day of the plan.
+  if ((answers.stops ?? []).every(isDayPlan)) {
+    return ["cover", ...DAY_BOXES.slice(0, planDays(answers))];
+  }
   const boxes: PhotoBox[] = ["cover", "place", "activity", "group"];
   // Spec 0035: two places the agency named itself are two places (mirrored by `private.trip_photo_boxes`).
   if (new Set((answers.stops ?? []).map(placeKey)).size > 1) boxes.push("second_place");

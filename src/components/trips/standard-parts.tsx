@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import {
@@ -86,7 +87,18 @@ export function PaidLines({
  * The stops as a timeline; an overnight trip gets a line for each day. `prices` off: a booking keeps
  * the costs it was made with, so its plan never shows what the trip asks today (rule 2).
  */
-export function Plan({ steps, prices = true }: { steps: PlanStep[]; prices?: boolean }) {
+/** Spec 0040: a day's photos, shown in a row that swipes under that day of the plan. */
+export type DayPhoto = { src: string; alt: string; width: number; height: number };
+
+export function Plan({
+  steps,
+  prices = true,
+  dayPhotos = {},
+}: {
+  steps: PlanStep[];
+  prices?: boolean;
+  dayPhotos?: Record<number, DayPhoto[]>;
+}) {
   const t = useTranslations("trip.standard");
   const hasExtras = steps.some((step) => step.extras.length > 0);
   const online = steps.some((step) => step.extras.some((extra) => extra.addOn));
@@ -114,7 +126,7 @@ export function Plan({ steps, prices = true }: { steps: PlanStep[]; prices?: boo
                 </span>
               )}
             </p>
-            <p className="max-w-prose text-body text-ink">{step.text}</p>
+            {step.text && <p className="max-w-prose text-body text-ink">{step.text}</p>}
             {prices && step.ticket && (
               <p className="flex items-start gap-1.5 text-small text-ink-muted">
                 <TicketIcon className="mt-0.5 size-4 shrink-0" />
@@ -144,6 +156,9 @@ export function Plan({ steps, prices = true }: { steps: PlanStep[]; prices?: boo
                   ))}
                 </ul>
               </div>
+            )}
+            {step.photosOfDay !== undefined && (dayPhotos[step.photosOfDay]?.length ?? 0) > 0 && (
+              <DayPhotoRow photos={dayPhotos[step.photosOfDay]!} />
             )}
           </li>
         ))}
@@ -214,5 +229,21 @@ export function Facts({
           ),
       )}
     </dl>
+  );
+}
+
+/** Spec 0040: the photos of one day, side by side, swiped on a phone. */
+function DayPhotoRow({ photos }: { photos: DayPhoto[] }) {
+  return (
+    <ul className="-me-5 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto pe-5 pb-2">
+      {photos.map((photo) => (
+        <li
+          key={photo.src}
+          className="relative aspect-[4/3] w-64 shrink-0 snap-start overflow-hidden rounded-control bg-muted sm:w-72"
+        >
+          <Image src={photo.src} alt={photo.alt} fill sizes="18rem" className="object-cover" />
+        </li>
+      ))}
+    </ul>
   );
 }

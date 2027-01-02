@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { type ChangeEvent, type ReactNode, useId, useState } from "react";
 import { useActionError } from "@/app/[locale]/(staff)/admin/use-action-error";
 import { Button } from "@/components/ui/button";
-import { CheckIcon, CrossCircleIcon, PlayIcon, UploadIcon } from "@/components/ui/icons";
+import { CrossCircleIcon, PlayIcon, UploadIcon } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { useRouter } from "@/i18n/navigation";
 import { type MediaProblem, PHOTO_PICK_TYPES, VIDEO_TYPE } from "@/lib/media/browser";
@@ -14,8 +14,14 @@ import { formatNumber } from "@/lib/trips/format";
 import { addTripMedia, deleteTripMedia, prepareMediaUpload } from "@/lib/trips/media-actions";
 import { mediaUrl } from "@/lib/trips/media-url";
 import { MEDIA_LIMITS } from "@/lib/trips/schemas";
-import { PHOTO_RULES, type PhotoBox } from "@/lib/trips/standard/lists";
-import { boxPhoto, type FormMedia, isOutdated, photoState } from "@/lib/trips/standard/photos";
+import { boxWords, boxDay, PHOTO_RULES, type PhotoBox } from "@/lib/trips/standard/lists";
+import {
+  boxPhoto,
+  dayPhotos,
+  type FormMedia,
+  isOutdated,
+  photoState,
+} from "@/lib/trips/standard/photos";
 import { photoBoxes, withoutUnasked } from "@/lib/trips/standard/questions";
 import { useTripForm } from "./context";
 import { questionClass } from "./controls";
@@ -44,7 +50,10 @@ export function PhotosChapter({
   const [failure, setFailure] = useState<{ at: string; text: string } | null>(null);
 
   const asked = withoutUnasked(answers, options);
-  const boxes = photoBoxes(asked);
+  // Spec 0040 (owner 2027-01-02): the cover, then the photos of each day of the plan, day by day.
+  const allBoxes = photoBoxes(asked);
+  const boxes = allBoxes.filter((box) => boxDay(box) === null);
+  const dayBoxes = allBoxes.filter((box) => boxDay(box) !== null);
   const state = photoState(asked, media);
   const extra = media.filter((item) => item.slot === "more");
   const videos = media.filter((item) => item.kind === "video");
@@ -140,7 +149,7 @@ export function PhotosChapter({
           const photo = boxPhoto(media, box);
           // The page shows it until its replacement passes.
           const live = media.some((item) => item.slot === box && item.onPage);
-          const name = w(`boxes.${box}.label`);
+          const name = w(`boxes.${boxWords(box).key}.label`, boxWords(box).values);
           return (
             <li
               key={box}
@@ -167,7 +176,9 @@ export function PhotosChapter({
               </div>
               <div className="flex flex-col gap-1">
                 <h3 className="text-body font-bold text-ink">{name}</h3>
-                <p className="text-small text-ink-muted">{w(`boxes.${box}.hint`)}</p>
+                <p className="text-small text-ink-muted">
+                  {w(`boxes.${boxWords(box).key}.hint`, boxWords(box).values)}
+                </p>
               </div>
               {photo && (
                 <ReviewLine
@@ -206,55 +217,138 @@ export function PhotosChapter({
         })}
       </ul>
 
-      <section aria-labelledby="more-photos" className="flex flex-col gap-3">
-        <h3 id="more-photos" className={questionClass}>
-          {w("boxes.more.label")}
-          {state.missing.length > 0 || state.count >= PHOTO_RULES.min ? (
-            <span className="ms-2 text-small font-normal text-ink-muted">{w("form.optional")}</span>
-          ) : null}
-        </h3>
-        <p className="text-small text-ink-muted">{w("boxes.more.hint")}</p>
-        {extra.length > 0 && (
-          <ul className="grid grid-cols-2 gap-4 md:grid-cols-3">
-            {extra.map((photo, index) => {
-              const name = `${w("boxes.more.label")} ${formatNumber(index + 1, locale)}`;
-              return (
-                <li key={photo.id} className="flex flex-col gap-2">
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-control bg-bg">
-                    <Image
-                      src={mediaUrl(photo.path)}
-                      alt={name}
-                      fill
-                      sizes="(min-width: 768px) 16rem, 45vw"
-                      className="object-cover"
-                    />
-                  </div>
-                  <ReviewLine item={photo} outdated={isOutdated(asked, photo)} />
-                  <RemoveButton
-                    label={w("form.photoRemove", { box: name })}
-                    disabled={working !== null}
-                    onClick={() => void remove("more", photo.id)}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {failed("more")}
-        {extra.length < MORE_MAX && (
-          <FileButton
-            accept={PHOTO_PICK_TYPES.join(",")}
-            multiple
-            label={w("form.photoAddTo", { box: w("boxes.more.label") })}
-            busy={working === "more"}
-            disabled={working !== null}
-            secondary
-            onFiles={(files) => void addPhotos("more", files.slice(0, MORE_MAX - extra.length))}
+      {dayBoxes.map((box) => {
+        const day = boxDay(box)!;
+        const photos = dayPhotos(media, box);
+        const stop = (asked.stops ?? []).find(
+          (item) => (asked.length === "overnight" ? (item.day ?? 1) : 1) === day,
+        );
+        const things = [
+          ...(stop?.doing ?? []).map(
+            (item) => options.activities.find((activity) => activity.code === item.id)?.label ?? "",
+          ),
+          ...(stop?.typed ?? []).map((item) => item.text),
+        ].filter(Boolean);
+        const name =
+          asked.length === "overnight"
+            ? w("form.dayPhotos", { n: formatNumber(day, locale) })
+            : w("form.theDayPhotos");
+        // Up to 5 a day, and 15 on the page in all (the trip's photo limit).
+        const left = Math.min(PHOTO_RULES.dayMax - photos.length, PHOTO_RULES.max - state.count);
+        return (
+          <section
+            key={box}
+            aria-labelledby={`photos-${box}`}
+            className="flex flex-col gap-3 rounded-card border border-ink-muted/25 bg-surface p-4"
           >
-            {working === "more" ? w("form.photoUploading") : w("form.photoAdd")}
-          </FileButton>
-        )}
-      </section>
+            <h3 id={`photos-${box}`} className="text-body font-bold text-ink">
+              {name}
+            </h3>
+            {things.length > 0 && (
+              <p className="text-small text-ink-muted" dir="auto">
+                {things.join(" · ")}
+              </p>
+            )}
+            <p className="text-small text-ink-muted">
+              {w("form.dayPhotosHint", { max: formatNumber(PHOTO_RULES.dayMax, locale) })}
+            </p>
+            {photos.length > 0 && (
+              <ul className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                {photos.map((photo, index) => {
+                  const label = `${name} ${formatNumber(index + 1, locale)}`;
+                  return (
+                    <li key={photo.id} className="flex flex-col gap-2">
+                      <div className="relative aspect-[4/3] overflow-hidden rounded-control bg-bg">
+                        <Image
+                          src={mediaUrl(photo.path)}
+                          alt={label}
+                          fill
+                          sizes="(min-width: 768px) 16rem, 45vw"
+                          className="object-cover"
+                        />
+                      </div>
+                      <ReviewLine item={photo} outdated={isOutdated(asked, photo)} />
+                      <RemoveButton
+                        label={w("form.photoRemove", { box: label })}
+                        disabled={working !== null}
+                        onClick={() => void remove(box, photo.id)}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {failed(box)}
+            {left > 0 && (
+              <FileButton
+                accept={PHOTO_PICK_TYPES.join(",")}
+                multiple
+                label={w("form.photoAddTo", { box: name })}
+                busy={working === box}
+                disabled={working !== null}
+                secondary={photos.length > 0}
+                onFiles={(files) => void addPhotos(box, files.slice(0, left))}
+              >
+                {working === box ? w("form.photoUploading") : w("form.photoAdd")}
+              </FileButton>
+            )}
+          </section>
+        );
+      })}
+
+      {dayBoxes.length === 0 && (
+        <section aria-labelledby="more-photos" className="flex flex-col gap-3">
+          <h3 id="more-photos" className={questionClass}>
+            {w("boxes.more.label")}
+            {state.missing.length > 0 || state.count >= PHOTO_RULES.min ? (
+              <span className="ms-2 text-small font-normal text-ink-muted">
+                {w("form.optional")}
+              </span>
+            ) : null}
+          </h3>
+          <p className="text-small text-ink-muted">{w("boxes.more.hint")}</p>
+          {extra.length > 0 && (
+            <ul className="grid grid-cols-2 gap-4 md:grid-cols-3">
+              {extra.map((photo, index) => {
+                const name = `${w("boxes.more.label")} ${formatNumber(index + 1, locale)}`;
+                return (
+                  <li key={photo.id} className="flex flex-col gap-2">
+                    <div className="relative aspect-[4/3] overflow-hidden rounded-control bg-bg">
+                      <Image
+                        src={mediaUrl(photo.path)}
+                        alt={name}
+                        fill
+                        sizes="(min-width: 768px) 16rem, 45vw"
+                        className="object-cover"
+                      />
+                    </div>
+                    <ReviewLine item={photo} outdated={isOutdated(asked, photo)} />
+                    <RemoveButton
+                      label={w("form.photoRemove", { box: name })}
+                      disabled={working !== null}
+                      onClick={() => void remove("more", photo.id)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {failed("more")}
+          {extra.length < MORE_MAX && (
+            <FileButton
+              accept={PHOTO_PICK_TYPES.join(",")}
+              multiple
+              label={w("form.photoAddTo", { box: w("boxes.more.label") })}
+              busy={working === "more"}
+              disabled={working !== null}
+              secondary
+              onFiles={(files) => void addPhotos("more", files.slice(0, MORE_MAX - extra.length))}
+            >
+              {working === "more" ? w("form.photoUploading") : w("form.photoAdd")}
+            </FileButton>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="videos" className="flex flex-col gap-3">
         <h3 id="videos" className={questionClass}>
@@ -316,63 +410,22 @@ export const PROBLEMS: Record<MediaProblem, string> = {
   video_unreadable: "videoUnreadable",
 };
 
-/** What to send and what never to send, with a drawing of each. `checked`: Leal looks at each photo first. */
+/**
+ * Spec 0040 (owner 2027-01-02, notes from Taye3): one rule only, that a photo carries no details in
+ * writing. `checked`: Leal looks at each photo first.
+ */
 export function PhotoRules({ checked = true }: { checked?: boolean }) {
   const { w } = useTripForm();
-  const lists = [
-    [
-      "always",
-      checked ? 4 : 3,
-      <CheckIcon key="yes" className="mt-0.5 size-5 shrink-0 text-success" />,
-    ],
-    ["never", 6, <CrossCircleIcon key="no" className="mt-0.5 size-5 shrink-0 text-danger" />],
-  ] as const;
-  const examples = [
-    ["cover", "goodCaption", "border-success"],
-    ["flyer", "flyerCaption", "border-danger"],
-  ] as const;
   return (
     <section
       aria-labelledby="photo-rules"
-      className="flex flex-col gap-4 rounded-card border border-ink-muted/25 bg-bg p-4 md:p-5"
+      className="flex flex-col gap-2 rounded-card border border-ink-muted/25 bg-bg p-4 md:p-5"
     >
-      <h3 id="photo-rules" className={questionClass}>
-        {w("photoRules.title")}
+      <h3 id="photo-rules" className="flex items-start gap-2 text-body font-bold text-ink">
+        <CrossCircleIcon className="mt-0.5 size-5 shrink-0 text-danger" />
+        {w("photoRules.only")}
       </h3>
-      <p className="max-w-prose text-body text-ink">{w("photoRules.intro")}</p>
-      <div className="grid max-w-xl grid-cols-2 gap-4">
-        {examples.map(([image, caption, border]) => (
-          <figure key={image} className="flex flex-col gap-1.5">
-            <Image
-              src={`/images/photo-guide/${image}.svg`}
-              alt=""
-              width={320}
-              height={240}
-              unoptimized
-              className={`w-full rounded-control border-3 ${border}`}
-            />
-            <figcaption className="text-small font-semibold text-ink">
-              {w(`photoRules.${caption}`)}
-            </figcaption>
-          </figure>
-        ))}
-      </div>
-      <div className="grid gap-5 md:grid-cols-2">
-        {lists.map(([key, count, icon]) => (
-          <div key={key} className="flex flex-col gap-2">
-            <p className="text-body font-bold text-ink">{w(`photoRules.${key}Title`)}</p>
-            <ul className="flex flex-col gap-1.5">
-              {Array.from({ length: count }, (_, index) => (
-                <li key={index} className="flex items-start gap-2 text-small text-ink">
-                  {icon}
-                  {w(`photoRules.${key}${index + 1}`)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <p className="text-small font-semibold text-ink">
+      <p className="text-small text-ink-muted">
         {w(checked ? "photoRules.checked" : "offer.photosChecked")}
       </p>
     </section>
