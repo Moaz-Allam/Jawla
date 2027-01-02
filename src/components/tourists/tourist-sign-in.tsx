@@ -297,8 +297,8 @@ export function TouristSignIn({
   }
 
   /** A line of plain text with a text button after it ("Don't have an account? Sign up"). */
-  const promptLine = (prompt: string, label: string, onClick: () => void) => (
-    <p className="flex flex-wrap items-center gap-x-1.5 text-small text-ink-muted">
+  const promptLine = (prompt: string, label: string, onClick: () => void, spacing = "") => (
+    <p className={`flex flex-wrap items-center gap-x-1.5 text-small text-ink-muted ${spacing}`}>
       <span>{prompt}</span>
       <button
         type="button"
@@ -395,8 +395,11 @@ export function TouristSignIn({
               onChange={(event) => setPassword(event.target.value)}
               error={error?.code === "invalid_credentials" ? errorText(error) : undefined}
             />
-            {promptLine(t("passwordSignIn.forgot"), t("passwordSignIn.continueWithCode"), () =>
-              switchTo("reset"),
+            {promptLine(
+              t("passwordSignIn.forgot"),
+              t("passwordSignIn.continueWithCode"),
+              () => switchTo("reset"),
+              "-my-3",
             )}
             <Button
               type="submit"
