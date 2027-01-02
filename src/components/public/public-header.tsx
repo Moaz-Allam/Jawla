@@ -75,7 +75,7 @@ export async function PublicHeader({
               <Logo className="h-7" />
             </Link>
             <p
-              className={`-mt-1.5 text-slogan whitespace-nowrap md:text-small md:leading-snug ${overlay ? "text-surface/85 group-data-[stuck]/header:text-ink-muted" : "text-ink-muted"}`}
+              className={`-mt-1.5 text-slogan whitespace-nowrap md:text-[0.75rem] md:leading-snug ${overlay ? "text-surface/85 group-data-[stuck]/header:text-ink-muted" : "text-ink-muted"}`}
             >
               {th("slogan")}
             </p>
