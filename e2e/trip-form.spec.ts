@@ -84,7 +84,7 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   await expect(portal.getByRole("button", { name: "Blue Hole", exact: true })).toHaveCount(0);
   await expect(question(portal, "How long do you stay here?")).toHaveCount(0);
   const add = async (name: string) => {
-    await portal.getByRole("textbox", { name: "Add an activity" }).fill(name);
+    await portal.getByRole("combobox", { name: "Add an activity" }).fill(name);
     await portal.getByRole("button", { name: "Add this activity" }).click();
   };
   const everyone = async (name: string, cost: "In the price" | "Paid extra") => {
