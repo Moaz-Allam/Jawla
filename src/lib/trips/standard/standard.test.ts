@@ -8,7 +8,7 @@ import { compose } from "./compose";
 import { deriveFields } from "./derive";
 import { applyAnswer, toggled } from "./edit";
 import { standardDates } from "./form-props";
-import { PHOTO_BOXES, REJECT_REASONS, type TripOptions } from "./lists";
+import { holdsMany, PHOTO_BOXES, REJECT_REASONS, type TripOptions } from "./lists";
 import { type FormMedia, isOutdated, photoState, photoSubject } from "./photos";
 import optionsFixture from "./options.fixture.json";
 import {
@@ -767,5 +767,13 @@ describe("the photos", () => {
     expect(photoState(two, some)).toMatchObject({ missing: ["day_2"], count: 6, complete: false });
     expect(photoState(two, [...some, photo(null), photo(null)]).complete).toBe(false);
     expect(photoState(two, [...some, photo("day_2", "approved", two)]).approved).toBe(true);
+  });
+});
+
+describe("the photo boxes of a plan of days", () => {
+  it("lets a day and the extra box hold several photos, and every other box one", () => {
+    // Spec 0040: a new photo of a day replaces none of that day's others.
+    expect(["more", "day_1", "day_15"].every(holdsMany)).toBe(true);
+    expect(["cover", "vehicle", "day_x", "day", null].some(holdsMany)).toBe(false);
   });
 });

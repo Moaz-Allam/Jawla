@@ -27,7 +27,7 @@ import {
   updateMediaCaptionSchema,
 } from "./schemas";
 import { takeOverBox } from "./standard/box";
-import type { PhotoBox } from "./standard/lists";
+import { holdsMany, type PhotoBox } from "./standard/lists";
 import { publishIfReady } from "./standard/publish";
 
 // Trip media actions (spec 0003 AC-5, upload flow; spec 0027: files live in Cloudflare R2).
@@ -168,7 +168,7 @@ async function settleBox(
     live: boolean;
   },
 ): Promise<void> {
-  if (photo.slot !== "more") {
+  if (!holdsMany(photo.slot)) {
     const { data, error } = await supabase
       .from("trip_media")
       .delete()

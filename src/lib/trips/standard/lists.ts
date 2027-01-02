@@ -131,6 +131,11 @@ export function boxDay(box: string | null): number | null {
   return match ? Number(match[1]) : null;
 }
 
+/** Spec 0040: `more` and each day hold several photos, so a new one replaces none of them. */
+export function holdsMany(box: string | null): boolean {
+  return box === "more" || boxDay(box) !== null;
+}
+
 /**
  * In gallery order. `more` takes any number of extra photos and is never asked for. Spec 0040: a
  * public trip asks for the cover and each day's photos; the other boxes stay for pages made before.

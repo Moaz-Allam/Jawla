@@ -207,6 +207,9 @@ describe("publishIfReady", () => {
         { id: "now", slot: "cover", review: "approved", on_page: true },
         { id: "next", slot: "cover", review: "pending", on_page: false },
         { id: "extra", slot: "more", review: "approved", on_page: false },
+        // Spec 0040: a day holds several photos, so a new one replaces none.
+        { id: "day", slot: "day_1", review: "approved", on_page: true },
+        { id: "another", slot: "day_1", review: "approved", on_page: false },
       ],
     });
     queue("trip_media.delete", { data: [{ storage_path: "a.jpg" }, { storage_path: "b.jpg" }] });
