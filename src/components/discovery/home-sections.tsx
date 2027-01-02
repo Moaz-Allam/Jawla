@@ -52,7 +52,7 @@ export async function HomeHero({
   return (
     <section
       aria-labelledby="home-title"
-      className="relative isolate z-1 flex min-h-[56svh] w-full flex-col items-center justify-center bg-ink pt-28 pb-40 md:pt-32 md:pb-52 xl:pb-60"
+      className="relative isolate z-1 flex min-h-[56svh] w-full flex-col items-center justify-center bg-ink pt-28 pb-56 md:pt-32 md:pb-80 xl:pb-96"
     >
       <div
         aria-hidden="true"
@@ -72,7 +72,7 @@ export async function HomeHero({
         <div className="absolute inset-0 bg-linear-to-b from-black/50 via-black/10 via-50% to-transparent" />
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-2">
-        <span className="absolute inset-x-[-70px] bottom-[-150px] h-50 bg-bg blur-[15px]" />
+        <span className="absolute inset-x-[-70px] bottom-[-165px] h-50 bg-bg blur-[15px]" />
       </div>
       {/* Owner 2026-12-21: a shorter hero (56% of the screen, less space under the search). Owner 2026-12-05: wide enough on desktop that the title takes two lines, not four. */}
       <div className="relative z-3 flex w-full max-w-360 flex-col items-center gap-1.5 px-5 text-center text-surface md:gap-2.5 md:px-7.5">
