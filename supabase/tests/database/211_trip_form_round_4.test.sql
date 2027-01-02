@@ -36,8 +36,9 @@ select ok(not ('shopping' = any (private.trip_answers_missing('{}'))), 'no shop 
 select ok(not ('drinks' = any (private.trip_answers_missing('{}'))), 'no drinks question any more');
 select ok('meetingPoints' = any (private.trip_answers_missing('{"join": "meeting"}')),
   'travelers who meet still need a meeting point');
-select ok(not ('meetingPoints' = any (private.trip_answers_missing(
-  '{"join": "meeting", "meetingOwn": [{"city": "cairo", "name": "Cairo Tower gate"}]}'))),
+select ok(not (private.trip_answers_missing(
+  '{"join": "meeting", "cities": ["cairo"], "meetingOwn": [{"city": "cairo", "name": "Cairo Tower gate"}]}')
+  && array['meetingPoint', 'meetingPoints']),
   'a meeting point the agency named itself is one');
 
 -- ---------------------------------------------------------------- the agency's own words

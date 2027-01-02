@@ -327,7 +327,9 @@ export function compose(
         .filter((text, index, all) => all.indexOf(text) === index)
         .slice(0, 3)
     : [];
-  const leadNames = leads.map(({ place }) => place.label);
+  // Spec 0040: a plan of days from its own destination ("From Dahab") does not name it twice.
+  const leadNames =
+    dayPlan && local && dayThings.length > 0 ? [] : leads.map(({ place }) => place.label);
   const title =
     firstWithin(
       120,

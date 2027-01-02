@@ -45,8 +45,8 @@ as $$
       -- Spec 0040: a public trip no longer asks about a shop or the drinks.
       ('stops', true), ('join', true),
       -- Spec 0034: a meeting point whenever travelers may come to one; spec 0035: one in each city.
-      ('meetingPoint', a ->> 'join' in ('meeting', 'both') and not (a ? 'meetingPoints')),
       -- Spec 0040: or a point the agency named itself (`meetingOwn`).
+      ('meetingPoint', a ->> 'join' in ('meeting', 'both') and not (a ? 'meetingPoints') and not (a ? 'meetingOwn')),
       ('meetingPoints', a ->> 'join' in ('meeting', 'both') and not (a ? 'meetingPoint') and not (a ? 'meetingOwn')),
       ('vehicle', true), ('ac', a ->> 'vehicle' <> 'none'), ('driveMinutes', a ->> 'vehicle' <> 'none'),
       ('meals', true), ('photography', true),
