@@ -224,8 +224,12 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   expect((await visitor.goto(href!))?.status()).toBe(200);
   await expect(visitor.getByRole("heading", { level: 1 })).toHaveText(/^From Dahab/);
   // Spec 0040: the plan is the activities, with the day's photos in a row under them.
-  await expect(visitor.getByText("Free time in the lagoon").first()).toBeVisible();
-  await expect(visitor.getByText("Lighthouse main gate").first()).toBeVisible();
+  await expect(visitor.getByRole("region", { name: "Included in the price" })).toContainText(
+    "Free time in the lagoon",
+  );
+  await expect(
+    visitor.getByText("Lighthouse main gate").filter({ visible: true }).first(),
+  ).toBeVisible();
   await expect(visitor.getByText("Small group trip: up to 12 travelers").first()).toBeVisible();
   await expect(visitor.getByRole("region", { name: "Included in the price" })).toContainText(
     "Return transport from Dahab by air conditioned minibus",
