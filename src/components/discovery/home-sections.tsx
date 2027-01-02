@@ -52,7 +52,7 @@ export async function HomeHero({
   return (
     <section
       aria-labelledby="home-title"
-      className="relative isolate z-1 flex min-h-[56svh] w-full flex-col items-center justify-center bg-ink pt-43 pb-41 md:pt-55 md:pb-57 xl:pt-67 xl:pb-61"
+      className="relative isolate z-1 flex min-h-[56svh] w-full flex-col items-center justify-center bg-ink pt-36.75 pb-47.25 md:pt-48.75 md:pb-63.25 xl:pt-60.75 xl:pb-67.25"
     >
       <div
         aria-hidden="true"
