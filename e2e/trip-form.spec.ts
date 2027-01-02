@@ -152,6 +152,8 @@ test("an agency builds a trip from questions, an admin checks its photos, and it
   for (const meal of ["Breakfast", "Lunch", "Dinner", "Snack"]) {
     await choose(portal, meal, "Not in the price");
   }
+  // Snorkeling came from Leal's list, which knows it needs masks and fins.
+  await choose(portal, "Is the equipment in the price?", "In the price");
   // Spec 0040: no drinks question.
   await expect(question(portal, "Which drinks are in the price?")).toHaveCount(0);
   await choose(portal, "Does a photographer come along?", "No");
